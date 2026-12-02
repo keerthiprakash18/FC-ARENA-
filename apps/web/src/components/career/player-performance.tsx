@@ -168,13 +168,7 @@ function MatchLine({
               key={index}
               x={plot.x(index)}
               y="192"
-              textAnchor={
-                index === 0
-                  ? "start"
-                  : index === points.length - 1
-                    ? "end"
-                    : "middle"
-              }
+                textAnchor="middle"
             >
               M{points[index].sequence}
             </text>

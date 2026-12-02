@@ -94,41 +94,26 @@
   padding-top: 18px;
   border-top: 1px solid var(--theme-border);
 }
-:global(.fc-premium .fc-app-shell .fc-main) .page .totals :global(.fc-metric) {
-  min-height: 0;
-  height: auto;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  box-shadow: none;
-  background: transparent;
+.totals dt {
+  color: var(--theme-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 550;
 }
-:global(.fc-premium .fc-app-shell .fc-main)
-  .page
-  .totals
-  :global(.fc-metric)::before,
-:global(.fc-premium .fc-app-shell .fc-main)
-  .page
-  .totals
-  :global(.fc-metric)::after {
-  display: none;
-}
-.totals :global(.fc-metric > div > span) {
-  display: none;
-}
-:global(.fc-premium .fc-app-shell .fc-main)
-  .page
-  .totals
-  :global(.fc-metric-value) {
+.totals dd strong {
+  display: block;
   margin-top: 4px;
   font-size: clamp(1.5rem, 3vw, 1.9rem);
   line-height: 1.15;
   font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
-.totals :global(.fc-metric > p:last-child) {
+.totals dd span {
+  display: block;
   margin-top: 6px;
   font-size: 0.7rem;
   line-height: 1.5;
+  color: var(--theme-text-secondary);
 }
 .recentForm {
   display: flex;
@@ -200,9 +185,10 @@
 :global(.fc-premium .fc-app-shell .fc-main)
   .scopeChoices
   button[aria-pressed='true'] {
-  color: var(--theme-text);
-  border-color: var(--theme-border);
-  background: var(--theme-surface);
+  /* Locally override the legacy global pressed-button !important palette. */
+  color: var(--theme-text) !important;
+  border-color: var(--theme-border) !important;
+  background: var(--theme-surface) !important;
   font-weight: 650;
 }
 .scopeCaption {
@@ -311,9 +297,9 @@
 :global(.fc-premium .fc-app-shell .fc-main)
   .metricTabs
   button[aria-pressed='true'] {
-  background: transparent;
-  border-color: transparent;
-  color: var(--theme-text);
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--theme-text) !important;
   font-weight: 650;
 }
 .metricTabs button[aria-pressed='true']::after {
@@ -354,9 +340,9 @@
 :global(.fc-premium .fc-app-shell .fc-main)
   .rangeButtons
   button[aria-pressed='true'] {
-  background: var(--theme-surface);
-  color: var(--theme-text);
-  border-color: var(--theme-border);
+  background: var(--theme-surface) !important;
+  color: var(--theme-text) !important;
+  border-color: var(--theme-border) !important;
 }
 .periodLabel {
   font-size: 0.7rem;

@@ -18,7 +18,6 @@ import {
   FcErrorState,
   FcLoadingScreen,
   FcPanel,
-  FcStatCard,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
 import styles from '@/components/career/career.module.css';
@@ -110,30 +109,35 @@ export default function CareerPage() {
               ))}
             </div>
           ) : null}
-          <section
-            aria-label="Verified career totals"
-            className={styles.totals}
-          >
-            <FcStatCard
-              label="Matches"
-              value={stats.matches}
-              detail={`${stats.wins} wins · ${stats.draws} draws`}
-            />
-            <FcStatCard
-              label="Win Rate"
-              value={`${stats.winRate}%`}
-              detail={`${stats.losses} losses`}
-            />
-            <FcStatCard
-              label="Goals"
-              value={stats.goalsFor}
-              detail={`GA ${stats.goalsAgainst} · GD ${stats.goalDifference > 0 ? '+' : ''}${stats.goalDifference}`}
-            />
-            <FcStatCard
-              label="Achievements"
-              value={stats.achievements}
-              detail={`${stats.tournaments} tournaments`}
-            />
+          <section aria-label="Verified career totals">
+            <dl className={styles.totals}>
+              {[
+                [
+                  'Matches',
+                  stats.matches,
+                  `${stats.wins} wins · ${stats.draws} draws`,
+                ],
+                ['Win Rate', `${stats.winRate}%`, `${stats.losses} losses`],
+                [
+                  'Goals',
+                  stats.goalsFor,
+                  `GA ${stats.goalsAgainst} · GD ${stats.goalDifference > 0 ? '+' : ''}${stats.goalDifference}`,
+                ],
+                [
+                  'Achievements',
+                  stats.achievements,
+                  `${stats.tournaments} tournaments`,
+                ],
+              ].map(([label, value, detail]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <strong>{value}</strong>
+                    <span>{detail}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
           <div className={styles.recentForm}>
             <p>Recent Form</p>

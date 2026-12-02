@@ -35,20 +35,20 @@ try {
       await heading.waitFor();
       const section = heading.locator('xpath=ancestor::section[1]');
       const chart = f.page.getByRole('group', { name: 'Interactive performance chart', exact: true });
-      const dates = f.page.getByLabel('Inspect a performance date');
-      assert.equal(await dates.locator('option').count(), 2);
-      await section.getByRole('status').filter({ hasText: '1 verified match' }).waitFor();
-      assert.match(await section.innerText(), /66.7 percentage points down/);
+      const dates = f.page.getByLabel('Inspect match');
+      assert.equal(await dates.locator('option').count(), 4, 'Same-day matches are separate points');
+      await section.getByRole('status').filter({ hasText: 'Match 4 · Loss' }).waitFor();
+      assert.match(await section.innerText(), /19.4 pts down from Match 3/);
       await dates.selectOption({ index: 0 });
-      assert.match(await section.innerText(), /2 verified matches · 1 wins · 1 draws · 0 losses/);
+      assert.match(await section.getByRole('status').innerText(), /Match 1 · Win/);
       await chart.focus(); await f.page.keyboard.press('End');
       assert.equal(await dates.inputValue(), await dates.locator('option').last().getAttribute('value'));
       await f.page.keyboard.press('ArrowLeft');
-      assert.equal(await dates.inputValue(), await dates.locator('option').first().getAttribute('value'));
-      await f.page.getByRole('group', { name: 'Performance date range' }).getByRole('button', { name: '90 days', exact: true }).click();
-      assert.equal(await dates.locator('option').count(), 3);
+      assert.equal(await dates.inputValue(), await dates.locator('option').nth(2).getAttribute('value'));
+      await f.page.getByRole('group', { name: 'Match history range' }).getByRole('button', { name: '5 matches', exact: true }).click();
+      assert.equal(await dates.locator('option').count(), 4);
       await f.page.getByRole('group', { name: 'Performance metric', exact: true }).getByRole('button', { name: 'Team goal balance', exact: true }).click();
-      await f.page.getByRole('img', { name: 'Team goal balance by confirmation date', exact: true }).waitFor();
+      await f.page.getByRole('img', { name: 'Team goal balance by match', exact: true }).waitFor();
       assert.match(await section.innerText(), /DUO \/ TEAM uses team-side goals/);
       assert.equal(await chart.evaluate(el => el.scrollWidth > el.clientWidth + 1), false, 'Whole chart fits without horizontal scrolling');
       const headingId = await heading.getAttribute('id');
@@ -57,10 +57,10 @@ try {
       await checkLayout(f.page, `performance ${width} ${mode}`);
       await f.page.screenshot({ path: `${output}/performance-${width}-${mode.toLowerCase()}.png`, fullPage: true });
       empty = true; await f.page.reload();
-      await f.page.getByText('No verified results in this period', { exact: true }).waitFor();
+      await f.page.getByText('No verified matches yet', { exact: true }).waitFor();
       await checkLayout(f.page, `empty performance ${width} ${mode}`);
       assert.deepEqual(f.errors, []); assert.deepEqual(f.mutations, []);
-      console.log(`PASS ${width}px ${mode}: compact preview, dedicated page, dates, metrics, keyboard, range, empty, axe, no chart scroll`); passed++;
+      console.log(`PASS ${width}px ${mode}: compact preview, match sequence, metrics, keyboard, range, empty, axe, no chart scroll`); passed++;
     } finally { await f.context.close(); }
   }
   for (const state of ['dense', 'single', 'missing', 'representative']) {
@@ -69,11 +69,11 @@ try {
     try {
       await f.page.goto(origin + '/career/performance');
       await f.page.getByRole('heading', { name: 'Performance trend', exact: true }).waitFor();
-      await f.page.getByRole('button', { name: 'All available history', exact: true }).click();
-      const dates = f.page.getByLabel('Inspect a performance date');
+      await f.page.getByRole('button', { name: 'All available matches', exact: true }).click();
+      const dates = f.page.getByLabel('Inspect match');
       if (state === 'dense') assert.equal(await dates.locator('option').count(), 100);
-      if (state === 'representative') assert.equal(await dates.locator('option').count(), 12, 'Multiple results group into their actual matchdays');
-      if (state === 'single') await f.page.getByText('Your first matchday is on the chart. More days will reveal your trend.', { exact: true }).waitFor();
+      if (state === 'representative') assert.equal(await dates.locator('option').count(), 24, 'Every result remains its own point');
+      if (state === 'single') await f.page.getByText('Your first available verified match', { exact: true }).waitFor();
       if (state === 'missing') {
         await f.page.getByRole('button', { name: 'Team goal balance', exact: true }).click();
         await f.page.getByText('Score unavailable', { exact: true }).waitFor();

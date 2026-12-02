@@ -184,7 +184,7 @@
 }
 :global(.fc-premium .fc-app-shell .fc-main)
   .scopeChoices
-  button[aria-pressed='true'] {
+  button[aria-pressed="true"] {
   /* Locally override the legacy global pressed-button !important palette. */
   color: var(--theme-text) !important;
   border-color: var(--theme-border) !important;
@@ -296,14 +296,14 @@
 }
 :global(.fc-premium .fc-app-shell .fc-main)
   .metricTabs
-  button[aria-pressed='true'] {
+  button[aria-pressed="true"] {
   background: transparent !important;
   border-color: transparent !important;
   color: var(--theme-text) !important;
   font-weight: 650;
 }
-.metricTabs button[aria-pressed='true']::after {
-  content: '';
+.metricTabs button[aria-pressed="true"]::after {
+  content: "";
   position: absolute;
   bottom: -1px;
   left: 12%;
@@ -330,16 +330,55 @@
 .rangeButtons button {
   min-height: 44px;
   min-width: 44px;
-  padding: 6px 9px;
+  padding: 6px;
   border: 1px solid transparent;
   border-radius: 7px;
   color: var(--theme-text-secondary);
   font-size: 0.72rem;
   font-weight: 600;
 }
+.matchKicker {
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.trendLegend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+  font-size: 0.7rem;
+  color: var(--theme-text-secondary);
+}
+.trendLegend span:first-child {
+  color: var(--theme-success);
+}
+.trendLegend span:nth-child(2) {
+  color: var(--theme-danger);
+}
+.matchResult {
+  margin-top: 12px;
+  padding: 14px 0;
+  font-size: 0.8rem;
+}
+.matchResult strong {
+  font-size: 0.9rem;
+}
+.matchResult p {
+  margin-top: 5px;
+  color: var(--theme-text-secondary);
+  line-height: 1.6;
+}
+.matchResult a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 :global(.fc-premium .fc-app-shell .fc-main)
   .rangeButtons
-  button[aria-pressed='true'] {
+  button[aria-pressed="true"] {
   background: var(--theme-surface) !important;
   color: var(--theme-text) !important;
   border-color: var(--theme-border) !important;
@@ -473,12 +512,12 @@
   font-weight: 550;
 }
 .about summary::before {
-  content: '+';
+  content: "+";
   font-size: 1rem;
   font-weight: 400;
 }
 .about[open] summary::before {
-  content: '−';
+  content: "−";
 }
 .about p {
   max-width: 70ch;
@@ -526,13 +565,13 @@
   display: none;
 }
 .breakdown > summary::after {
-  content: '+';
+  content: "+";
   font-size: 1.2rem;
   font-weight: 400;
   color: var(--theme-text-secondary);
 }
 .breakdown[open] > summary::after {
-  content: '−';
+  content: "−";
 }
 .breakdownGrid {
   display: grid;
@@ -585,7 +624,7 @@
   font-size: 0.7rem;
   font-weight: 400;
 }
-.page :is(a, button, input, select, summary, [tabindex='0']):focus-visible {
+.page :is(a, button, input, select, summary, [tabindex="0"]):focus-visible {
   outline: 2px solid var(--theme-focus);
   outline-offset: 3px;
 }

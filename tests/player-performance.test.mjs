@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { performanceDays } from '../apps/web/src/lib/player-performance.ts';
+import { performanceDays, performanceMatches } from '../apps/web/src/lib/player-performance.ts';
 
 const now = new Date('2026-12-02T18:00:00Z');
 const match = (id, confirmedAt, outcome, scored = 2, conceded = 1) => ({ id, confirmedAt, outcome, teamGoalsFor: scored, teamGoalsAgainst: conceded });
@@ -19,6 +19,45 @@ test('sorts dates, aggregates multiple results, and calculates transparent form 
   assert.equal(result[0].goalBalance, 3);
   assert.equal(result[1].form, 0);
   assert.equal(result[1].goalBalance, -3);
+});
+
+test('one point per match, including multiple matches on one calendar day', () => {
+  const input = [match('b', '2026-12-01T11:00:00Z', 'L'), match('a', '2026-12-01T10:00:00Z', 'W')];
+  const points = performanceMatches(input, now);
+  assert.deepEqual(points.map(p => [p.sequence, p.id]), [[1, 'a'], [2, 'b']]);
+  assert.equal(points[0].form, 100);
+  assert.equal(points[1].form, 50);
+});
+
+test('form uses only the five most recent actual results without padding or resetting at display boundaries', () => {
+  const input = ['W','W','W','W','W','L','L'].map((outcome,index) => match(String(index), `2026-11-${20 + index}T10:00:00Z`, outcome));
+  const points = performanceMatches(input, now);
+  assert.deepEqual(points.map(p => p.sampleSize), [1,2,3,4,5,5,5]);
+  assert.equal(points[5].form, 80);
+  assert.equal(points[6].form, 60);
+  assert.equal(points.slice(-1)[0].form, 60);
+  assert.equal(points[6].winRate, 60);
+});
+
+test('a draw earns one point and rolling form can rise or fall independently of calendar gaps', () => {
+  const points = performanceMatches([match('a','2026-11-01T10:00:00Z','L'),match('b','2026-12-01T10:00:00Z','D'),match('c','2026-12-01T11:00:00Z','W')], now);
+  assert.equal(points.length, 3);
+  assert.equal(points[0].form, 0);
+  assert.equal(points[1].form, 1 / 6 * 100);
+  assert.equal(points[2].form, 4 / 9 * 100);
+});
+
+test('match timeline excludes duplicate, invalid, future and unverified results', () => {
+  const a = match('a','2026-12-01T10:00:00Z','W');
+  assert.equal(performanceMatches([a,a,match('bad','not-a-date','L'),match('future','2026-12-03T10:00:00Z','W'),match('pending','2026-12-01T10:00:00Z','PENDING')], now).length, 1);
+});
+
+test('missing match scores remain unknown, and same-time matches have deterministic order', () => {
+  const input = [{id:'b',confirmedAt:'2026-12-01T10:00:00Z',outcome:'L'}, match('a','2026-12-01T10:00:00Z','W',3,1)];
+  const points = performanceMatches(input, now);
+  assert.deepEqual(points.map(p=>p.id),['a','b']);
+  assert.equal(points[0].goalBalance,2);
+  assert.equal(points[1].goalBalance,null);
 });
 
 test('uses local confirmation date across UTC midnight and includes the first of seven calendar days', () => {

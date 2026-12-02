@@ -3,22 +3,28 @@
 The Career Stats overview had become a long stack of cards. Its full analytics
 widget required scrolling before the graph appeared and the graph itself required
 horizontal scrolling. This refresh puts a compact preview after recent form and
-moves date/metric controls to a dedicated `/career/performance` tab.
+moves match/metric controls to a dedicated `/career/performance` tab.
 
 ## Design decisions
 
 - Preserve FC ARENA's existing Geist typography, named club themes and light/dark
-  preferences. Neutral supporting surfaces, one chart accent, and W/L colors only
-  where those results carry meaning.
+  preferences. Neutral supporting surfaces, green rising segments, red falling
+  segments and text/arrows that communicate change without color alone.
 - Group player identity, career totals and recent form into one surface. Keep
   goal/outcome meters behind Career breakdown and preserve sharing and destinations.
-- Place period controls adjacent to the graph, emphasize the selected value and
-  show a restrained area/line plot with an inspection cursor. The whole date span
-  fits the viewport, including dense 100-day histories. A date picker and arrow keys
+- Place match-count controls adjacent to the graph, emphasize the selected value and
+  show a line plot with an inspection cursor. The whole sequence
+  fits the viewport, including dense 100-match histories. A match picker and arrow keys
   provide alternatives to pointer inspection.
-- Use actual calendar spacing and verified values. No synthetic idle-day losses,
-  curve overshoot or new ratings. Keep the 100-result coverage caption visible;
-  explain confirmation dates, team goals and formulas in About this chart.
+- Each verified match has its own equally spaced point, even on the same date.
+  Order by confirmation timestamp and break exact timestamp ties by result ID.
+  Match numbers refer to available history, not lifetime totals. Form is earned
+  points divided by possible points across the current and up to four previous
+  results (W=3, D=1, L=0); win rate uses the same rolling window. Calculate before
+  slicing the 5/10/20/All display range. Team goal balance is specific to one match.
+  Show selected result, opponent, team score, tournament and a match detail link.
+  Biggest rise/drop identify the actual consecutive matches. No synthetic idle-day
+  losses or curve overshoot. Explain the 100-result cap and formulas in About.
 
 ## References and skills
 
@@ -43,8 +49,9 @@ fitness formulas from the reference products are copied.
 
 Compare the same 24-result synthetic history before/after at 390/1280 in light and
 dark. Browser regression covers preview placement/height, navigation, 320/390/768/1280
-layouts, metric/date filters, keyboard inspection, no chart overflow, dense history,
-single-day and missing-score states, plus axe scans. Existing career acceptance
+layouts, metric/match filters, keyboard inspection, no chart overflow, dense history,
+single-match and missing-score states, plus axe scans. Existing career acceptance
 continues to verify league-link contrast/touch targets, equal goal-meter scaling,
 12 themes, scope preservation and retry behavior. Calculations and API contracts
-remain unchanged. Authenticated acceptance uses disposable staging fixtures.
+retain their existing contracts; chart form now uses a rolling match window.
+Authenticated acceptance uses disposable staging fixtures.

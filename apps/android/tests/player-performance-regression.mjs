@@ -33,6 +33,10 @@ try {
       await f.page.waitForURL(url => url.pathname === '/career/performance');
       const heading = f.page.getByRole('heading', { name: 'Performance trend', exact: true });
       await heading.waitFor();
+      for (const button of await f.page.getByRole('group', { name: 'Match history range' }).getByRole('button').all()) {
+        assert((await button.boundingBox()).height <= 50, 'Match-range labels stay on one line');
+        assert.equal(await button.evaluate(el => el.scrollWidth > el.clientWidth + 1), false, 'Match-range text is not clipped');
+      }
       const section = heading.locator('xpath=ancestor::section[1]');
       const chart = f.page.getByRole('group', { name: 'Interactive performance chart', exact: true });
       const dates = f.page.getByLabel('Inspect match');
@@ -45,7 +49,7 @@ try {
       assert.equal(await dates.inputValue(), await dates.locator('option').last().getAttribute('value'));
       await f.page.keyboard.press('ArrowLeft');
       assert.equal(await dates.inputValue(), await dates.locator('option').nth(2).getAttribute('value'));
-      await f.page.getByRole('group', { name: 'Match history range' }).getByRole('button', { name: '5 matches', exact: true }).click();
+      await f.page.getByRole('group', { name: 'Match history range' }).getByRole('button', { name: 'Last 5 matches', exact: true }).click();
       assert.equal(await dates.locator('option').count(), 4);
       await f.page.getByRole('group', { name: 'Performance metric', exact: true }).getByRole('button', { name: 'Team goal balance', exact: true }).click();
       await f.page.getByRole('img', { name: 'Team goal balance by match', exact: true }).waitFor();

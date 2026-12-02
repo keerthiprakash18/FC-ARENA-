@@ -327,13 +327,13 @@ export function PlayerPerformance({
               key={count ?? "all"}
               type="button"
               aria-pressed={limit === count}
-              aria-label={count ? undefined : "All available matches"}
+              aria-label={count ? `Last ${count} matches` : "All available matches"}
               onClick={() => {
                 setLimit(count);
                 setSelectedId(null);
               }}
             >
-              {count ? `${count} matches` : "All"}
+              {count ? `Last ${count}` : "All"}
             </button>
           ))}
         </div>

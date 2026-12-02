@@ -33,6 +33,15 @@ without Nginx. `API_PROXY_TARGET` configures its upstream at build time. On the
 VPS, install the direct Nginx route before deploying the same-origin client;
 do not send all production users through a second Next proxy hop.
 
+Keep `proxy_max_temp_file_size 0` in the performance snippet. A live audit on
+2 December 2026 observed intermittent HTTP/2 JS/font truncation when nginx
+could not open a proxy temporary file. This setting keeps memory buffering
+bounded and uses upstream backpressure without disk response spooling. It
+does not enable an authenticated response cache. Preserve the old snippet,
+run `nginx -t`, reload gracefully, then verify complete public asset bytes
+and fresh browser sessions. Restore the saved snippet and validate/reload
+again if those checks fail.
+
 ## Authentication
 
 Copy `fcarena-auth.conf` to `/etc/nginx/snippets/fcarena-auth.conf` and include it

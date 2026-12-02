@@ -2,6 +2,8 @@
 
 import { useCareerData, careerHref, type CareerScopeData } from '@/lib/career-scope';
 import { CareerLeagueFilter } from '@/components/career/career-league-filter';
+import { PlayerPerformance } from '@/components/career/player-performance';
+import type { PerformanceMatch } from '@/lib/player-performance';
 import { ShareCard } from '@/components/fc/share-card';
 
 import Link from 'next/link';
@@ -56,7 +58,7 @@ interface CareerData extends CareerScopeData {
     achievements: number;
   };
 
-  matchHistory: unknown[];
+  matchHistory: PerformanceMatch[];
   tournamentHistory: unknown[];
   leagueHistory: unknown[];
   achievements: unknown[];
@@ -186,6 +188,8 @@ export default function CareerPage() {
             tone="slate"
           />
         </section>
+
+        <PlayerPerformance key={leagueId ?? 'overall'} matches={career.matchHistory} totalMatches={stats.matches} />
 
         <FcPanel className="p-5 sm:p-6">
           <section aria-labelledby="career-outcomes-title">

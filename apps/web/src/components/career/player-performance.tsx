@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FcPanel } from '@/components/fc/fc-ui';
 import { performanceDate, performanceDays, type PerformanceMatch } from '@/lib/player-performance';
 
@@ -13,6 +13,15 @@ export function PlayerPerformance({ matches, totalMatches }: { matches: Performa
   const [range, setRange] = useState<number | null>(30);
   const [metric, setMetric] = useState<Metric>('form');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const chartContainer = useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = useState(640);
+  useEffect(() => {
+    const container = chartContainer.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => setChartWidth(entry.contentRect.width));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [matches, range]);
   const days = useMemo(() => performanceDays(matches, range), [matches, range]);
   const selected = days.find(day => day.date === selectedDate) ?? days.at(-1);
   const selectedIndex = selected ? days.indexOf(selected) : -1;
@@ -23,7 +32,7 @@ export function PlayerPerformance({ matches, totalMatches }: { matches: Performa
   const values = days.flatMap(day => day[metric] === null ? [] : [day[metric]!]);
   const best = days.find(day => day[metric] === Math.max(...values));
   const lowest = days.find(day => day[metric] === Math.min(...values));
-  const width = Math.max(640, days.length * 36 + 96);
+  const width = Math.max(chartWidth, days.length * 44 + 96);
   const min = metric === 'goalBalance' ? Math.min(0, ...values) : 0;
   const max = metric === 'goalBalance' ? Math.max(1, ...values) : 100;
   const x = (index: number) => days.length === 1 ? width / 2 : 48 + index * (width - 96) / Math.max(1, days.length - 1);
@@ -71,7 +80,7 @@ export function PlayerPerformance({ matches, totalMatches }: { matches: Performa
           </div>)}
         </div>
         <p className="theme-secondary-text text-xs">Tap a point or choose a date below. Scroll the graph to see more days.</p>
-        <div className="max-w-full overflow-x-auto rounded-xl border border-[var(--theme-border)]" tabIndex={0} role="region" aria-label="Scrollable performance graph">
+        <div ref={chartContainer} className="max-w-full overflow-x-auto rounded-xl border border-[var(--theme-border)]" tabIndex={0} role="region" aria-label="Scrollable performance graph">
           <svg width={width} height="240" viewBox={`0 0 ${width} 240`} role="group" aria-label={`${labels[metric]} by confirmation date`} className="text-[var(--theme-primary)]">
             <title>{labels[metric]} over {days.length} active days</title>
             {[min, (min + max) / 2, max].map(tick => <g key={tick}>

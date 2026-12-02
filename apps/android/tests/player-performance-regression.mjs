@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { createUiContext, career, checkLayout } from './phase-ui-harness.mjs';
 
@@ -40,6 +41,9 @@ try {
       await f.page.getByLabel('Performance metric', { exact: true }).selectOption('goalBalance');
       await f.page.getByRole('group', { name: 'Team goal balance by confirmation date', exact: true }).waitFor();
       assert.match(await section.innerText(), /Includes team totals in DUO \/ TEAM/);
+      const headingId = await heading.getAttribute('id');
+      const accessibility = await new AxeBuilder({ page: f.page }).include(`section[aria-labelledby="${headingId}"]`).analyze();
+      assert.deepEqual(accessibility.violations.map(v => ({ id: v.id, impact: v.impact })), [], 'Performance panel accessibility');
       await checkLayout(f.page, `performance ${width} ${mode}`);
       await f.page.screenshot({ path: `${output}/performance-${width}-${mode.toLowerCase()}.png`, fullPage: true });
       empty = true; await f.page.reload();

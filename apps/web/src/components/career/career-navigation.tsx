@@ -7,6 +7,7 @@ import { FcContextNav } from '@/components/fc/fc-context-nav';
 
 const items = [
   ['Stats', '/career'],
+  ['Performance', '/career/performance'],
   ['Matches', '/career/matches'],
   ['Tournaments', '/career/tournaments'],
   ['Leagues', '/career/leagues'],

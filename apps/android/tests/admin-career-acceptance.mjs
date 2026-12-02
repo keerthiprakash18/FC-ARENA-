@@ -40,6 +40,7 @@ try {
         assert(result.height >= 44, name + ': touch target');
         assert(result.contrast >= 4.5, `${theme} ${mode} ${name}: contrast ${result.contrast}`);
       }
+      await f.page.getByText('Career breakdown', { exact: true }).click();
       const goals=f.page.getByRole('region',{name:'Goal balance'});
       for (const [label,value] of [['Goals scored',6],['Goals conceded',4]]) {
         const meter=goals.getByRole('meter',{name:label+': '+value});

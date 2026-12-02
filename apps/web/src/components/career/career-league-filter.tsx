@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
 import type { CareerScopeData } from '@/lib/career-scope';
+import styles from './career.module.css';
 
 export function CareerLeagueFilter({ data }: { data: CareerScopeData }) {
   const params = useSearchParams(), pathname = usePathname(), router = useRouter();
@@ -24,16 +25,16 @@ export function CareerLeagueFilter({ data }: { data: CareerScopeData }) {
     if (id) next.set('leagueId', id); else next.delete('leagueId');
     router.replace(`${pathname}${next.size ? `?${next}` : ''}`, { scroll: false });
   };
-  return <section className="theme-panel rounded-2xl border p-4" aria-label="Career league filter">
-    <p className="mb-3 text-xs font-bold uppercase tracking-wider theme-muted">Career scope</p>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Choose career league">
+  return <section className={styles.scope} aria-label="Career league filter">
+    <p className={styles.scopeLabel}>Career scope</p>
+    <div className={styles.scopeChoices} role="group" aria-label="Choose career league">
       {[{ id: null, name: 'Overall' }, ...leagues].map(league => <button key={league.id ?? 'overall'} type="button"
         aria-pressed={leagueId === league.id} onClick={() => choose(league.id)}
-        className={`${leagueId === league.id ? 'theme-primary-button' : 'theme-secondary-button'} min-h-11 max-w-full rounded-xl px-4 py-2 text-sm font-bold break-words`}>
+        className="transition-colors">
         {league.name}
       </button>)}
     </div>
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs theme-muted">
+    <div className={styles.scopeCaption}>
       <p>{selected ? `Verified performance in ${selected.name}.` : 'Combined career statistics across your leagues.'}</p>
       {selected?.isMember ? <Link className="font-bold underline underline-offset-4" href={`/leagues/${selected.id}/rankings`}>
         {rank?.leagueId === selected.id && rank.position !== null ? `League rank #${rank.position} · Leaderboard →` : 'Open league leaderboard →'}

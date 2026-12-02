@@ -120,6 +120,9 @@ try {
         }
         if (route === '/career') {
           const breakdown = page.getByRole('region', { name: 'Match outcomes' });
+          assert.equal(await breakdown.isVisible(), false, 'Detailed meters start collapsed in the compact overview');
+          await page.getByText('Career breakdown', { exact: true }).focus();
+          await page.keyboard.press('Enter');
           await breakdown.waitFor();
           for (const [label, count] of [['Wins', 2], ['Draws', 1], ['Losses', 1]]) {
             const meter = breakdown.getByRole('meter', { name: `${label}: ${count} of 4 matches` });

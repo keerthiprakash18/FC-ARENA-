@@ -35,7 +35,7 @@ try {
         await f.page.getByRole('link', { name: /League rank #3/ }).waitFor();
         await checkLayout(f.page, `career ${name} ${width}`);
       }
-      for (const name of ['Matches','Tournaments','Leagues','Achievements','Stats']) {
+      for (const name of ['Performance','Matches','Tournaments','Leagues','Achievements','Stats']) {
         await f.page.getByRole('navigation', { name: 'Career sections' }).getByRole('link', { name, exact: true }).click();
         await f.page.waitForURL(url => url.pathname === (name === 'Stats' ? '/career' : `/career/${name.toLowerCase()}`));
         await f.page.getByRole('group', { name: 'Choose career league' }).waitFor();

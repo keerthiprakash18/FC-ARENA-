@@ -6,11 +6,12 @@ import { AppShell } from '@/components/app/app-shell';
 import { FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 
-type PreferenceKey = 'matchReminders' | 'leagueActivity' | 'tournamentActivity' | 'resultUpdates' | 'disputeUpdates' | 'achievements' | 'fairPlayUpdates';
+type PreferenceKey = 'announcements' | 'matchReminders' | 'leagueActivity' | 'tournamentActivity' | 'resultUpdates' | 'disputeUpdates' | 'achievements' | 'fairPlayUpdates';
 type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 type Preferences = Record<PreferenceKey, boolean> & { quietHours: QuietHours };
 
 const ITEMS: Array<{ key: PreferenceKey; title: string; description: string }> = [
+  { key: 'announcements', title: 'Official announcements', description: 'Updates from your league and tournament administrators.' },
   { key: 'matchReminders', title: 'Match reminders', description: 'Upcoming matches, ready-to-play alerts and result deadlines.' },
   { key: 'leagueActivity', title: 'League activity', description: 'Join requests and league membership decisions.' },
   { key: 'tournamentActivity', title: 'Tournament activity', description: 'Tournament creation, registration and fixture changes.' },

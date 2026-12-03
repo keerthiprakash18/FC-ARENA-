@@ -202,9 +202,7 @@ export async function authenticatedRequest<T>(
   if (method !== 'GET') invalidateCurrentUser();
 
   if (
-    path.startsWith(
-      '/notifications',
-    ) &&
+    (path.startsWith('/notifications') || path === '/announcements') &&
     method !== 'GET'
   ) {
     clearNotificationCache();
@@ -256,9 +254,7 @@ export async function authenticatedRequest<T>(
     };
 
   if (
-    path.startsWith(
-      '/notifications',
-    ) &&
+    (path.startsWith('/notifications') || path === '/announcements') &&
     method !== 'GET'
   ) {
     return request()

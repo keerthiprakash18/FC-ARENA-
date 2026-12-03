@@ -555,6 +555,7 @@ model RefreshSession {
 }
 
 model League {
+  announcements    Announcement[]
   rankingSnapshots RankingSnapshot[]
   id               String            @id @default(uuid()) @db.Uuid
   name             String            @db.VarChar(120)
@@ -681,6 +682,7 @@ model LeagueAdmin {
 }
 
 model Tournament {
+  announcements               Announcement[]
   id                          String                      @id @default(uuid()) @db.Uuid
   leagueId                    String                      @db.Uuid
   createdByUserId             String                      @db.Uuid
@@ -1133,13 +1135,20 @@ model Announcement {
   status          AnnouncementStatus @default(PUBLISHED)
   publishedAt     DateTime           @default(now())
   createdByUserId String             @db.Uuid
+  leagueId        String?            @db.Uuid
+  tournamentId    String?            @db.Uuid
+  recipientCount  Int                @default(0)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   createdBy User @relation("AnnouncementCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  league League? @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
   @@index([status, publishedAt])
   @@index([createdByUserId, createdAt])
+  @@index([leagueId, publishedAt])
+  @@index([tournamentId, publishedAt])
   @@map("announcements")
 }
 

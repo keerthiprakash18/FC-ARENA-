@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
+import { ListAnnouncementsDto } from './dto/list-announcements.dto.js';
 import { CreateSupportTicketDto } from './dto/create-support-ticket.dto.js';
 import { CreateTicketMessageDto } from './dto/create-ticket-message.dto.js';
 import { UpdateSupportTicketDto } from './dto/update-support-ticket.dto.js';
@@ -16,8 +17,8 @@ export class AnnouncementsSupportController {
   constructor(private readonly service: AnnouncementsSupportService) {}
 
   @Get('announcements')
-  listAnnouncements(@Req() request: AuthenticatedRequest) {
-    return this.service.listAnnouncements(request.user.sub);
+  listAnnouncements(@Req() request: AuthenticatedRequest, @Query() query: ListAnnouncementsDto) {
+    return this.service.listAnnouncements(request.user.sub, query);
   }
 
   @Post('announcements')

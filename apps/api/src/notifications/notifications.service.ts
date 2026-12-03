@@ -14,6 +14,7 @@ import {
 } from './dto/update-notification-preferences.dto.js';
 
 type NotificationType =
+  | 'ANNOUNCEMENT_PUBLISHED'
   | 'LEAGUE_JOIN_REQUESTED'
   | 'LEAGUE_REQUEST_APPROVED'
   | 'LEAGUE_REQUEST_REJECTED'
@@ -1900,6 +1901,7 @@ export class NotificationsService {
   }
 
   private preferenceKeyForType(type: NotificationType): NotificationPreferenceKey {
+    if (type === 'ANNOUNCEMENT_PUBLISHED') return 'announcements';
     if (type.startsWith('LEAGUE_')) return 'leagueActivity';
     if (type.startsWith('TOURNAMENT_') || type === 'FIXTURE_CREATED' || type === 'FIXTURE_CHANGED') {
       return 'tournamentActivity';

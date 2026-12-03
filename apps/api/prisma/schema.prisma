@@ -333,6 +333,7 @@ enum LeagueWarResultStatus {
 }
 
 enum NotificationType {
+  ANNOUNCEMENT_PUBLISHED
   TOURNAMENT_REGISTRATION_RECEIVED
   TOURNAMENT_APPLICATION_SUBMITTED
   LEAGUE_JOIN_REQUESTED
@@ -359,6 +360,7 @@ enum NotificationType {
 
 enum AnnouncementStatus {
   PUBLISHED
+  PUBLISHED_SCOPED
 }
 
 enum SupportTicketStatus {

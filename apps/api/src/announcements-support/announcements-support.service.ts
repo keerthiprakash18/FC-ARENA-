@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import type { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
 import type { CreateSupportTicketDto } from './dto/create-support-ticket.dto.js';
@@ -21,6 +21,10 @@ export class AnnouncementsSupportService {
   }
 
   async createAnnouncement(userId: string, dto: CreateAnnouncementDto) {
+    // Never reinterpret a newer scoped publishing request as a public post.
+    if ((dto.scope && dto.scope !== 'GLOBAL') || dto.leagueId || dto.tournamentId || dto.requestId) {
+      throw new BadRequestException('Scoped publishing is not available in this version. Refresh after the update and retry.');
+    }
     await this.assertManager(userId);
     const announcement = await this.prisma.announcement.create({
       data: { title: dto.title.trim(), body: dto.body.trim(), createdByUserId: userId },

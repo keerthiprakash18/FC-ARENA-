@@ -302,6 +302,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             ? (settings.notificationPreferences as Record<string, unknown>).quietHours
             : undefined;
           for (const item of items) {
+            // A rollback reader understands the new enum but cannot recheck
+            // announcement audience membership. Leave these alerts in the inbox.
+            if (item.type === 'ANNOUNCEMENT_PUBLISHED') continue;
             const urgent = [
               'MATCH_REMINDER',
               'MATCH_READY',

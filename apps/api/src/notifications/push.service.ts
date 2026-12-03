@@ -290,6 +290,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
               userId: device.userId,
               readAt: null,
               eventAt: { gte: since, lte: new Date() },
+                // Delivered alerts must not fill the 50-row window and starve
+                // older pending announcements on a busy account.
+                pushDeliveries: { none: {
+                  deviceId: device.id,
+                  OR: [{ deliveredAt: { not: null } }, { attempts: { gte: 5 } }],
+                } },
             },
             orderBy: { eventAt: 'desc' },
             take: 50,

@@ -35,7 +35,8 @@ final class ArenaNotificationFactory {
                 .setSubText("announcements".equals(channel) ? "Announcements" : "Competition update")
                 .setCategory(Notification.CATEGORY_EVENT)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setGroup("in.fcarena.app." + channel).setOnlyAlertOnce(true)
+                // Let Android group multiple alerts; a manual child group needs a summary.
+                .setOnlyAlertOnce(true)
                 .setContentIntent(pending).setAutoCancel(true).build();
     }
 }

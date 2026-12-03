@@ -194,12 +194,7 @@ jobs:
             adb shell am start -W -n in.fcarena.app.debug/in.fcarena.app.MainActivity
             bash apps/android/tests/run-emulator-smoke.sh
             # Synthetic debug-only alert: capture the actual Android notification template.
-            adb shell pm grant in.fcarena.app.debug android.permission.POST_NOTIFICATIONS
-            adb shell am start -W -n in.fcarena.app.debug/in.fcarena.app.NotificationPreviewActivity
-            adb shell cmd statusbar expand-notifications
-            sleep 1
-            adb exec-out screencap -p > /tmp/fcarena-smoke/notification-brand.png
-            adb shell cmd statusbar collapse
+            bash apps/android/tests/capture-notification-preview.sh
             # The smoke harness itself performs five real HOME -> resume cycles.
             # Keep the cold-launch loop on one shell line because
             # android-emulator-runner executes script lines independently.

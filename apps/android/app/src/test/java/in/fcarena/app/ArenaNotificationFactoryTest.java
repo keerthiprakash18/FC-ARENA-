@@ -28,10 +28,11 @@ public class ArenaNotificationFactoryTest {
         assertEquals(Notification.CATEGORY_EVENT, item.category);
         assertEquals("https://fcarena.in/matches/test-match", Shadows.shadowOf(item.contentIntent).getSavedIntent().getDataString());
     }
-    @Test public void announcementsHaveTheirOwnGroupAndPreserveThePostLink() {
+    @Test public void aSingleAnnouncementIsStandaloneAndPreservesThePostLink() {
         Notification item = ArenaNotificationFactory.create(RuntimeEnvironment.getApplication(), "announcement-1",
                 "Finals schedule", "Kickoff is at 8pm", "/announcements?announcementId=test", "ANNOUNCEMENT_PUBLISHED");
-        assertEquals("in.fcarena.app.announcements", item.getGroup());
+        assertNull("A lone child group without a summary can be hidden by Android", item.getGroup());
+        if (Build.VERSION.SDK_INT >= 26) assertEquals("announcements", item.getChannelId());
         assertEquals("Announcements", item.extras.getCharSequence(Notification.EXTRA_SUB_TEXT));
         assertEquals("https://fcarena.in/announcements?announcementId=test", Shadows.shadowOf(item.contentIntent).getSavedIntent().getDataString());
     }

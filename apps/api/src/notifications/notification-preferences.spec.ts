@@ -21,6 +21,7 @@ describe('notification preferences', () => {
     const result = await service.getPreferences('user-1');
 
     expect(result.data.preferences).toEqual({
+      announcements: true,
       matchReminders: true,
       leagueActivity: true,
       tournamentActivity: true,

@@ -13,6 +13,14 @@ function prismaMock() {
 }
 
 describe('AnnouncementsSupportService', () => {
+  it('never converts newer scoped payloads into a community-wide post', async () => {
+    const prisma = prismaMock();
+    const service = new AnnouncementsSupportService(prisma as never);
+    for (const scope of ['LEAGUE', 'TOURNAMENT'] as const) {
+      await expect(service.createAnnouncement('admin-1', { scope, title: 'Notice', body: 'A private scoped update.' })).rejects.toThrow('Scoped publishing is not available');
+    }
+    expect(prisma.announcement.create).not.toHaveBeenCalled();
+  });
   it('does not allow regular users to publish announcements', async () => {
     const prisma = prismaMock();
     prisma.user.findUnique.mockResolvedValue({ role: 'USER' });

@@ -1,6 +1,7 @@
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export const NOTIFICATION_PREFERENCE_KEYS = [
+  'announcements',
   'matchReminders',
   'leagueActivity',
   'tournamentActivity',
@@ -15,6 +16,7 @@ export type NotificationPreferenceKey = (typeof NOTIFICATION_PREFERENCE_KEYS)[nu
 export type NotificationPreferences = Record<NotificationPreferenceKey, boolean>;
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  announcements: true,
   matchReminders: true,
   leagueActivity: true,
   tournamentActivity: true,
@@ -25,6 +27,10 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 };
 
 export class UpdateNotificationPreferencesDto {
+  @IsOptional()
+  @IsBoolean()
+  announcements?: boolean;
+
   @IsOptional()
   @IsBoolean()
   matchReminders?: boolean;

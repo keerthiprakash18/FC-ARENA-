@@ -48,13 +48,17 @@ export default function AnnouncementsPage() {
     try {
       const response = await authenticatedRequest<{ data: AnnouncementData }>(`/announcements${queryString ? `?${queryString}` : ''}`, { signal });
       if (signal?.aborted || epoch !== requestEpoch.current) return;
-      setAnnouncements(response.data.announcements); setTargets(response.data.publishTargets ?? []); setError('');
+      // Older rollback readers do not filter query parameters. Never substitute
+      // an unrelated public notice for a focused league/tournament/post link.
+      setAnnouncements(response.data.announcements.filter(post => (!announcementId || post.id === announcementId)
+        && (!tournamentId || post.tournament?.id === tournamentId) && (!leagueId || post.league?.id === leagueId)));
+      setTargets(response.data.publishTargets ?? []); setError('');
     } catch (caught) {
       if (!signal?.aborted && epoch === requestEpoch.current) setError(caught instanceof Error ? caught.message : 'Unable to load announcements.');
     } finally {
       if (!signal?.aborted && epoch === requestEpoch.current) setLoading(false);
     }
-  }, [queryString]);
+  }, [queryString, announcementId, tournamentId, leagueId]);
   useEffect(() => { const controller = new AbortController(); setLoading(true); void load(controller.signal); return () => controller.abort(); }, [load]);
   useEffect(() => { setTarget(preset); setOpen(Boolean(preset)); }, [preset]);
 

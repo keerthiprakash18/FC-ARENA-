@@ -59,17 +59,18 @@ try{
    await f.page.goto(origin+'/announcements');await f.page.getByText('New announcement',{exact:true}).click();
    await f.page.getByLabel('Audience',{exact:true}).selectOption('TOURNAMENT:'+tournament);
    await f.page.getByLabel('Title',{exact:true}).fill('Draft kept after a failure');await f.page.getByLabel('Announcement',{exact:true}).fill('Retrying a network failure must reuse the same publishing request.');
-   await f.page.getByRole('button',{name:'Publish & notify',exact:true}).click();await f.page.getByRole('alert').waitFor();
+   await f.page.getByRole('button',{name:'Publish & notify',exact:true}).click();await f.page.getByRole('alert').filter({hasText:'Test connection failure'}).waitFor();
    assert.equal(await f.page.getByLabel('Title',{exact:true}).inputValue(),'Draft kept after a failure');
    await f.page.getByRole('button',{name:'Publish & notify',exact:true}).click();await f.page.getByText(/5 inbox notifications queued/).waitFor();
    assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.deepEqual(f.errors,[]);passed++;console.log('PASS retry: draft and idempotency key preserved');
   }finally{await f.context.close();}
  }
- for(const view of ['player','pinned']){
+ for(const view of ['player','pinned','legacy-pinned']){
   const post={id:'40c87120-d984-454e-a259-70006e36eea0',title:'An official tournament update',body:'Every participant can read this official update.',publishedAt:new Date().toISOString(),createdBy:{fullName:'Tournament Admin'},tournament:{id:tournament,name:'Arena Cup'}};
   const f=await createUiContext(browser,{width:320,direct:true,role:view==='player'?'USER':'SUPER_ADMIN',overrides:{'/api/announcements':{announcements:[post],publishTargets:view==='player'?[]:targets,canPublish:view!=='player'}}});
   try{
-   await f.page.goto(origin+'/announcements'+(view==='pinned'?'?announcementId='+post.id:''));await f.page.getByRole('heading',{name:post.title,exact:true}).waitFor();
+   await f.page.goto(origin+'/announcements'+(view==='pinned'?'?announcementId='+post.id:view==='legacy-pinned'?'?announcementId=50c87120-d984-454e-a259-70006e36eea0':''));
+   await f.page.getByRole('heading',{name:view==='legacy-pinned'?'Announcement unavailable':post.title,exact:true}).waitFor();
    assert.equal(await f.page.getByText('New announcement',{exact:true}).count(),0);
    await checkLayout(f.page,view+' announcements');assert.deepEqual(f.errors,[]);assert.deepEqual(f.mutations,[]);passed++;console.log('PASS '+view+': focused reading and publishing permissions');
   }finally{await f.context.close();}

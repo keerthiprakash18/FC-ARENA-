@@ -29,6 +29,18 @@ test('one point per match, including multiple matches on one calendar day', () =
   assert.equal(points[1].form, 50);
 });
 
+test('supports older Android WebViews without toSorted and preserves input order', () => {
+  const original = Array.prototype.toSorted;
+  try {
+    Array.prototype.toSorted = undefined;
+    const input = [match('b', '2026-12-01T11:00:00Z', 'L'), match('a', '2026-12-01T10:00:00Z', 'W')];
+    assert.deepEqual(performanceMatches(input, now).map(p => p.id), ['a', 'b']);
+    assert.deepEqual(input.map(p => p.id), ['b', 'a']);
+  } finally {
+    Array.prototype.toSorted = original;
+  }
+});
+
 test('form uses only the five most recent actual results without padding or resetting at display boundaries', () => {
   const input = ['W','W','W','W','W','L','L'].map((outcome,index) => match(String(index), `2026-11-${20 + index}T10:00:00Z`, outcome));
   const points = performanceMatches(input, now);

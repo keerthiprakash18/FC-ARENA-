@@ -37,7 +37,7 @@ export function performanceMatches(
       seen.add(match.id);
       return true;
     })
-    .toSorted(
+    .sort(
       (a, b) =>
         Date.parse(a.confirmedAt) - Date.parse(b.confirmedAt) ||
         a.id.localeCompare(b.id),

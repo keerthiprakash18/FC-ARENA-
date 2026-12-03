@@ -13,6 +13,32 @@ spec=importlib.util.spec_from_file_location('managed_runtime',path)
 runtime=importlib.util.module_from_spec(spec);spec.loader.exec_module(runtime)
 
 class ManagedRuntimeTests(unittest.TestCase):
+    def test_announcement_phases_require_exact_schema_sql_and_owner_approval(self):
+        full=(path.parents[2]/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')
+        bridge=runtime.announcement_baseline_schema(full,runtime.ANNOUNCEMENT_SCOPE_MIGRATION)
+        original=bridge
+        for line in runtime.ANNOUNCEMENT_ENUM_LINES:original=original.replace(line,b'',1)
+        for migration,checksum,baseline,candidate in [
+          (runtime.ANNOUNCEMENT_COMPAT_MIGRATION,runtime.ANNOUNCEMENT_COMPAT_HASH,original,bridge),
+          (runtime.ANNOUNCEMENT_SCOPE_MIGRATION,runtime.ANNOUNCEMENT_SCOPE_HASH,bridge,full),
+        ]:
+            with self.subTest(migration=migration),tempfile.TemporaryDirectory() as raw:
+                old,new=Path(raw)/'old',Path(raw)/'new'
+                for root,content in [(old,baseline),(new,candidate)]:
+                    folder=root/'apps/api/prisma';(folder/'migrations/old').mkdir(parents=True)
+                    (folder/'schema.prisma').write_bytes(content);(folder/'migrations/old/migration.sql').write_bytes(b'unchanged history')
+                added=new/'apps/api/prisma'/migration;added.parent.mkdir()
+                sql=(path.parents[2]/'apps/api/prisma'/migration).read_bytes();added.write_bytes(sql)
+                proof={'status':'APPLIED_AND_VERIFIED','approvedBy':'owner','baselineRuntime':str(old.resolve()),'candidateRuntime':str(new.resolve()),
+                  'baselineSchemaSha256':hashlib.sha256(baseline).hexdigest(),'candidateSchemaSha256':hashlib.sha256(candidate).hexdigest(),'migrationSha256':checksum}
+                runtime.require_schema_parity(old,new,proof)
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new)
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,{**proof,'approvedBy':'agent'})
+                (new/'apps/api/prisma/schema.prisma').write_bytes(candidate+b'// unreviewed change\n')
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
+                (new/'apps/api/prisma/schema.prisma').write_bytes(candidate);added.write_bytes(b'DROP TABLE users;')
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
+
     def test_staging_proof_requires_exact_successful_fresh_candidate_and_baseline(self):
         with tempfile.TemporaryDirectory() as raw:
             stage=Path(raw);candidate=stage/'runtime';candidate.mkdir();source=stage/'staging-proof.json'

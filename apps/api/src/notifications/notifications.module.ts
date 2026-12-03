@@ -1,4 +1,5 @@
 import { PushController } from './push.controller.js';
+import { AnnouncementAudienceService } from './announcement-audience.service.js';
 import { PushService } from './push.service.js';
 import { FixtureDayRemindersService } from './fixture-day-reminders.service.js';
 import { RegistrationNotificationsService } from './registration-notifications.service.js';
@@ -29,6 +30,7 @@ import {
   ],
 
   providers: [
+    AnnouncementAudienceService,
     NotificationsService,
     PushService,
     FixtureDayRemindersService,
@@ -36,6 +38,7 @@ import {
   ],
 
   exports: [
+    AnnouncementAudienceService,
     NotificationsService,
     RegistrationNotificationsService,
   ],

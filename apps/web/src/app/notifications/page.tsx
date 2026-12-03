@@ -61,6 +61,8 @@ const actionTypes = [
 
 function notificationIcon(type: string) {
   switch (type) {
+    case "ANNOUNCEMENT_PUBLISHED":
+      return "📣";
     case "LEAGUE_JOIN_REQUESTED":
       return "👥";
     case "LEAGUE_REQUEST_APPROVED":

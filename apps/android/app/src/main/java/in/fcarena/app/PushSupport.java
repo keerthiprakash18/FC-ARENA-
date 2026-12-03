@@ -29,6 +29,9 @@ final class PushSupport {
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager manager = context.getSystemService(NotificationManager.class);
                 manager.createNotificationChannel(new NotificationChannel("competition", "Competition updates", NotificationManager.IMPORTANCE_DEFAULT));
+                NotificationChannel announcements = new NotificationChannel("announcements", "League & tournament announcements", NotificationManager.IMPORTANCE_DEFAULT);
+                announcements.setDescription("Official updates from the administrators of your leagues and tournaments.");
+                manager.createNotificationChannel(announcements);
             }
             return true;
         } catch (RuntimeException ignored) { return false; }

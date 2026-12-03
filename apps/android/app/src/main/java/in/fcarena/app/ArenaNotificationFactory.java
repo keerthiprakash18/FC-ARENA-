@@ -1,0 +1,41 @@
+package in.fcarena.app;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.drawable.Icon;
+import android.net.Uri;
+import android.os.Build;
+
+final class ArenaNotificationFactory {
+    private ArenaNotificationFactory() {}
+
+    static String safeHref(String href) {
+        if (href == null || !href.startsWith("/") || href.startsWith("//") || href.contains("\\")) return "/notifications";
+        Uri target = Uri.parse("https://fcarena.in" + href);
+        return "https".equals(target.getScheme()) && "fcarena.in".equals(target.getHost())
+                && (target.getPort() == -1 || target.getPort() == 443) ? href : "/notifications";
+    }
+
+    static Notification create(Context context, String id, String title, String body, String href, String type) {
+        String channel = "ANNOUNCEMENT_PUBLISHED".equals(type) ? "announcements" : "competition";
+        Intent intent = new Intent(context, MainActivity.class)
+                .setAction(Intent.ACTION_VIEW).setData(Uri.parse("https://fcarena.in" + safeHref(href)))
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pending = PendingIntent.getActivity(context, id == null ? 1 : id.hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, channel) : new Notification.Builder(context);
+        return builder.setSmallIcon(R.drawable.ic_notification)
+                .setLargeIcon(Icon.createWithResource(context, R.drawable.fc_arena_launcher))
+                .setColor(context.getColor(R.color.fc_gold))
+                .setContentTitle(title).setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setSubText("announcements".equals(channel) ? "Announcements" : "Competition update")
+                .setCategory(Notification.CATEGORY_EVENT)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setGroup("in.fcarena.app." + channel).setOnlyAlertOnce(true)
+                .setContentIntent(pending).setAutoCancel(true).build();
+    }
+}

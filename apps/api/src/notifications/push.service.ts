@@ -12,6 +12,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from './notifications.service.js';
 import { FIXTURE_DAY_REMINDER, FixtureDayRemindersService } from './fixture-day-reminders.service.js';
 import { isQuietHoursActive } from './quiet-hours.js';
+import { AnnouncementAudienceService } from './announcement-audience.service.js';
 
 @Injectable()
 export class PushService implements OnModuleInit, OnModuleDestroy {
@@ -23,6 +24,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly fixtureReminders?: FixtureDayRemindersService,
+    private readonly announcements?: AnnouncementAudienceService,
   ) {}
   onModuleInit() {
     if (process.env.PUSH_ENABLED !== 'true') return;
@@ -326,6 +328,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
               break;
             if (item.entityType === FIXTURE_DAY_REMINDER &&
               !(await this.fixtureReminders?.canDeliver(device.userId, item.entityId, item.href))) continue;
+            if (item.entityType === 'Announcement' &&
+              !(await this.announcements?.canDeliver(device.userId, item.entityId))) continue;
             await this.prisma.pushDelivery.createMany({
               data: [{ deviceId: device.id, notificationId: item.id }],
               skipDuplicates: true,
@@ -357,7 +361,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                   title: item.title,
                   body: item.message,
                 },
-                data: { href, notificationId: item.id },
+                data: { href, notificationId: item.id, notificationType: item.type },
                 android: {
                   priority:
                     urgent
@@ -367,7 +371,11 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                     urgent
                       ? 900_000
                       : 300_000,
-                  notification: { channelId: 'competition', tag: item.id },
+                  notification: {
+                    channelId: item.type === 'ANNOUNCEMENT_PUBLISHED' ? 'announcements' : 'competition',
+                    tag: item.id, icon: 'ic_notification', color: '#D4AF37', visibility: 'private',
+                    imageUrl: 'https://fcarena.in/icons/icon-192-v3.png',
+                  },
                 },
               });
               await this.prisma.pushDelivery.updateMany({

@@ -1,9 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
+import { createPortal } from 'react-dom';
+import styles from './notification-toast.module.css';
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -19,7 +23,18 @@ interface NotificationSummaryResponse {
   error: null;
 }
 
+interface IncomingNotification { id: string; title: string; message: string; href: string | null; createdAt: string; eventAt: string }
+function safeHref(href: string | null) {
+  return href?.startsWith('/') && !href.startsWith('//') && !href.includes('\\') ? href : '/notifications';
+}
+
 export function NotificationBell() {
+  const [notice, setNotice] = useState<IncomingNotification | null>(null);
+  const previousCount = useRef<number | null>(null);
+  const seen = useRef(new Set<string>());
+  const mountedAt = useRef(0);
+  const active = useRef(true);
+  const requestVersion = useRef(0);
   const [
     unreadCount,
     setUnreadCount,
@@ -29,15 +44,24 @@ export function NotificationBell() {
     useCallback(
       async () => {
         if (document.visibilityState === "hidden") return;
+        const version = ++requestVersion.current;
         try {
           const response =
             await authenticatedRequest<NotificationSummaryResponse>(
               '/notifications?summary=true',
             );
 
-          setUnreadCount(
-            response.data.unreadCount,
-          );
+          if (!active.current || version !== requestVersion.current) return;
+          const before = previousCount.current;
+          previousCount.current = response.data.unreadCount;
+          setUnreadCount(response.data.unreadCount);
+          if (before !== null && response.data.unreadCount > before) {
+            const inbox = await authenticatedRequest<{ data: { notifications: IncomingNotification[] } }>('/notifications?view=inbox');
+            if (!active.current || version !== requestVersion.current) return;
+            const incoming = inbox.data.notifications.find(item => !seen.current.has(item.id)
+              && Date.parse(item.createdAt ?? item.eventAt) >= mountedAt.current);
+            if (incoming) { seen.current.add(incoming.id); setNotice(incoming); }
+          }
         } catch {
           // Notifications must never block or crash the main app shell.
         }
@@ -46,6 +70,8 @@ export function NotificationBell() {
     );
 
   useEffect(() => {
+    active.current = true;
+    mountedAt.current = Date.now();
     void loadUnreadCount();
 
     const timer =
@@ -71,6 +97,7 @@ export function NotificationBell() {
     );
 
     return () => {
+      active.current = false;
       window.clearInterval(
         timer,
       );
@@ -89,7 +116,14 @@ export function NotificationBell() {
     loadUnreadCount,
   ]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   return (
+    <>
     <Link
       href="/notifications"
       aria-label={
@@ -126,5 +160,16 @@ export function NotificationBell() {
         </span>
       ) : null}
     </Link>
+    {notice ? createPortal(
+      <div className={styles.toast} role="status" aria-live="polite" aria-atomic="true">
+        <Image src="/icons/icon-192-v3.png" width={44} height={44} alt="" unoptimized />
+        <Link href={safeHref(notice.href)} onClick={() => setNotice(null)}>
+          <span className={styles.brand}>FC ARENA <span>New update</span></span>
+          <strong>{notice.title}</strong><span className={styles.message}>{notice.message}</span>
+        </Link>
+        <button type="button" aria-label="Dismiss notification" onClick={() => setNotice(null)}>×</button>
+      </div>, document.querySelector('.fc-app-shell') ?? document.body,
+    ) : null}
+    </>
   );
 }

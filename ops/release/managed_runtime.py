@@ -70,7 +70,37 @@ SOCIAL_MIGRATION_HASH='8264b8fc5ff9988e5b481d4a6788279c32a1cb9b85d66274793eda69f
 DUO_MIGRATION='migrations/20261123080000_duo_game_progress/migration.sql'
 DUO_MIGRATION_HASH='535fe0d0d583efb5fc80630d3fa5c7bc2e2a4170f3727926bf8d80f69acb1a20'
 DUO_SCHEMA_FIELD=b'  duoGameProgress             Json?\n'
-REVIEWED_MIGRATIONS={SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH}
+ANNOUNCEMENT_COMPAT_MIGRATION='migrations/20261203090000_announcement_notification_compatibility/migration.sql'
+ANNOUNCEMENT_COMPAT_HASH='3dd2c6d3aafce2996dde318ed2b59aa9f29d456e2c4f337e2d12dc664c7bcb39'
+ANNOUNCEMENT_SCOPE_MIGRATION='migrations/20261203100000_scoped_announcements/migration.sql'
+ANNOUNCEMENT_SCOPE_HASH='38edd0c68259041f7137a693a761165ba4f0d6a594d3d34eac4cd9b53779d1d7'
+ANNOUNCEMENT_ENUM_LINES=[b'  ANNOUNCEMENT_PUBLISHED\n',b'  PUBLISHED_SCOPED\n']
+ANNOUNCEMENT_SCOPE_LINES=[
+ b'  announcements    Announcement[]\n',b'  announcements               Announcement[]\n',
+ b'  leagueId        String?            @db.Uuid\n',b'  tournamentId    String?            @db.Uuid\n',
+ b'  recipientCount  Int                @default(0)\n',
+ b'  league League? @relation(fields: [leagueId], references: [id], onDelete: Cascade)\n',
+ b'  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Cascade)\n',
+ b'  @@index([leagueId, publishedAt])\n',b'  @@index([tournamentId, publishedAt])\n',
+]
+REVIEWED_MIGRATIONS={SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
+ ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH}
+
+def announcement_baseline_schema(schema,migration):
+    if migration==ANNOUNCEMENT_COMPAT_MIGRATION:
+        for line in ANNOUNCEMENT_ENUM_LINES:
+            assert schema.count(line)==1,'Announcement enum additions differ from review'
+            schema=schema.replace(line,b'',1)
+        return schema
+    for model,lines in [('League',ANNOUNCEMENT_SCOPE_LINES[:1]),('Tournament',ANNOUNCEMENT_SCOPE_LINES[1:2]),('Announcement',ANNOUNCEMENT_SCOPE_LINES[2:])]:
+        marker=b'model '+model.encode()+b' {\n'
+        assert schema.count(marker)==1,'Reviewed announcement model is missing'
+        before,body=schema.split(marker,1);fields,after=body.split(b'\n}',1)
+        for line in lines:
+            assert fields.count(line)==1,'Announcement model additions differ from review'
+            fields=fields.replace(line,b'',1)
+        schema=before+marker+fields+b'\n}'+after
+    return schema
 
 def migration_checksums(file):
     """Historical migrations may have been applied from Windows or Linux."""
@@ -93,6 +123,8 @@ def require_schema_parity(previous,runtime,approval=None):
     assert hashlib.sha256(new[migration]).hexdigest()==migration_hash,'Unreviewed migration SQL'
     if migration==DUO_MIGRATION:
         assert new['schema.prisma'].count(DUO_SCHEMA_FIELD)==1 and new['schema.prisma'].replace(DUO_SCHEMA_FIELD,b'',1)==old['schema.prisma'],'Duo migration may only add its nullable progress field'
+    if migration in [ANNOUNCEMENT_COMPAT_MIGRATION,ANNOUNCEMENT_SCOPE_MIGRATION]:
+        assert announcement_baseline_schema(new['schema.prisma'],migration)==old['schema.prisma'],'Announcement migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

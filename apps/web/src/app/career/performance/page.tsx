@@ -43,7 +43,7 @@ export default function CareerPerformancePage() {
           backHref={careerHref('/career', leagueId)}
           backLabel="Career Stats"
           title="Performance"
-          subtitle="Your game, over time."
+          subtitle="Follow your form, match by match."
         />
         <CareerNavigation />
         <CareerLeagueFilter data={career} />

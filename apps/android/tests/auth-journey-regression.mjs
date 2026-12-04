@@ -28,7 +28,7 @@ try{
    try{
     await f.page.goto(origin+path);
     if(path==='/profile/complete')await f.page.getByLabel('WhatsApp number',{exact:true}).waitFor();
-    if(path==='/auth/social/callback')await f.page.getByRole('alert').waitFor();
+    if(path==='/auth/social/callback')await f.page.getByRole('main').getByRole('alert').waitFor();
     if(path==='/register'){
      const name=await f.page.getByLabel('Full Name',{exact:true}).boundingBox(),email=await f.page.getByLabel('Email',{exact:true}).boundingBox();
      if(width>=768){assert(Math.abs(name.y-email.y)<2);assert(name.width>200&&email.width>200,'Desktop/tablet registration fields remain usable.');}

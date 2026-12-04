@@ -91,7 +91,7 @@ jobs:
           [[ "$metadata" == "$expected" ]] || { echo 'Source run SHA, workflow identity, or result mismatch'; exit 1; }
 
       - name: Download exact candidate artifact (GitHub only)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: fcarena-vcl-runtime-${{ inputs.candidate_sha }}
           run-id: ${{ inputs.source_run_id }}

@@ -120,8 +120,10 @@ async function fixture(browser, options = {}) {
 }
 async function healthy(f, label) { await checkLayout(f.page, label); assert.deepEqual(f.errors, [], label); }
 async function screenshot(page, name) { await page.screenshot({ path: join(output, `${name}.png`), fullPage: await page.locator('dialog[open]').count() === 0, animations: 'disabled' }); screenshots.push(`${name}.png`); }
-async function axe(page, label, include = 'main') {
-  const report = await new AxeBuilder({ page }).include(include).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+async function axe(page, label, include = 'main', allRules = false) {
+  const builder = new AxeBuilder({ page }).include(include);
+  if (!allRules) builder.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']);
+  const report = await builder.analyze();
   const violations = report.violations.map(item => ({ id: item.id, impact: item.impact, nodes: item.nodes.map(node => ({ target: node.target, summary: node.failureSummary })) }));
   accessibilityChecks.push({ label, violations });
   assert.deepEqual(violations.filter(item => ['serious', 'critical'].includes(item.impact)), [], `${label}: serious/critical accessibility findings`);
@@ -134,7 +136,7 @@ try {
     const f = await fixture(browser, { width, mode });
     try {
       await f.page.goto(`${origin}/dashboard`);
-      const homeEntry = f.page.getByRole('link', { name: 'Arena Fantasy Play Fantasy', exact: true });
+      const homeEntry = f.page.getByRole('link', { name: /Arena Fantasy.*Play Fantasy/ });
       await homeEntry.waitFor();
       const nav = f.page.getByRole('navigation', { name: 'Primary navigation', exact: true });
       const tab = nav.getByRole('link', { name: 'Fantasy', exact: true });
@@ -145,8 +147,8 @@ try {
         const box = await link.boundingBox(); assert(box && box.width >= 44 && box.height >= 44, `${label} remains a usable touch target at ${width}`);
       }
       await healthy(f, `Fantasy discovery ${width}/${mode}`);
-      await axe(f.page, `Fantasy navigation ${width}/${mode}`, width < 1024 ? '.theme-bottom-nav' : 'aside');
-      await axe(f.page, `Fantasy Home entry ${width}/${mode}`, 'a[aria-labelledby="home-fantasy-title home-fantasy-action"]');
+      await axe(f.page, `Fantasy navigation ${width}/${mode}`, width < 1024 ? '.theme-bottom-nav' : 'aside', true);
+      await axe(f.page, `Fantasy Home entry ${width}/${mode}`, 'main a[href="/fantasy"]', true);
       await screenshot(f.page, `fantasy-discovery-${mode.toLowerCase()}-${width}`);
       await tab.click();
       await f.page.getByRole('heading', { name: 'Arena Fantasy', exact: true }).waitFor();
@@ -163,7 +165,7 @@ try {
   try {
     await unavailable.page.goto(`${origin}/dashboard`);
     await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'Home', exact: true }).waitFor();
-    assert.equal(await unavailable.page.getByRole('link', { name: 'Arena Fantasy Play Fantasy', exact: true }).count(), 0);
+    assert.equal(await unavailable.page.getByRole('link', { name: /Arena Fantasy.*Play Fantasy/ }).count(), 0);
     assert.equal(await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link').count(), 5);
     console.log('PASS Fantasy disabled: original five destinations, no unavailable Home entry');
   } finally { await unavailable.context.close(); }

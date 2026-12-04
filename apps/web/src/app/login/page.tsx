@@ -142,10 +142,12 @@ export default function LoginPage() {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
+            aria-describedby="auth-identifier-hint"
             placeholder="you@example.com or your IGN"
             required
           />
           </div>
+          <p id="auth-identifier-hint" className="theme-secondary-text text-xs leading-5">Game Name must match your player profile.</p>
         </div>
 
         <div className="field auth-password-field">

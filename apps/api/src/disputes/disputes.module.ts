@@ -1,6 +1,7 @@
 import {
   Module,
 } from '@nestjs/common';
+import { FantasyModule } from '../fantasy/fantasy.module.js';
 
 import {
   AuthModule,
@@ -22,6 +23,7 @@ import {
   imports: [
     AuthModule,
     MatchesModule,
+    FantasyModule,
   ],
 
   controllers: [

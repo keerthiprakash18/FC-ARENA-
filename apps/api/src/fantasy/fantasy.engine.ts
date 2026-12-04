@@ -1,0 +1,134 @@
+import { BadRequestException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { parseDuoGames } from '../results/duo-aggregate.js';
+import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from '../tournaments/fixture-deduplication.js';
+import type { FantasyRules, FantasyScoreLine } from './fantasy.contract.js';
+
+export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', completed: 2, win: 5, draw: 2,
+  goal: 3, cleanSheet: 4, scoringBonus: 3, concededPenalty: -2, captainMultiplier: 2,
+  normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE' });
+export const record = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+export const ids = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+export interface Pick { assetId: string; name: string; price: number }
+export const picksFrom = (value: unknown): Pick[] => Array.isArray(value) ? value.map(record).filter(item =>
+  typeof item.assetId === 'string' && typeof item.name === 'string' && typeof item.price === 'number') as unknown as Pick[] : [];
+export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export interface ScoringFixture {
+  id: string; status: string; sequence: number; homeRegistrationId: string | null; awayRegistrationId: string | null;
+  groupId?: string | null; phase?: string; matchday?: number | null; roundNumber?: number;
+  match: { id: string; status: string; confirmedResultSubmissionId: string | null;
+    disputes: Array<{ status: string }>;
+    confirmedResult: { id: string; status: string; homeScore: number; awayScore: number; duoGames: unknown;
+      statEvents: Array<{ type: string; payload: unknown }> } | null } | null;
+}
+export interface AssetRound { id: string; registrationId: string; name: string; memberIds: string[] }
+
+export function canonicalFantasyFixtures<T extends ScoringFixture>(fixtures: T[], competitionFormat: string, legType: string): T[] {
+  return deduplicateFixtureRecords(fixtures.filter(fixture => {
+    if (!isCanonicalCompletedFixture(fixture) || fixture.match!.disputes.some(item => item.status === 'OPEN')) return false;
+    const events = fixture.match!.confirmedResult!.statEvents;
+    return events.some(event => event.type === 'APPLY') && !events.some(event => event.type === 'REVERSE');
+  }), competitionFormat, legType);
+}
+
+export function performancePoints(scored: number, conceded: number, rules = FANTASY_RULES, outcome = true) {
+  return rules.completed + (outcome ? scored > conceded ? rules.win : scored === conceded ? rules.draw : 0 : 0)
+    + scored * rules.goal + (conceded === 0 ? rules.cleanSheet : 0)
+    + (scored >= 3 ? rules.scoringBonus : 0) + (conceded >= 3 ? rules.concededPenalty : 0);
+}
+
+export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, mode: string, rules = FANTASY_RULES) {
+  if (!fixture.match?.confirmedResult) return null;
+  const home = fixture.homeRegistrationId === asset.registrationId;
+  if (!home && fixture.awayRegistrationId !== asset.registrationId) return null;
+  const result = fixture.match!.confirmedResult!;
+  const payload = record(result.statEvents.find(event => event.type === 'APPLY')?.payload);
+  const side = record(payload[home ? 'home' : 'away']);
+  // A registration can be substituted in place. Its frozen round roster must
+  // match the verified APPLY snapshot, rather than today's mutable membership.
+  const actualMembers = ids(side.userIds).sort();
+  if (side.registrationId !== asset.registrationId || !actualMembers.length ||
+    actualMembers.join(',') !== [...asset.memberIds].sort().join(',')) return null;
+  const scored = home ? result.homeScore : result.awayScore;
+  const conceded = home ? result.awayScore : result.homeScore;
+  if (![scored, conceded].every(value => Number.isInteger(value) && value >= 0 && value <= 396)) return null;
+  const games = mode === 'DUO' ? parseDuoGames(result.duoGames) : undefined;
+  if (mode === 'DUO' && result.duoGames != null && !games) return null;
+  if (games) {
+    const allSides = ['home', 'away'] as const;
+    for (const gameSide of allSides) {
+      const roster = ids(record(payload[gameSide]).userIds);
+      const gameIds = games.map(game => gameSide === 'home' ? game.homePlayerId : game.awayPlayerId);
+      if (roster.length !== 2 || gameIds.some(id => !roster.includes(id)) || new Set(gameIds).size !== 2) return null;
+    }
+    if (games.reduce((total, game) => total + game.homeGoals, 0) !== result.homeScore ||
+      games.reduce((total, game) => total + game.awayGoals, 0) !== result.awayScore ||
+      new Set(games.map(game => `${game.homePlayerId}:${game.awayPlayerId}`)).size !== games.length) return null;
+    const individual = games.reduce((total, game) => total + performancePoints(
+      home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, false), 0) / games.length;
+    const aggregate = scored > conceded ? rules.win : scored === conceded ? rules.draw : 0;
+    return { points: individual + aggregate, explanation: `${games.length} verified Duo games averaged; aggregate outcome counted once.` };
+  }
+  return { points: performancePoints(scored, conceded, rules), explanation: `${scored}–${conceded}; verified ${mode === 'SOLO' ? 'individual' : 'registration'} result.` };
+}
+
+export function scoreSquad(picks: Pick[], captain: string, vice: string, assets: AssetRound[], fixtures: ScoringFixture[],
+  scoredFixtures: ScoringFixture[], mode: string, penaltyHundredths: number, rules = FANTASY_RULES) {
+  const lines: FantasyScoreLine[] = picks.map(pick => {
+    const asset = assets.find(item => item.id === pick.assetId);
+    const matches = asset ? scoredFixtures.flatMap(fixture => {
+      const scored = fixtureAssetPoints(fixture, asset, mode, rules);
+      return scored ? [{ fixtureId: fixture.id, resultId: fixture.match!.confirmedResult!.id,
+        points: Math.round(scored.points * 100) / 100, explanation: scored.explanation }] : [];
+    }) : [];
+    // Average over scheduled opportunities, including unsettled/cancelled games
+    // as zero until verified. More fixtures never buy more scoring opportunity.
+    const opportunities = asset ? fixtures.filter(f => f.status !== 'CANCELLED' && (f.homeRegistrationId === asset.registrationId || f.awayRegistrationId === asset.registrationId)).length : 0;
+    const base = opportunities ? Math.round(matches.reduce((total, item) => total + item.points, 0) * 100 / opportunities) : 0;
+    return { assetId: pick.assetId, name: pick.name, basePoints: base / 100, multiplier: 1, points: base / 100,
+      appearances: matches.length, fixtures: matches };
+  });
+  const captainLine = lines.find(line => line.assetId === captain);
+  const multiplied = captainLine?.appearances ? captainLine : lines.find(line => line.assetId === vice && line.appearances > 0);
+  if (multiplied) { multiplied.multiplier = rules.captainMultiplier; multiplied.points = Math.round(multiplied.basePoints * rules.captainMultiplier * 100) / 100; }
+  const points = Math.round(lines.reduce((total, item) => total + item.points, 0) * 100) - penaltyHundredths;
+  return { points, breakdown: lines };
+}
+
+export interface HistoryGame { scored: number; conceded: number; opponentStrength?: number }
+export function valueAsset(history: HistoryGame[], previousPrice?: number) {
+  const games = history.slice(-30); const n = games.length;
+  const wins = games.filter(game => game.scored > game.conceded).length;
+  const recent = games.slice(-5);
+  const winRate = n ? wins / n : null;
+  const goalsPerMatch = n ? games.reduce((sum, game) => sum + game.scored, 0) / n : null;
+  const concededPerMatch = n ? games.reduce((sum, game) => sum + game.conceded, 0) / n : null;
+  const cleanSheetRate = n ? games.filter(game => game.conceded === 0).length / n : null;
+  // Unknown completion reliability is not a measured input. Redistribute its
+  // proposed weight across supported verified performance metrics.
+  const raw = n ? 100 * (0.35 * winRate! + 0.25 * recent.reduce((sum, game) => sum + (game.scored > game.conceded ? 1 : game.scored === game.conceded ? 0.5 : 0), 0) / recent.length
+    + 0.15 * Math.min(goalsPerMatch! / 4, 1) + 0.15 * (1 - Math.min(concededPerMatch! / 4, 1))
+    + 0.10 * games.reduce((sum, game) => sum + (game.opponentStrength ?? 0.5), 0) / n) : 70;
+  const rating = Math.round(70 + (raw - 70) * n / (n + 5));
+  const target = Math.max(5, Math.min(30, Math.round(5 + (rating - 40) * 25 / 60)));
+  const price = previousPrice === undefined ? target : Math.max(previousPrice - 2, Math.min(previousPrice + 2, target));
+  return { price, rating, provisional: n < 5, stats: { matches: n, winRate: winRate === null ? null : Math.round(winRate * 100),
+    goalsPerMatch, concededPerMatch, cleanSheetRate: cleanSheetRate === null ? null : Math.round(cleanSheetRate * 100),
+    form: games.slice(-5).map(game => game.scored > game.conceded ? 'W' : game.scored === game.conceded ? 'D' : 'L').join('') } };
+}
+
+export function validateSelection(assetIds: string[], captain: string, vice: string, size: number,
+  budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[] }>, manager: string) {
+  if (assetIds.length !== size || new Set(assetIds).size !== size) throw new BadRequestException(`Choose exactly ${size} different selections.`);
+  if (captain === vice || !assetIds.includes(captain) || !assetIds.includes(vice)) throw new BadRequestException('Choose different captain and vice-captain selections from your squad.');
+  let cost = 0;
+  for (const id of assetIds) {
+    const asset = assets.find(item => item.id === id);
+    if (!asset?.available) throw new BadRequestException('One or more selections are unavailable for this round.');
+    if (asset.memberIds.includes(manager)) throw new BadRequestException('You cannot select yourself or your own partnership/team.');
+    cost += asset.price;
+  }
+  if (cost > budget) throw new BadRequestException('This squad exceeds the virtual budget.');
+  return cost;
+}

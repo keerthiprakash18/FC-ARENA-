@@ -6,6 +6,7 @@ import { AuthorizationService } from '../security/authorization.service.js';
 import { planGroupFixtureChanges, isProtectedGroupFixture } from './group-fixture-reconciliation.js';
 import type { GroupChangePreview, GroupEditInput, GroupEditorState } from './group-editor.types.js';
 import { usesBestThirdPlayoffs } from './best-third-playoffs.js';
+import { fantasyBlocksFixtureReset, fantasyFixtureDependencies, removeInactiveFantasyFixtureDependencies } from '../fantasy/fantasy-dependencies.js';
 
 type Client = Prisma.TransactionClient;
 const fail = (code: string, message: string) => new ConflictException({ success: false, data: null, error: { code, message } });
@@ -69,7 +70,7 @@ export class TournamentGroupEditorService {
     return { success: true, data: { editor: await this.state(this.prisma, userId, s) }, error: null };
   }
 
-  private async prepare(client: Client, userId: string, tournamentId: string, input: GroupEditInput) {
+  private async prepare(client: Client, userId: string, tournamentId: string, input: GroupEditInput, lockFantasy = false) {
     const auth = client === this.prisma ? this.authorization : new AuthorizationService(client as unknown as PrismaService);
     await auth.assertCanManageTournamentPermission(userId, tournamentId, 'MANAGE_PARTICIPANTS');
     const s = await this.snapshot(client, tournamentId), policy = await this.policy(client, userId, s);
@@ -106,12 +107,16 @@ export class TournamentGroupEditorService {
     const affectedFixtures = stage.filter(f => f.groupId && affected.has(f.groupId));
     const plan = membershipChanged && stage.length ? planGroupFixtureChanges({ groups: desired.filter(g => affected.has(g.id)), oldGroupSizes: oldSizes, fixtures: affectedFixtures,
       legType: s.tournament.competitionFormat === 'DOUBLE_ROUND_ROBIN' ? 'HOME_AWAY' : s.tournament.legType }) : { updates: [], creates: [], removeFixtureIds: [] };
+    const fantasyDependencies = plan.removeFixtureIds.length
+      ? await fantasyFixtureDependencies(client, tournamentId, lockFantasy, plan.removeFixtureIds) : [];
+    if (fantasyBlocksFixtureReset(fantasyDependencies)) throw fail('FANTASY_FIXTURES_PROTECTED',
+      'Arena Fantasy uses fixtures this regrouping would remove. Cancel the Fantasy contest before regrouping to preserve its history.');
     const renamed = desired.filter(g => oldById.has(g.id) && oldById.get(g.id)!.name !== g.name);
     const reslotted = plan.updates.filter(update => { const old = s.fixtures.find(f => f.id === update.id)!; return old.groupId !== update.groupId || old.roundNumber !== update.roundNumber || old.matchday !== update.matchday || old.bracketPosition !== update.bracketPosition || old.roundName !== update.roundName; });
     const preview: GroupChangePreview = { revision: s.revision, planHash: digest({ revision: s.revision, groups: desired, plan }), membershipChanged,
       groups: desired.map(g => ({ id: g.id, name: g.name, teams: g.registrationIds.length })),
       impact: { movedTeams, newGroups: newGroups.length, deletedGroups: removedGroups.length, renamedGroups: renamed.length, fixturesKept: s.fixtures.length - plan.removeFixtureIds.length, fixturesRemoved: plan.removeFixtureIds.length, fixturesCreated: plan.creates.length, fixturesReslotted: reslotted.length, resultsPreserved: s.fixtures.filter(f => f.match?.confirmedResultSubmissionId).length } };
-    return { s, desired, newGroups, removedGroups, destination, renamed, plan, reslotted, preview };
+    return { s, desired, newGroups, removedGroups, destination, renamed, plan, reslotted, preview, fantasyDependencies };
   }
 
   async preview(userId: string, tournamentId: string, input: GroupEditInput) {
@@ -128,8 +133,8 @@ export class TournamentGroupEditorService {
       await tx.$queryRaw`SELECT id FROM tournament_registrations WHERE "tournamentId" = ${tournamentId}::uuid ORDER BY id FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM fixtures WHERE "tournamentId" = ${tournamentId}::uuid ORDER BY id FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM matches WHERE "tournamentId" = ${tournamentId}::uuid ORDER BY id FOR UPDATE`;
-      const prepared = await this.prepare(tx, userId, tournamentId, input);
-      const { s, desired, newGroups, removedGroups, destination, renamed, plan, reslotted, preview } = prepared;
+      const prepared = await this.prepare(tx, userId, tournamentId, input, true);
+      const { s, desired, newGroups, removedGroups, destination, renamed, plan, reslotted, preview, fantasyDependencies } = prepared;
       if (input.planHash !== preview.planHash) throw fail('GROUP_PLAN_CHANGED', 'This is not the reviewed group plan. Preview the current changes before saving.');
       // Names and positions are unique per tournament. Temporary values allow
       // atomic reordering/renaming without ever exposing an incomplete draw.
@@ -140,6 +145,7 @@ export class TournamentGroupEditorService {
       for (const group of newGroups) await tx.tournamentGroup.create({ data: { id: group.id, tournamentId, name: group.name, position: group.position } });
       for (const entry of s.entries) if (entry.groupId !== destination.get(entry.id)) await tx.tournamentRegistration.update({ where: { id: entry.id }, data: { groupId: destination.get(entry.id)! } });
       if (plan.removeFixtureIds.length) {
+        await removeInactiveFantasyFixtureDependencies(tx, tournamentId, userId, fantasyDependencies, 'TOURNAMENT_GROUP_REORGANIZATION');
         const removedMatchIds = s.fixtures.filter(f => plan.removeFixtureIds.includes(f.id) && f.match).map(f => f.match!.id);
         await tx.notification.deleteMany({ where: { OR: [ { entityType: { equals: 'Fixture', mode: 'insensitive' }, entityId: { in: plan.removeFixtureIds } }, { entityType: { equals: 'Match', mode: 'insensitive' }, entityId: { in: removedMatchIds } }, { href: { in: [...removedMatchIds.map(id => '/matches/' + id), ...plan.removeFixtureIds.map(id => '/fixtures/' + id)] } } ] } });
         await tx.fixture.deleteMany({ where: { tournamentId, id: { in: plan.removeFixtureIds } } });

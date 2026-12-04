@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 
 import { AppShell } from "@/components/app/app-shell";
 
@@ -39,6 +40,7 @@ interface NotificationData {
 
 export default function MorePage() {
   const router = useRouter();
+  const fantasyEnabled = useFantasyAvailability();
 
   const [user, setUser] = useState<CurrentUser | null>(null);
 
@@ -113,6 +115,7 @@ export default function MorePage() {
   const inGameName = user.player?.identity?.inGameName || user.fullName;
   const groups: { title: string; items: Parameters<typeof FcMenuRow>[0][] }[] = [
     { title: "Player essentials", items: [
+      ...(fantasyEnabled ? [{ href: "/fantasy", icon: "trophy", title: "Arena Fantasy", description: "Build your squad, choose a captain and follow verified round points", tone: "amber" as const }] : []),
       { href: "/experience", icon: "↗", title: "Player Journey", description: "Levels, weekly missions and your player card", tone: "amber" as const },
       { href: "/awards", icon: "🏆", title: "Awards & DUO/TEAM Honours", description: "Live Golden Boot races, official team trophies and Ballon d’Or", tone: "amber" as const },
       { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "amber" as const },

@@ -14,6 +14,7 @@ import {
   PrismaService,
 } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { prepareFantasyFixtureRemoval } from '../fantasy/fantasy-dependencies.js';
 
 import type {
   GenerateFixturePreviewDto,
@@ -279,6 +280,7 @@ export class TournamentFixtureWizardService {
         dto,
         selectedIds,
         inputs,
+        userId,
       );
     }
 
@@ -511,7 +513,7 @@ export class TournamentFixtureWizardService {
 
     await this.prisma.$transactionWithRetry(
       async (tx) => {
-        let sequence = await this.preparePreviewReplacement(tx, tournament, tournamentId, dto, inputs);
+        let sequence = await this.preparePreviewReplacement(tx, tournament, tournamentId, dto, inputs, userId);
         for (
           const plan
           of plans
@@ -745,6 +747,8 @@ export class TournamentFixtureWizardService {
       }
       const scope = { tournamentId, ...(groupId ? { groupId } : {}) };
       await this.assertPreviewResettable(tx, scope);
+      const removed = await tx.fixture.findMany({ where: { ...scope, publishedAt: null }, select: { id: true } });
+      await prepareFantasyFixtureRemoval(tx, tournamentId, userId, removed.map(fixture => fixture.id), 'PREVIEW_RESET');
       return tx.fixture.deleteMany({ where: { ...scope, publishedAt: null } });
     }, { isolationLevel: 'Serializable' });
 
@@ -772,6 +776,7 @@ export class TournamentFixtureWizardService {
     dto: GenerateFixturePreviewDto,
     selectedIds: string[] | null,
     inputs: GroupInputs,
+    userId: string,
   ) {
     let registrationIds = selectedIds ?? inputs.entries.map(entry => entry.id);
 
@@ -854,7 +859,7 @@ export class TournamentFixtureWizardService {
 
     await this.prisma.$transactionWithRetry(
       async (tx) => {
-        let sequence = await this.preparePreviewReplacement(tx, tournament, tournamentId, dto, inputs);
+        let sequence = await this.preparePreviewReplacement(tx, tournament, tournamentId, dto, inputs, userId);
         const ids =
           new Map<
             string,
@@ -959,7 +964,7 @@ export class TournamentFixtureWizardService {
   }
 
 
-  private async preparePreviewReplacement(tx: Prisma.TransactionClient, tournament: any, tournamentId: string, dto: GenerateFixturePreviewDto, inputs: GroupInputs): Promise<number> {
+  private async preparePreviewReplacement(tx: Prisma.TransactionClient, tournament: any, tournamentId: string, dto: GenerateFixturePreviewDto, inputs: GroupInputs, userId: string): Promise<number> {
     const current = await tx.tournament.findUniqueOrThrow({ where: { id: tournamentId } });
     const fields = ['status', 'fixtureMode', 'competitionFormat', 'legType', 'groupMode', 'playoffFormat', 'playoffSeedingBasis', 'playoffQualifiersTotal'] as const;
     const freshInputs = await readGroupInputs(tx, tournamentId);
@@ -967,6 +972,8 @@ export class TournamentFixtureWizardService {
     const scope = { tournamentId, ...(dto.groupId ? { groupId: dto.groupId } : {}) };
     if (await tx.fixture.count({ where: { ...scope, publishedAt: { not: null } } })) throw new ConflictException({ success: false, data: null, error: { code: 'PUBLISHED_FIXTURES_LOCKED', message: 'Official fixtures were published while preparing this preview. Reload the tournament before editing fixtures.' } });
     await this.assertPreviewResettable(tx, scope);
+    const removed = await tx.fixture.findMany({ where: { ...scope, publishedAt: null }, select: { id: true } });
+    await prepareFantasyFixtureRemoval(tx, tournamentId, userId, removed.map(fixture => fixture.id), 'PREVIEW_REPLACEMENT');
     await tx.fixture.deleteMany({ where: { ...scope, publishedAt: null } });
     return (await tx.fixture.findFirst({ where: { tournamentId }, orderBy: { sequence: 'desc' }, select: { sequence: true } }))?.sequence ?? 0;
   }

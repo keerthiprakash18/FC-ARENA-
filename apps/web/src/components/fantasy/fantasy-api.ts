@@ -1,0 +1,86 @@
+import { authenticatedRequest } from '@/lib/auth-client';
+
+/** Public Fantasy API contract. Prices are virtual millions; points use display units. */
+export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
+export interface FantasyRules {
+  version: 'arena-v1'; completed: number; win: number; draw: number; goal: number;
+  cleanSheet: number; scoringBonus: number; concededPenalty: number; captainMultiplier: number;
+  normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
+}
+export interface FantasyMarketAsset {
+  id: string; registrationId: string; name: string; imageUrl: string | null;
+  memberNames: string[]; price: number; previousPrice: number | null; rating: number;
+  provisional: boolean; available: boolean; selectable: boolean; unavailableReason: string | null;
+  form: string; matches: number; winRate: number | null; goalsPerMatch: number | null;
+  concededPerMatch: number | null; cleanSheetRate: number | null; selectionPercentage: number | null;
+  points: number; upcomingOpponent: string | null;
+}
+export interface FantasyRoundView {
+  id: string; number: number; name: string; deadlineAt: string; status: RoundStatus;
+  squadSize: number; fixtureIds: string[]; fixtureCount: number; revision: number;
+  lastScoredAt: string | null; lockedAt: string | null;
+}
+export interface FantasyScoreLine {
+  assetId: string; name: string; basePoints: number; multiplier: number; points: number;
+  appearances: number; fixtures: Array<{ fixtureId: string; resultId: string; points: number; explanation: string }>;
+}
+export interface FantasySquadView {
+  id: string; roundId: string; name: string; assetIds: string[]; captainAssetId: string;
+  viceCaptainAssetId: string; picks: Array<{ assetId: string; name: string; price: number }>;
+  budgetUsed: number; revision: number; transfersUsed: number; freeTransfersRemaining: number;
+  transferPenalty: number; points: number; locked: boolean; breakdown: FantasyScoreLine[];
+}
+export interface FantasyContestCard {
+  id: string; tournamentId: string; name: string; status: ContestStatus; mode: 'SOLO' | 'DUO' | 'TEAM';
+  tournamentName: string; tournamentLogoUrl: string | null; leagueName: string; budget: number;
+  squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
+}
+export interface FantasyFixtureView {
+  id: string; name: string; roundName: string; scheduledAt: string | null; status: string;
+  homeRegistrationId: string | null; awayRegistrationId: string | null; assigned: boolean;
+}
+export interface FantasyContestDetail {
+  contest: FantasyContestCard; rules: FantasyRules; freeTransfers: number; transferPenalty: number;
+  rounds: FantasyRoundView[]; market: FantasyMarketAsset[]; editableRoundId: string | null;
+  myEntry: { id: string; name: string; totalPoints: number; squads: FantasySquadView[] } | null;
+  permissions: { canManage: boolean; canJoin: boolean; joinBlockedReason: string | null };
+  fixtures: FantasyFixtureView[]; scoringNotice: string;
+}
+export interface FantasyLeaderboard {
+  roundId: string | null; updatedAt: string | null; revision: number;
+  rows: Array<{ rank: number; entryId: string; managerName: string; squadName: string; points: number;
+    transferPenalty: number; isMe: boolean }>;
+}
+export interface FantasyManagerProfile {
+  entries: Array<{ entryId: string; contestId: string; contestName: string; tournamentName: string;
+    name: string; points: number; status: ContestStatus }>;
+  transfers: Array<{ id: string; contestId: string; roundId: string; outgoingAssetIds: string[];
+    incomingAssetIds: string[]; penalty: number; createdAt: string }>;
+}
+export interface FantasyConfig {
+  enabled: boolean; virtualCurrency: true; rules: FantasyRules;
+  manageableTournaments?: Array<{ id: string; name: string; mode: 'SOLO' | 'DUO' | 'TEAM' }>;
+}
+export interface SquadInput {
+  roundId: string; name: string; assetIds: string[]; captainAssetId: string;
+  viceCaptainAssetId: string; expectedRevision: number;
+}
+export async function fantasyRead<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const result = await authenticatedRequest<{ data: T }>(`/fantasy${path}`, { signal });
+  return result.data;
+}
+export async function fantasyWrite<T>(path: string, body: unknown, method = 'POST'): Promise<T> {
+  const result = await authenticatedRequest<{ data: T }>(`/fantasy${path}`, {
+    method, body: JSON.stringify(body),
+  });
+  return result.data;
+}
+export function fantasyDate(value: string | null): string {
+  return value ? new Date(value).toLocaleString(undefined, {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }) : 'To be announced';
+}
+export function fantasyPoints(value: number): string {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+}

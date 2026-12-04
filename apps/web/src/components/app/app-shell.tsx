@@ -1,6 +1,7 @@
 'use client';
 
 import { useLeagueRole } from '@/lib/use-league-role';
+import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 
 import { PushSync } from '@/components/notifications/phone-push';
 import { PullToRefresh } from '@/components/app/app-refresh';
@@ -570,6 +571,7 @@ export function AppShell({
   currentUser,
 }: AppShellProps) {
   const leagueRole = useLeagueRole(currentUser, playerRole);
+  const fantasyEnabled = useFantasyAvailability();
   const pathname =
     usePathname();
 
@@ -781,6 +783,7 @@ export function AppShell({
           </p>
 
           <div className="mt-3 space-y-2">
+            {fantasyEnabled ? <QuickActionItem href="/fantasy" label="Arena Fantasy" icon="award" /> : null}
             {quickLinks.map(
               (
                 item,

@@ -1,0 +1,200 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../database/prisma.service.js';
+import type { AuthorizationService } from '../security/authorization.service.js';
+import { FantasyService } from './fantasy.service.js';
+import { FANTASY_RULES } from './fantasy.engine.js';
+
+afterEach(() => vi.unstubAllEnvs());
+describe('Fantasy release gate and scoped privileges', () => {
+  it('answers flag-off config without querying optional tables or roles', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'false');
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    expect((await service.config('user')).data).toMatchObject({ enabled: false, virtualCurrency: true, manageableTournaments: [] });
+    await expect(service.contests('user')).rejects.toThrow(/not available/);
+    await expect(service.resultsChanged('tournament')).resolves.toBeUndefined();
+  });
+  it.each(['TOURNAMENT', 'LEAGUE'])('recognizes a scoped %s MATCH_OFFICIAL as a result insider', async scope => {
+    const authorization = { hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn(async (_user: string, role: string, actualScope: string) => role === 'MATCH_OFFICIAL' && actualScope === scope) };
+    const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const policy = service as unknown as { adminParticipant(userId: string, tournamentId: string): Promise<boolean> };
+    expect(await policy.adminParticipant('official', 'tournament')).toBe(true);
+    expect(authorization.hasScopedRole).toHaveBeenCalledWith('official', 'MATCH_OFFICIAL', scope, scope === 'LEAGUE' ? 'league' : 'tournament');
+  });
+  it('uses the specific settings permission for administration', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const authorization = { assertCanManageTournamentPermission: vi.fn().mockRejectedValue(new Error('MANAGE_SETTINGS required')) };
+    const service = new FantasyService({} as PrismaService, authorization as unknown as AuthorizationService);
+    await expect(service.createContest('fixture-only-admin', 'tournament', {})).rejects.toThrow('MANAGE_SETTINGS required');
+    expect(authorization.assertCanManageTournamentPermission).toHaveBeenCalledWith('fixture-only-admin', 'tournament', 'MANAGE_SETTINGS');
+  });
+});
+
+describe('Fantasy finalization after official changes', () => {
+  function fixture(verified: boolean) {
+    return { fixtureId: 'fixture', homeRegistrationId: 'a', awayRegistrationId: 'b', fixture: {
+      id: 'fixture', status: verified ? 'COMPLETED' : 'SCHEDULED', sequence: 1, homeRegistrationId: 'a', awayRegistrationId: 'b',
+      match: verified ? { id: 'match', status: 'COMPLETED', confirmedResultSubmissionId: 'result', disputes: [],
+        confirmedResult: { id: 'result', status: 'CONFIRMED', homeScore: 1, awayScore: 1, duoGames: null,
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'a', userIds: ['a'] }, away: { registrationId: 'b', userIds: ['b'] } } }] } } : null } };
+  }
+  it.each([false, true])('reopens invalidated final rounds and preserves canonical corrected finality (verified=%s)', async verified => {
+    const round = { id: 'round', status: 'FINALIZED', finalizedAt: new Date(), fixtures: [fixture(verified)], valuations: [], sourceHash: 'old', revision: 1 };
+    const contest = { id: 'contest', tournamentId: 'tournament', status: 'COMPLETED', rules: FANTASY_RULES,
+      tournament: { mode: 'SOLO', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' }, assets: [], entries: [], rounds: [round] };
+    const tx = { fantasyRound: { update: vi.fn().mockResolvedValue({}) }, fantasyContest: { update: vi.fn().mockResolvedValue({}) }, auditLog: { create: vi.fn().mockResolvedValue({}) } };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { recalculate(tx: unknown, contest: unknown, round: unknown, now: Date): Promise<void> };
+    await internal.recalculate(tx, contest, round, new Date());
+    expect(round.status).toBe(verified ? 'FINALIZED' : 'LOCKED');
+    expect(contest.status).toBe(verified ? 'COMPLETED' : 'PAUSED');
+    expect(round.revision).toBe(2);
+    expect(tx.fantasyContest.update).toHaveBeenCalledTimes(verified ? 0 : 1);
+    expect(tx.auditLog.create.mock.calls.some(([input]) => input.data.action === 'FANTASY_FINALIZATION_REOPENED')).toBe(!verified);
+  });
+});
+
+describe('Fantasy historical valuation source', () => {
+  it('uses frozen old rosters, globally chronological form and per-game Duo historical goals', async () => {
+    const sample = (id: string, tournamentId: string, reviewedAt: string, gameCount: number) => ({
+      id, tournamentId, sequence: 1, status: 'COMPLETED', updatedAt: new Date(reviewedAt), homeRegistrationId: 'old-registration', awayRegistrationId: 'opponent',
+      match: { id: `match-${id}`, status: 'COMPLETED', confirmedResultSubmissionId: `result-${id}`, disputes: [],
+        confirmedResult: { id: `result-${id}`, status: 'CONFIRMED', reviewedAt: new Date(reviewedAt), homeScore: gameCount === 2 ? 5 : 10, awayScore: gameCount === 2 ? 3 : 6,
+          duoGames: Array.from({ length: gameCount }, (_, index) => ({ homePlayerId: index % 2 ? 'a2' : 'a1', awayPlayerId: index % 2 ? 'b2' : 'b1', homeGoals: index % 2 ? 2 : 3, awayGoals: index % 2 ? 2 : 1 })),
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'old-registration', userIds: ['a1', 'a2'] }, away: { registrationId: 'opponent', userIds: ['b1', 'b2'] } } }] } } });
+    const fixtures = [sample('new', 't2', '2026-12-01', 4), sample('old', 't1', '2026-11-01', 2)];
+    const tx = { fixture: { findMany: vi.fn().mockResolvedValue(fixtures) }, tournament: { findMany: vi.fn().mockResolvedValue([
+      { id: 't2', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' }, { id: 't1', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' }]) } };
+    const contest = { tournament: { mode: 'DUO', leagueId: 'league' }, assets: [{ registration: { members: [{ userId: 'a1' }, { userId: 'a2' }] } }] };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { history(tx: unknown, contest: unknown): Promise<Map<string, Array<{ scored: number; conceded: number }>>> };
+    const history = await internal.history(tx, contest);
+    expect(history.get('a1,a2')).toEqual([{ scored: 2.5, conceded: 1.5 }, { scored: 2.5, conceded: 1.5 }]);
+    const query = JSON.stringify(tx.fixture.findMany.mock.calls[0]);
+    expect(query).toContain('array_contains'); expect(query).toContain('PUBLIC'); expect(query).toContain('DUO');
+    expect(tx.tournament.findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Fantasy manager eligibility snapshots', () => {
+  const selected = [{ assetId: 'asset-a', name: 'A', price: 18 }, { assetId: 'asset-b', name: 'B', price: 18 }];
+  const squad = (id: string, roundId: string, lockedAt: Date | null = null) => ({ id, roundId, picks: selected,
+    captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-b', lockedAt, points: -400, transferPenaltyPoints: 400, breakdown: [] });
+  const tournament = { id: 'tournament', createdByUserId: 'organizer', leagueId: 'league', mode: 'SOLO',
+    competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' };
+
+  it('rejects a manager promoted before another squad save', async () => {
+    const authorization = { hasTournamentPermission: vi.fn().mockResolvedValue(true) };
+    const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as { prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<unknown> };
+    await expect(internal.prepareSquad({}, { status: 'OPEN', tournamentId: 'tournament',
+      rounds: [{ id: 'current', status: 'OPEN', deadlineAt: new Date(Date.now() + 60_000) }] }, 'promoted',
+    { roundId: 'current', expectedRevision: 1 }, new Date())).rejects.toThrow(/administrators cannot enter/);
+  });
+
+  it('excludes a promoted manager at lock while retaining picks and already locked history', async () => {
+    const now = new Date();
+    const earlier = new Date(now.getTime() - 60_000);
+    const prior = squad('historical', 'prior', earlier);
+    const excluded = squad('excluded', 'current');
+    const eligible = squad('eligible', 'current');
+    const round = { id: 'current', status: 'OPEN', deadlineAt: earlier, lockedAt: null };
+    const contest = { id: 'contest', tournamentId: 'tournament', tournament, entries: [
+      { id: 'promoted-entry', managerUserId: 'promoted', squads: [prior, excluded] },
+      { id: 'eligible-entry', managerUserId: 'eligible', squads: [eligible] },
+    ] };
+    const tx = { user: { findMany: vi.fn().mockResolvedValue([{ id: 'promoted' }]) },
+      fantasySquad: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) }, auditLog: { create: vi.fn().mockResolvedValue({}) } };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { lockRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string | null): Promise<void> };
+    await internal.lockRound(tx, contest, round, now, null);
+    expect(excluded).toMatchObject({ lockedAt: null, points: 0, picks: selected, breakdown: [] });
+    expect(eligible.lockedAt).toEqual(now);
+    expect(prior).toMatchObject({ lockedAt: earlier, points: -400, picks: selected });
+    expect(tx.fantasySquad.updateMany).toHaveBeenCalledWith({ where: { roundId: 'current', entryId: { in: ['promoted-entry'] } },
+      data: { lockedAt: null, points: 0, breakdown: [] } });
+    expect(tx.auditLog.create.mock.calls.some(([input]) => input.data.action === 'FANTASY_MANAGERS_EXCLUDED' && input.data.metadata.checkpoint === 'LOCK')).toBe(true);
+    const query = JSON.stringify(tx.user.findMany.mock.calls[0]);
+    for (const role of ['SUPER_ADMIN', 'OWNER', 'VERIFY_SCORES', 'MANAGE_RESULTS', 'MANAGE_SETTINGS', 'TOURNAMENT_ADMIN', 'MATCH_OFFICIAL']) expect(query).toContain(role);
+    await internal.lockRound(tx, contest, round, new Date(now.getTime() + 1000), null);
+    expect(tx.user.findMany).toHaveBeenCalledTimes(1);
+    expect(eligible.lockedAt).toEqual(now);
+  });
+
+  it('does not carry a promoted manager forward and leaves the prior squad intact', async () => {
+    const now = new Date();
+    const priorSquad = squad('prior-squad', 'prior', now);
+    const previous = { id: 'prior', number: 1, status: 'FINALIZED', valuations: [] };
+    const round = { id: 'next', number: 2, status: 'DRAFT', deadlineAt: new Date(now.getTime() + 60_000),
+      squadSize: 2, fixtures: [{ fixtureId: 'fixture' }] };
+    const assets = ['a', 'b'].map(id => ({ id: `asset-${id}`, registrationId: id, initialMemberIds: [id],
+      registration: { status: 'APPROVED', members: [{ userId: id }] } }));
+    const contest = { id: 'contest', tournamentId: 'tournament', tournament, budget: 100, assets,
+      rounds: [previous, round], entries: [{ id: 'promoted-entry', managerUserId: 'promoted', squads: [priorSquad] },
+        { id: 'eligible-entry', managerUserId: 'eligible', squads: [squad('eligible-prior', 'prior', now)] }] };
+    const tx = { user: { findMany: vi.fn().mockResolvedValue([{ id: 'promoted' }]) },
+      fantasyValuation: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) }, fantasyRoundFixture: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) }, fantasySquad: { create: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) } };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as {
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      validateRoundFixtures(): Promise<unknown[]>; initializeAssets(): Promise<void>; load(): Promise<unknown>; history(): Promise<Map<string, unknown[]>>;
+    };
+    vi.spyOn(internal, 'validateRoundFixtures').mockResolvedValue([{ id: 'fixture', homeRegistrationId: 'a', awayRegistrationId: 'b' }]);
+    vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValue({ assets });
+    vi.spyOn(internal, 'history').mockResolvedValue(new Map());
+    await internal.openRound(tx, contest, round, now, 'organizer');
+    expect(tx.user.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.fantasySquad.create).toHaveBeenCalledTimes(1);
+    expect(tx.fantasySquad.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ entryId: 'eligible-entry', roundId: 'next' }) }));
+    expect(priorSquad).toMatchObject({ lockedAt: now, points: -400, picks: selected });
+    expect(tx.auditLog.create.mock.calls.some(([input]) => input.data.action === 'FANTASY_MANAGERS_EXCLUDED' && input.data.metadata.checkpoint === 'CARRYOVER')).toBe(true);
+  });
+
+  it('recalculates locked historical squads without rechecking roles, skips exclusions, and links notifications to the contest page', async () => {
+    const now = new Date();
+    const fixture = { id: 'fixture', sequence: 1, status: 'COMPLETED', homeRegistrationId: 'a', awayRegistrationId: 'b',
+      match: { id: 'match', status: 'COMPLETED', confirmedResultSubmissionId: 'result', disputes: [],
+        confirmedResult: { id: 'result', status: 'CONFIRMED', homeScore: 1, awayScore: 0, duoGames: null,
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'a', userIds: ['a'] }, away: { registrationId: 'b', userIds: ['b'] } } }] } } };
+    const round = { id: 'current', status: 'FINALIZED', sourceHash: null, revision: 0, name: 'Round',
+      fixtures: [{ fixtureId: 'fixture', homeRegistrationId: 'a', awayRegistrationId: 'b', fixture }],
+      valuations: [{ assetId: 'asset-a', memberIds: ['a'] }, { assetId: 'asset-b', memberIds: ['b'] }] };
+    const contest = { id: 'contest', tournamentId: 'tournament', status: 'OPEN', tournament, rules: FANTASY_RULES,
+      assets: [{ id: 'asset-a', registrationId: 'a', name: 'A' }, { id: 'asset-b', registrationId: 'b', name: 'B' }],
+      entries: [{ id: 'former-manager', managerUserId: 'now-an-admin', squads: [{ ...squad('historical', 'current', now), transferPenaltyPoints: 0 }] },
+        { id: 'excluded-entry', managerUserId: 'promoted-before-lock', squads: [{ ...squad('excluded', 'current'), points: 0 }] }] };
+    const tx = { user: { findMany: vi.fn() }, fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) }, notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) } };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { recalculate(tx: unknown, contest: unknown, round: unknown, now: Date): Promise<void> };
+    await internal.recalculate(tx, contest, round, now);
+    expect(tx.user.findMany).not.toHaveBeenCalled();
+    expect(tx.fantasySquad.update).toHaveBeenCalledTimes(1);
+    expect(tx.fantasySquad.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'historical' }, data: expect.objectContaining({ points: 3000 }) }));
+    expect(tx.notification.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ href: '/fantasy/contest' }) }));
+  });
+
+  it('omits excluded and not-yet-locked squads from rankings while retaining prior valid points', async () => {
+    const prior = { id: 'prior', status: 'FINALIZED' };
+    const current = { id: 'current', status: 'LOCKED' };
+    const contest = { status: 'OPEN', rounds: [prior, current], entries: [
+      { id: 'promoted-entry', managerUserId: 'promoted', name: 'Prior manager', manager: { fullName: 'Promoted' },
+        squads: [{ ...squad('history', 'prior', new Date()), points: 1200, transferPenaltyPoints: 0 }, { ...squad('excluded', 'current'), points: 0 }] },
+      { id: 'new-entry', managerUserId: 'new', name: 'Unscored', manager: { fullName: 'New' }, squads: [squad('unlocked', 'current')] },
+    ] };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { access(): Promise<unknown>; reconcile(): Promise<void>; load(): Promise<unknown> };
+    vi.spyOn(internal, 'access').mockResolvedValue({});
+    vi.spyOn(internal, 'reconcile').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValue(contest);
+    expect((await service.leaderboard('promoted', 'contest')).data.rows).toEqual([expect.objectContaining({ entryId: 'promoted-entry', points: 12 })]);
+    expect((await service.leaderboard('promoted', 'contest', 'current')).data.rows).toEqual([]);
+  });
+});

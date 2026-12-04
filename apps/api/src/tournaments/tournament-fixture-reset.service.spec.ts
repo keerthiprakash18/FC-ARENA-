@@ -1,6 +1,6 @@
 import { TournamentFixtureResetService } from './tournament-fixture-reset.service.js';
 
-function harness(options: { played?: boolean; score?: boolean; fixtures?: number } = {}) {
+function harness(options: { played?: boolean; score?: boolean; fixtures?: number; fantasy?: 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' } = {}) {
   const fixtureCount = options.fixtures ?? 2;
   const fixture = {
     id: 'fixture-1',
@@ -19,7 +19,15 @@ function harness(options: { played?: boolean; score?: boolean; fixtures?: number
     },
   };
   const tx = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn(async (sql: TemplateStringsArray) => String(sql).includes('to_regclass') ? [{ available: Boolean(options.fantasy) }] : []),
+    fantasyRoundFixture: {
+      findMany: vi.fn().mockResolvedValue(options.fantasy ? [{ id: 'association', contestId: 'contest', roundId: 'round', fixtureId: 'fixture-0',
+        homeRegistrationId: 'home', awayRegistrationId: 'away', round: { contest: { status: options.fantasy } } }] : []),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    fantasyValuation: { deleteMany: vi.fn() },
+    fantasySquad: { deleteMany: vi.fn() },
+    fantasyEntry: { deleteMany: vi.fn() },
     tournament: {
       findUnique: vi.fn().mockResolvedValue({
         id: 't-1', name: 'INTERNATIONAL FRIENDLIES',
@@ -52,6 +60,8 @@ function harness(options: { played?: boolean; score?: boolean; fixtures?: number
 }
 
 describe('tournament fixture reset safety', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('previews scheduled-only fixtures without modifying live records', async () => {
     const { service, tx } = harness();
     const response = await service.preview('admin', 't-1');
@@ -162,6 +172,50 @@ describe('tournament fixture reset safety', () => {
     auth.assertCanManageTournamentPermission.mockRejectedValueOnce(new Error('permission denied'));
     await expect(service.resetFullDraw('admin', 't-1', 'INTERNATIONAL FRIENDLIES')).rejects.toThrow();
     expect(tx.tournamentRegistration.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pre-migration organizer flow independent of optional tables', async () => {
+    const { service, tx } = harness();
+    await service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES');
+    expect(tx.fantasyRoundFixture.findMany).not.toHaveBeenCalled();
+    expect(tx.fantasyRoundFixture.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['OPEN', 'PAUSED', 'COMPLETED'] as const)('previews and rejects a %s Fantasy fixture dependency even with the feature disabled', async fantasy => {
+    vi.stubEnv('FANTASY_ENABLED', 'false');
+    const { service, tx } = harness({ fantasy });
+    const preview = await service.preview('admin', 't-1');
+    expect(preview.data).toMatchObject({ allowed: false, blocker: expect.stringMatching(/cancel.*fantasy/i) });
+    expect((await service.previewFullDraw('admin', 't-1')).data.allowed).toBe(false);
+    await expect(service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES')).rejects.toThrow(/cancel.*fantasy/i);
+    await expect(service.resetFullDraw('admin', 't-1', 'INTERNATIONAL FRIENDLIES')).rejects.toThrow(/cancel.*fantasy/i);
+    expect(tx.fixture.deleteMany).not.toHaveBeenCalled();
+    expect(tx.fantasyRoundFixture.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['DRAFT', 'CANCELLED'] as const)('detaches only %s Fantasy fixture associations during an allowed reset', async fantasy => {
+    const { service, tx } = harness({ fantasy });
+    expect((await service.preview('admin', 't-1')).data.allowed).toBe(true);
+    await service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES');
+    expect(tx.fantasyRoundFixture.deleteMany).toHaveBeenCalledWith({ where: {
+      id: { in: ['association'] }, round: { contest: { status: { in: ['DRAFT', 'CANCELLED'] } } },
+    } });
+    expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      action: 'FANTASY_FIXTURE_ASSOCIATIONS_REMOVED', targetId: 'contest',
+      metadata: expect.objectContaining({ associations: [expect.objectContaining({ fixtureId: 'fixture-0', roundId: 'round' })] }),
+    }) }));
+    expect(tx.fantasyValuation.deleteMany).not.toHaveBeenCalled();
+    expect(tx.fantasySquad.deleteMany).not.toHaveBeenCalled();
+    expect(tx.fantasyEntry.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('also detaches draft associations for full draw reset and retains existing official-result blockers', async () => {
+    const { service, tx } = harness({ fantasy: 'DRAFT' });
+    await service.resetFullDraw('admin', 't-1', 'INTERNATIONAL FRIENDLIES');
+    expect(tx.fantasyRoundFixture.deleteMany).toHaveBeenCalled();
+    const played = harness({ fantasy: 'CANCELLED', score: true });
+    await expect(played.service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES')).rejects.toThrow(/result/i);
+    expect(played.tx.fantasyRoundFixture.deleteMany).not.toHaveBeenCalled();
   });
 
 });

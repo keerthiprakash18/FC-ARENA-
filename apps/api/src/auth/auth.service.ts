@@ -2056,6 +2056,7 @@ export class AuthService {
       dateOfBirth: user.dateOfBirth?.toISOString().slice(0, 10) ?? null,
       role: user.role,
       status: user.status,
+      ...(process.env.FANTASY_ENABLED === 'true' ? { features: { arenaFantasy: true } } : {}),
       themePreference:
         user.themePreference,
       player: user.player

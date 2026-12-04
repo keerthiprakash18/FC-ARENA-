@@ -9,6 +9,7 @@ import {
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { removeTournamentFantasyDependencies } from '../fantasy/fantasy-dependencies.js';
 import type { CreateTournamentDto } from './dto/create-tournament.dto.js';
 import type { DeleteTournamentDto } from './dto/delete-tournament.dto.js';
 import type { UpdateTournamentSetupDto } from './dto/update-tournament-setup.dto.js';
@@ -282,11 +283,11 @@ export class TournamentsService {
         },
       });
 
-    await this.prisma.tournament.delete({
-      where: {
-        id: tournamentId,
-      },
-    });
+    await this.prisma.$transactionWithRetry(async tx => {
+      await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+      await removeTournamentFantasyDependencies(tx, tournamentId, userId);
+      await tx.tournament.delete({ where: { id: tournamentId } });
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
 
     return {
       success: true,

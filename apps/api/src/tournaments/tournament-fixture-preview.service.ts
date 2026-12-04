@@ -14,6 +14,7 @@ import {
 } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { prepareFantasyFixtureRemoval } from '../fantasy/fantasy-dependencies.js';
 
 import { assertBalancedGroups } from './group-balance.js';
 
@@ -434,12 +435,13 @@ export class TournamentFixturePreviewService {
       fixture,
     );
 
-    await this.prisma.fixture.delete({
-      where: {
-        id:
-          fixture.id,
-      },
-    });
+    await this.prisma.$transactionWithRetry(async tx => {
+      await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+      const current = await tx.tournament.findUniqueOrThrow({ where: { id: tournamentId } });
+      this.assertDraft(current.status);
+      await prepareFantasyFixtureRemoval(tx, tournamentId, userId, [fixture.id], 'FIXTURE_PREVIEW_DELETE');
+      await tx.fixture.delete({ where: { id: fixture.id } });
+    }, { isolationLevel: 'Serializable' });
 
     return {
       success: true,

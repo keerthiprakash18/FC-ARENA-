@@ -4,6 +4,7 @@ import {
 } from './api';
 
 export interface CurrentUser {
+  features?: { arenaFantasy?: boolean };
   id: string;
   fullName: string;
   email: string;

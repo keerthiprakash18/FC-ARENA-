@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { prepareFantasyFixtureRemoval } from '../fantasy/fantasy-dependencies.js';
 import { assertBalancedGroups, planGroupRebalance } from './group-balance.js';
 import { generateDoubleRoundRobinFixtures, generateRoundRobinFixtures } from './fixture-engine.js';
 
@@ -196,6 +197,7 @@ export class SafeGroupEditorService {
           groupId, fixtures.find((f) => f.groupId === groupId && f.publishedAt)?.publishedAt ?? publishedAt,
         ] as const));
 
+        await prepareFantasyFixtureRemoval(tx, tournamentId, userId, fixtures.map(fixture => fixture.id), 'GROUP_MOVE_REBUILD');
         await tx.fixture.deleteMany({
           where: { tournamentId, phase: 'STAGE', groupId: { in: impacted } },
         });

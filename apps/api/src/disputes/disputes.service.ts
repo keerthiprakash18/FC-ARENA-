@@ -3,7 +3,10 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { FantasyService } from '../fantasy/fantasy.service.js';
+import { refreshFantasyAfterResult } from '../results/fantasy-result-hook.js';
 
 import {
   randomUUID,
@@ -57,6 +60,7 @@ export class DisputesService {
 
     private readonly realtime:
       MatchRealtimeService,
+    @Optional() private readonly fantasy?: FantasyService,
   ) {}
 
   async getMatchDisputes(
@@ -222,6 +226,7 @@ export class DisputesService {
       },
     });
 
+    refreshFantasyAfterResult(this.fantasy, access.match.tournamentId);
     this.realtime.publish(
       matchId,
       'dispute_opened',
@@ -330,10 +335,11 @@ export class DisputesService {
         Array<
           DisputeRow & {
             leagueId: string;
+            tournamentId: string;
           }
         >
       >(
-        'SELECT d.*, t."leagueId" AS "leagueId" FROM "match_disputes" d JOIN "matches" m ON m."id" = d."matchId" JOIN "tournaments" t ON t."id" = m."tournamentId" WHERE d."id" = $1::uuid LIMIT 1',
+        'SELECT d.*, t."leagueId" AS "leagueId", m."tournamentId" AS "tournamentId" FROM "match_disputes" d JOIN "matches" m ON m."id" = d."matchId" JOIN "tournaments" t ON t."id" = m."tournamentId" WHERE d."id" = $1::uuid LIMIT 1',
         disputeId,
       );
 
@@ -422,6 +428,7 @@ export class DisputesService {
       },
     });
 
+    refreshFantasyAfterResult(this.fantasy, dispute.tournamentId);
     this.realtime.publish(
       dispute.matchId,
       'dispute_resolved',

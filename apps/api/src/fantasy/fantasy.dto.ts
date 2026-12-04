@@ -1,0 +1,37 @@
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+
+export class CreateFantasyContestDto {
+  @IsOptional() @IsString() @MinLength(3) @MaxLength(120) name?: string;
+  @IsOptional() @IsInt() @Min(20) @Max(1000) budget?: number;
+  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10) freeTransfers?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(20) transferPenalty?: number;
+}
+export class CreateFantasyRoundDto {
+  @IsString() @MinLength(2) @MaxLength(80) name!: string;
+  @IsISO8601({ strict: true }) deadlineAt!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds!: string[];
+  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+}
+export class UpdateFantasyRoundDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
+  @IsOptional() @IsISO8601({ strict: true }) deadlineAt?: string;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds?: string[];
+  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+}
+export class SaveFantasySquadDto {
+  @IsUUID() roundId!: string;
+  @IsString() @MinLength(2) @MaxLength(60) name!: string;
+  @IsArray() @ArrayMinSize(2) @ArrayMaxSize(10) @ArrayUnique() @IsUUID('4', { each: true }) assetIds!: string[];
+  @IsUUID() captainAssetId!: string;
+  @IsUUID() viceCaptainAssetId!: string;
+  @IsInt() @Min(0) expectedRevision!: number;
+}
+export class FantasyContestActionDto {
+  @IsIn(['OPEN', 'PAUSE', 'RESUME', 'COMPLETE', 'CANCEL']) action!: 'OPEN' | 'PAUSE' | 'RESUME' | 'COMPLETE' | 'CANCEL';
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(500) reason?: string;
+}
+export class FantasyRoundActionDto {
+  @IsIn(['OPEN', 'LOCK', 'FINALIZE', 'RECALCULATE']) action!: 'OPEN' | 'LOCK' | 'FINALIZE' | 'RECALCULATE';
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(500) reason?: string;
+}

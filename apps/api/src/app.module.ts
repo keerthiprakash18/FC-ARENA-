@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module.js';
 import { DisputesModule } from './disputes/disputes.module.js';
 import { DiscoverModule } from './discover/discover.module.js';
 import { FairPlayModule } from './fair-play/fair-play.module.js';
+import { FantasyModule } from './fantasy/fantasy.module.js';
 import { LeaguesModule } from './leagues/leagues.module.js';
 import { LeagueWarsModule } from './league-wars/league-wars.module.js';
 import { MatchesModule } from './matches/matches.module.js';
@@ -53,6 +54,7 @@ import { TournamentsModule } from './tournaments/tournaments.module.js';
     DisputesModule,
     DiscoverModule,
     FairPlayModule,
+    FantasyModule,
     PublicModule,
     ExperienceModule,
     ArenaModule,

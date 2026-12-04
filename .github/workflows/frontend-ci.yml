@@ -142,6 +142,7 @@ jobs:
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/top-twelve-playoffs-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/player-performance-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 SMOKE_OUTPUT=/tmp/fcarena-mobile-ui node apps/android/tests/scoped-announcements-regression.mjs
+          SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 SMOKE_OUTPUT=/tmp/fcarena-mobile-ui node apps/android/tests/fantasy-regression.mjs
 
       - name: Upload complete UI verification screenshots
         if: always()

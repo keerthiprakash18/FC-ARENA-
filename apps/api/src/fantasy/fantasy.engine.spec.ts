@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { canonicalFantasyFixtures, fixtureAssetPoints, performancePoints, scoreSquad, validateSelection, valueAsset, type ScoringFixture } from './fantasy.engine.js';
+
+const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
+function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
+  return { id, sequence: Number(id.replace(/\D/g, '')) || 1, status: 'COMPLETED', homeRegistrationId: home, awayRegistrationId: away,
+    match: { id: `match-${id}`, status: 'COMPLETED', confirmedResultSubmissionId: `result-${id}`, disputes: [],
+      confirmedResult: { id: `result-${id}`, status: 'CONFIRMED', homeScore: scored, awayScore: conceded, duoGames: null,
+        statEvents: [{ type: 'APPLY', payload: { home: { registrationId: home, userIds: [home] }, away: { registrationId: away, userIds: [away] } } }] } } };
+}
+const picks = [{ assetId: 'a', name: 'A', price: 18 }, { assetId: 'c', name: 'C', price: 18 }];
+
+describe('canonical Fantasy source', () => {
+  it('uses confirmed completed official pointers and APPLY exactly once', () => {
+    const a = fixture('f1', 'a', 'b'); const duplicate = { ...a, id: 'f2', sequence: 2 };
+    expect(canonicalFantasyFixtures([duplicate, a], 'LEAGUE_ROUND_ROBIN', 'SINGLE_LEG').map(item => item.id)).toEqual(['f1']);
+    expect(canonicalFantasyFixtures([duplicate, a], 'CUSTOM_MANUAL', 'SINGLE_LEG')).toHaveLength(2);
+  });
+  it.each(['pending', 'stale-pointer', 'match-not-completed', 'fixture-not-completed', 'no-apply', 'reversed', 'open-dispute'])('rejects %s', condition => {
+    const game = fixture('f1', 'a', 'b'); const match = game.match!; const result = match.confirmedResult!;
+    if (condition === 'pending') result.status = 'PENDING_VERIFICATION';
+    if (condition === 'stale-pointer') match.confirmedResultSubmissionId = 'stale';
+    if (condition === 'match-not-completed') match.status = 'UNSCHEDULED';
+    if (condition === 'fixture-not-completed') game.status = 'CANCELLED';
+    if (condition === 'no-apply') result.statEvents = [];
+    if (condition === 'reversed') result.statEvents.push({ type: 'REVERSE', payload: {} });
+    if (condition === 'open-dispute') match.disputes.push({ status: 'OPEN' });
+    expect(canonicalFantasyFixtures([game], 'CUSTOM_MANUAL', 'SINGLE_LEG')).toEqual([]);
+  });
+});
+
+describe('Fantasy normalized scoring', () => {
+  it('keeps pending fixture opportunities in the denominator and doubles the captain', () => {
+    const first = fixture('f1', 'a', 'b'); const second = fixture('f2', 'c', 'd', 0, 0);
+    const pendingA = { ...fixture('f3', 'a', 'd'), status: 'SCHEDULED', match: null };
+    const pendingC = { ...fixture('f4', 'c', 'b'), status: 'POSTPONED', match: null };
+    const result = scoreSquad(picks, 'a', 'c', [asset('a'), asset('c')], [first, second, pendingA, pendingC], [first, second], 'SOLO', 0);
+    expect(result.points).toBe(2700);
+    expect(result.breakdown.map(item => [item.basePoints, item.multiplier, item.points])).toEqual([[11.5, 2, 23], [4, 1, 4]]);
+  });
+  it('reverses a captain and gives the multiplier to the appearing vice-captain', () => {
+    const first = { ...fixture('f1', 'a', 'b'), match: null }; const second = fixture('f2', 'c', 'd', 0, 0);
+    expect(scoreSquad(picks, 'a', 'c', [asset('a'), asset('c')], [first, second], [second], 'SOLO', 0).points).toBe(1600);
+  });
+  it('supports negative totals after charged transfers', () => {
+    expect(scoreSquad(picks, 'a', 'c', [asset('a'), asset('c')], [], [], 'SOLO', 800).points).toBe(-800);
+  });
+  it('removes cancelled opportunities, never counts another appearance for them', () => {
+    const confirmed = fixture('f1', 'a', 'b'); const cancelled = { ...fixture('f2', 'a', 'd'), status: 'CANCELLED', match: null };
+    expect(scoreSquad([picks[0]], 'a', 'c', [asset('a')], [confirmed, cancelled], [confirmed], 'SOLO', 0).points).toBe(4600);
+  });
+  it('does not infer a forfeit from an ordinary 3–0 result', () => { expect(performancePoints(3, 0)).toBe(23); });
+  it('excludes a substitute from an earlier frozen roster', () => { expect(fixtureAssetPoints(fixture('f1', 'a', 'b'), asset('a', ['replacement']), 'SOLO')).toBeNull(); });
+  it('does not multiply TEAM performance by roster size', () => {
+    const game = fixture('f1', 'a', 'b', 2, 0);
+    game.match!.confirmedResult!.statEvents[0].payload = { home: { registrationId: 'a', userIds: ['p1', 'p2', 'p3'] }, away: { registrationId: 'b', userIds: ['q1', 'q2', 'q3'] } };
+    expect(fixtureAssetPoints(game, asset('a', ['p1', 'p2', 'p3']), 'TEAM')?.points).toBe(17);
+  });
+  it.each([2, 4])('averages %s verified Duo games and counts one aggregate outcome', count => {
+    const game = fixture('f1', 'a', 'b', count === 2 ? 5 : 10, count === 2 ? 3 : 6);
+    const games = [{ homePlayerId: 'a1', awayPlayerId: 'b1', homeGoals: 3, awayGoals: 1 },
+      { homePlayerId: 'a2', awayPlayerId: 'b2', homeGoals: 2, awayGoals: 2 }];
+    if (count === 4) games.push({ ...games[0], awayPlayerId: 'b2' }, { ...games[1], awayPlayerId: 'b1' });
+    game.match!.confirmedResult!.duoGames = games;
+    game.match!.confirmedResult!.statEvents[0].payload = { home: { registrationId: 'a', userIds: ['a1', 'a2'] }, away: { registrationId: 'b', userIds: ['b1', 'b2'] } };
+    expect(fixtureAssetPoints(game, asset('a', ['a1', 'a2']), 'DUO')?.points).toBe(16);
+    game.match!.confirmedResult!.homeScore += 1;
+    expect(fixtureAssetPoints(game, asset('a', ['a1', 'a2']), 'DUO')).toBeNull();
+  });
+});
+
+describe('virtual market and selection integrity', () => {
+  it('gives new entrants a feasible transparent provisional price and unknown metrics', () => {
+    const price = valueAsset([]);
+    expect(price).toMatchObject({ price: 18, rating: 70, provisional: true, stats: { matches: 0, winRate: null, goalsPerMatch: null, form: '' } });
+    expect(price.price * 5).toBeLessThanOrEqual(100);
+  });
+  it('shrinks a one-match outlier and caps inter-round price changes', () => {
+    const outlier = valueAsset([{ scored: 99, conceded: 0 }]);
+    expect(outlier.rating).toBeLessThan(80); expect(outlier.provisional).toBe(true);
+    const elite = valueAsset(Array.from({ length: 30 }, () => ({ scored: 4, conceded: 0 })), 10);
+    expect(elite.price).toBeLessThanOrEqual(12);
+    const losing = valueAsset(Array.from({ length: 30 }, () => ({ scored: 0, conceded: 4 })), 25);
+    expect(losing.price).toBeGreaterThanOrEqual(23);
+  });
+  it('uses only the most recent 30 samples and most recent five for form', () => {
+    const history = [{ scored: 99, conceded: 0 }, ...Array.from({ length: 30 }, () => ({ scored: 0, conceded: 1 }))];
+    expect(valueAsset(history).stats).toMatchObject({ matches: 30, winRate: 0, form: 'LLLLL' });
+  });
+  const market = [{ id: 'a', price: 18, available: true, memberIds: ['a1', 'old-manager'] }, { id: 'b', price: 18, available: true, memberIds: ['b1'] }];
+  it('checks every frozen team member, budget, distinct picks and captain ownership', () => {
+    expect(() => validateSelection(['a', 'b'], 'a', 'b', 2, 100, market, 'old-manager')).toThrow(/yourself/);
+    expect(() => validateSelection(['a', 'b'], 'a', 'b', 2, 35, market, 'outsider')).toThrow(/budget/);
+    expect(() => validateSelection(['a', 'a'], 'a', 'b', 2, 100, market, 'outsider')).toThrow(/different/);
+    expect(() => validateSelection(['a', 'b'], 'a', 'a', 2, 100, market, 'outsider')).toThrow(/captain/);
+    expect(validateSelection(['a', 'b'], 'a', 'b', 2, 36, market, 'outsider')).toBe(36);
+  });
+});

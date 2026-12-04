@@ -3,7 +3,10 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { FantasyService } from '../fantasy/fantasy.service.js';
+import { refreshFantasyAfterResult } from './fantasy-result-hook.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MatchRealtimeService } from '../matches/match-realtime.service.js';
@@ -45,6 +48,7 @@ export class ResultCorrectionService {
 
     private readonly realtime:
       MatchRealtimeService,
+    @Optional() private readonly fantasy?: FantasyService,
   ) {}
 
   async correctResult(
@@ -497,6 +501,7 @@ export class ResultCorrectionService {
       },
     );
 
+    refreshFantasyAfterResult(this.fantasy, initialMatch.tournamentId);
     this.realtime.publish(
       matchId,
       'result_corrected',
@@ -808,6 +813,7 @@ export class ResultCorrectionService {
       },
     );
 
+    refreshFantasyAfterResult(this.fantasy, initialMatch.tournamentId);
     this.realtime.publish(
       matchId,
       'result_reversed',

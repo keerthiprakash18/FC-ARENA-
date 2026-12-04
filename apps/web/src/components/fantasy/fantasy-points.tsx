@@ -1,0 +1,50 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
+import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { fantasyDate, fantasyPoints, fantasyRead, type FantasyContestDetail, type FantasyLeaderboard, type FantasyRoundView } from './fantasy-api';
+import styles from './fantasy.module.css';
+
+export function FantasyPoints({ detail, round }: { detail: FantasyContestDetail; round: FantasyRoundView | null }) {
+  const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
+  const fixtures = detail.fixtures.filter(fixture => round?.fixtureIds.includes(fixture.id));
+  return <div className={styles.stack}>
+    <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>{round?.name ?? 'Points & matches'}</p><h2 className={styles.sectionTitle}>Performance, verified.</h2></div><FcStatusBadge label={round?.status ?? 'Awaiting round'} tone={round?.status === 'FINALIZED' ? 'emerald' : 'slate'} /></div>
+      <p className={styles.sectionCopy}>{detail.scoringNotice}</p>
+      <dl className={styles.metrics} style={{ marginTop: 22 }}><div className={styles.metric}><dt>Round points</dt><dd>{squad ? fantasyPoints(squad.points) : '—'}</dd></div><div className={styles.metric}><dt>Tournament total</dt><dd>{detail.myEntry ? fantasyPoints(detail.myEntry.totalPoints) : '—'}</dd></div><div className={styles.metric}><dt>Transfer deduction</dt><dd>{squad?.transferPenalty ? `−${fantasyPoints(squad.transferPenalty)}` : '0'}</dd></div></dl>
+      <p className={styles.finePrint}>Last calculated: {round?.lastScoredAt ? fantasyDate(round.lastScoredAt) : 'Awaiting verified results'}. {round?.status === 'FINALIZED' ? 'Round finalized.' : 'Standings may change after verified corrections.'}</p>
+    </FcPanel>
+    {!squad ? <FcEmptyState title="No saved squad for this round" description="Save your squad during an open selection window to earn points in that round." actionLabel="View my squad" actionHref="#squad" /> : <FcPanel className={styles.panel}><h2 className={styles.sectionTitle}>Your points breakdown</h2><p className={styles.sectionCopy}>Open a selection to see the verified fixture contributions. Captain multipliers apply after the base calculation.</p>
+      {squad.breakdown.length === 0 && <p className={styles.notice} style={{ marginTop: 18 }}>Your squad is saved. The points breakdown will appear after the round is locked and eligible results are verified.</p>}
+      {squad.breakdown.map(line => <details key={line.assetId} className={styles.details}><summary><span className={styles.row}><span>{line.name}{line.multiplier > 1 ? ` · Captain ${line.multiplier}×` : ''}</span><strong>{fantasyPoints(line.points)} pts</strong></span></summary>
+        <p>{fantasyPoints(line.basePoints)} base points × {line.multiplier} multiplier · {line.appearances} eligible {line.appearances === 1 ? 'appearance' : 'appearances'}.</p>
+        {line.fixtures.map(fixture => <div key={fixture.fixtureId} className={styles.marketRow}><div><strong>{detail.fixtures.find(item => item.id === fixture.fixtureId)?.name ?? 'Official fixture'}</strong><p>{fixture.explanation}</p></div><strong>{fantasyPoints(fixture.points)} pts</strong></div>)}
+        {line.fixtures.length === 0 && <p>No eligible verified appearances in this round.</p>}
+      </details>)}
+    </FcPanel>}
+    <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>The round’s official fixtures</h2><Link className={styles.textButton} href={`/tournaments/${detail.contest.tournamentId}/fixtures`}>Tournament fixtures →</Link></div>
+      {fixtures.length === 0 ? <p className={styles.sectionCopy}>No fixtures have been assigned to this round yet.</p> : fixtures.map(fixture => <div key={fixture.id} className={styles.marketRow}><div><strong>{fixture.name}</strong><p className={styles.muted}>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)}</p></div><FcStatusBadge label={fixture.status} /></div>)}
+    </FcPanel>
+  </div>;
+}
+
+export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId: string; rounds: FantasyRoundView[]; selectedRoundId: string | null }) {
+  const [scope, setScope] = useState('tournament');
+  const [board, setBoard] = useState<FantasyLeaderboard | null>(null);
+  const roundId = scope === 'round' ? selectedRoundId : null;
+  const load = useRecoverableLoad(async signal => {
+    const result = await fantasyRead<FantasyLeaderboard>(`/contests/${contestId}/leaderboard${roundId ? `?roundId=${encodeURIComponent(roundId)}` : ''}`, signal);
+    if (!signal.aborted) setBoard(result);
+  }, `fantasy-board:${contestId}:${roundId ?? 'tournament'}`);
+  const ready = board && board.roundId === roundId;
+  return <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>The manager standings</p><h2 className={styles.sectionTitle}>{scope === 'tournament' ? 'Tournament leaderboard' : rounds.find(round => round.id === roundId)?.name ?? 'Round leaderboard'}</h2></div>
+    <div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div></div>
+    <p className={styles.sectionCopy}>Verified points, including transfer deductions. Tied managers share rank.</p>
+    {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description="Eligible saved squads appear after their round locks. Verified performances then earn points." icon="leaderboard" /></div> : <>
+      <div className={styles.tableScroll} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map(row => <tr key={row.entryId} data-me={row.isMe}><td className={styles.rank}>{row.rank}</td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
+      <p className={styles.finePrint}>Top 200 managers · Updated {board.updatedAt ? fantasyDate(board.updatedAt) : 'when verified points are calculated'}.</p>
+    </>}
+  </FcPanel>;
+}

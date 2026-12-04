@@ -5,7 +5,10 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { FantasyService } from '../fantasy/fantasy.service.js';
+import { refreshFantasyAfterResult } from './fantasy-result-hook.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MatchRealtimeService } from '../matches/match-realtime.service.js';
@@ -64,6 +67,7 @@ export class ResultsService {
 
     private readonly realtime:
       MatchRealtimeService,
+    @Optional() private readonly fantasy?: FantasyService,
   ) {}
 
   private async duoAliases(db: Pick<Prisma.TransactionClient, 'auditLog'>, fixture: {
@@ -967,6 +971,7 @@ export class ResultsService {
       },
     );
 
+    refreshFantasyAfterResult(this.fantasy, initial.match.tournamentId);
     this.realtime.publish(
       initial.match.id,
       'result_confirmed',

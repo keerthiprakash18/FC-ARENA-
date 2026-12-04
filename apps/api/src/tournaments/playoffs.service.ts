@@ -13,6 +13,7 @@ import {
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { prepareFantasyFixtureRemoval } from '../fantasy/fantasy-dependencies.js';
 
 import {
   AuthorizationService,
@@ -331,7 +332,10 @@ export class PlayoffsService {
         bestThird = ranked.thirdPlace.slice(0, 2).map(entry => entry.id);
         qualifiers = [...ranked.groups.values()].flatMap(group => group.slice(0, 2).map(entry => entry.id)).concat(bestThird);
         const plan = buildUniversalPlayoffPlan('GLOBAL_SEEDED', this.shuffle(qualifiers));
-        if (playoffs.length) await tx.fixture.deleteMany({ where: { tournamentId, phase: 'PLAYOFF' } });
+        if (playoffs.length) {
+          await prepareFantasyFixtureRemoval(tx, tournamentId, userId, playoffs.map(fixture => fixture.id), 'PLAYOFF_REBUILD');
+          await tx.fixture.deleteMany({ where: { tournamentId, phase: 'PLAYOFF' } });
+        }
         const publishedAt = playoffs.find(fixture => fixture.publishedAt)?.publishedAt ?? undefined;
         await this.createPlayoffFixtures(tx, tournamentId, plan.fixtures, publishedAt);
         fixtures = plan.fixtures.length;

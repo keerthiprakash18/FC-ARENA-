@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { FcContextNav } from '@/components/fc/fc-context-nav';
 import { authenticatedRequest } from '@/lib/auth-client';
 import { hasKnockoutStage as isKnockoutFormat } from '@/lib/tournament-ui-context';
+import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 
 interface Props { tournamentId: string }
 interface NavigationContext {
@@ -39,6 +40,7 @@ const tools = [
 
 export function TournamentNavigation({ tournamentId }: Props) {
   const pathname = usePathname();
+  const fantasyEnabled = useFantasyAvailability();
   const [context, setContext] = useState<NavigationContext | null>(null);
 
   useEffect(() => {
@@ -110,6 +112,14 @@ export function TournamentNavigation({ tournamentId }: Props) {
           More tournament sections{activeTool ? ` · ${activeTool[0]}` : ''}
         </summary>
         <nav aria-label="More tournament sections" className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+          {fantasyEnabled ? <Link href={`/fantasy?tournamentId=${encodeURIComponent(tournamentId)}`}
+            className="theme-text inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-bold">
+            Arena Fantasy
+          </Link> : null}
+          {fantasyEnabled && current?.canManageSettings ? <Link href={`/fantasy/admin?tournamentId=${encodeURIComponent(tournamentId)}`}
+            className="theme-text inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-bold">
+            Manage Fantasy
+          </Link> : null}
           {moreItems.map(([label, suffix]) => (
             <Link key={suffix} href={base + suffix} aria-current={isActive(suffix) ? 'page' : undefined}
               className={`inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-bold transition-colors ${isActive(suffix)

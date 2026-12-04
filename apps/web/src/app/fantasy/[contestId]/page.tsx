@@ -1,0 +1,58 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useState } from 'react';
+import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
+import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { fantasyDate, fantasyRead, type FantasyContestDetail } from '@/components/fantasy/fantasy-api';
+import { FantasySquad } from '@/components/fantasy/fantasy-squad';
+import { FantasyPoints, FantasyBoard } from '@/components/fantasy/fantasy-points';
+import { FantasyHelp } from '@/components/fantasy/fantasy-help';
+import { FantasyAdminControls } from '@/components/fantasy/fantasy-admin';
+import { useFantasyTab } from '@/components/fantasy/use-fantasy-tab';
+import styles from '@/components/fantasy/fantasy.module.css';
+
+const tabs = ['squad', 'points', 'leaderboard', 'rounds', 'help', 'admin'] as const;
+const labels = { squad: 'My squad & market', points: 'Points & matches', leaderboard: 'Leaderboards', rounds: 'Rounds', help: 'Rules & help', admin: 'Admin centre' };
+export default function FantasyContestPage() {
+  const { contestId } = useParams<{ contestId: string }>();
+  const [detail, setDetail] = useState<FantasyContestDetail | null>(null);
+  const [roundId, setRoundId] = useState<string | null>(null);
+  const [savedRound, setSavedRound] = useState('');
+  const tab = useFantasyTab(tabs, 'squad');
+  const load = useRecoverableLoad(async signal => {
+    const result = await fantasyRead<FantasyContestDetail>(`/contests/${encodeURIComponent(contestId)}`, signal);
+    if (!signal.aborted) setDetail(result);
+  }, `fantasy-contest:${contestId}`);
+  if (load.error) return <FcErrorState message={load.error} onRetry={load.retry} />;
+  if (!detail || detail.contest.id !== contestId) return <FcLoadingScreen embedded label="Opening the contest…" />;
+  const round = detail.rounds.find(item => item.id === roundId) ?? detail.rounds.find(item => item.id === detail.editableRoundId) ?? detail.contest.currentRound ?? detail.rounds.at(-1) ?? null;
+  const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
+  return <div className={styles.stack}>
+    <Link href="/fantasy" className={styles.textButton} style={{ justifySelf: 'start' }}>← All fantasy contests</Link>
+    <FcPageHeader eyebrow={`${detail.contest.mode} FANTASY · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={detail.contest.tournamentName}
+      action={<div className={styles.actions}><FcStatusBadge label={detail.contest.status} tone={detail.contest.status === 'OPEN' ? 'emerald' : detail.contest.status === 'PAUSED' ? 'amber' : 'slate'} /><Link href={`/tournaments/${detail.contest.tournamentId}`} className={styles.secondary}>Official tournament →</Link></div>} />
+    <div className={styles.row}><p className={styles.muted}>{detail.contest.managerCount} managers · {detail.contest.budget}M virtual budget · Free to play</p>
+      {detail.rounds.length > 0 && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={round?.id ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.status.toLowerCase()}</option>)}</select></label>}
+    </div>
+    <nav className={styles.tabs} aria-label="Contest views">{tabs.filter(value => value !== 'admin' || detail.permissions.canManage).map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{labels[value]}</a>)}</nav>
+    {load.refreshError && <p className={styles.notice} role="status">{load.refreshError}</p>}
+    {savedRound && <p className={styles.notice} data-tone="success" role="status">Squad saved for {savedRound}. Your selections can be edited until the round deadline.</p>}
+    {detail.contest.status === 'PAUSED' && <p className={styles.notice}>This contest is paused. Squad changes are unavailable until the organiser resumes it.</p>}
+    {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title="The opening round is being prepared" description="The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here." icon="calendar" />)}
+    {tab === 'points' && <FantasyPoints detail={detail} round={round} />}
+    {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={round?.id ?? null} />}
+    {tab === 'help' && <FantasyHelp rules={detail.rules} />}
+    {tab === 'rounds' && <div className={styles.stack}>
+      <div><h2 className={styles.sectionTitle}>Every stage has its round.</h2><p className={styles.sectionCopy}>Rounds follow this tournament’s fixtures. Squad limits can change as the field narrows; always check before the next deadline.</p></div>
+      {detail.rounds.length === 0 && <FcEmptyState title="Rounds are on the way" description="The organiser will publish the first round with its eligible fixtures and deadline." icon="calendar" />}
+      {detail.rounds.map(item => <FcPanel className={styles.panel} key={item.id}><div className={styles.row}><div><p className={styles.kicker}>Round {item.number}</p><h3 className={styles.sectionTitle}>{item.name}</h3></div><FcStatusBadge label={item.status} tone={item.status === 'OPEN' ? 'emerald' : 'slate'} /></div>
+        <p className={styles.sectionCopy}>{item.squadSize} selections · {item.fixtureCount} eligible fixtures · Deadline {fantasyDate(item.deadlineAt)}</p>
+        <details className={styles.details} style={{ marginTop: 16 }}><summary>View eligible fixtures</summary>{detail.fixtures.filter(fixture => item.fixtureIds.includes(fixture.id)).map(fixture => <p key={fixture.id}><strong>{fixture.name}</strong> · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</p>)}</details>
+        <a href="#squad" className={styles.textButton} onClick={() => setRoundId(item.id)}>View this round →</a>
+      </FcPanel>)}
+    </div>}
+    {tab === 'admin' && (detail.permissions.canManage ? <FantasyAdminControls detail={detail} onChanged={load.reload} /> : <FcEmptyState title="Admin access is required" description="Contest controls are available to authorised tournament organisers." actionLabel="View my squad" actionHref="#squad" icon="shield" />)}
+  </div>;
+}

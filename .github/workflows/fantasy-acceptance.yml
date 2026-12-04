@@ -1,0 +1,68 @@
+name: ARENA FANTASY PostgreSQL 17 acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/fantasy-acceptance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/fantasy-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fantasy-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fantasy-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fcarena_fantasy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      NODE_ENV: test
+      FANTASY_ENABLED: 'true'
+      FANTASY_ACCEPTANCE_ALLOW_WRITE: '1'
+      PUSH_ENABLED: 'false'
+      MATCH_REALTIME_REDIS_ENABLED: 'false'
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/fcarena_fantasy_test?schema=public
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies on disposable runner
+        run: npm ci
+      - name: Build API and generate Prisma client
+        run: npm run build:api
+      - name: Verify flag-off organizer flows before the Fantasy migration
+        env:
+          FANTASY_ENABLED: 'false'
+          FANTASY_BASELINE_PREPARE: '1'
+          FANTASY_BASELINE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/fcarena_fantasy_baseline_test?schema=public
+        run: node apps/api/scripts/fantasy-baseline-acceptance.mjs
+      - name: Rehearse additive migrations on PostgreSQL 17
+        run: node node_modules/prisma/build/index.js migrate deploy --config apps/api/prisma.config.ts
+      - name: Verify fantasy scoring, corrections, permissions and concurrent locks
+        run: node apps/api/scripts/fantasy-acceptance.mjs

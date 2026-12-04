@@ -10,6 +10,8 @@ import {
   PrismaService,
 } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { removeDraftFantasyEntryDependencies } from '../fantasy/fantasy-dependencies.js';
 
 import type {
   BulkCreateTournamentEntriesDto,
@@ -664,64 +666,16 @@ export class TournamentEntriesService {
     tournamentId: string,
     registrationId: string,
   ) {
-    const tournament =
-      await this.getTournamentForAdmin(
-        userId,
-        tournamentId,
-      );
-
-    await this.assertEntriesEditable(
-      tournamentId,
-      tournament.status,
-    );
-
-    await this.getEntry(
-      tournamentId,
-      registrationId,
-    );
-
-    const fixtureCount =
-      await this.prisma.fixture.count({
-        where: {
-          tournamentId,
-
-          OR: [
-            {
-              homeRegistrationId:
-                registrationId,
-            },
-            {
-              awayRegistrationId:
-                registrationId,
-            },
-          ],
-        },
-      });
-
-    if (
-      fixtureCount >
-      0
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'ENTRY_HAS_FIXTURES',
-
-          message:
-            `This team is used in ${fixtureCount} fixture(s). Reset or regenerate fixtures before deleting it.`,
-        },
-      });
-    }
-
-    await this.prisma.tournamentRegistration.delete({
-      where: {
-        id:
-          registrationId,
-      },
-    });
+    await this.getTournamentForAdmin(userId, tournamentId);
+    await this.prisma.$transactionWithRetry(async tx => {
+      await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+      const tournament = await tx.tournament.findUnique({ where: { id: tournamentId }, select: { status: true } });
+      if (!tournament) throw this.tournamentNotFound();
+      await this.assertEntriesEditable(tournamentId, tournament.status, tx);
+      await this.getEntry(tournamentId, registrationId, tx);
+      await removeDraftFantasyEntryDependencies(tx, tournamentId, registrationId, userId);
+      await tx.tournamentRegistration.delete({ where: { id: registrationId } });
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
 
     return {
       success: true,
@@ -842,9 +796,10 @@ export class TournamentEntriesService {
   private async getEntry(
     tournamentId: string,
     registrationId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
     const entry =
-      await this.prisma.tournamentRegistration.findUnique({
+      await db.tournamentRegistration.findUnique({
         where: {
           id:
             registrationId,
@@ -906,6 +861,7 @@ export class TournamentEntriesService {
   private async assertEntriesEditable(
     tournamentId: string,
     status: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
     if (
       ![
@@ -931,7 +887,7 @@ export class TournamentEntriesService {
     }
 
     const fixtureCount =
-      await this.prisma.fixture.count({
+      await db.fixture.count({
         where: {
           tournamentId,
         },

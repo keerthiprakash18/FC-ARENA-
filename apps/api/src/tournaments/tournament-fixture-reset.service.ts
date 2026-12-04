@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { FANTASY_FIXTURE_RESET_BLOCKER, fantasyBlocksFixtureReset, fantasyFixtureDependencies, removeInactiveFantasyFixtureDependencies } from '../fantasy/fantasy-dependencies.js';
 
 /**
  * Destructive fixture reset is deliberately fail-closed.
@@ -21,7 +22,7 @@ export class TournamentFixtureResetService {
     await tx.$queryRaw`SELECT id FROM matches WHERE "tournamentId" = ${tournamentId}::uuid ORDER BY id FOR UPDATE`;
   }
 
-  private async inspectTx(tx: Prisma.TransactionClient, tournamentId: string) {
+  private async inspectTx(tx: Prisma.TransactionClient, tournamentId: string, lockFantasy = false) {
     const tournament = await tx.tournament.findUnique({
       where: { id: tournamentId },
       select: {
@@ -77,6 +78,8 @@ export class TournamentFixtureResetService {
     const hasProgress = active || stats > 0 || standings > 0 ||
       achievements > 0 || summary > 0 || resultEvents > 0;
     const lockedByStatus = ['COMPLETED', 'CANCELLED'].includes(tournament.status);
+    const fantasyDependencies = hasProgress || lockedByStatus ? [] : await fantasyFixtureDependencies(tx, tournamentId, lockFantasy);
+    const fantasyBlocked = fantasyBlocksFixtureReset(fantasyDependencies);
     return {
       tournament,
       fixtureCount: fixtures.length,
@@ -84,12 +87,13 @@ export class TournamentFixtureResetService {
       scheduledCount: fixtures.filter(f => !!f.scheduledAt || f.status === 'SCHEDULED').length,
       deadlineCaseCount: fixtures.filter(f => !!f.deadlineCase).length,
       readinessCount: fixtures.filter(f => f.match?.homeReadyAt || f.match?.awayReadyAt).length,
-      allowed: !hasProgress && !lockedByStatus,
+      fantasyDependencies,
+      allowed: !hasProgress && !lockedByStatus && !fantasyBlocked,
       blocker: lockedByStatus
         ? 'Completed or cancelled tournaments cannot reset fixtures.'
         : hasProgress
           ? 'A live match, recorded result or proof, dispute, statistics or award exists. Reset blocked to protect competition history.'
-          : null,
+          : fantasyBlocked ? FANTASY_FIXTURE_RESET_BLOCKER : null,
     };
   }
 
@@ -138,13 +142,14 @@ export class TournamentFixtureResetService {
     }
     const result = await this.prisma.$transactionWithRetry(async tx => {
       await this.lockDraw(tx, tournamentId);
-      const state = await this.inspectTx(tx, tournamentId);
+      const state = await this.inspectTx(tx, tournamentId, true);
       if (confirmation !== state.tournament.name) {
         throw new BadRequestException('Tournament name confirmation does not match exactly.');
       }
       if (!state.allowed) {
         throw new ConflictException(state.blocker);
       }
+      await removeInactiveFantasyFixtureDependencies(tx, tournamentId, userId, state.fantasyDependencies);
       const [groups, approvedTeams] = await Promise.all([
         tx.tournamentGroup.count({ where: { tournamentId } }),
         tx.tournamentRegistration.count({ where: { tournamentId, status: 'APPROVED' } }),
@@ -236,7 +241,7 @@ export class TournamentFixtureResetService {
     }
     const result = await this.prisma.$transactionWithRetry(async tx => {
       await this.lockDraw(tx, tournamentId);
-      const state = await this.inspectTx(tx, tournamentId);
+      const state = await this.inspectTx(tx, tournamentId, true);
       if (confirmation !== state.tournament.name) {
         throw new BadRequestException('Tournament name confirmation does not match.');
       }
@@ -244,6 +249,7 @@ export class TournamentFixtureResetService {
       if (!state.fixtureCount && !state.tournament.fixturesGeneratedAt) {
         return { deletedFixtures: 0, deletedMatches: 0, alreadyEmpty: true };
       }
+      await removeInactiveFantasyFixtureDependencies(tx, tournamentId, userId, state.fantasyDependencies);
 
       // Audit before cascading deletion. Never wipe groups or approved entries.
       await tx.auditLog.create({ data: {

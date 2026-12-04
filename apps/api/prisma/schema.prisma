@@ -7,6 +7,172 @@ datasource db {
   provider = "postgresql"
 }
 
+enum FantasyContestStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum FantasyRoundStatus {
+  DRAFT
+  OPEN
+  LOCKED
+  FINALIZED
+}
+
+// Additive, opt-in Fantasy data. Official tournament/result tables remain authoritative.
+model FantasyContest {
+  id              String @id @default(uuid()) @db.Uuid
+  tournamentId    String @unique @db.Uuid
+  createdByUserId String @db.Uuid
+  name            String @db.VarChar(120)
+  status          FantasyContestStatus @default(DRAFT)
+  budget          Int @default(100)
+  squadSize       Int @default(5)
+  freeTransfers   Int @default(2)
+  transferPenalty Int @default(4)
+  rules           Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  createdBy User @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  rounds FantasyRound[]
+  assets FantasyAsset[]
+  entries FantasyEntry[]
+  @@index([status, createdAt])
+  @@map("fantasy_contests")
+}
+
+model FantasyRound {
+  id             String @id @default(uuid()) @db.Uuid
+  contestId      String @db.Uuid
+  number         Int
+  name           String @db.VarChar(80)
+  deadlineAt     DateTime
+  squadSize      Int
+  status         FantasyRoundStatus @default(DRAFT)
+  openedAt       DateTime?
+  lockedAt       DateTime?
+  finalizedAt    DateTime?
+  lastScoredAt   DateTime?
+  sourceHash     String? @db.VarChar(64)
+  revision       Int @default(0)
+  createdAt      DateTime @default(now())
+  contest FantasyContest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  fixtures FantasyRoundFixture[]
+  valuations FantasyValuation[]
+  squads FantasySquad[]
+  transfers FantasyTransfer[]
+  @@unique([contestId, number])
+  @@unique([id, contestId])
+  @@index([status, deadlineAt])
+  @@map("fantasy_rounds")
+}
+
+model FantasyRoundFixture {
+  id        String @id @default(uuid()) @db.Uuid
+  contestId String @db.Uuid
+  roundId   String @db.Uuid
+  fixtureId String @db.Uuid
+  homeRegistrationId String? @db.Uuid
+  awayRegistrationId String? @db.Uuid
+  round FantasyRound @relation(fields: [roundId, contestId], references: [id, contestId], onDelete: Cascade)
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
+  @@unique([contestId, fixtureId])
+  @@index([roundId])
+  @@index([fixtureId])
+  @@map("fantasy_round_fixtures")
+}
+
+model FantasyAsset {
+  id                  String @id @default(uuid()) @db.Uuid
+  contestId           String @db.Uuid
+  registrationId      String @db.Uuid
+  name                String @db.VarChar(120)
+  initialMemberIds     String[] @db.Uuid
+  currentPrice        Int
+  rating              Int
+  provisional         Boolean
+  stats               Json
+  createdAt           DateTime @default(now())
+  contest FantasyContest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  registration TournamentRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  valuations FantasyValuation[]
+  @@unique([contestId, registrationId])
+  @@map("fantasy_assets")
+}
+
+model FantasyValuation {
+  id         String @id @default(uuid()) @db.Uuid
+  roundId    String @db.Uuid
+  assetId    String @db.Uuid
+  price      Int
+  rating     Int
+  memberIds  String[] @db.Uuid
+  available  Boolean @default(true)
+  stats      Json
+  createdAt  DateTime @default(now())
+  round FantasyRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  asset FantasyAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  @@unique([roundId, assetId])
+  @@index([assetId, createdAt])
+  @@map("fantasy_valuations")
+}
+
+model FantasyEntry {
+  id            String @id @default(uuid()) @db.Uuid
+  contestId     String @db.Uuid
+  managerUserId String @db.Uuid
+  name          String @db.VarChar(60)
+  createdAt     DateTime @default(now())
+  contest FantasyContest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  manager User @relation(fields: [managerUserId], references: [id], onDelete: Cascade)
+  squads FantasySquad[]
+  transfers FantasyTransfer[]
+  @@unique([contestId, managerUserId])
+  @@index([managerUserId])
+  @@map("fantasy_entries")
+}
+
+model FantasySquad {
+  id                    String @id @default(uuid()) @db.Uuid
+  entryId               String @db.Uuid
+  roundId               String @db.Uuid
+  picks                 Json
+  captainAssetId        String @db.Uuid
+  viceCaptainAssetId    String @db.Uuid
+  budgetUsed            Int
+  revision              Int @default(1)
+  transfersUsed         Int @default(0)
+  transferPenaltyPoints Int @default(0)
+  points                Int @default(0)
+  breakdown             Json
+  lockedAt              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  entry FantasyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  round FantasyRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  @@unique([entryId, roundId])
+  @@index([roundId, points])
+  @@map("fantasy_squads")
+}
+
+model FantasyTransfer {
+  id               String @id @default(uuid()) @db.Uuid
+  entryId          String @db.Uuid
+  roundId          String @db.Uuid
+  outgoingAssetIds String[] @db.Uuid
+  incomingAssetIds String[] @db.Uuid
+  penaltyPoints    Int @default(0)
+  createdAt        DateTime @default(now())
+  entry FantasyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  round FantasyRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  @@index([entryId, createdAt])
+  @@map("fantasy_transfers")
+}
+
 enum UserStatus {
   PENDING_VERIFICATION
   ACTIVE
@@ -468,6 +634,8 @@ model User {
   arenaVotes             ArenaPollVote[]
   arenaReports           ArenaReport[] @relation("ArenaReporter")
   arenaReviewedReports   ArenaReport[] @relation("ArenaReviewer")
+  fantasyEntries         FantasyEntry[]
+  fantasyContestsCreated FantasyContest[]
 
   @@index([status])
   @@map("users")
@@ -745,6 +913,7 @@ model Tournament {
   summary             TournamentSummary?
   groups              TournamentGroup[]
   deadlineCases       FixtureDeadlineCase[]
+  fantasyContest      FantasyContest?
 
   @@index([leagueId, status])
   @@index([leagueId, status, createdAt])
@@ -846,6 +1015,7 @@ model TournamentRegistration {
   awayFixtures Fixture[]                      @relation("FixtureAwayRegistration")
   standing     TournamentStanding?
   arenaClubEntry ArenaClubEntry?
+  fantasyAssets FantasyAsset[]
 
   @@index([tournamentId, status])
   @@index([registeredByUserId])
@@ -906,6 +1076,7 @@ model Fixture {
   previousLoserFixtures Fixture[]               @relation("FixtureLoserProgression")
   match                 Match?
   deadlineCase          FixtureDeadlineCase?
+  fantasyRounds         FantasyRoundFixture[]
 
   @@unique([tournamentId, sequence])
   @@index([tournamentId, roundNumber])

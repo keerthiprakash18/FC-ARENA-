@@ -271,7 +271,7 @@ async function knockoutAndRosterAcceptance(admin, manager, leagueId) {
 
 async function seedBrowserFixture({ admin, manager, players, leagueId }) {
   const tournament = await db.tournament.create({ data: { leagueId, createdByUserId: admin.id,
-    name: `Browser Fantasy Cup ${run}`, code: `FB${run}`, mode: 'SOLO', format: 'ROUND_ROBIN',
+    name: `Browser Fantasy Cup ${run}`, code: `FB${run}${owned.tournaments.length}`, mode: 'SOLO', format: 'ROUND_ROBIN',
     competitionFormat: 'CUSTOM_MANUAL', status: 'REGISTRATION_CLOSED', maxEntries: 6,
     teamSize: 1, fixturesPublishedAt: new Date(),
   } });

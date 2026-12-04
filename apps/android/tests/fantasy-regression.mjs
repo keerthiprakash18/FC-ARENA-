@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createUiContext, checkLayout, user } from './phase-ui-harness.mjs';
 
 const origin = process.env.SMOKE_WEB_ORIGIN || 'http://127.0.0.1:3000';
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname), 'Fantasy regression requires a local web origin.');
-const output = process.env.SMOKE_OUTPUT || join(tmpdir(), 'fcarena-fantasy-browser');
+const output = process.env.SMOKE_OUTPUT || mkdtempSync(join(tmpdir(), 'fcarena-fantasy-browser-'));
 mkdirSync(output, { recursive: true });
 const accessibilityChecks = [], screenshots = [];
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

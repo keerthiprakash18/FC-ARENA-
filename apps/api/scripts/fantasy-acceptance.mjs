@@ -386,6 +386,114 @@ async function legacyDependencyAcceptance(admin, manager, leagueId) {
   });
 }
 
+async function lifecycleDependencyAcceptance(context) {
+  const { admin, manager, leagueId } = context;
+  const [{ TournamentGroupEditorService }, { TournamentFixturePreviewService }, { TournamentsService }] = await Promise.all([
+    import('../dist/tournaments/tournament-group-editor.service.js'),
+    import('../dist/tournaments/tournament-fixture-preview.service.js'),
+    import('../dist/tournaments/tournaments.service.js'),
+  ]);
+  const groups = new TournamentGroupEditorService(db, authorization);
+  const previews = new TournamentFixturePreviewService(db, authorization);
+  const tournaments = new TournamentsService(db, authorization);
+  const seeded = await seedBrowserFixture(context);
+  const contest = await db.fantasyContest.findUniqueOrThrow({ where: { id: seeded.contestId } });
+  const tournamentId = contest.tournamentId;
+  const registrations = await db.tournamentRegistration.findMany({ where: { tournamentId }, orderBy: { createdAt: 'asc' } });
+  await db.tournament.update({ where: { id: tournamentId }, data: { competitionFormat: 'GROUP_STAGE_KNOCKOUT',
+    groupMode: 'MULTIPLE_GROUPS', qualifiersPerGroup: 1, playoffQualifiersTotal: 2 } });
+  const groupA = await db.tournamentGroup.create({ data: { tournamentId, name: 'Group A', position: 1 } });
+  const groupB = await db.tournamentGroup.create({ data: { tournamentId, name: 'Group B', position: 2 } });
+  for (let i = 0; i < registrations.length; i++) await db.tournamentRegistration.update({
+    where: { id: registrations[i].id }, data: { groupId: i < 3 ? groupA.id : groupB.id },
+  });
+  const fixtures = await db.fixture.findMany({ where: { tournamentId }, orderBy: { sequence: 'asc' } });
+  for (const f of fixtures) await db.fixture.update({ where: { id: f.id }, data: {
+    groupId: registrations.slice(0, 3).some(entry => entry.id === f.homeRegistrationId) ? groupA.id : groupB.id,
+  } });
+  const inputFrom = state => ({ revision: state.revision, groups: state.groups.map(group => ({
+    id: group.id, name: group.name, registrationIds: group.entries.map(entry => entry.id),
+  })) });
+  await check('group rename preserves active Fantasy fixture references', async () => {
+    const state = data(await groups.getEditor(admin.id, tournamentId)).editor;
+    const input = inputFrom(state);
+    input.groups[0].name = 'Renamed group';
+    const preview = data(await groups.preview(admin.id, tournamentId, input)).preview;
+    await groups.apply(admin.id, tournamentId, { ...input, planHash: preview.planHash });
+    assert.equal(await db.fantasyRoundFixture.count({ where: { roundId: seeded.roundId } }), fixtures.length);
+    assert.equal(await db.fixture.count({ where: { tournamentId } }), fixtures.length);
+  });
+  const regroup = async () => {
+    const input = inputFrom(data(await groups.getEditor(admin.id, tournamentId)).editor);
+    [input.groups[0].registrationIds[0], input.groups[1].registrationIds[0]] =
+      [input.groups[1].registrationIds[0], input.groups[0].registrationIds[0]];
+    return input;
+  };
+  await check('group changes cannot remove active Fantasy fixtures even when its flag is off', async () => {
+    const input = await regroup();
+    process.env.FANTASY_ENABLED = 'false';
+    try { await rejectsStatus(() => groups.preview(admin.id, tournamentId, input), [409]); }
+    finally { process.env.FANTASY_ENABLED = 'true'; }
+    assert.equal(await db.fantasyRoundFixture.count({ where: { roundId: seeded.roundId } }), fixtures.length);
+  });
+  await check('cancelled Fantasy allows reviewed regrouping and retains valuation history', async () => {
+    await fantasy.contestAction(admin.id, seeded.contestId, { action: 'CANCEL', reason: 'Acceptance reviewed regrouping' });
+    const before = await db.fantasyValuation.findMany({ where: { roundId: seeded.roundId }, orderBy: { id: 'asc' } });
+    const input = await regroup();
+    const preview = data(await groups.preview(admin.id, tournamentId, input)).preview;
+    assert.ok(preview.impact.fixturesRemoved > 0);
+    await groups.apply(admin.id, tournamentId, { ...input, planHash: preview.planHash });
+    assert.deepEqual(await db.fantasyValuation.findMany({ where: { roundId: seeded.roundId }, orderBy: { id: 'asc' } }), before);
+    assert.equal(await db.fantasyContest.count({ where: { id: seeded.contestId } }), 1);
+  });
+  await check('confirmed whole-tournament deletion removes its Fantasy subtree atomically', async () => {
+    const tournament = await db.tournament.findUniqueOrThrow({ where: { id: tournamentId } });
+    await rejectsStatus(() => tournaments.deleteTournament(admin.id, tournamentId, { confirmName: 'wrong name' }), [400]);
+    assert.equal(await db.fantasyContest.count({ where: { id: seeded.contestId } }), 1);
+    await tournaments.deleteTournament(admin.id, tournamentId, { confirmName: tournament.name });
+    assert.equal(await db.tournament.count({ where: { id: tournamentId } }), 0);
+    assert.equal(await db.fantasyContest.count({ where: { id: seeded.contestId } }), 0);
+    assert.equal(await db.auditLog.count({ where: { targetId: tournamentId, action: 'FANTASY_REMOVED_WITH_TOURNAMENT' } }), 1);
+  });
+  await check('single draft fixture deletion detaches a draft Fantasy round without deleting it', async () => {
+    const tournament = await db.tournament.create({ data: { leagueId, createdByUserId: admin.id,
+      name: `Preview dependencies ${run}`, code: `FP${run}`, mode: 'SOLO', format: 'ROUND_ROBIN',
+      competitionFormat: 'CUSTOM_MANUAL', status: 'REGISTRATION_CLOSED', maxEntries: 2, teamSize: 1 } });
+    owned.tournaments.push(tournament.id);
+    const entries = [];
+    for (const player of context.players.slice(0, 2)) entries.push(await db.tournamentRegistration.create({ data: {
+      tournamentId: tournament.id, registeredByUserId: player.id, status: 'APPROVED', entryName: player.fullName,
+      members: { create: { tournamentId: tournament.id, userId: player.id } } } }));
+    const f = await fixture(tournament.id, entries, 1, 0, 1);
+    await db.fixture.update({ where: { id: f.id }, data: { publishedAt: null } });
+    const id = data(await fantasy.createContest(admin.id, tournament.id, { squadSize: 2 })).contestId;
+    const roundId = data(await fantasy.createRound(admin.id, id, { name: 'Preview round', deadlineAt: future(),
+      fixtureIds: [f.id], squadSize: 2 })).roundId;
+    await previews.deleteFixture(admin.id, tournament.id, f.id);
+    assert.equal(await db.fixture.count({ where: { id: f.id } }), 0);
+    assert.equal(await db.fantasyRoundFixture.count({ where: { roundId } }), 0);
+    assert.equal(await db.fantasyRound.count({ where: { id: roundId } }), 1);
+  });
+  await check('a manager promoted before lock is excluded without deleting their saved picks', async () => {
+    const promoted = await seedBrowserFixture(context);
+    const detail = data(await fantasy.detail(manager.id, promoted.contestId));
+    const picks = detail.market.filter(asset => asset.selectable).slice(0, 2);
+    const saved = data(await fantasy.saveSquad(manager.id, promoted.contestId, { roundId: promoted.roundId,
+      name: 'Promoted manager', assetIds: picks.map(asset => asset.id), captainAssetId: picks[0].id,
+      viceCaptainAssetId: picks[1].id, expectedRevision: 0 })).squad;
+    const contest = await db.fantasyContest.findUniqueOrThrow({ where: { id: promoted.contestId } });
+    await db.tournamentAdmin.create({ data: { tournamentId: contest.tournamentId, userId: manager.id, permissions: ['VERIFY_SCORES'] } });
+    await db.fantasyRound.update({ where: { id: promoted.roundId }, data: { deadlineAt: past() } });
+    await fantasy.roundAction(admin.id, promoted.contestId, promoted.roundId, { action: 'LOCK' });
+    const stored = await db.fantasySquad.findUniqueOrThrow({ where: { id: saved.id } });
+    assert.equal(stored.lockedAt, null);
+    assert.equal(stored.points, 0);
+    assert.equal(stored.picks.length, 2);
+    assert.equal(data(await fantasy.leaderboard(manager.id, promoted.contestId)).rows.length, 0);
+    assert.equal(await db.auditLog.count({ where: { targetId: promoted.contestId, action: 'FANTASY_MANAGERS_EXCLUDED' } }), 1);
+  });
+}
+
 async function main() {
   await db.$connect();
   const version = await db.$queryRawUnsafe('SHOW server_version_num');
@@ -607,6 +715,7 @@ async function main() {
   await check('authenticated HTTP enforces active accounts, UUIDs, DTOs and private responses',
     () => httpAcceptance(manager, outsider, contestId, roundId, assets));
   await legacyDependencyAcceptance(admin, manager, league.id);
+  await lifecycleDependencyAcceptance({ admin, manager, players, leagueId: league.id });
   return { admin, manager, players, leagueId: league.id };
 }
 

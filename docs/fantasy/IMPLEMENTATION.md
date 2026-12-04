@@ -92,7 +92,7 @@ The memorable element is the actual selected squad on a geometric pitch with emp
 
 Only the exact tournament settings permission can enable/configure contests. Rules and round definitions freeze at opening. Recalculation, pause/cancel and finalization are audited, with understandable reasons. Source visibility preserves league membership; only selected public identity/statistic fields may reach fantasy responses. Draft opponents/other managers' unlocked picks and predeadline selection popularity must remain private.
 
-Self/own-team selection checks include frozen and current membership. Privileged score administrators cannot enter their administered tournament. Use existing account/session protections, unique entries, server time and database locks. These controls reduce concrete abuse routes; they do not claim to detect all coordinated match fixing or multi-account behavior.
+Self/own-team selection checks include frozen and current membership. Privileged score administrators cannot enter their administered tournament. Eligibility is checked on every save, automatic next-round carryover and the actual server round-lock transaction. A manager promoted before lock retains their saved picks but receives no locked scoring squad for that round. Their earlier eligible locked rounds remain historical records; subsequent permission changes do not rewrite eligibility retroactively. Standings include only eligible locked squads. Use existing account/session protections, unique entries, server time and database locks. These controls reduce concrete abuse routes; they do not claim to detect all coordinated match fixing or multi-account behavior.
 
 ## 13. Performance and scalability
 
@@ -109,6 +109,8 @@ Use pure engine tests, service permission/lifecycle tests, hook failure isolatio
 ## 16. Migration, rollout and rollback
 
 Build and test off-host. Rehearse only additive migration on an owned empty PostgreSQL 17 test database. The production release requires the reviewed SQL hash, fresh off-host DB/media recovery proof, exact artifact staging, compatible reader/rollback evaluation and separate owner approval. Keep `FANTASY_ENABLED=false` until those gates pass. Disabling the flag hides navigation and stops fantasy actions/queries without deleting history. Native app publication remains separate.
+
+Existing organizer deletion paths first detect whether the optional tables are installed, so source can also run against the pre-Fantasy schema while disabled. Referenced active Fantasy fixtures block destructive reset, preview replacement, playoff rebuild or regrouping with an actionable cancellation instruction. Draft/cancelled fixture associations can be detached and audited without deleting valuation, squad or transfer history. Group edits examine only fixtures being removed; names and surviving fixtures remain editable. Unused draft assets allow normal participant deletion, while archived participation requires withdrawal. The existing explicitly confirmed whole-tournament deletion removes its Fantasy subtree in the same transaction before the existing tournament cascade.
 
 ## 17. Delivery phases and MVP boundary
 

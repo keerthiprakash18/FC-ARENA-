@@ -1,13 +1,16 @@
 // Real Fantasy HTTP/DB integration, with only unrelated shell/auth reads intercepted.
 // Run the guarded fantasy acceptance runner with FANTASY_BROWSER_FIXTURE=1 first.
 import assert from 'node:assert/strict';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { createUiContext, checkLayout, user as shellUser } from './phase-ui-harness.mjs';
 
 const origin = process.env.SMOKE_WEB_ORIGIN || 'http://127.0.0.1:3124';
-const fixture = JSON.parse(await readFile(process.env.FANTASY_BROWSER_FIXTURE_FILE || '.cache/fantasy-browser-fixture.json', 'utf8'));
+// The guarded seed runner supplies these synthetic credentials through the test
+// environment. Never read arbitrary local file contents into an HTTP request.
+assert(process.env.FANTASY_BROWSER_FIXTURE_JSON, 'Supply the guarded runner fixture through FANTASY_BROWSER_FIXTURE_JSON.');
+const fixture = JSON.parse(process.env.FANTASY_BROWSER_FIXTURE_JSON);
 for (const value of [origin, fixture.apiBaseUrl]) {
   const parsed = new URL(value);
   assert.equal(parsed.protocol, 'http:');
@@ -17,7 +20,7 @@ const output = process.env.SMOKE_OUTPUT || '.cache/fantasy/connected-browser';
 await mkdir(output, { recursive: true });
 const account = fixture.accounts.manager;
 async function readActual(path) {
-  const response = await fetch(fixture.apiBaseUrl + path, { headers: { Authorization: `Bearer ${account.accessToken}` } });
+  const response = await fetch(fixture.apiBaseUrl + path, { redirect: 'error', headers: { Authorization: `Bearer ${account.accessToken}` } });
   assert.equal(response.status, 200, `Real Fantasy GET ${path}`);
   return (await response.json()).data;
 }
@@ -87,7 +90,8 @@ try {
   assert.deepEqual(axe.violations.map(item => ({ id: item.id, impact: item.impact })), []);
   await context.page.screenshot({ path: output + '/connected-squad-390-dark.png', fullPage: true });
   await context.page.getByRole('link', { name: 'Leaderboards', exact: true }).click();
-  await context.page.getByRole('table').waitFor();
+  await context.page.getByRole('heading', { name: 'The table is waiting for its managers', exact: true }).waitFor();
+  assert.deepEqual((await readActual(detailPath + '/leaderboard')).rows, [], 'Pre-lock squads must stay out of the standings.');
   await checkLayout(context.page, 'real connected fantasy board');
   assert.deepEqual(context.errors, []);
   const report = { status: 'PASS', realFantasyHTTP: true, realPostgreSQLPersistence: true,

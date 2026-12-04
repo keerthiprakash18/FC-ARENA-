@@ -7,27 +7,30 @@ import {
 
 import {
   mobilePrimaryNavigation,
+  type PrimaryNavigationItem,
 } from './primary-navigation';
 
 export function BottomNavigation({
   active,
+  items = mobilePrimaryNavigation,
 }: {
   active: string;
+  items?: PrimaryNavigationItem[];
 }) {
   return (
     <nav
       className="theme-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       aria-label="Primary navigation"
     >
-       <div className="premium-primary-grid mx-auto max-w-3xl">
-        {mobilePrimaryNavigation.map(
+       <div className="premium-primary-grid mx-auto max-w-3xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map(
           (
             item,
           ) => {
              const selected =
                active === item.href ||
                (item.href === '/more' &&
-                 !mobilePrimaryNavigation.some(
+                 !items.some(
                    candidate => candidate.href === active,
                  ));
 

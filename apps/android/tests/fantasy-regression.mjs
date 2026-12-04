@@ -129,6 +129,44 @@ async function axe(page, label, include = 'main') {
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
 try {
+  // Discoverable to ordinary players, with all existing destinations retained.
+  for (const width of [320, 360, 390, 430, 1280]) for (const mode of ['LIGHT', 'DARK']) {
+    const f = await fixture(browser, { width, mode });
+    try {
+      await f.page.goto(`${origin}/dashboard`);
+      const homeEntry = f.page.getByRole('link', { name: 'Arena Fantasy Play Fantasy', exact: true });
+      await homeEntry.waitFor();
+      const nav = f.page.getByRole('navigation', { name: 'Primary navigation', exact: true });
+      const tab = nav.getByRole('link', { name: 'Fantasy', exact: true });
+      await tab.waitFor();
+      assert.equal(await nav.getByRole('link').count(), 6);
+      for (const label of ['Home', 'League', 'Cups', 'Fantasy', 'Matches', 'More']) {
+        const link = nav.getByRole('link', { name: label, exact: true });
+        const box = await link.boundingBox(); assert(box && box.width >= 44 && box.height >= 44, `${label} remains a usable touch target at ${width}`);
+      }
+      await healthy(f, `Fantasy discovery ${width}/${mode}`);
+      await axe(f.page, `Fantasy navigation ${width}/${mode}`, width < 1024 ? '.theme-bottom-nav' : 'aside');
+      await axe(f.page, `Fantasy Home entry ${width}/${mode}`, 'a[aria-labelledby="home-fantasy-title home-fantasy-action"]');
+      await screenshot(f.page, `fantasy-discovery-${mode.toLowerCase()}-${width}`);
+      await tab.click();
+      await f.page.getByRole('heading', { name: 'Arena Fantasy', exact: true }).waitFor();
+      assert.equal(await nav.getByRole('link', { name: 'Fantasy', exact: true }).getAttribute('aria-current'), 'page');
+      assert.equal(await nav.getByRole('link', { name: 'More', exact: true }).getAttribute('aria-current'), null);
+      await f.page.goto(`${origin}/fantasy/${contestId}`);
+      await f.page.getByRole('heading', { name: card.name, exact: true }).waitFor();
+      assert.equal(await nav.getByRole('link', { name: 'Fantasy', exact: true }).getAttribute('aria-current'), 'page');
+      assert.equal(f.mutations.length, 0);
+      console.log(`PASS Fantasy discovery ${width}/${mode}: player Home entry, six destinations, touch targets, active nested route, axe`);
+    } finally { await f.context.close(); }
+  }
+  const unavailable = await fixture(browser, { state: { enabled: false } });
+  try {
+    await unavailable.page.goto(`${origin}/dashboard`);
+    await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'Home', exact: true }).waitFor();
+    assert.equal(await unavailable.page.getByRole('link', { name: 'Arena Fantasy Play Fantasy', exact: true }).count(), 0);
+    assert.equal(await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link').count(), 5);
+    console.log('PASS Fantasy disabled: original five destinations, no unavailable Home entry');
+  } finally { await unavailable.context.close(); }
   const scoped = await fixture(browser, { state: { contests: [structuredClone(card), { ...structuredClone(card), id: id(103), tournamentId: id(102), name: 'Another Cup Fantasy', tournamentName: 'Another Cup' }] } });
   try {
     await scoped.page.goto(`${origin}/fantasy?tournamentId=${tournamentId}`);

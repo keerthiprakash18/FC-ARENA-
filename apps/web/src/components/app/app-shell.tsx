@@ -42,7 +42,7 @@ import {
 
 import {
   getActivePrimarySection,
-  primaryNavigation,
+  getPrimaryNavigation,
   shouldShowPrimaryBottomNavigation,
 } from './primary-navigation';
 
@@ -430,6 +430,7 @@ function mainIconForHref(
   href:
     string,
 ): SidebarIconName {
+  if (href === '/fantasy') return 'award';
   if (
     href ===
     '/dashboard'
@@ -572,6 +573,7 @@ export function AppShell({
 }: AppShellProps) {
   const leagueRole = useLeagueRole(currentUser, playerRole);
   const fantasyEnabled = useFantasyAvailability();
+  const navigationItems = getPrimaryNavigation(fantasyEnabled);
   const pathname =
     usePathname();
 
@@ -745,8 +747,8 @@ export function AppShell({
             Main
           </p>
 
-          <nav className="mt-3 space-y-2">
-            {primaryNavigation.map(
+          <nav className="mt-3 space-y-2" aria-label="Primary navigation">
+            {navigationItems.map(
               (
                 item,
               ) => (
@@ -783,7 +785,6 @@ export function AppShell({
           </p>
 
           <div className="mt-3 space-y-2">
-            {fantasyEnabled ? <QuickActionItem href="/fantasy" label="Arena Fantasy" icon="award" /> : null}
             {quickLinks.map(
               (
                 item,
@@ -923,6 +924,7 @@ export function AppShell({
 
       {showBottomNavigation ? (
         <BottomNavigation
+          items={navigationItems}
           active={
             active
           }

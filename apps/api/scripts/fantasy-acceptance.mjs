@@ -89,7 +89,7 @@ async function formatAcceptance(admin, manager, leagueId, mode, gameCount = 2) {
   for (let i = 0; i < size * 4; i++) formatPlayers.push(await user(`${mode} ${gameCount} player ${i}`));
   const tournament = await db.tournament.create({ data: { leagueId, createdByUserId: admin.id,
     name: `${mode} ${gameCount} Fantasy ${run}`, code: `F${mode[0]}${gameCount}${run}`,
-    mode, format: 'ROUND_ROBIN', competitionFormat: 'CUSTOM_MANUAL', status: 'REGISTRATION_CLOSED',
+    mode, format: 'ROUND_ROBIN', competitionFormat: 'CUSTOM_MANUAL', status: 'ACTIVE',
     maxEntries: 4, teamSize: size, fixturesPublishedAt: new Date(),
     duoAggregateEnabled: mode === 'DUO', duoGamesPerFixture: gameCount,
   } });
@@ -217,7 +217,7 @@ async function knockoutAndRosterAcceptance(admin, manager, leagueId) {
   const players = [await user('Finalist A'), await user('Finalist B')];
   const tournament = await db.tournament.create({ data: { leagueId, createdByUserId: admin.id,
     name: `Fantasy final ${run}`, code: `FK${run}`, mode: 'SOLO', format: 'KNOCKOUT',
-    competitionFormat: 'SINGLE_ELIMINATION', status: 'REGISTRATION_CLOSED', maxEntries: 2,
+    competitionFormat: 'SINGLE_ELIMINATION', status: 'ACTIVE', maxEntries: 2,
     teamSize: 1, fixturesPublishedAt: new Date(),
   } });
   owned.tournaments.push(tournament.id);
@@ -272,7 +272,7 @@ async function knockoutAndRosterAcceptance(admin, manager, leagueId) {
 async function seedBrowserFixture({ admin, manager, players, leagueId }) {
   const tournament = await db.tournament.create({ data: { leagueId, createdByUserId: admin.id,
     name: `Browser Fantasy Cup ${run}`, code: `FB${run}${owned.tournaments.length}`, mode: 'SOLO', format: 'ROUND_ROBIN',
-    competitionFormat: 'CUSTOM_MANUAL', status: 'REGISTRATION_CLOSED', maxEntries: 6,
+    competitionFormat: 'CUSTOM_MANUAL', status: 'ACTIVE', maxEntries: 6,
     teamSize: 1, fixturesPublishedAt: new Date(),
   } });
   owned.tournaments.push(tournament.id);
@@ -346,11 +346,13 @@ async function legacyDependencyAcceptance(admin, manager, leagueId) {
   });
   first = await fixture(tournament.id, entries, 1, 0, 1);
   await fantasy.updateRound(admin.id, contestId, roundId, { fixtureIds: [first.id] });
+  await db.tournament.update({ where: { id: tournament.id }, data: { status: 'ACTIVE' } });
   await fantasy.contestAction(admin.id, contestId, { action: 'OPEN' });
   const selected = data(await fantasy.detail(manager.id, contestId)).market.filter(asset => asset.available);
   await fantasy.saveSquad(manager.id, contestId, { roundId, name: 'Preserved dependency squad',
     assetIds: selected.map(asset => asset.id), captainAssetId: selected[0].id,
     viceCaptainAssetId: selected[1].id, expectedRevision: 0 });
+  await db.tournament.update({ where: { id: tournament.id }, data: { status: 'REGISTRATION_CLOSED' } });
   await check('active Fantasy blocks legacy reset with an actionable preview even after flag-off', async () => {
     process.env.FANTASY_ENABLED = 'false';
     try {
@@ -539,6 +541,9 @@ async function main() {
     roundId = data(await fantasy.createRound(admin.id, contestId, { name: 'Opening round', deadlineAt: future(),
       fixtureIds: fixtures.map(item => item.id), squadSize: 2,
     })).roundId;
+    await rejectsStatus(() => fantasy.contestAction(admin.id, contestId, { action: 'OPEN' }), [409]);
+    assert.equal((await db.fantasyContest.findUniqueOrThrow({ where: { id: contestId } })).status, 'DRAFT');
+    await db.tournament.update({ where: { id: tournament.id }, data: { status: 'ACTIVE' } });
     await fantasy.contestAction(admin.id, contestId, { action: 'OPEN' });
     const detail = data(await fantasy.detail(manager.id, contestId));
     assets = entries.map(entry => detail.market.find(asset => asset.registrationId === entry.id));

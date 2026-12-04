@@ -80,7 +80,7 @@ describe('Fantasy manager eligibility snapshots', () => {
   const selected = [{ assetId: 'asset-a', name: 'A', price: 18 }, { assetId: 'asset-b', name: 'B', price: 18 }];
   const squad = (id: string, roundId: string, lockedAt: Date | null = null) => ({ id, roundId, picks: selected,
     captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-b', lockedAt, points: -400, transferPenaltyPoints: 400, breakdown: [] });
-  const tournament = { id: 'tournament', createdByUserId: 'organizer', leagueId: 'league', mode: 'SOLO',
+  const tournament = { status: 'ACTIVE', id: 'tournament', createdByUserId: 'organizer', leagueId: 'league', mode: 'SOLO',
     competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' };
 
   it('rejects a manager promoted before another squad save', async () => {
@@ -88,7 +88,7 @@ describe('Fantasy manager eligibility snapshots', () => {
     const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
     const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
     const internal = service as unknown as { prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<unknown> };
-    await expect(internal.prepareSquad({}, { status: 'OPEN', tournamentId: 'tournament',
+    await expect(internal.prepareSquad({}, { tournament: { status: 'ACTIVE' }, status: 'OPEN', tournamentId: 'tournament',
       rounds: [{ id: 'current', status: 'OPEN', deadlineAt: new Date(Date.now() + 60_000) }] }, 'promoted',
     { roundId: 'current', expectedRevision: 1 }, new Date())).rejects.toThrow(/administrators cannot enter/);
   });
@@ -144,7 +144,7 @@ describe('Fantasy manager eligibility snapshots', () => {
       openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
       validateRoundFixtures(): Promise<unknown[]>; initializeAssets(): Promise<void>; load(): Promise<unknown>; history(): Promise<Map<string, unknown[]>>;
     };
-    vi.spyOn(internal, 'validateRoundFixtures').mockResolvedValue([{ id: 'fixture', homeRegistrationId: 'a', awayRegistrationId: 'b' }]);
+    vi.spyOn(internal, 'validateRoundFixtures').mockResolvedValue([{ id: 'fixture', publishedAt: now, homeRegistrationId: 'a', awayRegistrationId: 'b' }]);
     vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
     vi.spyOn(internal, 'load').mockResolvedValue({ assets });
     vi.spyOn(internal, 'history').mockResolvedValue(new Map());
@@ -196,5 +196,18 @@ describe('Fantasy manager eligibility snapshots', () => {
     vi.spyOn(internal, 'load').mockResolvedValue(contest);
     expect((await service.leaderboard('promoted', 'contest')).data.rows).toEqual([expect.objectContaining({ entryId: 'promoted-entry', points: 12 })]);
     expect((await service.leaderboard('promoted', 'contest', 'current')).data.rows).toEqual([]);
+  });
+});
+
+
+describe('Fantasy starts with the tournament', () => {
+  it.each(['DRAFT', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'COMPLETED', 'CANCELLED'])('blocks opening and squad writes when tournament is %s', async status => {
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as {
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      prepareSquad(tx: unknown, contest: unknown, actor: string, dto: unknown, now: Date): Promise<void>;
+    };
+    await expect(internal.openRound({}, { tournament: { status } }, {}, new Date(), 'admin')).rejects.toThrow(/Start the tournament/);
+    await expect(internal.prepareSquad({}, { tournament: { status } }, 'manager', {}, new Date())).rejects.toThrow(/Start the tournament/);
   });
 });

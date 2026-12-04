@@ -30,6 +30,9 @@ export class FantasyService {
   constructor(private readonly prisma: PrismaService, private readonly authorization: AuthorizationService) {}
   private enabled() { return process.env.FANTASY_ENABLED === 'true'; }
   private requireEnabled() { if (!this.enabled()) throw new NotFoundException('Arena Fantasy is not available yet.'); }
+  private requireStartedTournament(contest: Pick<Contest, 'tournament'>) {
+    if (contest.tournament.status !== 'ACTIVE') throw new ConflictException('Start the tournament before opening Fantasy or selecting a squad. You can prepare its draft contest and rounds beforehand.');
+  }
   private async scope(userId: string): Promise<Prisma.TournamentWhereInput> {
     if (await this.authorization.isSuperAdmin(userId)) return {};
     // Match the existing tournament area's league membership boundary. Public
@@ -153,7 +156,7 @@ export class FantasyService {
     const contest = await this.load(this.prisma, id);
     if (contest.status === 'DRAFT' && !canManage) throw new NotFoundException('Fantasy contest is not open yet.');
     const entry = contest.entries.find(item => item.managerUserId === userId);
-    const editable = contest.status === 'OPEN' ? contest.rounds.find(round => round.status === 'OPEN' && round.deadlineAt.getTime() > Date.now()) : undefined;
+    const editable = contest.status === 'OPEN' && contest.tournament.status === 'ACTIVE' ? contest.rounds.find(round => round.status === 'OPEN' && round.deadlineAt.getTime() > Date.now()) : undefined;
     const marketRound = editable ?? [...contest.rounds].reverse().find(round => round.status !== 'DRAFT');
     let joinBlockedReason: string | null = null;
     if (await this.adminParticipant(userId, contest.tournamentId)) joinBlockedReason = 'Result and contest administrators cannot enter a contest they administer.';
@@ -411,10 +414,12 @@ export class FantasyService {
     });
   }
   private async openRound(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string) {
+    this.requireStartedTournament(contest);
     if (round.status !== 'DRAFT') throw new ConflictException('Only draft rounds can open.');
     if (contest.rounds.some(item => item.number < round.number && item.status !== 'FINALIZED') ||
       contest.rounds.some(item => item.id !== round.id && ['OPEN', 'LOCKED'].includes(item.status))) throw new ConflictException('Finalize the previous round before opening the next one.');
     const fixtures = await this.validateRoundFixtures(tx, contest, round.fixtures.map(item => item.fixtureId), round.deadlineAt, now, round.id);
+    if (fixtures.some(fixture => !fixture.publishedAt)) throw new ConflictException('Publish every selected fixture before opening this Fantasy round.');
     if (fixtures.some(fixture => !fixture.homeRegistrationId || !fixture.awayRegistrationId || fixture.homeRegistrationId === fixture.awayRegistrationId)) throw new BadRequestException('Resolve both registrations in every fixture before opening the round.');
     if (new Set(fixtures.map(fixture => fixturePairKey(fixture, contest.tournament.competitionFormat, contest.tournament.legType))).size !== fixtures.length) throw new BadRequestException('Remove duplicate logical fixtures before opening the round.');
     await this.initializeAssets(tx, contest);
@@ -495,7 +500,7 @@ export class FantasyService {
         const round = contest.rounds[0]; if (!round) throw new BadRequestException('Configure the first Fantasy round before opening the contest.');
         await this.openRound(tx, contest, round, now, userId); next = 'OPEN';
       } else if (dto.action === 'PAUSE' && contest.status === 'OPEN') next = 'PAUSED';
-      else if (dto.action === 'RESUME' && contest.status === 'PAUSED') next = 'OPEN';
+      else if (dto.action === 'RESUME' && contest.status === 'PAUSED') { this.requireStartedTournament(contest); next = 'OPEN'; }
       else if (dto.action === 'CANCEL' && !['COMPLETED', 'CANCELLED'].includes(contest.status)) { if (!dto.reason?.trim()) throw new BadRequestException('Provide a cancellation reason.'); next = 'CANCELLED'; }
       else if (dto.action === 'COMPLETE' && ['OPEN', 'PAUSED'].includes(contest.status)) {
         if (!contest.rounds.length || contest.rounds.some(round => round.status !== 'FINALIZED')) throw new ConflictException('Finalize every configured round before completing the contest.');
@@ -530,6 +535,7 @@ export class FantasyService {
   }
 
   private async prepareSquad(tx: Prisma.TransactionClient, contest: Contest, userId: string, dto: SaveFantasySquadDto, now: Date) {
+    this.requireStartedTournament(contest);
     const round = contest.rounds.find(item => item.id === dto.roundId);
     if (contest.status !== 'OPEN' || !round || round.status !== 'OPEN' || round.deadlineAt <= now) throw new ConflictException('The published selection deadline has passed or selections are closed.');
     if (!Number.isInteger(dto.expectedRevision) || dto.expectedRevision < 0) throw new BadRequestException('Supply the current squad revision (0 for a new squad).');

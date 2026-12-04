@@ -13,6 +13,36 @@ spec=importlib.util.spec_from_file_location('managed_runtime',path)
 runtime=importlib.util.module_from_spec(spec);spec.loader.exec_module(runtime)
 
 class ManagedRuntimeTests(unittest.TestCase):
+    def test_fantasy_release_requires_reviewed_sql_schema_and_separate_owner_proof(self):
+        from unittest.mock import patch
+        root=Path(__file__).resolve().parents[2]
+        sql=(root/'apps/api/prisma'/runtime.FANTASY_MIGRATION).read_bytes().replace(b'\r\n',b'\n')
+        candidate=(root/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')
+        self.assertEqual(hashlib.sha256(sql).hexdigest(),runtime.FANTASY_MIGRATION_HASH)
+        self.assertEqual(hashlib.sha256(candidate).hexdigest(),runtime.FANTASY_SCHEMA_HASH)
+        with tempfile.TemporaryDirectory() as directory:
+            old,new=Path(directory)/'old',Path(directory)/'new'
+            for folder in [old,new]:
+                (folder/'apps/api/prisma').mkdir(parents=True)
+            baseline=b'reviewed baseline schema'
+            (old/'apps/api/prisma/schema.prisma').write_bytes(baseline)
+            (new/'apps/api/prisma/schema.prisma').write_bytes(candidate)
+            migration=new/'apps/api/prisma'/runtime.FANTASY_MIGRATION
+            migration.parent.mkdir(parents=True);migration.write_bytes(sql)
+            baseline_hash=hashlib.sha256(baseline).hexdigest()
+            proof={'status':'APPLIED_AND_VERIFIED','approvedBy':'owner','baselineRuntime':str(old.resolve()),
+                'candidateRuntime':str(new.resolve()),'baselineSchemaSha256':baseline_hash,
+                'candidateSchemaSha256':runtime.FANTASY_SCHEMA_HASH,'migrationSha256':runtime.FANTASY_MIGRATION_HASH}
+            with patch.object(runtime,'FANTASY_BASELINE_SCHEMA_HASH',baseline_hash):
+                runtime.require_schema_parity(old,new,proof)
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new)
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,{**proof,'approvedBy':'agent'})
+                (new/'apps/api/prisma/schema.prisma').write_bytes(candidate+b'\n// unrelated change')
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
+                (new/'apps/api/prisma/schema.prisma').write_bytes(candidate)
+                migration.write_bytes(sql+b'\n-- unreviewed SQL')
+                with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
+
     def test_announcement_phases_require_exact_schema_sql_and_owner_approval(self):
         full=(path.parents[2]/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')
         bridge=runtime.announcement_baseline_schema(full,runtime.ANNOUNCEMENT_SCOPE_MIGRATION)

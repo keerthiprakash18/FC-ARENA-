@@ -83,7 +83,11 @@ ANNOUNCEMENT_SCOPE_LINES=[
  b'  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Cascade)\n',
  b'  @@index([leagueId, publishedAt])\n',b'  @@index([tournamentId, publishedAt])\n',
 ]
-REVIEWED_MIGRATIONS={SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
+FANTASY_MIGRATION='migrations/20261203190000_arena_fantasy/migration.sql'
+FANTASY_MIGRATION_HASH='8b8f3b926622b836e515f2e36c18324465e6831521b3e1e2ba1ed2ac3d0379eb'
+FANTASY_BASELINE_SCHEMA_HASH='c2fbe609431bfac0c8aaa8e90964bb2b67f647b38bc38544714afbe345aa7dbe'
+FANTASY_SCHEMA_HASH='fbd75d0cbd11f8c552ee29a2c94cbcf2a587b17c284a4a149665df61d0697c76'
+REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH}
 
 def announcement_baseline_schema(schema,migration):
@@ -121,6 +125,9 @@ def require_schema_parity(previous,runtime,approval=None):
     migration=next(iter(added));migration_hash=REVIEWED_MIGRATIONS[migration]
     assert {name for name in old if old[name]!=new[name]}=={'schema.prisma'},'Existing migration history changed'
     assert hashlib.sha256(new[migration]).hexdigest()==migration_hash,'Unreviewed migration SQL'
+    if migration==FANTASY_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==FANTASY_BASELINE_SCHEMA_HASH,'Fantasy baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==FANTASY_SCHEMA_HASH,'Fantasy changed unrelated schema'
     if migration==DUO_MIGRATION:
         assert new['schema.prisma'].count(DUO_SCHEMA_FIELD)==1 and new['schema.prisma'].replace(DUO_SCHEMA_FIELD,b'',1)==old['schema.prisma'],'Duo migration may only add its nullable progress field'
     if migration in [ANNOUNCEMENT_COMPAT_MIGRATION,ANNOUNCEMENT_SCOPE_MIGRATION]:

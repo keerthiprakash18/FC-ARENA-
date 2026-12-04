@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
       title="Reset your password"
       description="Request a secure six-digit password reset code."
     >
-      <form className="auth-form" onSubmit={submit}>
+      <form className="auth-form" method="post" onSubmit={submit}>
         <div className="field">
           <label htmlFor="auth-email">Email</label>
           <input id="auth-email" name="email" type="email" required />

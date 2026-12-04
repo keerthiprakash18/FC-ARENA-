@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
       title="Choose a new password"
       description="Verify the reset code and secure your account with a new password."
     >
-      <form className="auth-form" onSubmit={submit}>
+      <form className="auth-form" method="post" onSubmit={submit}>
         <div className="field">
           <label htmlFor="auth-email">Email</label>
           <input

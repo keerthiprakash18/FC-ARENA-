@@ -123,7 +123,6 @@ export default function LoginPage() {
 
   return (
     <AuthCard
-      variant="stadium"
       eyebrow="PLAYER ACCESS"
       title="Enter the arena"
       description="Sign in to your FC ARENA account."

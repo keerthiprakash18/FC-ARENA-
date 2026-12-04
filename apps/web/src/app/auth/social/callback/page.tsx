@@ -169,7 +169,7 @@ export default function SocialCallbackPage() {
         <p role="status">Verifying your sign-in...</p>
       ) : null}
       {pending ? (
-        <form onSubmit={submit} className="auth-form">
+        <form onSubmit={submit} method="post" className="auth-form">
           <p className="theme-muted break-words text-sm">
             {pending.profile.email}
           </p>

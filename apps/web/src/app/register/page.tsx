@@ -73,25 +73,35 @@ export default function RegisterPage() {
 
   return (
     <AuthCard
+      wide
       eyebrow="PLAYER REGISTRATION"
       title="Join FC ARENA"
       description="Create your permanent FC ARENA player identity."
     >
-      <form className="auth-form" onSubmit={submit}>
+      <form className="auth-form" method="post" onSubmit={submit}>
+        <div className="form-grid">
         <div className="field">
           <label htmlFor="auth-fullName">Full Name</label>
-          <input id="auth-fullName" name="fullName" required />
+          <input id="auth-fullName" name="fullName" autoComplete="name" required />
         </div>
 
         <div className="field">
           <label htmlFor="auth-email">Email</label>
-          <input id="auth-email" name="email" type="email" required />
+          <input id="auth-email" name="email" type="email" autoComplete="email" required />
+        </div>
         </div>
 
+        <div className="form-grid">
         <div className="field">
           <label htmlFor="auth-dateOfBirth">Date of birth</label>
           <input id="auth-dateOfBirth" name="dateOfBirth" type="date" autoComplete="bday" min="1900-01-01" max={todayForBirthDate()} required />
           <p className="theme-muted text-sm">Private account information. Not shown on public profiles.</p>
+        </div>
+        <div className="field">
+          <label htmlFor="auth-phoneNumber">WhatsApp number</label>
+          <input id="auth-phoneNumber" name="phoneNumber" type="tel" autoComplete="tel" placeholder="+91 98765 43210" minLength={8} maxLength={30} required />
+          <p className="theme-muted text-sm">Required private account contact. It is not automatically shared with other players.</p>
+        </div>
         </div>
 
         <div className="form-grid">
@@ -104,12 +114,6 @@ export default function RegisterPage() {
             <label htmlFor="auth-gameUid">Game UID</label>
             <input id="auth-gameUid" name="gameUid" />
           </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor="auth-phoneNumber">WhatsApp number</label>
-          <input id="auth-phoneNumber" name="phoneNumber" type="tel" autoComplete="tel" placeholder="+91 98765 43210" minLength={8} maxLength={30} required />
-          <p className="theme-muted text-sm">Required private account contact. It is not automatically shared with other players.</p>
         </div>
 
         <div className="form-grid">

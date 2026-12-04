@@ -17,7 +17,7 @@ interface AuthCardProps {
   title: string;
   description: string;
   children: ReactNode;
-  variant?: 'default' | 'stadium';
+  wide?: boolean;
 }
 
 export function AuthCard({
@@ -25,10 +25,10 @@ export function AuthCard({
   title,
   description,
   children,
-  variant = 'default',
+  wide = false,
 }: AuthCardProps) {
   return (
-    <main className={`${styles.experience} ${variant === 'stadium' ? styles.stadium : ''}`}>
+    <main className={`${styles.experience} ${styles.stadium} ${wide ? styles.wide : ''}`}>
       <div className={styles.surface}>
       <section
         className={styles.visualPanel}
@@ -57,35 +57,11 @@ export function AuthCard({
           </div>
         </div>
 
-        {variant !== 'stadium' && <div className={styles.hero}>
-          <img
-            src={FC_ARENA_LOGO_DATA_URI}
-            alt="FC ARENA"
-            className={styles.heroBrandLogo}
-          />
-
-          <p className={styles.kicker}>
-            FOOTBALL COMPETITION PLATFORM
-          </p>
-
-          <h1 className={styles.headline}>
-            MORE THAN A GAME
-          </h1>
-
-          <p className={styles.subline}>
-            PLAY · COMPETE · BELONG
-          </p>
-
-          <p className={styles.supportCopy}>
-            Your competition. Your identity. Your arena.
-          </p>
-        </div>}
-
-        {variant === 'stadium' && <div className={styles.passIdentity}>
+        <div className={styles.passIdentity}>
           <p className={styles.passKicker}>THE FC ARENA EXPERIENCE</p>
           <p className={styles.passHeadline}>Made for<br />matchday.</p>
           <p className={styles.passCompetitions}>Leagues · Cups · Fantasy</p>
-        </div>}
+        </div>
 
       </section>
 
@@ -95,7 +71,7 @@ export function AuthCard({
             {eyebrow}
           </p>
 
-          {variant === 'stadium' ? <h1 className={styles.title}>{title}</h1> : <h2 className={styles.title}>{title}</h2>}
+          <h1 className={styles.title}>{title}</h1>
 
           <p className={styles.description}>
             {description}

@@ -19,6 +19,12 @@ try{
    const visual=f.page.getByRole('region',{name:'FC ARENA football experience'});
    const image=await visual.evaluate(element=>getComputedStyle(element,'::before').backgroundImage);
    assert(image.includes('player-access-football-v1.webp'),'Login must show its bespoke football artwork, including on phones');
+   await f.page.evaluate(()=>document.fonts.ready);
+   const typography=await f.page.getByRole('heading',{name:'Enter the arena'}).evaluate(element=>({family:getComputedStyle(element).fontFamily,formSurface:getComputedStyle(element.parentElement.parentElement.parentElement).backgroundColor,canvas:getComputedStyle(document.querySelector('main')).backgroundColor}));
+   assert(typography.family.includes('Arena Access Display'),'Login uses the actual bundled sports display typeface.');
+   assert.equal(typography.formSurface,'rgb(17, 28, 37)','Player pass stays obsidian even for light-mode accounts.');
+   assert.equal(typography.canvas,'rgb(10, 16, 22)');
+   assert(await f.page.evaluate(()=>document.fonts.check('600 38px "Arena Access Display"')&&document.fonts.check('400 16px "Arena Access Text"')),'Both locally hosted typefaces must load.');
    assert.equal(await visual.evaluate(element=>getComputedStyle(element,'::before').animationName),'none');
    await f.page.getByLabel('Password',{exact:true}).fill('SyntheticOnly123!');
    await f.page.getByRole('button',{name:'Show password',exact:true}).click();

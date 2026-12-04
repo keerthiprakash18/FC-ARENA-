@@ -3,12 +3,17 @@
 ## Reference lock
 
 The existing FC ARENA Obsidian Matchday identity in `DESIGN.md` remains the
-source for navy, champagne, Geist typography, readable form controls and theme
-preferences. Refero live research returned `NO_SUBSCRIPTION`; its bundled
+source for navy, champagne, readable form controls and theme preferences.
+Login uses a scoped obsidian surface even for light-mode accounts, as requested.
+Headlines use Barlow Condensed 600 and form copy uses Manrope 400–700, replacing
+the generic form typography on this route only. Both are self-hosted Latin WOFF2
+files with original SIL OFL notices and source hashes under `public/fonts/login`.
+Other routes and the real wordmark keep their existing type. Refero live
+research returned `NO_SUBSCRIPTION`; its bundled
 typography, form craft and anti-generic-layout guidance informed this pass.
 
 The login build target is a compact **player access pass**: one integrated photo
-and form surface on a quiet theme canvas. It has a bespoke football image,
+and form surface on an obsidian canvas. It has a bespoke football image,
 the real crest, restrained typography and one primary sign-in action. The
 photograph becomes a short header on phones. No full-height marketing banner,
 giant slogan, invented statistics, badge collection or simulated player data.
@@ -48,3 +53,8 @@ dashboard navigation contracts, eleven login scenario groups (eight all-rule
 axe scans), existing social-login/profile/Android-return scenarios, and the
 Fantasy suite (69 axe scans, 61 screenshots) passed. These are Chromium
 browser and synthetic-data checks, not a physical Android device test.
+
+Font sources: [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed)
+and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope). No external
+font service is contacted by the implemented page. The pass maintains the
+existing Password → Show/Hide → Forgot password keyboard sequence.

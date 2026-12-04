@@ -148,10 +148,9 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="field">
+        <div className="field auth-password-field">
           <div className="auth-password-label">
             <label htmlFor="auth-password">Password</label>
-            <Link className="text-link inline-flex min-h-11 items-center text-sm" href="/forgot-password">Forgot password?</Link>
           </div>
           <div className="relative">
             <span className="auth-input-icon" aria-hidden="true"><FcIcon name="lock" size={18} /></span>
@@ -176,6 +175,7 @@ export default function LoginPage() {
               {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
+          <Link className="text-link inline-flex min-h-11 items-center text-sm" href="/forgot-password">Forgot password?</Link>
         </div>
 
         <FcNotice>{notice}</FcNotice>

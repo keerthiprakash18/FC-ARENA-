@@ -1,0 +1,50 @@
+# Player access and Fantasy identity
+
+## Reference lock
+
+The existing FC ARENA Obsidian Matchday identity in `DESIGN.md` remains the
+source for navy, champagne, Geist typography, readable form controls and theme
+preferences. Refero live research returned `NO_SUBSCRIPTION`; its bundled
+typography, form craft and anti-generic-layout guidance informed this pass.
+
+The login build target is a compact **player access pass**: one integrated photo
+and form surface on a quiet theme canvas. It has a bespoke football image,
+the real crest, restrained typography and one primary sign-in action. The
+photograph becomes a short header on phones. No full-height marketing banner,
+giant slogan, invented statistics, badge collection or simulated player data.
+
+Artwork: `apps/web/public/brand/player-access-football-v1.webp`, generated with
+the built-in imagegen tool, optimized to 900 × 1125 WebP (69,634 bytes). The
+image is decorative and contains no logo or type; the real brand is rendered
+in HTML. Art direction: matte black football, fine champagne seams, nighttime
+stadium, precise warm rim lighting, tactile grass, navy negative space. No
+people, logos, copy, trophies, neon effects or borrowed club assets.
+
+The app opening/splash and its animations remain unchanged. Login retains
+the existing 270ms auth entrance and press feedback; reduced motion is static.
+Form readiness depends on hydration, never on visual animation. Disabled SSR
+submit and POST fallback prevent a pre-hydration password query string.
+
+## Fantasy identity
+
+Manager and leading-manager cards use real identity, saved state and returned
+points. Squad faces emphasize captain/vice-captain without inventing ratings.
+No other manager's picks are exposed. A closed round with no saved squad
+displays an empty squad, never an earlier round's selections as current.
+The original full standings table remains keyboard-scrollable.
+
+## Verification
+
+Use the production build with `login-stadium-regression.mjs` for mobile and
+desktop, light/dark, all-rule axe, password toggle, failed login/retry, reduced
+motion and JavaScript-disabled safety. Existing social-login regression covers
+provider and mandatory-profile flows. `fantasy-regression.mjs` covers discovery,
+guide, selection, save/retry, locked states, actual manager cards, keyboard
+standings, all themes and feature-off behavior. Browser evidence uses synthetic
+accounts only. A passing local build or PR does not imply production deployment.
+
+Local acceptance on 4 December 2026: web production build, web lint, five
+dashboard navigation contracts, eleven login scenario groups (eight all-rule
+axe scans), existing social-login/profile/Android-return scenarios, and the
+Fantasy suite (69 axe scans, 61 screenshots) passed. These are Chromium
+browser and synthetic-data checks, not a physical Android device test.

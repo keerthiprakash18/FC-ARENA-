@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
 import { FcNotice } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 import { apiRequest } from '@/lib/api';
 import {SocialSignIn} from '@/components/auth/social-sign-in';
 import {signedInDestination} from '@/lib/required-profile';
@@ -31,7 +32,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  useEffect(() => { setNotice(initialRegistrationNotice()); }, []);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setNotice(initialRegistrationNotice()); setReady(true); }, []);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -121,13 +123,16 @@ export default function LoginPage() {
 
   return (
     <AuthCard
+      variant="stadium"
       eyebrow="PLAYER ACCESS"
-      title="Welcome back"
-      description="Sign in with your email or In-Game Name to continue your FC ARENA career."
+      title="Enter the arena"
+      description="Sign in to your FC ARENA account."
     >
-      <form className="auth-form" onSubmit={submit}>
+      <form className="auth-form" method="post" onSubmit={submit}>
         <div className="field">
           <label htmlFor="auth-identifier">Email or Game Name</label>
+          <div className="auth-input-wrap">
+          <span className="auth-input-icon" aria-hidden="true"><FcIcon name="profile" size={18} /></span>
           <input
             id="auth-identifier"
             name="identifier"
@@ -140,14 +145,16 @@ export default function LoginPage() {
             placeholder="you@example.com or your IGN"
             required
           />
-          <p className="theme-secondary-text mt-2 text-xs leading-5">
-            Use either your registered email address or the In-Game Name saved in your FC ARENA profile.
-          </p>
+          </div>
         </div>
 
         <div className="field">
-          <label htmlFor="auth-password">Password</label>
+          <div className="auth-password-label">
+            <label htmlFor="auth-password">Password</label>
+            <Link className="text-link inline-flex min-h-11 items-center text-sm" href="/forgot-password">Forgot password?</Link>
+          </div>
           <div className="relative">
+            <span className="auth-input-icon" aria-hidden="true"><FcIcon name="lock" size={18} /></span>
             <input
               id="auth-password"
               name="password"
@@ -169,9 +176,6 @@ export default function LoginPage() {
               {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
-          <Link className="text-link inline-flex min-h-11 items-center self-start text-sm" href="/forgot-password">
-            Forgot password?
-          </Link>
         </div>
 
         <FcNotice>{notice}</FcNotice>
@@ -180,7 +184,7 @@ export default function LoginPage() {
         <button
           className="primary-button"
           type="submit"
-          disabled={loading}
+          disabled={!ready || loading}
           aria-busy={loading}
         >
           <span className="login-button-content">
@@ -193,11 +197,12 @@ export default function LoginPage() {
                 Signing in...
               </>
             ) : (
-              'Sign In'
+              <>Sign In<span aria-hidden="true"><FcIcon name="chevronRight" size={18} /></span></>
             )}
           </span>
         </button>
       </form>
+      <noscript><p className="mt-4 text-sm">Enable JavaScript to sign in securely to FC ARENA.</p></noscript>
 
       <SocialSignIn/>
 

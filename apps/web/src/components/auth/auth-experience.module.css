@@ -1,4 +1,5 @@
 .experience { min-height: 100svh; display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); background: var(--theme-background); color: var(--theme-text); }
+.surface { display: contents; }
 .visualPanel { position: relative; min-height: 100svh; padding: clamp(32px,5vw,72px); display: flex; flex-direction: column; background: var(--arena-stadium); color: var(--arena-ivory); }
 .brandTop { display: flex; align-items: center; gap: 12px; }
 .logoBadge { width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; overflow: hidden; }
@@ -55,3 +56,55 @@
   from { opacity: .76; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Player access: one bounded photo/form surface, never a giant login banner.
+   The existing app opening and auth motion stay intact. */
+.stadium { display: flex; align-items: center; justify-content: center; padding: max(36px,env(safe-area-inset-top)) 24px max(36px,env(safe-area-inset-bottom)); }
+.stadium .surface { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1fr); width: min(100%,900px); overflow: hidden; border: 1px solid var(--theme-border); border-radius: 24px; background: var(--theme-surface); box-shadow: 0 24px 80px rgb(5 17 30 / 9%); }
+.stadium .visualPanel { isolation: isolate; overflow: hidden; min-height: 590px; padding: 30px; background: #081827; color: #f5f6f4; border-inline-end: 1px solid rgb(217 185 119 / 22%); }
+.stadium .visualPanel::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgb(5 17 30 / 2%) 45%, rgb(5 17 30 / 26%)), url('/brand/player-access-football-v1.webp') center bottom / cover; }
+.stadium .brandTop { gap: 11px; }
+.stadium .logoBadge { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1px rgb(241 209 139 / 25%); }
+.stadium .brandName { color: #f5f6f4; font-size: 19px; }
+.stadium .brandMini { color: #c6d3df; font-size: 8px; letter-spacing: .14em; }
+.passIdentity { position: relative; margin-top: 42px; }
+.passKicker { color: #dec691; font-size: 9px; letter-spacing: .15em; font-weight: 600; }
+.passHeadline { margin-top: 10px; color: #f5f6f4; font-size: 38px; font-weight: 650; line-height: 1.06; letter-spacing: -.04em; }
+.passCompetitions { margin-top: 16px; color: #c6d3df; font-size: 11px; }
+.stadium .formPanel { padding: 40px; }
+.stadium .card { width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.stadium .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 10px; letter-spacing: .15em; }
+.stadium .eyebrow::before { content: ''; width: 18px; height: 2px; background: var(--arena-gold); }
+.stadium .title { font-size: clamp(28px,4vw,32px); line-height: 1.15; letter-spacing: -.04em; }
+.stadium .description { margin: 12px 0 28px; font-size: 13px; }
+.stadium .card :global(.auth-form) { gap: 18px; }
+.stadium .card :global(.field label) { font-size: 12px; }
+.stadium .card :global(.auth-input-wrap) { position: relative; }
+.stadium .card :global(.field input) { min-height: 50px; padding-left: 44px; background: var(--theme-background); }
+.stadium .card :global(.auth-input-icon) { position: absolute; top: 50%; left: 15px; display: inline-flex; transform: translateY(-50%); color: var(--theme-text-secondary); pointer-events: none; }
+.stadium .card :global(.auth-password-label) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stadium .card :global(.auth-password-label .text-link) { font-size: 11px; text-decoration: none; }
+.stadium .card :global(.auth-password-label .text-link:hover) { text-decoration: underline; }
+.stadium .card :global(.primary-button) { background: var(--arena-gold) !important; color: var(--arena-on-gold) !important; }
+.stadium .card :global(.primary-button:hover:not(:disabled)) { background: #ffe4a9 !important; }
+.stadium .card :global(.primary-button .login-button-content) { width: 100%; color: var(--arena-on-gold) !important; }
+.stadium .card :global(.login-button-content > span:last-child:not(.login-spinner)) { display: inline-flex; }
+.stadium .securityNote { margin-top: 22px; padding-top: 18px; font-size: 11px; }
+@media (max-width: 680px) {
+  .stadium { align-items: flex-start; padding: max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom)); }
+  .stadium .surface { width: min(100%,440px); grid-template-columns: 1fr; border-radius: 22px; }
+  .stadium .visualPanel { min-height: 192px; padding: 22px; border-inline-end: 0; border-bottom: 1px solid rgb(217 185 119 / 30%); }
+  .stadium .visualPanel::before { inset: 0 0 0 38%; background: linear-gradient(90deg,#081827 0%,transparent 35%), url('/brand/player-access-football-v1.webp') center 75% / cover; }
+  .stadium .brandTop { gap: 9px; }
+  .stadium .logoBadge { width: 32px; height: 32px; border-radius: 8px; }
+  .stadium .brandName { font-size: 16px; }
+  .stadium .brandMini { font-size: 7px; }
+  .passIdentity { margin-top: 22px; }
+  .passKicker { display: none; }
+  .passHeadline { margin: 0; font-size: 25px; }
+  .passCompetitions { margin-top: 10px; font-size: 10px; }
+  .stadium .formPanel { padding: 28px 24px 24px; }
+  .stadium .description { margin-bottom: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .stadium .card { animation: none; transform: none; } }
+@media (forced-colors: active) { .stadium .visualPanel { background: Canvas; color: CanvasText; } .stadium .visualPanel::before { display: none; } .stadium :is(.brandName,.brandMini,.passKicker,.passHeadline,.passCompetitions) { color: CanvasText; } }

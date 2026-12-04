@@ -276,6 +276,11 @@ try {
   try {
     await locked.page.goto(`${origin}/fantasy/${contestId}`);
     await locked.page.getByText('Selections locked', { exact: true }).waitFor();
+    const managerCard = locked.page.getByRole('region', { name: 'Your fantasy manager card', exact: true });
+    await managerCard.getByRole('heading', { name: user.player?.identity?.inGameName || user.fullName, exact: true }).waitFor();
+    await managerCard.getByText(baseInput.name, { exact: true }).waitFor();
+    await managerCard.getByText('Locked', { exact: true }).waitFor();
+    await axe(locked.page, 'locked manager card and selection cards', 'main', true);
     assert.equal(await locked.page.getByRole('button', { name: /Review (& save squad|changes)/ }).count(), 0);
     assert(await locked.page.getByRole('button', { name: 'C 2× · Make Arun captain', exact: true }).isDisabled());
     await locked.page.getByRole('link', { name: 'Points & matches', exact: true }).click();
@@ -285,12 +290,40 @@ try {
     await screenshot(locked.page, 'fantasy-points-390');
     await locked.page.getByRole('link', { name: 'Leaderboards', exact: true }).click();
     await locked.page.getByRole('table').waitFor();
+    const leaders = locked.page.getByRole('region', { name: 'Leading fantasy managers', exact: true });
+    await leaders.getByRole('heading', { name: 'Another Manager With A Long Name', exact: true }).waitFor();
+    assert.equal(await leaders.locator('article').count(), 2, 'Only actual returned manager rows become cards.');
+    assert(!(await leaders.innerText()).includes('Arun'), 'Other managers’ cards never disclose squad selections.');
+    const standingsTable = locked.page.getByRole('region', { name: 'Fantasy standings table', exact: true });
+    await standingsTable.focus(); await locked.page.keyboard.press('ArrowRight');
+    await locked.page.waitForFunction(() => document.querySelector('[aria-label="Fantasy standings table"]').scrollLeft > 0);
+    await axe(locked.page, 'verified manager standings cards', 'main', true);
+    await screenshot(locked.page, 'fantasy-manager-standings-390');
     await locked.page.getByRole('button', { name: 'This round', exact: true }).click();
     await locked.page.getByRole('table').waitFor();
     assert(await locked.page.getByText(`${user.fullName} · You`, { exact: true }).isVisible());
     await healthy(locked, 'locked round + points + round/tournament boards'); assert.equal(locked.mutations.length, 0);
     console.log('PASS locked selections, fixture points explanation, tournament/round boards');
   } finally { await locked.context.close(); }
+
+  const missingDetail = structuredClone(lockedDetail);
+  const previousRoundId = id(205);
+  missingDetail.rounds[0].number = 2; missingDetail.rounds[0].name = 'Next locked round'; missingDetail.rounds[0].squadSize = 2;
+  missingDetail.rounds.unshift({ ...structuredClone(round), id: previousRoundId, number: 1, status: 'FINALIZED' });
+  missingDetail.myEntry.squads[0].roundId = previousRoundId;
+  const missing = await fixture(browser, { detail: missingDetail });
+  try {
+    await missing.page.goto(`${origin}/fantasy/${contestId}`);
+    const card = missing.page.getByRole('region', { name: 'Your fantasy manager card', exact: true });
+    await card.getByText('No squad saved', { exact: true }).waitFor();
+    assert.deepEqual(await card.getByRole('definition').allTextContents(), ['—', '64']);
+    assert.equal(await card.getByText('Not selected', { exact: true }).count(), 2);
+    const pitch = missing.page.locator('[aria-label="Your fantasy selections"]');
+    assert(!(await pitch.innerText()).includes('Arun'), 'An earlier squad must not appear as saved for a missing locked round.');
+    assert.equal(missing.mutations.length, 0);
+    await axe(missing.page, 'locked round with historical entry but no saved squad', 'main', true);
+    console.log('PASS manager cards: real identity/points, private standings, no invented locked squad from previous picks');
+  } finally { await missing.context.close(); }
 
   // Admin UI hides controls from players, then drives the actual draft/round/action contract.
   const denied = await fixture(browser);

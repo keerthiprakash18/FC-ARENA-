@@ -6,6 +6,7 @@ import { fantasyWrite, type FantasyContestDetail } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: FantasyContestDetail; onChanged: () => Promise<unknown>; onClose: () => void }) {
+  const [expectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(detail.contest.name), [budget, setBudget] = useState(detail.contest.budget);
   const [size, setSize] = useState(detail.contest.squadSize), [free, setFree] = useState(detail.freeTransfers);
   const [penalty, setPenalty] = useState(detail.transferPenalty), [reason, setReason] = useState('');
@@ -15,7 +16,7 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
     setBusy(true); setError('');
     try {
       await fantasyWrite(`/contests/${detail.contest.id}`, { name: name.trim(), budget, squadSize: size, freeTransfers: free,
-        transferPenalty: penalty, reason: reason.trim(), expectedVersion: detail.management.version }, 'PATCH');
+        transferPenalty: penalty, reason: reason.trim(), expectedVersion }, 'PATCH');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save contest settings.'); }
     finally { setBusy(false); }

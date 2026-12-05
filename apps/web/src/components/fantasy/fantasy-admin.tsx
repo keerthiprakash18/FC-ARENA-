@@ -11,13 +11,14 @@ import { fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
-interface AdminAction { title: string; path: string; action: string; description: string; method?: 'DELETE'; confirmationName?: string; leaveContest?: boolean }
+interface AdminAction { title: string; path: string; action: string; description: string; method?: 'DELETE'; confirmationName?: string; leaveContest?: boolean; expectedVersion?: string }
 function localDateTime(value: string) {
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round?: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
+  const [expectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(round?.name ?? '');
   const [deadline, setDeadline] = useState(round ? localDateTime(round.deadlineAt) : '');
   const [size, setSize] = useState(round?.squadSize ?? detail.contest.squadSize);
@@ -29,7 +30,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
     try {
-      const body = { name: name.trim(), deadlineAt: new Date(deadline).toISOString(), fixtureIds: fixtures, squadSize: size, expectedVersion: detail.management?.version };
+      const body = { name: name.trim(), deadlineAt: new Date(deadline).toISOString(), fixtureIds: fixtures, squadSize: size, expectedVersion };
       await fantasyWrite(`/contests/${detail.contest.id}/rounds${round ? `/${round.id}` : ''}`, body, round ? 'PATCH' : 'POST');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save this round.'); }
@@ -73,13 +74,13 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     if (!signal.aborted) setAudit(result.events);
   }, `fantasy-audit:${detail.contest.id}:${revision}`);
   if (!detail.permissions.canManage) return null;
-  function request(next: AdminAction) { setAction(next); setReason(''); setConfirmation(''); setError(''); setSuccess(''); }
+  function request(next: AdminAction) { setAction({ ...next, expectedVersion: detail.management?.version }); setReason(''); setConfirmation(''); setError(''); setSuccess(''); }
   async function refresh() { await onChanged(); setRevision(value => value + 1); }
   async function perform() {
     if (!action || busy) return;
     setBusy(true); setError('');
     try {
-      await fantasyWrite(action.path, { ...(action.method ? { confirmationName: confirmation.trim() } : { action: action.action }), reason: reason.trim(), expectedVersion: detail.management?.version }, action.method ?? 'POST');
+      await fantasyWrite(action.path, { ...(action.method ? { confirmationName: confirmation.trim() } : { action: action.action }), reason: reason.trim(), expectedVersion: action.expectedVersion }, action.method ?? 'POST');
       setSuccess(`${action.title} completed.`); setAction(null); if (action.method) setEdit(null);
       if (action.leaveContest) { router.replace('/fantasy/admin'); return; }
       await refresh();
@@ -100,7 +101,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         {detail.management?.canEditSettings && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setSettings(true); setEdit(null); }}>Edit draft settings</button>}
         <button type="button" className={styles.textButton} disabled={busy || editing} onClick={() => void refresh()}>Refresh controls</button></div>
     </FcPanel>
-    {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.management.version} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
+    {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.contest.id} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}
     <div className={styles.row}><h2 className={styles.sectionTitle}>Rounds & deadlines</h2>{!['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setEdit('new')}>Prepare round</button>}</div>
     {edit && <RoundForm key={edit === 'new' ? 'new' : `${edit.id}:${edit.revision}`} detail={detail} round={edit === 'new' ? undefined : edit} onChanged={refresh} onClose={() => setEdit(null)} />}

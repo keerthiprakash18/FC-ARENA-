@@ -9,7 +9,7 @@ Organisers with the tournament's `MANAGE_SETTINGS` permission open **Fantasy →
 - **Delete empty contest**, under Contest maintenance, removes unused Fantasy data. It requires the exact contest name, an audit reason and the current admin version. A retained audit event records the removal. The same tournament can receive a new contest afterwards.
 - A joined manager, started/locked/scored round or completed contest blocks contest deletion. **Cancel contest** closes selections while retaining managers, saved squads, points and audit history. Cancellation is permanent.
 
-All mutations recheck permissions and state under the existing serializable contest row lock. Concurrent saves, publication, settings changes and deletion cannot acknowledge conflicting outcomes. Existing actions accept an optional admin version for compatibility; the new settings/delete endpoints require it. Stale writes return a conflict and require a fresh read. The UI never automatically replays writes.
+All mutations recheck permissions and state under the existing serializable contest row lock. Concurrent saves, publication, settings changes and deletion cannot acknowledge conflicting outcomes. Existing actions accept an optional admin version for compatibility; the new settings/delete endpoints require it. Editors and confirmations retain the version the organiser actually reviewed, even when a background read refreshes the page. Unsaved values remain available; stale writes return a conflict and require a fresh review. The UI never automatically replays writes.
 
 Deletion operates on Fantasy tables only. Official tournaments, registrations, fixtures, results, standings, player records and media are not deleted. No database schema or migration changes are required.
 

@@ -78,6 +78,7 @@ async function fixture(browser, options = {}) {
         return reply(route, headers, { squad });
       }
       assert(state.admin, 'Player UI must never invoke admin writes.');
+      if (state.detail.management && body.expectedVersion !== state.detail.management.version) return fail(route, headers, 'Contest changed. Refresh and review before retrying.');
       if (request.method() === 'DELETE') {
         assert.equal(body.expectedVersion, state.detail.management.version);
         assert(body.reason.trim().length >= 8);
@@ -469,6 +470,48 @@ try {
     assert.equal(await protectedContest.page.getByRole('button', { name: 'Edit draft settings', exact: true }).count(), 0);
     assert.equal(protectedContest.mutations.length, 0);
   } finally { await protectedContest.context.close(); }
+
+  const staleDetail = initialDetail(true); staleDetail.contest.status = 'DRAFT'; staleDetail.contest.currentRound = null;
+  staleDetail.rounds[0].status = 'DRAFT'; staleDetail.editableRoundId = null;
+  staleDetail.management = { version: 'a'.repeat(64), canEditSettings: true, canDelete: true, deleteBlockedReason: null, deletableRoundIds: [roundId], publishBlockedReason: null };
+  const stale = await fixture(browser, { detail: staleDetail, state: { admin: true } });
+  try {
+    await stale.page.goto(`${origin}/fantasy/${contestId}#admin`);
+    async function otherAdminUpdate(version, budget) {
+      stale.state.detail.management.version = version.repeat(64); stale.state.detail.contest.budget = budget;
+      await stale.page.waitForFunction(() => document.querySelector('button[aria-label="Refresh app"]')?.disabled === false);
+      const read = stale.page.waitForResponse(response => new URL(response.url()).pathname === `/api/fantasy/contests/${contestId}` && response.request().method() === 'GET');
+      await stale.page.locator('button[aria-label="Refresh app"]').evaluate(button => button.click()); await read;
+      await stale.page.getByText(`${budget}M`, { exact: true }).waitFor();
+    }
+    await stale.page.getByRole('button', { name: 'Edit draft settings', exact: true }).click();
+    await stale.page.getByLabel('Virtual budget · M', { exact: true }).fill('105');
+    await stale.page.getByLabel('Reason for changing settings', { exact: true }).fill('An unsaved local settings edit.');
+    await otherAdminUpdate('b', 120);
+    assert.equal(await stale.page.getByLabel('Virtual budget · M', { exact: true }).inputValue(), '105', 'A background refresh preserves unsaved values.');
+    await stale.page.getByRole('button', { name: 'Save draft settings', exact: true }).click();
+    await stale.page.getByRole('alert').filter({ hasText: 'Contest changed.' }).waitFor();
+    assert.equal(stale.state.detail.contest.budget, 120, 'The original version rejects an editor opened before another admin changed settings.');
+    await stale.page.getByRole('button', { name: 'Close', exact: true }).click();
+    await stale.page.getByRole('button', { name: 'Edit draft', exact: true }).click();
+    await stale.page.getByLabel('Round name', { exact: true }).fill('Unsaved local round');
+    stale.state.detail.rounds[0].name = 'Other organiser round'; await otherAdminUpdate('c', 125);
+    await stale.page.getByRole('button', { name: 'Save draft round', exact: true }).click();
+    await stale.page.getByRole('alert').filter({ hasText: 'Contest changed.' }).waitFor();
+    assert.equal(stale.state.detail.rounds[0].name, 'Other organiser round');
+    assert.equal(await stale.page.getByLabel('Round name', { exact: true }).inputValue(), 'Unsaved local round');
+    await stale.page.getByRole('button', { name: 'Close', exact: true }).click();
+    await stale.page.getByRole('button', { name: 'Delete empty contest', exact: true }).click();
+    const dialog = stale.page.getByRole('dialog', { name: 'Delete empty contest', exact: true });
+    await dialog.getByLabel(/Type the exact name/).fill(stale.state.detail.contest.name);
+    await dialog.getByLabel('Reason for the audit trail', { exact: true }).fill('Review before deleting this contest.');
+    await otherAdminUpdate('d', 130);
+    await dialog.getByRole('button', { name: 'Delete empty contest', exact: true }).click();
+    await dialog.getByRole('alert').filter({ hasText: 'Contest changed.' }).waitFor();
+    assert(!stale.state.deleted, 'An open confirmation retains the version the organiser actually reviewed.');
+    assert.equal(stale.mutations.length, 3, 'Background reads never replay the rejected writes.');
+    console.log('PASS stale admin state: settings, round editor and destructive confirmation retain their reviewed versions across background refresh');
+  } finally { await stale.context.close(); }
 
   for (const width of [320, 390, 768, 1280]) for (const mode of ['LIGHT', 'DARK']) {
     const f = await fixture(browser, { width, mode, detail: structuredClone(lockedDetail) });

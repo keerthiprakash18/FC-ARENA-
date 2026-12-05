@@ -39,6 +39,8 @@ export interface FantasyFixtureView {
   homeRegistrationId: string | null; awayRegistrationId: string | null; assigned: boolean;
 }
 export interface FantasyContestDetail {
+  management?: { version: string; canEditSettings: boolean; canDelete: boolean; deleteBlockedReason: string | null;
+    deletableRoundIds: string[]; publishBlockedReason: string | null };
   contest: FantasyContestCard; rules: FantasyRules; freeTransfers: number; transferPenalty: number;
   rounds: FantasyRoundView[]; market: FantasyMarketAsset[]; editableRoundId: string | null;
   myEntry: { id: string; name: string; totalPoints: number; squads: FantasySquadView[] } | null;

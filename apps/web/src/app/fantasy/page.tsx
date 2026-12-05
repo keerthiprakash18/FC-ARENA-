@@ -28,11 +28,12 @@ function FantasyHomeContent() {
   if (!data) return <FcLoadingScreen embedded label="Finding your fantasy contests…" />;
   const contests = tournamentId === null ? data.contests : data.contests.filter(contest => contest.tournamentId === tournamentId);
   const joined = contests.filter(contest => contest.joined);
-  const featured = joined.find(contest => contest.currentRound?.status === 'OPEN') ?? contests.find(contest => contest.status === 'OPEN');
+  const selectable = (contest: FantasyContestCard) => contest.status === 'OPEN' && contest.currentRound?.status === 'OPEN' && new Date(contest.currentRound.deadlineAt).getTime() > Date.now();
+  const featured = joined.find(selectable) ?? contests.find(selectable);
   return <div className={styles.stack}>
     <FcPageHeader eyebrow="FC ARENA · A new way to compete" title="Arena Fantasy" subtitle="Build your squad. Back your players. Rule the Arena."
       action={<div className={styles.actions}><button type="button" className={styles.secondary} onClick={replayGuide}><FcIcon name="help" size={18} />How to play</button>
-        {!!config.manageableTournaments?.length && <Link href="/fantasy/admin" className={styles.textButton}><FcIcon name="settings" size={18} />Admin centre</Link>}</div>} />
+        {!!(config.manageableTournaments?.length || config.manageableContests?.length) && <Link href="/fantasy/admin" className={styles.textButton}><FcIcon name="settings" size={18} />Admin centre</Link>}</div>} />
     <nav className={styles.tabs} aria-label="Fantasy views">{tabs.map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{value === 'contests' ? 'Contests' : value === 'history' ? 'My manager profile' : 'Rules & help'}</a>)}</nav>
     {load.refreshError && <p role="status" className={styles.notice}>{load.refreshError}</p>}
     {tab === 'contests' && <>
@@ -50,7 +51,7 @@ function FantasyHomeContent() {
             <div className={styles.row}><span className={styles.kicker}>{contest.mode} · {contest.leagueName}</span><FcStatusBadge label={contest.status} tone={contest.status === 'OPEN' ? 'emerald' : 'slate'} /></div>
             <div className={styles.contestHead}><FcCrest name={contest.tournamentName} imageUrl={contest.tournamentLogoUrl} size="lg" /><div><h3>{contest.name}</h3><p className={styles.muted}>{contest.tournamentName}</p></div></div>
             <dl className={styles.metrics}><div className={styles.metric}><dt>Budget</dt><dd>{contest.budget}M</dd></div><div className={styles.metric}><dt>{contest.mode === 'SOLO' ? 'Players' : contest.mode === 'DUO' ? 'Partnerships' : 'Teams'}</dt><dd>{contest.currentRound?.squadSize ?? contest.squadSize}</dd></div><div className={styles.metric}><dt>Managers</dt><dd>{contest.managerCount}</dd></div></dl>
-            <div className={`${styles.contestFooter} ${styles.row}`}><div className={styles.muted}>{contest.currentRound ? <><strong>{contest.currentRound.name}</strong><br />{fantasyDate(contest.currentRound.deadlineAt)}</> : 'Opening round to be announced'}</div><Link href={`/fantasy/${contest.id}`} className={contest.joined ? styles.button : styles.secondary}>{contest.joined ? 'My squad' : 'View contest'}<FcIcon name="chevronRight" size={16} /></Link></div>
+            <div className={`${styles.contestFooter} ${styles.row}`}><div className={styles.muted}>{['COMPLETED', 'CANCELLED'].includes(contest.status) ? 'Contest closed · history retained' : contest.status === 'PAUSED' ? 'Selections paused by the organiser' : contest.currentRound ? <><strong>{contest.currentRound.name}</strong><br />{fantasyDate(contest.currentRound.deadlineAt)}</> : 'Opening round to be announced'}</div><Link href={`/fantasy/${contest.id}`} className={contest.joined ? styles.button : styles.secondary}>{['COMPLETED', 'CANCELLED'].includes(contest.status) ? 'View history' : contest.joined ? 'My squad' : 'View contest'}<FcIcon name="chevronRight" size={16} /></Link></div>
           </FcPanel>)}</div>}
       </section>
       <p className={styles.finePrint}>Virtual budgets. Real tournament performances. Points update after official verification.</p>

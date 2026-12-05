@@ -46,7 +46,7 @@ async function fixture(browser, options = {}) {
   const f = await createUiContext(browser, { width: options.width ?? 390, native: (options.width ?? 390) < 768, direct: true, role: state.admin ? 'SUPER_ADMIN' : 'PLAYER', theme: options.theme ?? 'LUXURY_GOLD', mode: options.mode ?? 'LIGHT', reducedMotion: options.reducedMotion ?? 'reduce',
     overrides: {
       '/api/auth/me': (route, headers) => reply(route, headers, { user: { ...user, id: state.managerId, role: state.admin ? 'SUPER_ADMIN' : 'PLAYER', themePreference: options.theme ?? 'LUXURY_GOLD', features: { arenaFantasy: state.enabled } } }),
-      '/api/fantasy/config': (route, headers) => reply(route, headers, { enabled: state.enabled, virtualCurrency: true, rules, manageableTournaments: state.admin ? [{ id: id(102), name: 'Another Cup', mode: 'DUO' }, { id: tournamentId, name: 'Arena Cup', mode: 'SOLO' }] : [] }),
+      '/api/fantasy/config': (route, headers) => reply(route, headers, { enabled: state.enabled, virtualCurrency: true, rules, manageableTournaments: state.admin ? [{ id: id(102), name: 'Another Cup', mode: 'DUO' }, { id: tournamentId, name: 'Arena Cup', mode: 'SOLO' }] : [], ...(state.manageableContests ? { manageableContests: state.deleted ? [] : state.manageableContests } : {}) }),
       '/api/fantasy/contests': (route, headers) => reply(route, headers, { contests: state.contests ?? [state.detail.contest] }),
       '/api/fantasy/me': (route, headers) => reply(route, headers, { entries: state.detail.myEntry ? [{ entryId: state.detail.myEntry.id, contestId, contestName: card.name, tournamentName: card.tournamentName, name: state.detail.myEntry.name, points: state.detail.myEntry.totalPoints, status: state.detail.contest.status }] : [], transfers: [] }),
       [`/api/fantasy/contests/${contestId}`]: (route, headers) => reply(route, headers, state.detail),
@@ -78,6 +78,26 @@ async function fixture(browser, options = {}) {
         return reply(route, headers, { squad });
       }
       assert(state.admin, 'Player UI must never invoke admin writes.');
+      if (request.method() === 'DELETE') {
+        assert.equal(body.expectedVersion, state.detail.management.version);
+        assert(body.reason.trim().length >= 8);
+        if (state.failDelete) { state.failDelete = false; return fail(route, headers, 'Contest changed. Refresh and review before retrying.'); }
+        if (path === `/api/fantasy/contests/${contestId}`) {
+          assert.equal(body.confirmationName, state.detail.contest.name);
+          state.deleted = true; return reply(route, headers, { deleted: true, contestId, tournamentId });
+        }
+        assert.equal(body.confirmationName, state.detail.rounds[0].name);
+        state.detail.rounds = []; state.detail.fixtures[0].assigned = false;
+        state.detail.management.deletableRoundIds = [];
+        return reply(route, headers, { roundId });
+      }
+      if (request.method() === 'PATCH' && path === `/api/fantasy/contests/${contestId}`) {
+        assert.equal(body.expectedVersion, state.detail.management.version);
+        assert(body.reason.trim().length >= 8);
+        Object.assign(state.detail.contest, { name: body.name, budget: body.budget, squadSize: body.squadSize });
+        state.detail.freeTransfers = body.freeTransfers; state.detail.transferPenalty = body.transferPenalty;
+        return reply(route, headers, { contestId });
+      }
       if (path === `/api/fantasy/tournaments/${tournamentId}/contest`) {
         assert.equal(body.budget, 100); assert.equal(body.squadSize, 3);
         state.detail.contest.status = 'DRAFT'; state.detail.rounds = []; state.detail.contest.currentRound = null;
@@ -337,7 +357,8 @@ try {
   try {
     await invalidPreset.page.goto(`${origin}/fantasy/admin?tournamentId=${id(999)}`);
     await invalidPreset.page.getByRole('heading', { name: 'Create a tournament contest', exact: true }).waitFor();
-    assert.equal(await invalidPreset.page.getByRole('combobox', { name: /Official tournament/ }).inputValue(), id(102), 'An unauthorized query preset cannot select a tournament.');
+    assert.equal(await invalidPreset.page.getByRole('combobox', { name: /Official tournament/ }).inputValue(), '', 'An unauthorized query preset must not silently select a different tournament.');
+    assert(await invalidPreset.page.getByRole('button', { name: 'Create draft contest', exact: true }).isDisabled());
     assert.equal(invalidPreset.mutations.length, 0);
   } finally { await invalidPreset.context.close(); }
   const admin = await fixture(browser, { width: 1280, state: { admin: true } });
@@ -382,6 +403,72 @@ try {
     await healthy(admin, 'admin create/round/edit/actions/audit');
     console.log('PASS admin denial + create contest, draft round fixtures/deadline/edit, open/pause/resume/deadline lock/recalculate/finalize/complete/audit, finalized/completed corrections');
   } finally { await admin.context.close(); }
+
+  // New management capabilities are additive: the earlier admin flow above
+  // deliberately omits them to retain coverage against the previous API.
+  for (const width of [320, 390, 768, 1280]) for (const mode of ['LIGHT', 'DARK']) {
+    const draft = initialDetail(true);
+    draft.contest.status = 'DRAFT'; draft.contest.currentRound = null;
+    draft.rounds[0].status = 'DRAFT'; draft.editableRoundId = null;
+    draft.management = { version: 'a'.repeat(64), canEditSettings: true, canDelete: true, deleteBlockedReason: null, deletableRoundIds: [roundId], publishBlockedReason: null };
+    const f = await fixture(browser, { width, mode, detail: draft, state: { admin: true, manageableContests: [{ id: contestId, tournamentId, name: card.name, tournamentName: card.tournamentName, status: 'DRAFT' }] } });
+    try {
+      await f.page.goto(`${origin}/fantasy/admin?tournamentId=${tournamentId}`);
+      await f.page.getByRole('heading', { name: 'Manage existing contests', exact: true }).waitFor();
+      assert.equal(await f.page.getByRole('combobox', { name: /Official tournament/ }).inputValue(), '', 'An existing contest is managed instead of silently creating for another tournament.');
+      assert(await f.page.getByRole('button', { name: 'Create draft contest', exact: true }).isDisabled());
+      await f.page.getByRole('link', { name: 'Manage contest →', exact: true }).click();
+      await f.page.getByRole('button', { name: 'Edit draft settings', exact: true }).click();
+      assert(await f.page.getByRole('button', { name: 'Open contest', exact: true }).isDisabled(), 'Other lifecycle actions wait for the editor to close.');
+      await healthy(f, `settings ${width}/${mode}`); await axe(f.page, `settings ${width}/${mode}`);
+      if (width === 390 && mode === 'DARK') {
+        await f.page.getByLabel('Contest name', { exact: true }).fill('Refined Fantasy Cup');
+        await f.page.getByLabel('Reason for changing settings', { exact: true }).fill('Correct the draft before opening.');
+        await f.page.getByRole('button', { name: 'Save draft settings', exact: true }).click();
+        await f.page.getByRole('heading', { name: 'Refined Fantasy Cup', exact: true }).waitFor();
+        await f.page.getByRole('button', { name: 'Delete draft round', exact: true }).click();
+        const roundDialog = f.page.getByRole('dialog', { name: 'Delete draft round', exact: true });
+        await roundDialog.getByLabel(/Type the exact name/).fill(draft.rounds[0].name);
+        await roundDialog.getByLabel('Reason for the audit trail', { exact: true }).fill('Remove the unpublished draft.');
+        await roundDialog.getByRole('button', { name: 'Delete draft round', exact: true }).click();
+        await roundDialog.waitFor({ state: 'hidden' });
+        await f.page.getByRole('heading', { name: 'Prepare the opening round', exact: true }).waitFor();
+      } else await f.page.getByRole('button', { name: 'Close', exact: true }).click();
+      await f.page.getByRole('button', { name: 'Delete empty contest', exact: true }).click();
+      const dialog = f.page.getByRole('dialog', { name: 'Delete empty contest', exact: true });
+      const confirm = dialog.getByRole('button', { name: 'Delete empty contest', exact: true });
+      assert(await confirm.isDisabled());
+      await dialog.getByLabel('Reason for the audit trail', { exact: true }).fill('Remove an unused fantasy contest.');
+      await dialog.getByLabel(/Type the exact name/).fill('incorrect'); assert(await confirm.isDisabled());
+      await dialog.getByLabel(/Type the exact name/).fill(f.state.detail.contest.name); assert(await confirm.isEnabled());
+      await healthy(f, `delete confirmation ${width}/${mode}`); await axe(f.page, `delete confirmation ${width}/${mode}`, 'dialog', true);
+      await screenshot(f.page, `fantasy-delete-${mode.toLowerCase()}-${width}`);
+      if (width === 390 && mode === 'DARK') {
+        f.state.failDelete = true; await confirm.click();
+        await dialog.getByRole('alert').filter({ hasText: 'Contest changed' }).waitFor();
+        assert.equal(f.mutations.filter(item => item.method === 'DELETE' && item.path.endsWith(contestId)).length, 1, 'A rejected delete is never replayed automatically.');
+        assert.equal(await dialog.getByLabel(/Type the exact name/).inputValue(), 'Refined Fantasy Cup');
+        await confirm.click(); await f.page.waitForURL('**/fantasy/admin');
+        await f.page.getByRole('heading', { name: 'Create a tournament contest', exact: true }).waitFor();
+        assert.equal(await f.page.getByRole('heading', { name: 'Manage existing contests', exact: true }).count(), 0, 'Deletion redirects to a freshly loaded contest list.');
+      } else {
+        const before = f.mutations.length; await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        assert.equal(f.mutations.length, before, 'Cancelling the dialog performs no write.');
+      }
+      console.log(`PASS management ${width}px ${mode}: discovery, duplicate guard, editor interlock, typed delete, cancel/retry, axe`);
+    } finally { await f.context.close(); }
+  }
+
+  const protectedDetail = initialDetail(true);
+  protectedDetail.management = { version: 'b'.repeat(64), canEditSettings: false, canDelete: false, deleteBlockedReason: 'Managers have already joined. Cancel the contest to preserve their squads and points.', deletableRoundIds: [], publishBlockedReason: null };
+  const protectedContest = await fixture(browser, { detail: protectedDetail, state: { admin: true } });
+  try {
+    await protectedContest.page.goto(`${origin}/fantasy/${contestId}#admin`);
+    assert(await protectedContest.page.getByRole('button', { name: 'Delete empty contest', exact: true }).isDisabled());
+    await protectedContest.page.getByText(protectedDetail.management.deleteBlockedReason, { exact: true }).waitFor();
+    assert.equal(await protectedContest.page.getByRole('button', { name: 'Edit draft settings', exact: true }).count(), 0);
+    assert.equal(protectedContest.mutations.length, 0);
+  } finally { await protectedContest.context.close(); }
 
   for (const width of [320, 390, 768, 1280]) for (const mode of ['LIGHT', 'DARK']) {
     const f = await fixture(browser, { width, mode, detail: structuredClone(lockedDetail) });

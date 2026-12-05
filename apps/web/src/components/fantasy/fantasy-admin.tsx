@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { FantasyDraftSettings } from './fantasy-settings';
 import { fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
-interface AdminAction { title: string; path: string; action: string; description: string }
+interface AdminAction { title: string; path: string; action: string; description: string; method?: 'DELETE'; confirmationName?: string; leaveContest?: boolean }
 function localDateTime(value: string) {
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -26,7 +29,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
     try {
-      const body = { name: name.trim(), deadlineAt: new Date(deadline).toISOString(), fixtureIds: fixtures, squadSize: size };
+      const body = { name: name.trim(), deadlineAt: new Date(deadline).toISOString(), fixtureIds: fixtures, squadSize: size, expectedVersion: detail.management?.version };
       await fantasyWrite(`/contests/${detail.contest.id}/rounds${round ? `/${round.id}` : ''}`, body, round ? 'PATCH' : 'POST');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save this round.'); }
@@ -35,6 +38,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
   return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div>
     <p className={styles.sectionCopy}>Choose official fixtures and a deadline before any eligible fixture begins. Draft details can be edited; opening a round freezes its schedule and selection rules.</p>
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 20, gap: 16 }}>
+      <fieldset disabled={busy} className={styles.stack} style={{ gap: 16 }}>
       <div className={styles.grid}><label className={styles.field}><span>Round name</span><input required minLength={3} maxLength={80} value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder="e.g. Group Matchday 1" /></label>
         <label className={styles.field}><span>Selection deadline · local time</span><input required type="datetime-local" value={deadline} onChange={event => setDeadline(event.target.value)} /></label></div>
       <label className={styles.field}><span>Selections per squad</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /><small className={styles.finePrint}>Use a feasible squad size as the knockout field narrows. Captain and vice-captain require two different entries.</small></label>
@@ -44,11 +48,15 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
       </fieldset>
       {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
       <button type="submit" disabled={busy || !fixtures.length} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Saving round…' : 'Save draft round'}</button>
+      </fieldset>
     </form>
   </FcPanel>;
 }
 
 export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyContestDetail; onChanged: () => Promise<unknown> }) {
+  const router = useRouter();
+  const [settings, setSettings] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const [edit, setEdit] = useState<FantasyRoundView | 'new' | null>(null);
   const [action, setAction] = useState<AdminAction | null>(null);
   const [reason, setReason] = useState('');
@@ -58,18 +66,24 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [audit, setAudit] = useState<AuditEvent[] | null>(null);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const editing = settings || edit !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
     const result = await fantasyRead<{ events: AuditEvent[] }>(`/contests/${detail.contest.id}/audit`, signal);
     if (!signal.aborted) setAudit(result.events);
   }, `fantasy-audit:${detail.contest.id}:${revision}`);
   if (!detail.permissions.canManage) return null;
-  function request(next: AdminAction) { setAction(next); setReason(''); setError(''); setSuccess(''); }
+  function request(next: AdminAction) { setAction(next); setReason(''); setConfirmation(''); setError(''); setSuccess(''); }
   async function refresh() { await onChanged(); setRevision(value => value + 1); }
   async function perform() {
     if (!action || busy) return;
     setBusy(true); setError('');
-    try { await fantasyWrite(action.path, { action: action.action, reason: reason.trim() }); setSuccess(`${action.title} completed.`); setAction(null); await refresh(); }
+    try {
+      await fantasyWrite(action.path, { ...(action.method ? { confirmationName: confirmation.trim() } : { action: action.action }), reason: reason.trim(), expectedVersion: detail.management?.version }, action.method ?? 'POST');
+      setSuccess(`${action.title} completed.`); setAction(null); if (action.method) setEdit(null);
+      if (action.leaveContest) { router.replace('/fantasy/admin'); return; }
+      await refresh();
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to apply this action.'); }
     finally { setBusy(false); }
   }
@@ -79,13 +93,18 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Authorised organisers</p><h2 className={styles.sectionTitle}>Fantasy control room</h2></div><FcStatusBadge label={detail.contest.status} /></div>
       <p className={styles.sectionCopy}>Fantasy uses official tournament entries and verified results. Review the market and round feasibility before opening. Settings and scoring rules freeze when the contest opens.</p>
       <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Free transfers / round</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Rules</dt><dd>{detail.rules.version}</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
-      <div className={styles.actions}>{contestActions.map(value => <button key={value} type="button" className={value === 'OPEN' || value === 'RESUME' ? styles.button : styles.secondary} onClick={() => request({ title: actionTitles[value], path: `/contests/${detail.contest.id}/actions`, action: value,
-        description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Cancel this fantasy contest. Official tournament results remain under their existing verification workflow.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}</div>
+      {detail.management?.publishBlockedReason && ['DRAFT', 'PAUSED'].includes(detail.contest.status) && <p className={styles.notice} style={{ marginBlock: 16 }}>{detail.management.publishBlockedReason}</p>}
+      {editing && <p className={styles.finePrint}>Save or close the editor before changing the contest or its rounds.</p>}
+      <div className={styles.actions}>{contestActions.map(value => <button key={value} type="button" disabled={editing || busy || (!!detail.management?.publishBlockedReason && ['OPEN', 'RESUME'].includes(value))} className={value === 'OPEN' || value === 'RESUME' ? styles.button : styles.secondary} onClick={() => request({ title: actionTitles[value], path: `/contests/${detail.contest.id}/actions`, action: value,
+        description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Close this Fantasy contest permanently. Managers’ saved squads, points and audit history are retained. Official tournament matches and results are unchanged.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}
+        {detail.management?.canEditSettings && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setSettings(true); setEdit(null); }}>Edit draft settings</button>}
+        <button type="button" className={styles.textButton} disabled={busy || editing} onClick={() => void refresh()}>Refresh controls</button></div>
     </FcPanel>
+    {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.management.version} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}
-    <div className={styles.row}><h2 className={styles.sectionTitle}>Rounds & deadlines</h2>{!['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" className={styles.button} onClick={() => setEdit('new')}>Prepare round</button>}</div>
+    <div className={styles.row}><h2 className={styles.sectionTitle}>Rounds & deadlines</h2>{!['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setEdit('new')}>Prepare round</button>}</div>
     {edit && <RoundForm key={edit === 'new' ? 'new' : `${edit.id}:${edit.revision}`} detail={detail} round={edit === 'new' ? undefined : edit} onChanged={refresh} onClose={() => setEdit(null)} />}
-    {detail.rounds.length === 0 && !edit && <FcEmptyState title="Prepare the opening round" description="Assign official fixtures, choose a selection deadline and validate the squad size before opening the round." icon="calendar" />}
+    {detail.rounds.length === 0 && !edit && <FcEmptyState title={['COMPLETED', 'CANCELLED'].includes(detail.contest.status) ? 'No rounds were prepared' : 'Prepare the opening round'} description={['COMPLETED', 'CANCELLED'].includes(detail.contest.status) ? 'This contest is closed. Its audit trail remains available below.' : 'Assign official fixtures, choose a selection deadline and validate the squad size before opening the round.'} icon="calendar" />}
     {detail.rounds.map(round => {
       const activeContest = detail.contest.status === 'OPEN' || detail.contest.status === 'PAUSED';
       let actions: string[] = [];
@@ -101,16 +120,28 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         <p className={styles.sectionCopy}>Deadline {fantasyDate(round.deadlineAt)} · {round.squadSize} selections · {round.fixtureCount} fixtures</p>
         <p className={styles.finePrint}>{round.lastScoredAt ? `Calculated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Schedule, deadline and size can be edited while this round is a draft.' : 'Deadline, eligible fixtures and market snapshots are frozen.'}</p>
         {round.status === 'OPEN' && beforeDeadline && activeContest && <p id={`lock-deadline-${round.id}`} className={styles.finePrint}>Lock becomes available after the published selection deadline.</p>}
-        <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}{actions.map(value => <button key={value} type="button" className={styles.secondary} disabled={value === 'LOCK' && beforeDeadline} aria-describedby={value === 'LOCK' && beforeDeadline ? `lock-deadline-${round.id}` : undefined} onClick={() => request({ title: titles[value], path: `/contests/${detail.contest.id}/rounds/${round.id}/actions`, action: value,
+        <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}
+          {detail.management?.deletableRoundIds.includes(round.id) && <button type="button" disabled={editing || busy} className={styles.danger} onClick={() => request({ title: 'Delete draft round', action: 'DELETE', method: 'DELETE', path: `/contests/${detail.contest.id}/rounds/${round.id}`, confirmationName: round.name,
+            description: `Delete ${round.name} and release its fixture assignments. Later unpublished rounds move up one number. Official matches and results are unchanged.` })}>Delete draft round</button>}
+          {actions.map(value => <button key={value} type="button" className={styles.secondary} disabled={editing || busy || (value === 'LOCK' && beforeDeadline)} aria-describedby={value === 'LOCK' && beforeDeadline ? `lock-deadline-${round.id}` : undefined} onClick={() => request({ title: titles[value], path: `/contests/${detail.contest.id}/rounds/${round.id}/actions`, action: value,
           description: value === 'FINALIZE' ? `Finalize ${round.name} after reviewing all eligible results and disputes, allowing the next round to open. Later official corrections can revise points; a reopened dispute requires another review.` : value === 'RECALCULATE' ? `Rebuild ${round.name} points from currently eligible verified official results. Duplicates are not added; corrections replace prior contributions.` : value === 'OPEN' ? `Open ${round.name} for squad selection. Its deadline, eligible fixtures, price snapshot and squad limit become fixed. The preceding round must be finalized.` : `Lock saved selections for ${round.name}. Further squad changes for this round will be blocked.` })}>{titles[value]}</button>)}</div>
       </FcPanel>;
     })}
     <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>Contest audit trail</h2><button className={styles.textButton} type="button" onClick={() => void auditLoad.reload()}>Refresh</button></div>
       {auditLoad.error ? <p className={styles.notice} role="alert">{auditLoad.error}<button className={styles.textButton} type="button" onClick={auditLoad.retry}>Retry</button></p> : audit === null ? <p className={styles.sectionCopy} role="status">Loading audit events…</p> : audit.length === 0 ? <p className={styles.sectionCopy}>No recorded actions yet.</p> : audit.map(event => <details key={event.id} className={styles.details}><summary>{event.action.replaceAll('_', ' ')}</summary><p>{event.actorName} · {fantasyDate(event.createdAt)}</p>{Object.keys(event.metadata).length > 0 && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, marginTop: 12 }}>{JSON.stringify(event.metadata, null, 2)}</pre>}</details>)}
     </FcPanel>
-    <FcDialog open={!!action} title={action?.title ?? 'Confirm action'} description={action?.description ?? ''} confirmLabel={action?.title} confirmDisabled={reason.trim().length < 8} busy={busy} onCancel={() => setAction(null)} onConfirm={() => void perform()} className={styles.guide} destructive={['CANCEL', 'COMPLETE', 'LOCK', 'FINALIZE'].includes(action?.action ?? '')}>
+    {detail.management && <FcPanel className={`${styles.panel} ${styles.maintenance}`}>
+      <p className={styles.kicker}>Contest maintenance</p><h2 className={styles.sectionTitle}>Remove an empty contest</h2>
+      <p className={styles.sectionCopy}>Use this for a mistaken or unused contest. Joined managers and locked-round history are protected. The official tournament and its results stay intact.</p>
+      {detail.management.deleteBlockedReason && <p id="fantasy-delete-blocked" className={styles.notice} style={{ marginTop: 16 }}>{detail.management.deleteBlockedReason}</p>}
+      <button type="button" className={styles.danger} disabled={!detail.management.canDelete || busy || editing} aria-describedby={detail.management.deleteBlockedReason ? 'fantasy-delete-blocked' : undefined} style={{ marginTop: 16 }} onClick={() => request({ title: 'Delete empty contest', action: 'DELETE', method: 'DELETE', leaveContest: true,
+        path: `/contests/${detail.contest.id}`, confirmationName: detail.contest.name, description: 'Permanently delete this empty Fantasy contest, its draft rounds and market snapshots. An audit record remains. You can then create a new contest for the same tournament. Official tournament matches and results are unchanged.' })}>Delete empty contest</button>
+    </FcPanel>}
+    <FcDialog open={!!action} title={action?.title ?? 'Confirm action'} description={action?.description ?? ''} confirmLabel={action?.title} confirmDisabled={reason.trim().length < 8 || (!!action?.confirmationName && confirmation.trim() !== action.confirmationName)} busy={busy} onCancel={() => setAction(null)} onConfirm={() => void perform()} className={styles.guide} destructive={['DELETE', 'CANCEL', 'COMPLETE', 'LOCK', 'FINALIZE'].includes(action?.action ?? '')}>
+      {action?.confirmationName && <label className={styles.field} style={{ marginTop: 20 }}><span>Type the exact name: {action.confirmationName}</span><input autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} maxLength={120} /></label>}
       <label className={styles.field} style={{ marginTop: 20 }}><span>Reason for the audit trail</span><textarea required minLength={8} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Explain why this action is being taken" /></label>
       {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}
+      {error && <Link href="/fantasy/admin" className={styles.textButton}>Check current contest status</Link>}
     </FcDialog>
   </div>;
 }

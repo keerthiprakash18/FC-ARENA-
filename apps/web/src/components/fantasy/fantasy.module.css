@@ -11,6 +11,9 @@
 .button:hover { background: var(--theme-primary-hover); }
 .secondary { color: var(--theme-text); background: var(--theme-surface); border: 1px solid var(--theme-border); }
 .secondary:hover { background: var(--theme-elevated); }
+.danger { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--theme-danger); border-radius: var(--fc-control-radius); background: var(--theme-danger-soft); color: var(--theme-danger); font-size: .875rem; font-weight: 650; cursor: pointer; }
+.danger:hover:not(:disabled) { background: var(--theme-surface); }
+.maintenance { border-inline-start: 3px solid var(--theme-danger); }
 .textButton { color: var(--theme-primary); background: transparent; border: 0; padding-inline: 8px; }
 :is(.button,.secondary):active { transform: scale(.98); }
 .root button:disabled { cursor: not-allowed; opacity: .55; transform: none; }

@@ -2,45 +2,68 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import { FcEmptyState, FcPageHeader, FcPanel } from '@/components/fc/fc-ui';
-import { useFantasy } from '@/components/fantasy/fantasy-boundary';
-import { fantasyWrite } from '@/components/fantasy/fantasy-api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
+import { fantasyRead, fantasyWrite, type FantasyConfig } from '@/components/fantasy/fantasy-api';
+import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import styles from '@/components/fantasy/fantasy.module.css';
 
 export default function FantasyAdminPage() {
-  const { config } = useFantasy();
+  const [config, setConfig] = useState<FantasyConfig | null>(null);
+  const load = useRecoverableLoad(async signal => {
+    const result = await fantasyRead<FantasyConfig>('/config', signal);
+    if (!signal.aborted) setConfig(result);
+  }, 'fantasy-admin-config');
   const router = useRouter();
-  const tournaments = config.manageableTournaments ?? [];
-  const [tournamentId, setTournamentId] = useState(tournaments[0]?.id ?? '');
+  const existing = config?.manageableContests ?? [];
+  const tournaments = (config?.manageableTournaments ?? []).filter(item => !existing.some(contest => contest.tournamentId === item.id));
+  const [tournamentId, setTournamentId] = useState('');
   const [name, setName] = useState('');
   const [budget, setBudget] = useState(100);
-  const [size, setSize] = useState(tournaments[0]?.mode === 'SOLO' ? 5 : 3);
+  const [size, setSize] = useState(5);
   const [free, setFree] = useState(2);
   const [penalty, setPenalty] = useState(4);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { const requested = new URLSearchParams(window.location.search).get('tournamentId'); const tournament = config.manageableTournaments?.find(item => item.id === requested); if (tournament) { setTournamentId(tournament.id); setSize(tournament.mode === 'SOLO' ? 5 : 3); } }, [config.manageableTournaments]);
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (!config || initialized.current) return;
+    initialized.current = true;
+    const requested = new URLSearchParams(window.location.search).get('tournamentId');
+    const available = (config.manageableTournaments ?? []).filter(item => !config.manageableContests?.some(contest => contest.tournamentId === item.id));
+    const tournament = requested ? config.manageableTournaments?.find(item => item.id === requested) : available[0];
+    setTournamentId(requested ?? tournament?.id ?? '');
+    setSize(tournament?.mode === 'SOLO' ? 5 : 3);
+  }, [config]);
+  const selected = tournaments.some(item => item.id === tournamentId);
+  const selectedExisting = existing.find(item => item.tournamentId === tournamentId);
   async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy || !tournamentId) return;
+    event.preventDefault(); if (busy || !selected) return;
     setBusy(true); setError('');
     try {
       const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty });
       router.push(`/fantasy/${result.contestId}#admin`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to create this fantasy contest.'); setBusy(false); }
   }
+  if (load.error) return <FcErrorState message={load.error} onRetry={load.retry} />;
+  if (!config) return <FcLoadingScreen embedded label="Loading your Fantasy control room…" />;
   return <div className={styles.stack}>
     <Link href="/fantasy" className={styles.textButton} style={{ justifySelf: 'start' }}>← Arena Fantasy</Link>
-    <FcPageHeader eyebrow="Authorised organisers" title="Fantasy Admin Centre" subtitle="Open a new way to follow your tournament. Configure a free contest, then prepare its rounds and verified scoring." />
-    {tournaments.length === 0 ? <FcEmptyState title="No eligible tournaments to manage" description="Fantasy contests can be enabled by authorised tournament organisers. Existing contest controls are available from each contest’s Admin centre." actionLabel="View fantasy contests" actionHref="/fantasy" icon="shield" /> : <FcPanel className={styles.panel}>
+    <FcPageHeader eyebrow="Authorised organisers" title="Fantasy Admin Centre" subtitle="Manage your contests, prepare rounds and keep every manager informed." action={<button type="button" disabled={busy} className={styles.secondary} onClick={() => void load.reload()}>Refresh contest list</button>} />
+    {load.refreshError && <p role="status" className={styles.notice}>{load.refreshError}</p>}
+    {selectedExisting && <p className={styles.notice}>This tournament already has a Fantasy contest. <Link className={styles.textButton} href={`/fantasy/${selectedExisting.id}#admin`}>Manage {selectedExisting.name} →</Link></p>}
+    {existing.length > 0 && <section className={styles.stack} aria-label="Your managed contests"><div><p className={styles.kicker}>Your control room</p><h2 className={styles.sectionTitle}>Manage existing contests</h2><p className={styles.sectionCopy}>Edit draft settings, prepare rounds, cancel a contest or remove an unused one.</p></div><div className={styles.grid}>{existing.map(contest => <FcPanel className={styles.panel} key={contest.id}><div className={styles.row}><p className={styles.kicker}>{contest.tournamentName}</p><FcStatusBadge label={contest.status} /></div><h3 className={styles.sectionTitle} style={{ marginTop: 12 }}>{contest.name}</h3><Link href={`/fantasy/${contest.id}#admin`} className={styles.secondary} style={{ marginTop: 20 }}>Manage contest →</Link></FcPanel>)}</div></section>}
+    {tournaments.length === 0 ? <FcEmptyState title="No new tournament available" description="Each tournament has one Fantasy contest. Manage an existing contest above, or create one when another eligible tournament is available." actionLabel="View fantasy contests" actionHref="/fantasy" icon="shield" /> : <FcPanel className={styles.panel}>
       <h2 className={styles.sectionTitle}>Create a tournament contest</h2><p className={styles.sectionCopy}>The contest starts as a draft. Review official participants and prices, then configure an opening round. Rules {config.rules.version} and settings freeze when the contest opens.</p>
       <form className={styles.stack} onSubmit={event => void create(event)} style={{ marginTop: 24, gap: 20 }}>
-        <label className={styles.field}><span>Official tournament</span><select required value={tournamentId} onChange={event => { setTournamentId(event.target.value); const tournament = tournaments.find(item => item.id === event.target.value); setSize(tournament?.mode === 'SOLO' ? 5 : 3); }}><option value="">Select a tournament</option>{tournaments.map(tournament => <option value={tournament.id} key={tournament.id}>{tournament.name}</option>)}</select></label>
-        <label className={styles.field}><span>Contest name (optional)</span><input value={name} maxLength={80} onChange={event => setName(event.target.value)} placeholder="Use the tournament’s fantasy name" autoComplete="off" /></label>
+        <fieldset disabled={busy} className={styles.stack} style={{ gap: 20 }}>
+        <label className={styles.field}><span>Official tournament</span><select required value={selected ? tournamentId : ''} onChange={event => { setTournamentId(event.target.value); const tournament = tournaments.find(item => item.id === event.target.value); setSize(tournament?.mode === 'SOLO' ? 5 : 3); }}><option value="">Select a tournament</option>{tournaments.map(tournament => <option value={tournament.id} key={tournament.id}>{tournament.name}</option>)}</select></label>
+        <label className={styles.field}><span>Contest name (optional)</span><input value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Use the tournament’s fantasy name" autoComplete="off" /></label>
         <div className={styles.grid}><label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label><label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /></label><label className={styles.field}><span>Free transfers per round</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label><label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label></div>
         <p className={styles.notice}>Free to play. All budgets and prices are virtual. Points come only from eligible official results. Captain and vice-captain require at least two selections.</p>
         {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
-        <button type="submit" className={styles.button} disabled={busy || !tournamentId} style={{ justifySelf: 'start' }}>{busy ? 'Creating draft…' : 'Create draft contest'}</button>
+        <button type="submit" className={styles.button} disabled={busy || !selected} style={{ justifySelf: 'start' }}>{busy ? 'Creating draft…' : 'Create draft contest'}</button>
+        </fieldset>
       </form>
     </FcPanel>}
   </div>;

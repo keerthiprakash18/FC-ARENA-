@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { FantasyLeadingManagers } from './fantasy-manager-card';
 import { fantasyDate, fantasyPoints, fantasyRead, type FantasyContestDetail, type FantasyLeaderboard, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
 
@@ -43,7 +44,8 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     <div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div></div>
     <p className={styles.sectionCopy}>Verified points, including transfer deductions. Tied managers share rank.</p>
     {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description="Eligible saved squads appear after their round locks. Verified performances then earn points." icon="leaderboard" /></div> : <>
-      <div className={styles.tableScroll} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map(row => <tr key={row.entryId} data-me={row.isMe}><td className={styles.rank}>{row.rank}</td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
+      <FantasyLeadingManagers rows={board.rows} />
+      <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map(row => <tr key={row.entryId} data-me={row.isMe}><td className={styles.rank}>{row.rank}</td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
       <p className={styles.finePrint}>Top 200 managers · Updated {board.updatedAt ? fantasyDate(board.updatedAt) : 'when verified points are calculated'}.</p>
     </>}
   </FcPanel>;

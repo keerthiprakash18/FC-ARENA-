@@ -64,7 +64,7 @@ export default function CompleteProfilePage() {
       description="Add your date of birth and WhatsApp number to continue. Both fields are required."
     >
       {user ? (
-        <form className="auth-form" onSubmit={submit}>
+        <form className="auth-form" method="post" onSubmit={submit}>
           <div className="field">
             <label htmlFor="complete-dob">Date of birth</label>
             <input

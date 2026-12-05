@@ -43,15 +43,27 @@ export const primaryNavigation:
     },
   ];
 
-// Five primary destinations on every screen. Elite and UCL formats remain
-// reachable through Competitions and More, not duplicate top-level tabs.
+// Keep the existing destinations when Fantasy is disabled or the API is older.
 export const mobilePrimaryNavigation = primaryNavigation;
+
+export function getPrimaryNavigation(fantasyEnabled: boolean): PrimaryNavigationItem[] {
+  if (!fantasyEnabled) return primaryNavigation;
+  return [
+    ...primaryNavigation.slice(0, 3),
+    { label: 'FANTASY', shortLabel: 'Fantasy', href: '/fantasy', icon: 'award' },
+    ...primaryNavigation.slice(3),
+  ];
+}
 
 export function getActivePrimarySection(
   pathname: string,
 ) {
   if (pathname === '/dashboard') {
     return '/dashboard';
+  }
+
+  if (pathname === '/fantasy' || pathname.startsWith('/fantasy/')) {
+    return '/fantasy';
   }
 
   if (pathname.startsWith('/leagues')) {

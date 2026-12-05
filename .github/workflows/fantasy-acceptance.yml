@@ -66,3 +66,5 @@ jobs:
         run: node node_modules/prisma/build/index.js migrate deploy --config apps/api/prisma.config.ts
       - name: Verify fantasy scoring, corrections, permissions and concurrent locks
         run: node apps/api/scripts/fantasy-acceptance.mjs
+      - name: Verify Fantasy management, deletion boundaries and concurrent squad saves
+        run: npm run test:e2e --workspace=apps/api -- fantasy-management.e2e-spec.ts

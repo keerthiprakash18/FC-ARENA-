@@ -2,6 +2,7 @@
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
+import { FantasyHomeEntry } from '@/components/fantasy/fantasy-home-entry';
 import { getMatchdayGuidance, type MatchdayState } from "@/lib/matchday-guidance";
 import Link from "next/link";
 import heroStyles from "./career-hero.module.css";
@@ -802,6 +803,8 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        {user.features?.arenaFantasy === true ? <FantasyHomeEntry /> : null}
 
         {showNextMatch ? (
           <section id="dashboard-next-match" tabIndex={-1} aria-label="Match overview">

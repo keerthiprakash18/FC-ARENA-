@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseFilters, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseFilters, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CommunityExceptionFilter } from '../arena/community-exception.filter.js';
 import { FantasyService } from './fantasy.service.js';
-import { CreateFantasyContestDto, CreateFantasyRoundDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyRoundDto } from './fantasy.dto.js';
+import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyRoundDto } from './fantasy.dto.js';
 
 type AuthRequest = Request & { user: AccessTokenPayload };
 @Controller('fantasy')
@@ -23,6 +23,12 @@ export class FantasyController {
   @Post('tournaments/:tournamentId/contest') create(@Req() request: AuthRequest, @Param('tournamentId', new ParseUUIDPipe()) tournamentId: string,
     @Body() dto: CreateFantasyContestDto) { return this.fantasy.createContest(request.user.sub, tournamentId, dto); }
   @Post('contests/:id/rounds') round(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: CreateFantasyRoundDto) { return this.fantasy.createRound(request.user.sub, id, dto); }
+  @Patch('contests/:id') settings(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateFantasyContestDto) { return this.fantasy.updateContest(request.user.sub, id, dto); }
+  @Delete('contests/:id') remove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteContest(request.user.sub, id, dto); }
+  @Delete('contests/:id/rounds/:roundId') removeRound(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteRound(request.user.sub, id, roundId, dto); }
   @Patch('contests/:id/rounds/:roundId') update(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: UpdateFantasyRoundDto) { return this.fantasy.updateRound(request.user.sub, id, roundId, dto); }
   @Post('contests/:id/actions') action(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,

@@ -6,7 +6,7 @@ import { readDuoProgress } from '../results/duo-progress.js';
 import { parseDuoGames } from '../results/duo-aggregate.js';
 import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
 import type { FantasyContestDetail, FantasyContestCard, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules } from './fantasy.contract.js';
-import type { CreateFantasyContestDto, CreateFantasyRoundDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto } from './fantasy.dto.js';
+import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto } from './fantasy.dto.js';
 import { FANTASY_RULES, canonicalFantasyFixtures, fixtureAssetPoints, hash, picksFrom, record, scoreSquad, validateSelection, valueAsset, type HistoryGame } from './fantasy.engine.js';
 
 const person = { id: true, fullName: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } as const;
@@ -113,13 +113,98 @@ export class FantasyService {
       scopeType: 'TOURNAMENT', scopeId: contest.tournamentId, metadata: json(metadata) } });
   }
 
+  private managementVersion(contest: Contest) {
+    return hash({ updatedAt: contest.updatedAt, name: contest.name, status: contest.status, budget: contest.budget,
+      squadSize: contest.squadSize, freeTransfers: contest.freeTransfers, transferPenalty: contest.transferPenalty,
+      managers: contest.entries.map(entry => entry.id).sort(), rounds: contest.rounds.map(round => [round.id, round.number,
+        round.name, round.status, round.deadlineAt, round.squadSize, round.revision, round.fixtures.map(item => item.fixtureId).sort()]) });
+  }
+  private assertManagementVersion(contest: Contest, version?: string, required = false) {
+    if (required && !version) throw new BadRequestException('Refresh the admin page before changing this contest.');
+    if (version !== undefined && version !== this.managementVersion(contest)) throw new ConflictException('This contest has changed. Refresh its admin page and review the latest details before trying again.');
+  }
+  private deleteBlockedReason(contest: Contest, now: Date) {
+    if (contest.entries.length) return 'Managers have already joined. Cancel the contest to close selections while preserving their squads and points.';
+    if (contest.status === 'COMPLETED' || contest.rounds.some(round => ['LOCKED', 'FINALIZED'].includes(round.status) ||
+      round.lockedAt || round.finalizedAt || round.lastScoredAt || (round.status === 'OPEN' && (round.deadlineAt <= now || round.fixtures.some(item =>
+        ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') || item.fixture.match?.confirmedResultSubmissionId ||
+        (item.fixture.scheduledAt && item.fixture.scheduledAt <= now) || readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0))))) return 'Started or completed round history must be retained. This contest cannot be deleted.';
+    return null;
+  }
+  private canDeleteRound(contest: Contest, round: Round) {
+    return !['COMPLETED', 'CANCELLED'].includes(contest.status) && round.status === 'DRAFT' && !round.openedAt &&
+      !round.lockedAt && !round.finalizedAt && !round.lastScoredAt && !round.valuations.length &&
+      !contest.entries.some(entry => entry.squads.some(squad => squad.roundId === round.id)) &&
+      contest.rounds.every(later => later.number <= round.number || (later.status === 'DRAFT' && !later.openedAt && !later.lockedAt && !later.finalizedAt && !later.lastScoredAt && !later.valuations.length));
+  }
+  private management(contest: Contest, now: Date): NonNullable<FantasyContestDetail['management']> {
+    const deleteBlockedReason = this.deleteBlockedReason(contest, now);
+    const publishBlockedReason = contest.tournament.status !== 'ACTIVE' ? 'Start the official tournament before opening Fantasy or resuming selections.' :
+      contest.status === 'DRAFT' && !contest.rounds.length ? 'Prepare the opening round before publishing this contest.' :
+      contest.status === 'DRAFT' && contest.rounds[0].deadlineAt <= now ? 'Set a future opening-round deadline before publishing.' : null;
+    return { version: this.managementVersion(contest), canEditSettings: contest.status === 'DRAFT' && !contest.entries.length && contest.rounds.every(round => round.status === 'DRAFT'), canDelete: deleteBlockedReason === null,
+      deleteBlockedReason, deletableRoundIds: contest.rounds.filter(round => this.canDeleteRound(contest, round)).map(round => round.id), publishBlockedReason };
+  }
+  private confirmRemoval(contest: Contest, name: string, dto: DeleteFantasyDto) {
+    this.assertManagementVersion(contest, dto.expectedVersion, true);
+    if (dto.confirmationName.trim() !== name) throw new BadRequestException('Type the exact name shown in the confirmation.');
+    if (dto.reason.trim().length < 8) throw new BadRequestException('Provide a reason of at least eight characters for the audit trail.');
+  }
+
+  async updateContest(userId: string, id: string, dto: UpdateFantasyContestDto) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest) => {
+      this.assertManagementVersion(contest, dto.expectedVersion, true);
+      if (contest.status !== 'DRAFT' || contest.entries.length || contest.rounds.some(round => round.status !== 'DRAFT')) throw new ConflictException('Only an unstarted draft contest can change settings. Published rules and selections are frozen.');
+      if (dto.reason.trim().length < 8) throw new BadRequestException('Provide an audit reason of at least eight characters.');
+      const name = dto.name?.trim(); if (name !== undefined && name.length < 3) throw new BadRequestException('Use a contest name of at least three characters.');
+      const before = { name: contest.name, budget: contest.budget, squadSize: contest.squadSize, freeTransfers: contest.freeTransfers, transferPenalty: contest.transferPenalty };
+      const after = { name: name ?? contest.name, budget: dto.budget ?? contest.budget, squadSize: dto.squadSize ?? contest.squadSize,
+        freeTransfers: dto.freeTransfers ?? contest.freeTransfers, transferPenalty: dto.transferPenalty ?? contest.transferPenalty };
+      await tx.fantasyContest.update({ where: { id }, data: after });
+      await this.log(tx, contest, 'CONTEST_UPDATED', userId, { before, after, reason: dto.reason.trim() });
+      return ok({ contestId: id });
+    });
+  }
+  async deleteContest(userId: string, id: string, dto: DeleteFantasyDto) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest, now) => {
+      this.confirmRemoval(contest, contest.name, dto);
+      const blocked = this.deleteBlockedReason(contest, now); if (blocked) throw new ConflictException(blocked);
+      await this.log(tx, contest, 'CONTEST_DELETED', userId, { name: contest.name, previousStatus: contest.status, rounds: contest.rounds.length, reason: dto.reason.trim() });
+      await tx.fantasyContest.delete({ where: { id } });
+      return ok({ contestId: id, tournamentId: contest.tournamentId, deleted: true });
+    });
+  }
+  async deleteRound(userId: string, id: string, roundId: string, dto: DeleteFantasyDto) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest) => {
+      const round = contest.rounds.find(item => item.id === roundId); if (!round) throw new NotFoundException('Fantasy round could not be found.');
+      this.confirmRemoval(contest, round.name, dto);
+      if (!this.canDeleteRound(contest, round) || await tx.fantasyTransfer.count({ where: { roundId } })) throw new ConflictException('Only unpublished draft rounds without saved selections or scoring history can be deleted.');
+      await tx.fantasyRound.delete({ where: { id: roundId } });
+      // Close the gap in ascending order, avoiding the unique contest/number key.
+      for (const later of contest.rounds.filter(item => item.number > round.number).sort((a, b) => a.number - b.number)) await tx.fantasyRound.update({ where: { id: later.id }, data: { number: later.number - 1 } });
+      await this.log(tx, contest, 'ROUND_DELETED', userId, { roundId, name: round.name, previousNumber: round.number, reason: dto.reason.trim() });
+      return ok({ roundId });
+    });
+  }
+
   async config(userId: string) {
     if (!this.enabled()) return ok({ enabled: false, virtualCurrency: true, rules: FANTASY_RULES, manageableTournaments: [] });
-    const tournaments = await this.prisma.tournament.findMany({ where: { AND: [await this.scope(userId), { status: { notIn: ['CANCELLED', 'COMPLETED'] } }] },
-      select: { id: true, name: true, mode: true }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const scope = await this.scope(userId);
+    const select = { id: true, name: true, mode: true, status: true, fantasyContest: { select: { id: true, name: true, status: true } } } as const;
+    const [tournaments, past] = await Promise.all([
+      this.prisma.tournament.findMany({ where: { AND: [scope, { status: { notIn: ['CANCELLED', 'COMPLETED'] } }] }, select, orderBy: { createdAt: 'desc' }, take: 100 }),
+      this.prisma.tournament.findMany({ where: { AND: [scope, { status: { in: ['CANCELLED', 'COMPLETED'] }, fantasyContest: { isNot: null } }] }, select, orderBy: { createdAt: 'desc' }, take: 100 }),
+    ]);
     const manageableTournaments = [];
-    for (const tournament of tournaments) if (await this.authorization.hasTournamentPermission(userId, tournament.id, 'MANAGE_SETTINGS')) manageableTournaments.push(tournament);
-    return ok({ enabled: true, virtualCurrency: true, rules: FANTASY_RULES, manageableTournaments });
+    const manageableContests = [];
+    for (const tournament of [...tournaments, ...past]) if (await this.authorization.hasTournamentPermission(userId, tournament.id, 'MANAGE_SETTINGS')) {
+      if (!['CANCELLED', 'COMPLETED'].includes(tournament.status)) manageableTournaments.push({ id: tournament.id, name: tournament.name, mode: tournament.mode });
+      if (tournament.fantasyContest) manageableContests.push({ ...tournament.fantasyContest, tournamentId: tournament.id, tournamentName: tournament.name });
+    }
+    return ok({ enabled: true, virtualCurrency: true, rules: FANTASY_RULES, manageableTournaments, manageableContests });
   }
   async contests(userId: string) {
     this.requireEnabled();
@@ -194,7 +279,7 @@ export class FantasyService {
       editableRoundId: editable?.id ?? null, myEntry: entry ? { id: entry.id, name: entry.name,
         totalPoints: entry.squads.reduce((sum, squad) => sum + squad.points, 0) / 100,
         squads: entry.squads.map(squad => this.squadView(squad, entry.name, contest)) } : null,
-      permissions: { canManage, canJoin: !joinBlockedReason, joinBlockedReason }, fixtures: await this.fixtures(contest, canManage),
+      permissions: { canManage, canJoin: !joinBlockedReason, joinBlockedReason }, ...(canManage ? { management: this.management(contest, new Date()) } : {}), fixtures: await this.fixtures(contest, canManage),
       scoringNotice: 'Points update after official verification. Pending and disputed results score zero. Points are averaged across frozen round fixtures; cancelled fixtures remove both sides’ opportunity. Duo individual contributions are averaged and the aggregate outcome counted once. Team and legacy Duo use verified registration scores; individual Team goals, forfeits and League Wars are not supported. Captain doubles points; vice-captain takes over when the captain has no eligible appearance. Price and roster snapshots freeze when a round opens. Manager eligibility is checked when a squad carries forward and when the round actually locks. Result administrators are excluded at those checks. Eligibility then stays frozen for that locked round; later role changes apply to future rounds. Disputes and reversals reopen finalized rounds for organizer review; selections stay locked.' +
         (entry?.squads.some(squad => !squad.lockedAt && contest.rounds.some(round => round.id === squad.roundId && ['LOCKED', 'FINALIZED'].includes(round.status)))
           ? ' One of your closed-round squads was excluded at lock and earns no points. Its saved picks remain visible as history.' : '') };
@@ -384,6 +469,7 @@ export class FantasyService {
   async createRound(userId: string, id: string, dto: CreateFantasyRoundDto) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest, now) => {
+      this.assertManagementVersion(contest, dto.expectedVersion);
       if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('This contest has finished.');
       const deadline = new Date(dto.deadlineAt);
       await this.validateRoundFixtures(tx, contest, dto.fixtureIds, deadline, now);
@@ -399,6 +485,7 @@ export class FantasyService {
   async updateRound(userId: string, id: string, roundId: string, dto: UpdateFantasyRoundDto) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest, now) => {
+      this.assertManagementVersion(contest, dto.expectedVersion);
       const round = contest.rounds.find(item => item.id === roundId);
       if (!round) throw new NotFoundException('Fantasy round could not be found.');
       if (round.status !== 'DRAFT' || ['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('Only draft rounds can be changed. Open round deadlines, fixtures and squad sizes are frozen.');
@@ -495,6 +582,7 @@ export class FantasyService {
   async contestAction(userId: string, id: string, dto: FantasyContestActionDto) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest, now) => {
+      this.assertManagementVersion(contest, dto.expectedVersion);
       let next = contest.status;
       if (dto.action === 'OPEN' && contest.status === 'DRAFT') {
         const round = contest.rounds[0]; if (!round) throw new BadRequestException('Configure the first Fantasy round before opening the contest.');
@@ -514,6 +602,7 @@ export class FantasyService {
   async roundAction(userId: string, id: string, roundId: string, dto: FantasyRoundActionDto) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest, now) => {
+      this.assertManagementVersion(contest, dto.expectedVersion);
       const round = contest.rounds.find(item => item.id === roundId); if (!round) throw new NotFoundException('Fantasy round could not be found.');
       if (contest.status === 'CANCELLED' || contest.status === 'DRAFT' || (contest.status === 'COMPLETED' && dto.action !== 'RECALCULATE')) throw new ConflictException('This round action is not currently available.');
       if (dto.action === 'OPEN') { if (contest.status !== 'OPEN') throw new ConflictException('Resume the contest before opening a round.'); await this.openRound(tx, contest, round, now, userId); }

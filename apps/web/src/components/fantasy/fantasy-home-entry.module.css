@@ -1,0 +1,12 @@
+/* Reference lock: existing FC ARENA surfaces/primary tokens; Refero craft focus states.
+   One compact Home entry, with the persistent primary tab as the main destination. */
+.entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 88px; padding: 18px; border: 1px solid var(--theme-border); border-radius: var(--fc-panel-radius, 16px); background: var(--theme-surface); color: var(--theme-text); text-decoration: none; transition: background 120ms ease; }
+.entry:hover { background: var(--theme-elevated); }
+.entry:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+.icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--theme-primary); color: var(--theme-on-primary); }
+.copy { display: grid; gap: 4px; min-width: 0; }
+.copy strong { font-size: 1rem; line-height: 1.3; }
+.copy > span { color: var(--theme-text-secondary); font-size: .8125rem; line-height: 1.5; }
+.action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; color: var(--theme-primary); font-size: .8125rem; font-weight: 700; white-space: nowrap; }
+@media (max-width: 479px) { .entry { gap: 12px; padding: 16px; } .icon { grid-row: 1 / 3; } .action { grid-column: 2; justify-content: start; min-height: 24px; } }
+@media (prefers-reduced-motion: reduce) { .entry { transition: none; } }

@@ -93,8 +93,9 @@ export default function CompleteProfilePage() {
             />
           </div>
           <p className="theme-muted text-sm">
-            These account details stay private. Sharing a WhatsApp contact with
-            other players is a separate choice in your profile.
+            Your date of birth is used for birthday wishes and stays private. Sharing a
+            WhatsApp contact with other players is a separate choice in your
+            profile.
           </p>
           {error ? (
             <p role="alert" className="text-sm text-red-400">

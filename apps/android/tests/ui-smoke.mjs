@@ -209,6 +209,12 @@ try {
       // The shell mounts before authenticated reads finish. Measure the loaded
       // content after skeletons settle, while still failing a stalled loader.
       await page.waitForFunction(() => !document.querySelector('.fc-skeleton'));
+      if (!['/login','/register','/forgot-password','/reset-password'].includes(path)) {
+        const profileCheck = page.locator('[data-testid="required-profile-checking"]');
+        await profileCheck.waitFor();
+        await profileCheck.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => !document.querySelector('.fc-skeleton'));
+      }
       if (path === '/experience') {
           await page.getByRole('heading', { name: 'Matchday Milestones' }).waitFor();
           assert.equal(await page.locator('[aria-label="Verified player milestones"] article').count(), 4);

@@ -57,6 +57,7 @@ export function RequiredProfileGate({
   if (!checked) {
     return (
       <div
+        data-testid="required-profile-checking"
         role="status"
         className="grid min-h-[calc(100vh-10rem)] place-items-center"
       >

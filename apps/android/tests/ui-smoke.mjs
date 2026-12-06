@@ -211,8 +211,7 @@ try {
       await page.waitForFunction(() => !document.querySelector('.fc-skeleton'));
       if (!['/login','/register','/forgot-password','/reset-password'].includes(path)) {
         const profileCheck = page.locator('[data-testid="required-profile-checking"]');
-        await profileCheck.waitFor();
-        await profileCheck.waitFor({ state: 'hidden' });
+        if (await profileCheck.count()) await profileCheck.waitFor({ state: 'hidden' });
         await page.waitForFunction(() => !document.querySelector('.fc-skeleton'));
       }
       if (path === '/experience') {

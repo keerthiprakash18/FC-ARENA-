@@ -59,7 +59,9 @@ export default function DateOfBirthPage() {
             >
               {next.startsWith("/leagues")
                 ? "Continue to league invite"
-                : "Continue to home"}
+                : next === "/profile/complete"
+                  ? "Continue to complete your profile"
+                  : "Continue to home"}
             </Link>
             <Link
               href="/settings"

@@ -61,7 +61,7 @@ export default function CompleteProfilePage() {
     <AuthCard
       eyebrow="COMPLETE YOUR ACCOUNT"
       title="Your player details"
-      description="Add your date of birth and WhatsApp number to continue. Both fields are required."
+      description={user?.dateOfBirth ? 'Add your WhatsApp number to continue.' : 'Add your date of birth and WhatsApp number to continue. Both fields are required.'}
     >
       {user ? (
         <form className="auth-form" onSubmit={submit}>

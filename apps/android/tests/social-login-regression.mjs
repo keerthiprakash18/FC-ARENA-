@@ -35,7 +35,6 @@ try {
       await dob.fill('2000-02-29');assert.equal(await dob.evaluate(input=>input.required),true);
       await f.page.getByRole('button',{name:'Save date of birth',exact:true}).click();
       assert.equal(dobWrites,1);assert.equal(writes,0);
-      await f.page.getByRole('link',{name:'Continue to complete your profile',exact:true}).click();
       await f.page.waitForURL('**/profile/complete');
       const completeDob=f.page.getByLabel('Date of birth',{exact:true}),phone=f.page.getByLabel('WhatsApp number',{exact:true});
       await phone.waitFor();assert.equal(await completeDob.inputValue(),'2000-02-29');

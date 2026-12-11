@@ -325,14 +325,15 @@
   --cup-white: #f5f8f7;
   --cup-muted: #c1cbd4;
   --cup-gold: #d9b977;
-  min-height: 11rem;
+  min-height: 0;
+  padding: clamp(1rem, 2.5vw, 1.65rem);
   align-items: center;
   background: radial-gradient(ellipse at 88% 14%,rgba(217,185,119,.15),transparent 44%),
     linear-gradient(115deg,#162b3c,#0c1722 75%);
   border-color: #3a4a59;
   border-radius: var(--om-radius-hero, 20px);
 }
-.center .hero h1 { font-size: clamp(2rem, 5.3vw, 3.2rem); }
+.center .hero h1 { font-size: clamp(1.4rem, 3vw, 2.1rem); }
 .center .hero p { max-width: 48ch; }
 .center .heroTrophy { opacity: .25; }
 .center .hero .goldButton {
@@ -356,7 +357,7 @@
 .center .leagueBar select option { background: var(--theme-surface); color: var(--theme-text); }
 .center .sectionHead { min-height: 2.6rem; }
 .center .tournamentList { gap: .7rem; }
-.center .tournamentLink { min-height: 74px; gap: 1rem; }
+.center .tournamentLink { min-height: 60px; padding: .75rem .9rem; gap: .75rem; }
 .center .tournamentMeta h3 { font-size: clamp(1.02rem, 2.1vw, 1.22rem); }
 .center .tournamentMeta p { line-height: 1.5; }
 .center .feature {

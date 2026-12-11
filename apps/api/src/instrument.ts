@@ -21,5 +21,11 @@ if (dsn) {
       : process.env.NODE_ENV === 'development'
         ? 1.0
         : 0.1,
+    ignoreTransactions: [
+      'GET /api/health',
+      'GET /api/health/backups',
+      '/api/health',
+      '/api/health/backups',
+    ],
   });
 }

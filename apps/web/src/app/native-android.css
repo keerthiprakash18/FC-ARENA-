@@ -43,8 +43,8 @@ html[data-native-app="android"] .fc-main {
   min-height: calc(100dvh - 4.25rem);
 }
 
-/* Reduce continuous compositor work without changing sizing, spacing,
-   visibility, grid columns, card geometry or typography. */
+/* Reduce continuous infinite compositor work (particles, blurs, pulsing dots)
+   while keeping crisp one-shot GPU transform/opacity reveals smooth at 60fps. */
 html[data-native-app="android"] .fc-dashboard-backdrop-grid,
 html[data-native-app="android"] .fc-dashboard-light,
 html[data-native-app="android"] .fc-dashboard-beam,
@@ -66,8 +66,7 @@ html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-i
 html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-accent,
 html[data-native-app="android"] .theme-header-icon > span.absolute,
 html[data-native-app="android"] .theme-online-indicator,
-html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon,
-html[data-native-app="android"] .fc-main > * {
+html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon {
   animation: none !important;
 }
 

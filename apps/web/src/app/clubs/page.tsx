@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
+import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import { FcCrest, FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
 import { authenticatedRequest } from '@/lib/auth-client';
 
@@ -26,6 +27,24 @@ export default function ClubsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [scope, setScope] = useState<'ALL' | 'MINE'>('ALL');
+  const [sortBy, setSortBy] = useState<'MEMBERS' | 'ENTRIES' | 'NAME'>('MEMBERS');
+  const [limit, setLimit] = useState(18);
+
+  const visibleClubs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = clubs.filter((club) => {
+      if (scope === 'MINE' && !club.myClub) return false;
+      if (!q) return true;
+      return [club.name, club.slug, club.description].some((val) => val?.toLowerCase().includes(q));
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === 'NAME') return a.name.localeCompare(b.name);
+      if (sortBy === 'ENTRIES') return b._count.entries - a._count.entries || b._count.members - a._count.members;
+      return b._count.members - a._count.members || b._count.entries - a._count.entries;
+    });
+  }, [clubs, search, scope, sortBy]);
 
   const load = useCallback(async () => {
     try {
@@ -112,21 +131,64 @@ export default function ClubsPage() {
       </FcPanel>
     </div>
     <section aria-label="Arena clubs" className="space-y-3">
-      <h2 className="text-xl font-bold">{"Permanent Clubs"}</h2>
+      <h2 className="text-lg font-bold">{"Permanent Clubs"}</h2>
+      {clubs.length > 0 ? (
+        <FcFilterBar
+          search={{
+            value: search,
+            onChange: (value) => { setSearch(value); setLimit(18); },
+            placeholder: 'Search club name or slug...',
+            ariaLabel: 'Search clubs',
+          }}
+          sort={{
+            label: 'Sort',
+            value: sortBy,
+            onChange: (value) => setSortBy(value as 'MEMBERS' | 'ENTRIES' | 'NAME'),
+            options: [
+              { value: 'MEMBERS', label: 'Most members' },
+              { value: 'ENTRIES', label: 'Most entries' },
+              { value: 'NAME', label: 'Name (A-Z)' },
+            ],
+          }}
+          chips={{
+            ariaLabel: 'Filter clubs by membership',
+            value: scope,
+            onChange: (value) => { setScope(value as 'ALL' | 'MINE'); setLimit(18); },
+            items: [
+              { value: 'ALL', label: 'All clubs', count: clubs.length },
+              { value: 'MINE', label: 'My clubs', count: clubs.filter((club) => club.myClub).length },
+            ],
+          }}
+          hasActiveFilters={Boolean(search.trim()) || scope !== 'ALL' || sortBy !== 'MEMBERS'}
+          onReset={() => { setSearch(''); setScope('ALL'); setSortBy('MEMBERS'); setLimit(18); }}
+          resultSummary={`${visibleClubs.length} of ${clubs.length} clubs`}
+        />
+      ) : null}
       {loading ? <p role="status" className="theme-muted">{"Loading clubs…"}</p> :
         !clubs.length ? <FcEmptyState title={"No clubs yet"} description={"Create the first permanent FC ARENA club."} /> :
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {clubs.map(club => <Link key={club.id} href={`/clubs/${club.slug}`}
-            className="theme-panel flex min-h-32 items-start gap-3 rounded-2xl border p-4 transition hover:border-[var(--theme-primary)]">
-            <FcCrest name={club.name} />
-            <span className="min-w-0 flex-1">
-              <strong className="block break-words text-base">{club.name}</strong>
-              <span className="theme-secondary-text mt-1 block text-xs">{club._count.members} {"members"} · {club._count.entries} {"linked entries"}</span>
-              <span className="theme-secondary-text mt-2 block line-clamp-2 text-xs">{club.description || 'Competitive FC ARENA club'}</span>
-              {club.myClub ? <span className="mt-2 inline-block rounded-full bg-[var(--theme-primary-soft)] px-2 py-1 text-xs font-semibold">{"Your club"}</span> : null}
-            </span>
-          </Link>)}
-        </div>}
+        !visibleClubs.length ? <FcEmptyState title={"No matching clubs"} description={"Try another club name or switch back to All clubs."} /> :
+        <>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {visibleClubs.slice(0, limit).map(club => <Link key={club.id} href={`/clubs/${club.slug}`}
+              className="theme-panel flex min-h-28 items-start gap-3 rounded-2xl border p-3.5 transition hover:border-[var(--theme-primary)]">
+              <FcCrest name={club.name} />
+              <span className="min-w-0 flex-1">
+                <strong className="block break-words text-base">{club.name}</strong>
+                <span className="theme-secondary-text mt-1 block text-xs">{club._count.members} {"members"} · {club._count.entries} {"linked entries"}</span>
+                <span className="theme-secondary-text mt-1.5 block line-clamp-2 text-xs">{club.description || 'Competitive FC ARENA club'}</span>
+                {club.myClub ? <span className="mt-2 inline-block rounded-full bg-[var(--theme-primary-soft)] px-2 py-0.5 text-xs font-semibold">{"Your club"}</span> : null}
+              </span>
+            </Link>)}
+          </div>
+          <FcShowMoreBar
+            shownCount={Math.min(limit, visibleClubs.length)}
+            totalCount={visibleClubs.length}
+            step={18}
+            noun="clubs"
+            onShowMore={() => setLimit((prev) => prev + 18)}
+            onShowAll={() => setLimit(visibleClubs.length)}
+          />
+        </>}
     </section>
   </SecondaryFeaturePage>;
 }

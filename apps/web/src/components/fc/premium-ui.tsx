@@ -77,11 +77,12 @@ export function PremiumPodium({ rows, seasonId }: { rows: readonly {
   if (!podium.length) return null;
   const displayRows = podium.length === 3 ? podium.toSorted((a, b) => [2, 1, 3].indexOf(a.position) - [2, 1, 3].indexOf(b.position)) : podium;
   return <section className="premium-podium" aria-label="Season podium" style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}>
-    {displayRows.map(row => <Link key={row.userId} data-rank={row.position} className="premium-podium-player" href={`/awards/ballon/${seasonId}/players/${row.userId}`}>
-      <span className="premium-podium-rank">Position {row.position}</span>
+    {displayRows.map(row => <Link key={row.userId} data-rank={row.position} className="premium-podium-player fc-podium-step" href={`/awards/ballon/${seasonId}/players/${row.userId}`}>
+      <span className="premium-podium-rank">{row.position === 1 ? '1st · Leader' : row.position === 2 ? '2nd · Silver' : '3rd · Bronze'}</span>
       <FcCrest name={row.inGameName || row.fullName} imageUrl={row.profileImageUrl} size="lg" />
       <strong>{row.inGameName || row.fullName}</strong>
       <span className="premium-rating">{row.rating}</span><small>Ballon rating / 100</small>
+      <span className="fc-podium-plinth" aria-hidden="true">#{row.position}</span>
     </Link>)}
   </section>;
 }

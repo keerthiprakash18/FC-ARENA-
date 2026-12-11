@@ -57,8 +57,15 @@ let myLeaguesCache: { userId: string | null; leagues: unknown[]; epoch: number; 
 
 const notificationRequests = new Map<string, Promise<unknown>>();
 const notificationCaches = new Map<string, { value: unknown; expiresAt: number }>();
+const swrReadCaches = new Map<string, { value: unknown; epoch: number; expiresAt: number }>();
 let notificationGeneration = 0;
-function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
+function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; swrReadCaches.clear(); notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
+
+function swrTtlForPath(path: string): number {
+  if (path === '/leagues/my' || path === '/players/me/dashboard' || path === '/awards/overview') return 15_000;
+  if (path.startsWith('/experience/me/check-in') || path === '/clubs' || path === '/auth/preferences/dashboard') return 15_000;
+  return 0;
+}
 
 let sessionEpoch = 0;
 let profileEpoch = 0;
@@ -316,10 +323,11 @@ export async function authenticatedRequest<T>(
     method !== 'GET'
   ) {
     pendingReads.clear();
+    swrReadCaches.clear();
 
     return request()
       .finally(
-        () => { pendingReads.clear(); invalidateCurrentUser(); },
+        () => { pendingReads.clear(); swrReadCaches.clear(); invalidateCurrentUser(); },
       );
   }
 
@@ -327,20 +335,21 @@ export async function authenticatedRequest<T>(
     path !== '/notifications' &&
     path !== '/notifications?summary=true'
   ) {
+    const swrTtl = swrTtlForPath(path);
+    const swrKey = `${sessionEpoch}\0${path}`;
+    const canUseDefaultReadCache = Object.keys(options).every(
+      (key) => key === 'method' || (key === 'signal' && typeof AbortController !== 'undefined'),
+    );
+    if (swrTtl > 0 && canUseDefaultReadCache) {
+      const cached = swrReadCaches.get(swrKey);
+      if (cached && cached.epoch === sessionEpoch && cached.expiresAt > Date.now()) {
+        return cached.value as T;
+      }
+    }
+
     // Share only simultaneous, default GETs. Never cache resolved private data
     // or merge requests with different headers or freshness options.
-    if (
-      !Object.keys(
-        options,
-      ).every(
-        (
-          key,
-        ) =>
-          key ===
-          'method' ||
-          (key === 'signal' && typeof AbortController !== 'undefined'),
-      )
-    ) {
+    if (!canUseDefaultReadCache) {
       return request();
     }
 
@@ -361,12 +370,20 @@ export async function authenticatedRequest<T>(
         settled: false,
         promise: Promise.resolve(),
       };
-      entry.promise = request(controller ? controller.signal : undefined).finally(() => {
-        entry.settled = true;
-        if (pendingReads.get(key) === entry) {
-          pendingReads.delete(key);
-        }
-      });
+      const reqEpoch = sessionEpoch;
+      entry.promise = request(controller ? controller.signal : undefined)
+        .then((result) => {
+          if (swrTtl > 0 && reqEpoch === sessionEpoch) {
+            swrReadCaches.set(swrKey, { value: result, epoch: reqEpoch, expiresAt: Date.now() + swrTtl });
+          }
+          return result;
+        })
+        .finally(() => {
+          entry.settled = true;
+          if (pendingReads.get(key) === entry) {
+            pendingReads.delete(key);
+          }
+        });
       pendingReads.set(key, entry);
       job = entry;
     }

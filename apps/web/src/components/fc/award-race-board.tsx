@@ -1,10 +1,18 @@
+'use client';
+
+import { useState } from 'react';
+import { AwardTrophyArt } from './award-trophy-art';
+import { FcShowMoreBar } from './fc-filter-bar';
 import { FcIcon } from './fc-icons';
+import { FcCrest } from './fc-ui';
 import styles from './award-race-board.module.css';
 
 export interface AwardRaceEntry {
   id: string;
   name: string;
   detail?: string;
+  profileImageUrl?: string | null;
+  logoUrl?: string | null;
   position: number;
   matches: number;
   games?: number;
@@ -17,67 +25,169 @@ export interface AwardRaceEntry {
   goalsAgainstPerGame?: number;
 }
 
-export function AwardRaceBoard({ kind, entries, title, entryLabel = 'player' }: {
+export function AwardRaceBoard({
+  kind,
+  entries,
+  title,
+  entryLabel = 'player',
+  initialLimit = 10,
+}: {
   kind: 'boot' | 'glove';
   entries: AwardRaceEntry[];
   title?: string;
   entryLabel?: 'player' | 'team' | 'entry';
+  initialLimit?: number;
 }) {
+  const [limit, setLimit] = useState(initialLimit);
   const boot = kind === 'boot';
-  const leaders = entries.filter(entry => entry.position === 1).length;
+  const leaders = entries.filter((entry) => entry.position === 1).length;
   const award = boot ? 'Golden Boot' : 'Golden Glove';
+  const topLeader = entries[0];
+  const topValue = topLeader ? (boot ? topLeader.goals : topLeader.cleanSheets) : 0;
+  const visibleEntries = entries.slice(0, limit);
 
   return (
     <div className={styles.board} data-award={kind}>
       <div className={styles.header}>
         <div>
-          {title ? <h3 className={styles.title}><FcIcon name={boot ? 'football' : 'shield'} size={18} />{title}</h3> : null}
+          {title ? (
+            <h3 className={styles.title}>
+              <FcIcon name={boot ? 'football' : 'shield'} size={18} />
+              {title}
+            </h3>
+          ) : null}
           <p className={styles.count} role="status">
             All {entries.length} verified {entries.length === 1 ? entryLabel : entryLabel === 'entry' ? 'entries' : `${entryLabel}s`} ranked
           </p>
         </div>
-        <span className={styles.live}><span aria-hidden="true" />Live race</span>
+        <span className={styles.live}>
+          <span aria-hidden="true" />
+          Live race
+        </span>
       </div>
 
+      {topLeader ? (
+        <div className={styles.spotlight}>
+          <div className={styles.spotlightIdentity}>
+            <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={44} />
+            <FcCrest
+              name={topLeader.name}
+              imageUrl={topLeader.profileImageUrl ?? topLeader.logoUrl}
+              size="sm"
+            />
+            <div className="min-w-0 flex-1">
+              <span className={styles.spotlightEyebrow}>
+                {leaders > 1 ? `Joint ${award} Leader` : `${award} Frontrunner`}
+              </span>
+              <p className={styles.spotlightName}>{topLeader.name}</p>
+              {topLeader.detail ? <p className={styles.spotlightDetail}>{topLeader.detail}</p> : null}
+            </div>
+          </div>
+          <div className={styles.spotlightStat}>
+            <strong>{topValue}</strong>
+            <span>{boot ? 'Goals' : 'Clean sheets'}</span>
+          </div>
+        </div>
+      ) : null}
+
       {entries.length ? (
-        <ol className={styles.list} aria-label={`${award} standings`}>
-          {entries.map(entry => {
-            const individualGames = entry.games !== undefined;
-            const played = entry.games ?? entry.matches;
-            const cleanSheetRate = entry.cleanSheetRate ?? (played > 0 ? Number((entry.cleanSheets / played * 100).toFixed(1)) : 0);
-            const stats = [
-              { label: 'Matches', value: entry.matches },
-              ...(individualGames ? [{ label: 'Games', value: entry.games! }] : []),
-              ...(boot
-                ? [{ label: individualGames ? 'Goals / game' : 'Goals / match', value: entry.goalsPerGame ?? entry.goalsPerMatch }]
-                : [{ label: 'Clean sheet rate', value: `${cleanSheetRate}%` },
-                  { label: individualGames ? 'Conceded / game' : 'Conceded / match', value: entry.goalsAgainstPerGame ?? entry.goalsAgainstPerMatch }]),
-            ];
-            return (
-              <li key={entry.id} className={styles.row} data-leading={entry.position === 1}
-                aria-label={`${entry.name}, rank ${entry.position}`}>
-                <div className={styles.rowTop}>
-                  <span className={styles.rank} aria-label={`Rank ${entry.position}`}>{entry.position}</span>
-                  <div className={styles.identity}>
-                    {entry.position === 1 ? <span className={styles.leader}>{leaders > 1 ? 'Joint leader' : 'Leading the race'}</span> : null}
-                    <p className={styles.name}>{entry.name}</p>
-                    {entry.detail ? <p className={styles.detail}>{entry.detail}</p> : null}
+        <>
+          <ol className={styles.list} aria-label={`${award} standings`}>
+            {visibleEntries.map((entry) => {
+              const individualGames = entry.games !== undefined;
+              const played = entry.games ?? entry.matches;
+              const cleanSheetRate =
+                entry.cleanSheetRate ??
+                (played > 0 ? Number(((entry.cleanSheets / played) * 100).toFixed(1)) : 0);
+              const primaryValue = boot ? entry.goals : entry.cleanSheets;
+              const ratio = topValue > 0 ? Math.max(8, Math.round((primaryValue / topValue) * 100)) : 0;
+              const stats = [
+                { label: 'Matches', value: entry.matches },
+                ...(individualGames ? [{ label: 'Games', value: entry.games! }] : []),
+                ...(boot
+                  ? [
+                      {
+                        label: individualGames ? 'Goals / game' : 'Goals / match',
+                        value: entry.goalsPerGame ?? entry.goalsPerMatch,
+                      },
+                    ]
+                  : [
+                      { label: 'Clean sheet rate', value: `${cleanSheetRate}%` },
+                      {
+                        label: individualGames ? 'Conceded / game' : 'Conceded / match',
+                        value: entry.goalsAgainstPerGame ?? entry.goalsAgainstPerMatch,
+                      },
+                    ]),
+              ];
+
+              return (
+                <li
+                  key={entry.id}
+                  className={styles.row}
+                  data-leading={entry.position === 1}
+                  data-podium={entry.position <= 3}
+                  aria-label={`${entry.name}, rank ${entry.position}`}
+                >
+                  <div className={styles.rowTop}>
+                    <span className={styles.rank} aria-label={`Rank ${entry.position}`}>
+                      {entry.position}
+                    </span>
+                    <FcCrest
+                      name={entry.name}
+                      imageUrl={entry.profileImageUrl ?? entry.logoUrl}
+                      size="sm"
+                    />
+                    <div className={styles.identity}>
+                      {entry.position === 1 ? (
+                        <span className={styles.leader}>
+                          {leaders > 1 ? 'Joint leader' : 'Leading the race'}
+                        </span>
+                      ) : null}
+                      <p className={styles.name}>{entry.name}</p>
+                      {entry.detail ? <p className={styles.detail}>{entry.detail}</p> : null}
+                    </div>
+                    <div
+                      className={styles.score}
+                      role="group"
+                      aria-label={`${primaryValue} ${boot ? 'goals' : 'clean sheets'}`}
+                    >
+                      <strong>{primaryValue}</strong>
+                      <span>{boot ? 'Goals' : 'Clean sheets'}</span>
+                    </div>
                   </div>
-                  <div className={styles.score} role="group" aria-label={`${boot ? entry.goals : entry.cleanSheets} ${boot ? 'goals' : 'clean sheets'}`}>
-                    <strong>{boot ? entry.goals : entry.cleanSheets}</strong>
-                    <span>{boot ? 'Goals' : 'Clean sheets'}</span>
-                  </div>
-                </div>
-                <dl className={styles.stats} data-columns={stats.length}>
-                  {stats.map(stat => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>)}
-                </dl>
-              </li>
-            );
-          })}
-        </ol>
+                  {topValue > 0 ? (
+                    <div className={styles.barTrack} aria-hidden="true">
+                      <div className={styles.barFill} style={{ width: `${ratio}%` }} />
+                    </div>
+                  ) : null}
+                  <dl className={styles.stats} data-columns={stats.length}>
+                    {stats.map((stat) => (
+                      <div key={stat.label}>
+                        <dt>{stat.label}</dt>
+                        <dd>{stat.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              );
+            })}
+          </ol>
+          {entries.length > limit ? (
+            <div className="px-3 pb-3">
+              <FcShowMoreBar
+                shownCount={visibleEntries.length}
+                totalCount={entries.length}
+                step={15}
+                noun={entryLabel === 'team' ? 'teams' : 'players'}
+                onShowMore={() => setLimit((prev) => prev + 15)}
+                onShowAll={() => setLimit(entries.length)}
+              />
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className={styles.empty}>
-          <FcIcon name={boot ? 'football' : 'shield'} size={28} />
+          <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={44} />
           <p>No verified results yet</p>
           <span>Confirmed results will populate this race.</span>
         </div>

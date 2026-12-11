@@ -43,7 +43,7 @@ export function AndroidUpdateNotice() {
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
-    const timer = setInterval(refresh, 60_000);
+    const timer = setInterval(refresh, 300_000);
     void Promise.resolve().then(refresh);
     return () => {
       active = false; controller.abort(); clearInterval(timer);

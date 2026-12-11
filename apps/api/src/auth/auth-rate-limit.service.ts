@@ -38,7 +38,9 @@ type RateLimitAction =
   | 'ACCOUNT_DELETE_USER'
   | 'DAILY_REWARD_CLAIM'
   | 'COIN_COSMETIC_PURCHASE'
-  | 'COIN_COSMETIC_EQUIP';
+  | 'COIN_COSMETIC_EQUIP'
+  | 'TOURNAMENT_REPORT_EXPORT'
+  | 'PLAYER_CARD_EXPORT';
 
 @Injectable()
 export class AuthRateLimitService
@@ -54,7 +56,13 @@ export class AuthRateLimitService
   ) {}
 
   onModuleInit(): void {
-    if (process.env.API_RATE_LIMIT_STORAGE === 'redis') {
+    const redisConfigured = Boolean(process.env.REDIS_URL?.trim() || process.env.REDIS_HOST?.trim());
+    const useRedisRateLimit =
+      process.env.API_RATE_LIMIT_STORAGE === 'redis' ||
+      (process.env.API_RATE_LIMIT_STORAGE !== 'postgres' &&
+        process.env.NODE_ENV !== 'test' &&
+        redisConfigured);
+    if (useRedisRateLimit) {
       const redis = new Redis(boundedRedisOptions());
       redis.on('error', () => {});
       this.apiRedis = redis;

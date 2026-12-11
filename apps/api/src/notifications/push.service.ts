@@ -275,12 +275,37 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         orderBy: { lastSyncedAt: 'asc' },
         take: 20,
       });
+      if (devices.length === 0) return;
+
+      const userIds = [...new Set(devices.map((d) => d.userId))];
+      const canBatchUpdate = typeof this.prisma.pushDevice.updateMany === 'function';
+      const canBatchUsers = typeof this.prisma.user.findMany === 'function';
+      const [, userRows] = await Promise.all([
+        canBatchUpdate
+          ? this.prisma.pushDevice.updateMany({
+              where: { id: { in: devices.map((d) => d.id) } },
+              data: { lastSyncedAt: new Date() },
+            })
+          : Promise.resolve(null),
+        canBatchUsers
+          ? this.prisma.user.findMany({
+              where: { id: { in: userIds } },
+              select: { id: true, notificationPreferences: true },
+            })
+          : Promise.resolve([]),
+      ]);
+      const preferencesByUser = new Map(
+        userRows.map((u) => [u.id, u.notificationPreferences]),
+      );
+
       for (const device of devices) {
         try {
-          await this.prisma.pushDevice.update({
-            where: { id: device.id },
-            data: { lastSyncedAt: new Date() },
-          });
+          if (!canBatchUpdate) {
+            await this.prisma.pushDevice.update({
+              where: { id: device.id },
+              data: { lastSyncedAt: new Date() },
+            });
+          }
           await this.notifications.syncForUser(device.userId);
           const since = new Date(
             Math.max(device.enabledAt.getTime(), Date.now() - 48 * 3600_000),
@@ -300,14 +325,16 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             orderBy: { eventAt: 'desc' },
             take: 50,
           });
-          const settings = await this.prisma.user.findUnique({
-            where: { id: device.userId },
-            select: { notificationPreferences: true },
-          });
-          const quietHours = settings?.notificationPreferences &&
-            typeof settings.notificationPreferences === 'object' &&
-            !Array.isArray(settings.notificationPreferences)
-            ? (settings.notificationPreferences as Record<string, unknown>).quietHours
+          const rawPrefs = canBatchUsers
+            ? preferencesByUser.get(device.userId)
+            : (await this.prisma.user.findUnique({
+                where: { id: device.userId },
+                select: { notificationPreferences: true },
+              }))?.notificationPreferences;
+          const quietHours = rawPrefs &&
+            typeof rawPrefs === 'object' &&
+            !Array.isArray(rawPrefs)
+            ? (rawPrefs as Record<string, unknown>).quietHours
             : undefined;
           for (const item of items) {
             const urgent = [

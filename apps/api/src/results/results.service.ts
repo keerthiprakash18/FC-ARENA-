@@ -13,6 +13,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MatchRealtimeService } from '../matches/match-realtime.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import {
   deduplicateFixtureRecords,
   isCanonicalCompletedFixture,
@@ -68,6 +69,7 @@ export class ResultsService {
     private readonly realtime:
       MatchRealtimeService,
     @Optional() private readonly fantasy?: FantasyService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   private async duoAliases(db: Pick<Prisma.TransactionClient, 'auditLog'>, fixture: {
@@ -972,6 +974,14 @@ export class ResultsService {
     );
 
     refreshFantasyAfterResult(this.fantasy, initial.match.tournamentId);
+    if (this.cache) {
+      void Promise.all([
+        this.cache.delByPrefix('league-rankings:v1:'),
+        this.cache.delByPrefix('ballon:v1:'),
+        this.cache.delByPrefix('dashboard:v1:'),
+        this.cache.delByPrefix('discover:featured:v1:'),
+      ]).catch(() => {});
+    }
     this.realtime.publish(
       initial.match.id,
       'result_confirmed',

@@ -32,12 +32,11 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
     };
     reload.current=load;void load();
     const refresh=()=>{void load();};
-    const timer=window.setInterval(refresh,60_000);
     window.addEventListener('focus',refresh);window.addEventListener('online',refresh);window.addEventListener('fc-arena:rewards-changed',refresh);
     document.addEventListener('visibilitychange',refresh);
     const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('fc-arena-rewards');
     if(channel)channel.onmessage=refresh;
-    return()=>{active=false;activeOwner.current='';controller.abort();window.clearInterval(timer);
+    return()=>{active=false;activeOwner.current='';controller.abort();
       window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);window.removeEventListener('fc-arena:rewards-changed',refresh);
       document.removeEventListener('visibilitychange',refresh);channel?.close();if(reload.current===load)reload.current=null;};
   },[userId,month]);

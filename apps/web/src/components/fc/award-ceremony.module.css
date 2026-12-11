@@ -1,11 +1,105 @@
-.ceremony { display: flex; flex-wrap: wrap; gap: .35rem .7rem; align-items: center; justify-content: space-between; min-width: 0; border-radius: .85rem; background: #0c1728; border: 1px solid #736550; color: #f6f2e9; padding: .7rem; margin-block: .75rem; }
-.medal { display: flex; align-items: center; gap: .7rem; overflow-wrap: anywhere; min-width: 0; }
-.medal svg { color: #f3ce7f; flex: none; }
-.medal span { color: #f3ce7f; font-size: .74rem; }
-.medal strong { display: block; }
-.ceremony button { min-height: 44px; padding-inline: .55rem; font-size: .8rem; text-decoration: underline; text-underline-offset: .2em; }
-.ceremony button:focus-visible { outline: 2px solid #f3ce7f; outline-offset: 2px; }
-.ceremony[data-variant=ballon] { background: linear-gradient(115deg,#30263a,#0c1728 62%); }
-.ceremony[data-variant=boot] { background: linear-gradient(115deg,#1e332b,#0c1728 62%); }
-.ceremony[data-variant=season] { background: linear-gradient(115deg,#253348,#0c1728 62%); }
-@media (prefers-reduced-motion: reduce) { .ceremony button { display: none; } }
+.ceremony {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 92% 12%, rgba(217, 185, 119, 0.22), transparent 52%),
+    linear-gradient(125deg, #162637, #0c1722 72%);
+  border: 1px solid rgba(217, 185, 119, 0.42);
+  color: #f6f2e9;
+  padding: .9rem 1.05rem;
+  margin-block: .5rem;
+  box-shadow: 0 12px 28px rgba(12, 23, 34, 0.22);
+}
+.shimmer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 244, 214, 0.1) 46%, transparent 72%);
+  transform: translateX(-110%);
+}
+.ceremony[data-playing="true"] .shimmer {
+  animation: fc-ceremony-sweep 950ms cubic-bezier(.22, .68, .35, 1) forwards;
+}
+@keyframes fc-ceremony-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(110%); }
+}
+.medal {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.copy { min-width: 0; }
+.kicker {
+  display: block;
+  color: #d9b977;
+  font-size: .68rem;
+  font-weight: 760;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.winner {
+  display: block;
+  margin-top: .15rem;
+  font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+.subtitle {
+  margin: .2rem 0 0;
+  font-size: .74rem;
+  color: #c2cfd8;
+  line-height: 1.4;
+}
+.replayBtn {
+  position: relative;
+  z-index: 1;
+  min-height: 38px;
+  padding: .4rem .85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 185, 119, 0.45);
+  background: rgba(217, 185, 119, 0.12);
+  color: #f3ce7f;
+  font-size: .75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.replayBtn:hover { background: rgba(217, 185, 119, 0.22); }
+.replayBtn:focus-visible { outline: 2px solid #f3ce7f; outline-offset: 2px; }
+.ceremony[data-variant=ballon] {
+  background: radial-gradient(ellipse at 85% 15%, rgba(217, 185, 119, 0.25), transparent 55%),
+    linear-gradient(125deg, #271f33, #0c1722 72%);
+}
+.ceremony[data-variant=boot] {
+  background: radial-gradient(ellipse at 85% 15%, rgba(251, 191, 36, 0.2), transparent 55%),
+    linear-gradient(125deg, #1b2d29, #0c1722 72%);
+}
+.ceremony[data-variant=glove] {
+  background: radial-gradient(ellipse at 85% 15%, rgba(52, 211, 153, 0.22), transparent 55%),
+    linear-gradient(125deg, #132c2b, #0c1722 72%);
+}
+.ceremony[data-variant=season] {
+  background: radial-gradient(ellipse at 85% 15%, rgba(56, 189, 248, 0.2), transparent 55%),
+    linear-gradient(125deg, #1c2c42, #0c1722 72%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .replayBtn, .shimmer { display: none; }
+}
+@media (forced-colors: active) {
+  .ceremony { background: Canvas; color: CanvasText; border-color: CanvasText; box-shadow: none; }
+  .kicker, .winner, .subtitle { color: CanvasText; }
+}

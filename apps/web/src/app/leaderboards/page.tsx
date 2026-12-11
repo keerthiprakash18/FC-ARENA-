@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { FcFilterBar, FcShowMoreBar } from "@/components/fc/fc-filter-bar";
 import {
   FcCrest,
   FcEmptyState,
@@ -117,6 +118,9 @@ export default function LeaderboardsPage() {
 
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"POSITION" | "WIN_RATE" | "GD" | "GOALS">("POSITION");
+  const [minMatches, setMinMatches] = useState<number>(0);
+  const [rowLimit, setRowLimit] = useState<number>(25);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -251,9 +255,20 @@ export default function LeaderboardsPage() {
 
   const allRankings = data?.rankings ?? [];
   const query = search.trim().toLocaleLowerCase();
-  const rankings = query ? allRankings.filter(row => [row.fullName, row.inGameName, row.playerCode,
-    ...(row.entries ?? []).flatMap(entry => [entry.entryName, entry.tournamentName]),
-  ].some(value => value?.toLocaleLowerCase().includes(query))) : allRankings;
+  const filteredRankings = allRankings.filter((row) => {
+    if (minMatches > 0 && row.matches < minMatches) return false;
+    if (!query) return true;
+    return [row.fullName, row.inGameName, row.playerCode,
+      ...(row.entries ?? []).flatMap(entry => [entry.entryName, entry.tournamentName]),
+    ].some(value => value?.toLocaleLowerCase().includes(query));
+  });
+  const rankings = [...filteredRankings].sort((a, b) => {
+    if (sortBy === "WIN_RATE") return b.winRate - a.winRate || a.position - b.position;
+    if (sortBy === "GD") return b.goalDifference - a.goalDifference || a.position - b.position;
+    if (sortBy === "GOALS") return b.goalsFor - a.goalsFor || a.position - b.position;
+    return a.position - b.position;
+  });
+  const visibleRankings = rankings.slice(0, rowLimit);
 
   const myPosition =
     data?.myPosition ??
@@ -262,6 +277,9 @@ export default function LeaderboardsPage() {
 
   function findMyRank() {
     setSearch('');
+    setMinMatches(0);
+    setSortBy("POSITION");
+    setRowLimit(Math.max(allRankings.length, 25));
     window.requestAnimationFrame(() => {
       const target = Array.from(document.querySelectorAll(`[data-player-id="${userId}"]`))
         .find(element => (element as HTMLElement).offsetParent !== null);
@@ -299,75 +317,79 @@ export default function LeaderboardsPage() {
         />
       ) : (
         <>
-          <FcPanel className="p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium">
-                <span className="theme-muted">League</span>
-
-                <select
-                  value={selectedLeague}
-                  onChange={(event) => setSelectedLeague(event.target.value)}
-                  className="theme-input min-h-11 rounded-xl border px-3 outline-none"
-                >
-                  {memberships.map((membership) => (
-                    <option
-                      key={membership.league.id}
-                      value={membership.league.id}
-                    >
-                      {membership.league.name}
-                      {membership.membershipType === "PRIMARY"
-                        ? " · Primary"
-                        : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="grid gap-2 text-sm font-medium">
-                <span className="theme-muted">Competition mode</span>
-
-                <select
-                  value={mode}
-                  onChange={(event) => setMode(event.target.value)}
-                  className="theme-input min-h-11 rounded-xl border px-3 outline-none"
-                >
-                  <option value="">All Tournaments</option>
-
-                  <option value="SOLO">Solo</option>
-
-                  <option value="DUO">Duo</option>
-
-                  <option value="TEAM">Team</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label className="grid min-w-0 flex-1 gap-2 text-sm font-medium">Find a player or team
-                <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="South Korea, player name or Player ID" className="theme-input min-h-11 min-w-0 rounded-xl border px-3" />
-              </label>
-              <button type="button" disabled={loading} onClick={() => setRefresh(value => value + 1)} className="theme-secondary-button min-h-11 rounded-xl border px-4 text-sm font-semibold disabled:opacity-50">Refresh leaderboard</button>
-            </div>
-            <p className="theme-muted mt-3 text-xs leading-5">Player names and their tournament teams are shown together. League ranks combine verified results across the selected tournaments; group positions are separate.</p>
-            <p className="theme-muted mt-2 text-xs leading-5">Ranking order: points, wins, win rate, goal difference, then goals scored. Players enter the table after their first verified match.</p>
-            {query && data ? <p role="status" className="theme-muted mt-2 text-xs">{rankings.length} of {allRankings.length} ranked players match. League rank numbers are preserved.</p> : null}
-
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Leaderboard scoring rules">
-              {[
-                ["Win", "+3"],
-                ["Draw", "+1"],
-                ["Loss", "+0"],
-                ["Results", "Verified"],
-              ].map(([label, value]) => (
-                <div key={label} className="theme-soft-accent rounded-xl border px-2 py-2 text-center">
-                  <p className="theme-muted text-[9px] font-semibold uppercase tracking-[0.08em] sm:text-[10px]">
-                    {label}
-                  </p>
-                  <p className="theme-text mt-1 text-xs font-black sm:text-sm">{value}</p>
-                </div>
-              ))}
-            </div>
-          </FcPanel>
+          <FcFilterBar
+            search={{
+              value: search,
+              onChange: (value) => { setSearch(value); setRowLimit(25); },
+              placeholder: "Find player, team or Player ID",
+              ariaLabel: "Find a player or team",
+            }}
+            selects={[
+              {
+                id: "leaderboard-league",
+                label: "League",
+                value: selectedLeague,
+                onChange: (value) => { setSelectedLeague(value); setRowLimit(25); },
+                options: memberships.map((membership) => ({
+                  value: membership.league.id,
+                  label: membership.league.name + (membership.membershipType === "PRIMARY" ? " · Primary" : ""),
+                })),
+              },
+              {
+                id: "leaderboard-mode",
+                label: "Mode",
+                value: mode,
+                onChange: (value) => { setMode(value); setRowLimit(25); },
+                options: [
+                  { value: "", label: "All Tournaments" },
+                  { value: "SOLO", label: "Solo" },
+                  { value: "DUO", label: "Duo" },
+                  { value: "TEAM", label: "Team" },
+                ],
+              },
+            ]}
+            sort={{
+              label: "Sort by",
+              value: sortBy,
+              onChange: (value) => setSortBy(value as "POSITION" | "WIN_RATE" | "GD" | "GOALS"),
+              options: [
+                { value: "POSITION", label: "League Rank" },
+                { value: "WIN_RATE", label: "Win Rate %" },
+                { value: "GD", label: "Goal Difference" },
+                { value: "GOALS", label: "Goals Scored" },
+              ],
+            }}
+            chips={{
+              ariaLabel: "Minimum matches played",
+              value: String(minMatches),
+              onChange: (value) => { setMinMatches(Number(value)); setRowLimit(25); },
+              items: [
+                { value: "0", label: "All players" },
+                { value: "3", label: "3+ matches" },
+                { value: "5", label: "5+ matches" },
+                { value: "10", label: "10+ matches" },
+              ],
+            }}
+            actions={
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setRefresh((value) => value + 1)}
+                className="theme-secondary-button min-h-10 rounded-xl border px-3.5 text-xs font-semibold disabled:opacity-50"
+              >
+                Refresh
+              </button>
+            }
+            hasActiveFilters={Boolean(query) || Boolean(mode) || minMatches > 0 || sortBy !== "POSITION"}
+            onReset={() => {
+              setSearch("");
+              setMode("");
+              setMinMatches(0);
+              setSortBy("POSITION");
+              setRowLimit(25);
+            }}
+            resultSummary={data ? `${rankings.length} of ${allRankings.length} ranked players shown (Win +3 · Draw +1 · Loss +0)` : undefined}
+          />
 
           {loading ? (
             <FcPanel className="p-8 text-center">
@@ -493,7 +515,7 @@ export default function LeaderboardsPage() {
               ) : (
                 <>
                   <ol className="fc-directory fc-directory-rankings md:hidden" aria-label="League player rankings">
-                    {rankings.map((row) => (
+                    {visibleRankings.map((row) => (
                       <li key={row.userId} className={row.userId === userId ? "theme-soft-accent" : undefined}>
                         <div data-player-id={row.userId} className="fc-directory-row fc-directory-ranking">
                           <span className="fc-rank-medal" aria-label={"Rank " + row.position}>
@@ -615,7 +637,7 @@ export default function LeaderboardsPage() {
                         </thead>
 
                         <tbody>
-                          {rankings.map((row) => (
+                          {visibleRankings.map((row) => (
                             <tr
                               data-player-id={row.userId}
                               key={row.userId}
@@ -699,6 +721,14 @@ export default function LeaderboardsPage() {
                       </table>
                     </div>
                   </FcPanel>
+                  <FcShowMoreBar
+                    shownCount={visibleRankings.length}
+                    totalCount={rankings.length}
+                    step={25}
+                    noun="ranked players"
+                    onShowMore={() => setRowLimit((prev) => prev + 25)}
+                    onShowAll={() => setRowLimit(rankings.length)}
+                  />
                 </>
               )}
             </>

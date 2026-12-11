@@ -913,10 +913,10 @@ export function AppShell({
         />
 
         <main id="main-content" tabIndex={-1}
-          className={`fc-main mx-auto min-h-[calc(100vh-4.25rem)] w-full max-w-[1440px] px-4 pt-5 sm:px-6 md:pt-6 lg:px-7 lg:pb-10 lg:pt-6 ${
+          className={`fc-main mx-auto min-h-[calc(100vh-4.25rem)] w-full max-w-[1440px] px-3.5 pt-3.5 sm:px-5 md:pt-5 lg:px-6 lg:pb-8 lg:pt-5 ${
             showBottomNavigation
-              ? 'pb-28'
-              : 'pb-8'
+              ? 'pb-22'
+              : 'pb-6'
           }`}
         >
           <NetworkStatus />

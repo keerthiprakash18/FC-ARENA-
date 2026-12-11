@@ -2,10 +2,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { rankGoldenBootRace } from '../achievements/award-scoring.js';
 import { InFlightReads } from '../security/in-flight-reads.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import { chronologicalLeagueForm } from './league-recent-form.js';
 
 interface PlayerRankingRow {
@@ -37,6 +39,7 @@ export class RankingsService {
   private readonly reads = new InFlightReads();
   constructor(
     private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async getTournamentRankings(
@@ -393,8 +396,12 @@ export class RankingsService {
   ) {
     await this.assertLeagueMember(userId, leagueId);
     const scope = mode?.toUpperCase() ?? '';
-    const response = await this.reads.run(`league:${leagueId}:${scope}`,
-      () => this.buildLeagueRankings(userId, leagueId, mode));
+    const cacheKey = `league-rankings:v1:${leagueId}:${scope}`;
+    const response = this.cache
+      ? await this.cache.getOrSetJson(cacheKey, 30, () =>
+          this.reads.run(`league:${leagueId}:${scope}`, () => this.buildLeagueRankings(userId, leagueId, mode)),
+        )
+      : await this.reads.run(`league:${leagueId}:${scope}`, () => this.buildLeagueRankings(userId, leagueId, mode));
     return { ...response, data: { ...response.data,
       myPosition: response.data.rankings.find(row => row.userId === userId)?.position ?? null,
     } };

@@ -459,8 +459,8 @@ export default function LeaguesPage() {
           )}
         </section>
 
-        <section className="grid gap-5 xl:grid-cols-2">
-          <FcPanel className="p-5 sm:p-6">
+        <section className="grid items-start gap-4 xl:grid-cols-2">
+          <FcPanel className="p-4 sm:p-5">
             <FcSectionHeading eyebrow="Join" title="League Code" />
 
             {atLimit ? (
@@ -536,21 +536,20 @@ export default function LeaguesPage() {
             ) : null}
           </FcPanel>
 
-          <FcPanel className="p-5 sm:p-6">
+          <FcPanel className="p-4 sm:p-5">
             <FcSectionHeading eyebrow="Create" title="New League" />
 
             {!showCreate ? (
-              <div className="mt-5">
-                <p className="text-sm leading-6 theme-secondary-text">
-                  Bring your players together. Create a league, share its invite
-                  code and start your first tournament.
+              <div className="mt-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm leading-5 theme-secondary-text">
+                  Create a league, share its invite code and start your first tournament.
                 </p>
 
                 <button
                   type="button"
                   disabled={atLimit}
                   onClick={() => setShowCreate(true)}
-                  className="theme-secondary-button mt-5 min-h-11 border px-4 text-sm"
+                  className="theme-secondary-button min-h-11 shrink-0 border px-4 text-sm"
                 >
                   Create League
                 </button>

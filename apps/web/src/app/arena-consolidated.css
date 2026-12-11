@@ -3022,8 +3022,8 @@ html[data-native-app="android"] .fc-main {
   min-height: calc(100dvh - 4.25rem);
 }
 
-/* Reduce continuous compositor work without changing sizing, spacing,
-   visibility, grid columns, card geometry or typography. */
+/* Reduce continuous infinite compositor work (particles, blurs, pulsing dots)
+   while keeping crisp one-shot GPU transform/opacity reveals smooth at 60fps. */
 html[data-native-app="android"] .fc-dashboard-backdrop-grid,
 html[data-native-app="android"] .fc-dashboard-light,
 html[data-native-app="android"] .fc-dashboard-beam,
@@ -3045,8 +3045,7 @@ html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-i
 html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-accent,
 html[data-native-app="android"] .theme-header-icon > span.absolute,
 html[data-native-app="android"] .theme-online-indicator,
-html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon,
-html[data-native-app="android"] .fc-main > * {
+html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon {
   animation: none !important;
 }
 
@@ -4615,12 +4614,17 @@ html[data-native-app="android"] .theme-bottom-item {
   --fc-control-radius: var(--om-radius-control);
   --arena-card-radius: var(--om-radius-card);
   --arena-hero-radius: var(--om-radius-hero);
-  --fc-page-gap: clamp(16px, 2vw, 24px);
-  --fc-section-gap: clamp(20px, 2.8vw, 32px);
+  --fc-page-gap: clamp(12px, 1.4vw, 18px);
+  --fc-section-gap: clamp(14px, 1.8vw, 22px);
   --fc-panel-shadow: var(--om-quiet-shadow);
   font-family: var(--fc-font);
   font-feature-settings: "ss01" on;
   font-optical-sizing: auto;
+}
+@media (min-width: 1024px) {
+  .fc-premium .fc-main {
+    padding: 20px 24px 32px;
+  }
 }
 :root[data-theme="luxury-gold"] .fc-premium .fc-app-shell {
   background: var(--theme-background) !important;
@@ -4666,17 +4670,20 @@ html[data-native-app="android"] .theme-bottom-item {
 }
 .fc-premium .fc-main :is(.theme-stat-card,.fc-metric) {
   min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 1.3vw, 14px);
   background: var(--theme-surface);
 }
 .fc-premium .fc-main .fc-metric-label {
   color: var(--theme-text-secondary);
-  font-size: .79rem;
+  font-size: .76rem;
   font-weight: 580;
   letter-spacing: .005em;
 }
 .fc-premium .fc-main .fc-metric-value {
   color: var(--theme-text);
-  font-size: clamp(1.75rem, 2.7vw, 2.28rem);
+  font-size: clamp(1.22rem, 1.9vw, 1.65rem);
+  line-height: 1.15;
   font-weight: 740;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
@@ -4698,7 +4705,8 @@ html[data-native-app="android"] .theme-bottom-item {
 .fc-premium .fc-app-shell .fc-main .fc-quick-action-tile {
   background: var(--theme-surface);
   border-color: var(--theme-border);
-  min-height: 72px;
+  min-height: 58px;
+  padding: 11px 13px;
 }
 .fc-premium .fc-main :is(.theme-primary-button,.theme-secondary-button,.theme-danger-button,.community-button,.premium-button) {
   min-height: 44px;
@@ -4733,7 +4741,7 @@ html[data-native-app="android"] .theme-bottom-item {
   --fc-readable-accent: var(--theme-primary);
   position: relative;
   min-height: 0;
-  padding: 2px 0 clamp(12px, 2vw, 20px);
+  padding: 0 0 clamp(10px, 1.4vw, 14px);
   border: 0;
   border-bottom: 1px solid var(--om-editorial-border);
   border-radius: 0;
@@ -4744,9 +4752,9 @@ html[data-native-app="android"] .theme-bottom-item {
 .fc-premium .fc-app-shell .fc-main .fc-page-heading h1 {
   max-width: 100%;
   color: var(--om-editorial-ink) !important;
-  font-size: clamp(1.85rem, 3.45vw, 2.8rem);
-  line-height: 1.16;
-  letter-spacing: -.025em;
+  font-size: clamp(1.38rem, 2.15vw, 1.95rem);
+  line-height: 1.18;
+  letter-spacing: -.02em;
   font-weight: 735;
 }
 .fc-premium .fc-app-shell .fc-main .fc-page-heading :is(.fc-page-summary,.premium-hero-description) {
@@ -4874,7 +4882,7 @@ html[data-native-app="android"] .theme-bottom-item {
   box-shadow: none;
 }
 .fc-premium .fc-main .fc-directory-row {
-  min-height: 68px;
+  min-height: 58px;
 }
 .fc-premium .fc-main .fc-directory-row + .fc-directory-row {
   border-top: 1px solid var(--theme-border);
@@ -4905,10 +4913,67 @@ html[data-native-app="android"] .theme-bottom-item {
   border-color: var(--theme-border);
   border-radius: var(--om-radius-card);
 }
-.fc-premium .fc-main .premium-awards-leader,
-.fc-premium .fc-main .premium-podium-player {
+.fc-premium .fc-main .premium-awards-leader {
   border-radius: var(--om-radius-card);
-  box-shadow: none;
+  border-color: rgba(217, 185, 119, 0.35);
+  box-shadow: 0 10px 28px rgba(12, 23, 34, 0.14);
+}
+.fc-premium .fc-main .premium-podium {
+  align-items: end;
+  gap: 12px;
+}
+.fc-premium .fc-main .premium-podium-player {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 18px 12px 14px;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--om-radius-card);
+  background: var(--theme-surface);
+  box-shadow: var(--om-quiet-shadow);
+  transition: transform 160ms cubic-bezier(.2,.75,.25,1), border-color 160ms ease;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] {
+  padding-top: 26px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(217, 185, 119, 0.18), transparent 65%),
+    linear-gradient(160deg, #16283b, #0c1722 76%);
+  border-color: rgba(217, 185, 119, 0.55);
+  color: #f6f8f7;
+  box-shadow: 0 14px 30px rgba(12, 23, 34, 0.18);
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] :is(strong,.premium-rating) {
+  color: #f5d892;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] small {
+  color: #b9c7d0;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="2"] {
+  border-top: 3px solid #94a3b8;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="3"] {
+  border-top: 3px solid #d97706;
+}
+.fc-premium .fc-main .fc-podium-plinth {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(217, 185, 119, 0.14);
+  color: var(--fc-gold);
+  font-size: .7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] .fc-podium-plinth {
+  background: #d9b977;
+  color: #14222e;
 }
 /* The admin workbench is information-dense but visually calm. */
 .fc-premium .fc-main :is(.premium-admin-controls,.premium-filter-workbench,.premium-review-workspace) {
@@ -5001,7 +5066,7 @@ html[data-native-app="android"] .theme-bottom-item {
 }
 .fc-premium .fc-app-shell .fc-main .premium-hero--editorial h1 {
   color: var(--om-editorial-ink) !important;
-  font-size: clamp(1.85rem, 3.45vw, 2.8rem);
+  font-size: clamp(1.38rem, 2.15vw, 1.95rem);
 }
 .fc-premium .fc-app-shell .fc-main .premium-hero--editorial .premium-hero-description {
   color: var(--om-editorial-muted) !important;
@@ -5074,26 +5139,24 @@ html[data-native-app="android"] .theme-bottom-item {
   outline-offset: 3px;
 }
 .fc-premium .fc-main .premium-award-lanes {
-  gap: 0;
-  overflow: hidden;
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.fc-premium .fc-main .premium-award-lane {
+  min-height: 82px;
+  padding: 14px 16px;
   border: 1px solid var(--theme-border);
   border-radius: var(--om-radius-card);
   background: var(--theme-surface);
+  box-shadow: var(--om-quiet-shadow);
+  transition: transform 150ms cubic-bezier(.2,.75,.25,1), border-color 150ms ease;
 }
-.fc-premium .fc-main .premium-award-lane {
-  min-height: 96px;
-  padding: 16px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-.fc-premium .fc-main .premium-award-lane + .premium-award-lane {
-  border-top: 1px solid var(--theme-border);
-}
-@media (min-width: 641px) {
-  .fc-premium .fc-main .premium-award-lane:nth-child(2) { border-top: 0; }
-  .fc-premium .fc-main .premium-award-lane:nth-child(2n) { border-inline-start: 1px solid var(--theme-border); }
+.fc-premium .fc-main .premium-award-lane:hover {
+  border-color: rgba(217, 185, 119, 0.55);
+  transform: translateY(-2px);
 }
 .fc-premium .fc-main .premium-award-lane:focus-visible {
   outline: 3px solid var(--theme-focus);
@@ -5102,7 +5165,7 @@ html[data-native-app="android"] .theme-bottom-item {
 @media (min-width: 1100px) {
   .fc-dashboard-spotlight[data-has-match="true"] {
     grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);
-    align-items: stretch;
+    align-items: start;
   }
   .fc-premium .fc-main .fc-dashboard-spotlight[data-has-match="true"] .premium-home-hero {
     display: grid;
@@ -5110,10 +5173,10 @@ html[data-native-app="android"] .theme-bottom-item {
   }
   .fc-premium .fc-main .fc-dashboard-spotlight[data-has-match="true"] .home-hero-layout {
     grid-template-columns: minmax(0,1fr);
-    gap: 24px;
+    gap: 18px;
   }
   .fc-dashboard-spotlight .home-hero-action { justify-self: start; }
-  .fc-dashboard-spotlight .fc-next-match-panel { height: 100%; }
+  .fc-dashboard-spotlight .fc-next-match-panel { height: auto; }
 }
 @media (max-width: 640px) {
   .fc-premium .fc-main .premium-fixture-page .premium-metrics {
@@ -5141,8 +5204,9 @@ html[data-native-app="android"] .theme-bottom-item {
   .fc-premium .fc-app-shell .fc-main .fc-page-heading {
     padding-block: 0 12px;
   }
-  .fc-premium .fc-app-shell .fc-main .fc-page-heading h1 {
-    font-size: clamp(1.75rem,7.4vw,2.3rem);
+  .fc-premium .fc-app-shell .fc-main .fc-page-heading h1,
+  .fc-premium .fc-app-shell .fc-main .premium-hero--editorial h1 {
+    font-size: clamp(1.24rem, 4.6vw, 1.52rem);
   }
   .fc-premium .fc-dashboard-page {
     row-gap: 14px;
@@ -5190,15 +5254,82 @@ html[data-native-app="android"] .theme-bottom-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 72px;
+  min-height: 58px;
+  padding: 11px 14px;
 }
 .fc-premium .fc-main .fc-menu-action .theme-action-chevron {
   flex-shrink: 0;
   color: var(--theme-text-secondary);
 }
 @media (max-width: 430px) {
-  .fc-premium .fc-main a.fc-menu-action { padding: 12px; gap: 10px; }
-  .fc-premium .fc-main .fc-menu-action > span:first-child { width: 36px; height: 36px; }
+  .fc-premium .fc-main a.fc-menu-action { padding: 10px 12px; gap: 10px; }
+  .fc-premium .fc-main .fc-menu-action > span:first-child { width: 34px; height: 34px; }
+}
+
+/* Compact Filter Bar, density polish & tightened scoreboard/hero proportions */
+.fc-premium .fc-main .premium-hero:not(.premium-hero--editorial) {
+  gap: clamp(14px, 2vw, 22px);
+  padding: clamp(16px, 2.5vw, 24px);
+}
+.fc-premium .fc-main .premium-awards-hero {
+  min-height: 0;
+}
+.fc-premium .fc-main .premium-awards-title {
+  font-size: clamp(1.45rem, 2.6vw, 2.15rem) !important;
+  line-height: 1.15;
+}
+.fc-premium .fc-main .premium-war-board,
+.fc-premium .fc-main .premium-scoreboard {
+  min-height: 0;
+  padding: clamp(14px, 2.4vw, 24px);
+}
+.fc-premium .fc-main :is(.fc-match-room-score-grid, .fc-league-war-scoreboard) {
+  padding-block: clamp(10px, 1.8vw, 18px);
+  margin-block: clamp(8px, 1.5vw, 14px);
+}
+.fc-premium .fc-main .premium-war-board .fc-league-war-scoreboard [class*="text-5xl"] {
+  font-size: clamp(1.85rem, 4.6vw, 2.85rem);
+}
+.fc-premium .fc-main .premium-podium-player .premium-rating {
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+}
+.fc-premium .fc-main .fc-filter-bar {
+  box-shadow: var(--om-quiet-shadow);
+}
+.fc-premium .fc-main .fc-filter-chip {
+  background: var(--theme-surface);
+  border-color: var(--theme-control-border);
+  color: var(--theme-text-secondary);
+}
+.fc-premium .fc-main .fc-filter-chip:hover {
+  border-color: var(--theme-primary);
+  color: var(--theme-text);
+}
+.fc-premium .fc-main .fc-filter-chip--active {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--theme-on-primary);
+}
+@keyframes fc-award-rise {
+  from { opacity: 0.45; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fc-premium .fc-main .fc-award-reveal,
+  .fc-premium .fc-main .fc-podium-step {
+    animation: fc-award-rise 320ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .fc-premium .fc-main .fc-podium-step:nth-child(2) { animation-delay: 70ms; }
+  .fc-premium .fc-main .fc-podium-step:nth-child(3) { animation-delay: 140ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-premium .fc-main .fc-award-reveal,
+  .fc-premium .fc-main .fc-podium-step,
+  .fc-premium .fc-main .premium-award-lane,
+  .fc-premium .fc-main .premium-podium-player {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 /* ---- END SOURCE obsidian-matchday.css ---- */
 
@@ -5330,9 +5461,9 @@ html[data-native-app="android"] .theme-bottom-item {
 .fc-premium .fc-main .fc-signature-matchboard .fc-signature-score {
   color: var(--theme-matchday-text) !important;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-size: clamp(1.85rem, 4.8vw, 2.9rem);
   line-height: 1;
-  letter-spacing: -.045em;
+  letter-spacing: -.04em;
 }
 .fc-premium .fc-main .fc-signature-matchboard .premium-match-context {
   gap: 8px 12px;
@@ -5373,9 +5504,9 @@ html[data-native-app="android"] .theme-bottom-item {
     text-wrap: pretty;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  :root:not([data-native-app="android"]) .fc-premium .fc-main .fc-signature-score {
-    animation: fc-confirmed-score-reveal 220ms cubic-bezier(.2,.75,.25,1) both;
+@media (prefers-reduced-motion: no-preference) {
+  .fc-premium .fc-main .fc-signature-score {
+    animation: fc-confirmed-score-reveal 240ms cubic-bezier(.2,.75,.25,1) both;
   }
   .fc-signature-option { transition: border-color 160ms ease, box-shadow 160ms ease; }
   .fc-signature-option:focus-within { border-color: var(--theme-focus); }
@@ -5394,4 +5525,5 @@ html[data-native-app="android"] .theme-bottom-item {
   .fc-premium .fc-main .fc-signature-matchboard .fc-signature-score,
   .fc-premium .fc-main .fc-signature-matchboard .premium-match-context [role="status"] { color: CanvasText !important; border-color: CanvasText !important; }
 }
+
 /* ---- END SOURCE signature-club-experience.css ---- */

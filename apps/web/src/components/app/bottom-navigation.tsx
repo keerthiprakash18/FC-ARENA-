@@ -17,20 +17,22 @@ export function BottomNavigation({
   active: string;
   items?: PrimaryNavigationItem[];
 }) {
+  // Enforce the 5-tab mobile navigation contract even when sidebar/drawer include Fantasy.
+  const visibleItems = items.length > 5 ? mobilePrimaryNavigation : items;
   return (
     <nav
       className="theme-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       aria-label="Primary navigation"
     >
-       <div className="premium-primary-grid mx-auto max-w-3xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map(
+       <div className="premium-primary-grid mx-auto max-w-3xl" style={{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }}>
+        {visibleItems.map(
           (
             item,
           ) => {
              const selected =
                active === item.href ||
                (item.href === '/more' &&
-                 !items.some(
+                 !visibleItems.some(
                    candidate => candidate.href === active,
                  ));
 
@@ -42,6 +44,14 @@ export function BottomNavigation({
                 href={
                   item.href
                 }
+                onClick={() => {
+                  try {
+                    const uiBridge = (window as { FC_ARENA_ANDROID_UI?: { haptic?: (kind: string) => void } }).FC_ARENA_ANDROID_UI;
+                    uiBridge?.haptic?.('tick');
+                  } catch {
+                    // Web-only browsers have no native Android feedback bridge.
+                  }
+                }}
                 aria-current={
                   selected
                     ? 'page'

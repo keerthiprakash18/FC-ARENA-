@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { LeaguesService } from '../leagues/leagues.service.js';
 import { PlayerCareerService } from './player-career.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 
 @Injectable()
 export class PlayerDashboardService {
@@ -10,9 +11,17 @@ export class PlayerDashboardService {
     private readonly prisma: PrismaService,
     private readonly leagues: LeaguesService,
     private readonly career: PlayerCareerService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async getSummary(userId: string) {
+    if (this.cache) {
+      return this.cache.getOrSetJson(`dashboard:v1:${userId}`, 15, () => this.computeSummary(userId));
+    }
+    return this.computeSummary(userId);
+  }
+
+  private async computeSummary(userId: string) {
     const [career, memberships] = await Promise.all([
       this.career.getMyCareer(userId, true),
       this.leagues.getMyLeagues(userId),

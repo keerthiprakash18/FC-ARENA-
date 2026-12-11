@@ -104,6 +104,6 @@ jobs:
       - name: API E2E tests
         run: npm run test:e2e --workspace=apps/api
 
-      - name: Critical dependency gate
-        run: npm audit --audit-level=critical
+      - name: High and critical dependency gate
+        run: node scripts/security-audit-gate.mjs
 

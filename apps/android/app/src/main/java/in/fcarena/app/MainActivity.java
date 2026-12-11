@@ -11,6 +11,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -20,7 +22,10 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -71,6 +76,7 @@ public final class MainActivity extends Activity {
     private static final long LAUNCH_FILM_TIMEOUT_MS = 10_000L;
     private static final String LAUNCH_FILM_ENABLED_KEY = "launch_film_enabled";
     private static final String LAUNCH_FILM_SOUND_KEY = "launch_film_sound_enabled";
+    private static final String LAUNCH_FILM_SEEN_KEY = "launch_film_seen";
     private static final long LAUNCH_INTRO_EXIT_MS = 120L;
 
     private FrameLayout root;
@@ -119,6 +125,8 @@ public final class MainActivity extends Activity {
     private int connectionRetries = 0;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
+    private OnBackInvokedCallback predictiveBackCallback;
+    private boolean predictiveBackRegistered = false;
     private final Runnable connectionRetry = this::retryConnection;
     private final Runnable rendererRecovery = this::recoverRenderer;
     private final Runnable pageLoadTimeout = () -> {
@@ -132,6 +140,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void flushCookies() {
             runOnUiThread(() -> CookieManager.getInstance().flush());
+        }
+    }
+
+    private final class UiFeedbackBridge {
+        @JavascriptInterface
+        public void haptic(String kind) {
+            runOnUiThread(() -> {
+                if (root == null) return;
+                int constant = "confirm".equals(kind) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.CLOCK_TICK;
+                root.performHapticFeedback(constant);
+            });
         }
     }
 
@@ -233,7 +254,9 @@ public final class MainActivity extends Activity {
                 : Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
         boolean motion = animationsEnabled && !softwareRendering
                 && (activityManager == null || !activityManager.isLowRamDevice());
-        boolean useFilm = motion && preferences.getBoolean(LAUNCH_FILM_ENABLED_KEY, true)
+        boolean filmFirstRunPending = !preferences.getBoolean(LAUNCH_FILM_SEEN_KEY, false);
+        boolean useFilm = motion && filmFirstRunPending
+                && preferences.getBoolean(LAUNCH_FILM_ENABLED_KEY, true)
                 && ArenaLaunchFilmView.hasBundledFilm(this);
         launchPresentation = new FrameLayout(this);
         launchPresentation.setBackgroundColor(getColor(R.color.fc_navy));
@@ -265,6 +288,9 @@ public final class MainActivity extends Activity {
 
     private void onLaunchFilmFinished(boolean completed) {
         if (launchFilm == null || launchIntro == null) return;
+        if (preferences != null) {
+            preferences.edit().putBoolean(LAUNCH_FILM_SEEN_KEY, true).apply();
+        }
         if (completed) {
             launchFilmFinished = true;
             launchRevealUntil = SystemClock.uptimeMillis();
@@ -608,6 +634,10 @@ public final class MainActivity extends Activity {
                 new AuthPersistenceBridge(),
                 "FC_ARENA_ANDROID_AUTH"
         );
+        webView.addJavascriptInterface(
+                new UiFeedbackBridge(),
+                "FC_ARENA_ANDROID_UI"
+        );
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -711,8 +741,15 @@ public final class MainActivity extends Activity {
                 CookieManager.getInstance().flush();
                 clearStartupGuard();
                 super.onPageFinished(view, url);
+                updateBackCallback();
                 if (!showingOfflinePage) PushSupport.publish(MainActivity.this,view);
                 if (!showingOfflinePage && playUpdates != null) playUpdates.publish(view);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                if (view == webView) updateBackCallback();
             }
 
             @Override
@@ -779,6 +816,7 @@ public final class MainActivity extends Activity {
 
                     if (view == webView) {
                         webView = null;
+                        updateBackCallback();
                     }
 
                     try {
@@ -1039,16 +1077,20 @@ public final class MainActivity extends Activity {
                 "<!doctype html><html><head>"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                 + "<style>"
-                + "body{margin:0;background:#071525;color:#fff;font-family:sans-serif;"
+                + "body{margin:0;background:#0C1722;color:#F5F6F4;font-family:-apple-system,BlinkMacSystemFont,sans-serif;"
                 + "min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}"
-                + ".card{padding:32px;max-width:420px}"
-                + "h2{color:#3ba7ff;letter-spacing:.08em}"
-                + "p{color:#b7c4d3;line-height:1.6}"
-                + "button{background:#2ea7ff;color:white;border:0;border-radius:14px;"
-                + "padding:14px 22px;font-weight:700;font-size:16px}"
+                + ".card{margin:20px;padding:28px 24px;max-width:400px;background:#14222E;"
+                + "border:1px solid rgba(217,185,119,0.22);border-radius:18px}"
+                + ".crest{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(217,185,119,0.12);"
+                + "color:#D9B977;font-size:11px;font-weight:700;letter-spacing:.14em;margin-bottom:10px}"
+                + "h2{margin:0 0 10px;color:#F5F6F4;letter-spacing:.08em;font-size:20px}"
+                + "p{margin:0 0 22px;color:#B7C4D3;line-height:1.55;font-size:14px}"
+                + "button{background:#D9B977;color:#17202A;border:0;border-radius:12px;"
+                + "padding:13px 22px;font-weight:800;font-size:15px;width:100%}"
                 + "</style></head><body><div class=\"card\">"
+                + "<div class=\"crest\">OFFLINE RECOVERY</div>"
                 + "<h2>FC ARENA</h2><p>FC Arena or your connection is temporarily unavailable. "
-                + "We will retry a few times automatically. You can also try again below.</p>"
+                + "We will retry automatically once signal returns. You can also try again below.</p>"
                 + "<button onclick=\"location.href='https://fcarena.in/native/retry-connection'\">Try again</button>"
                 + "</div></body></html>";
 
@@ -1145,29 +1187,31 @@ public final class MainActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
-        panel.setPadding(dp(28), dp(28), dp(28), dp(28));
-        panel.setBackgroundColor(0xFF071525);
+        panel.setPadding(dp(26), dp(28), dp(26), dp(28));
+        panel.setBackgroundColor(0xFF0C1722);
 
         TextView title = new TextView(this);
         title.setText("FC ARENA");
-        title.setTextColor(0xFF3BA7FF);
-        title.setTextSize(28);
+        title.setTextColor(0xFFD9B977);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setLetterSpacing(0.08f);
+        title.setTextSize(26);
         title.setGravity(Gravity.CENTER);
 
         TextView message = new TextView(this);
         message.setText(messageText);
-        message.setTextColor(0xFFB7C4D3);
-        message.setTextSize(16);
+        message.setTextColor(0xFFD7E0EA);
+        message.setTextSize(15);
         message.setGravity(Gravity.CENTER);
-        message.setPadding(0, dp(18), 0, dp(24));
+        message.setPadding(0, dp(14), 0, dp(22));
 
-        Button openButton = new Button(this);
+        Button openButton = styleFallbackButton(new Button(this), false);
         openButton.setText("Open FC Arena Website");
         openButton.setOnClickListener(
                 view -> openWebsiteInBrowser()
         );
 
-        Button retryButton = new Button(this);
+        Button retryButton = styleFallbackButton(new Button(this), true);
         retryButton.setText("Try FC Arena Again");
         retryButton.setOnClickListener(view -> {
             rendererCrashCount = 0;
@@ -1187,7 +1231,7 @@ public final class MainActivity extends Activity {
             }
         });
 
-        Button updateButton = new Button(this);
+        Button updateButton = styleFallbackButton(new Button(this), false);
         updateButton.setText("Update Android System WebView");
         updateButton.setOnClickListener(view -> openExternal(Uri.parse(
                 "https://play.google.com/store/apps/details?id=com.google.android.webview")));
@@ -1216,6 +1260,54 @@ public final class MainActivity extends Activity {
                     .remove(STARTUP_GUARD_KEY)
                     .remove(SAFE_STARTUP_GUARD_KEY)
                     .commit();
+        }
+    }
+
+    private Button styleFallbackButton(Button button, boolean primary) {
+        GradientDrawable background = new GradientDrawable();
+        background.setCornerRadius(dp(12));
+        if (primary) {
+            background.setColor(0xFFD9B977);
+            button.setTextColor(0xFF17202A);
+        } else {
+            background.setColor(0xFF14222E);
+            background.setStroke(dp(1), 0x44D9B977);
+            button.setTextColor(0xFFF5F6F4);
+        }
+        button.setBackground(background);
+        button.setAllCaps(false);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setPadding(dp(18), dp(12), dp(18), dp(12));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(10);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private void updateBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        boolean shouldIntercept = webView != null && webView.canGoBack() && !showingOfflinePage;
+        try {
+            OnBackInvokedDispatcher dispatcher = getOnBackInvokedDispatcher();
+            if (shouldIntercept && !predictiveBackRegistered) {
+                if (predictiveBackCallback == null) {
+                    predictiveBackCallback = () -> {
+                        if (webView != null && webView.canGoBack()) {
+                            webView.goBack();
+                        }
+                        updateBackCallback();
+                    };
+                }
+                dispatcher.registerOnBackInvokedCallback(
+                        OnBackInvokedDispatcher.PRIORITY_DEFAULT, predictiveBackCallback);
+                predictiveBackRegistered = true;
+            } else if (!shouldIntercept && predictiveBackRegistered && predictiveBackCallback != null) {
+                dispatcher.unregisterOnBackInvokedCallback(predictiveBackCallback);
+                predictiveBackRegistered = false;
+            }
+        } catch (RuntimeException ignored) {
+            // Best-effort registration; legacy onBackPressed handles fallback.
         }
     }
 
@@ -1308,6 +1400,7 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
+            updateBackCallback();
             return;
         }
         super.onBackPressed();
@@ -1333,6 +1426,13 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && predictiveBackRegistered && predictiveBackCallback != null) {
+            try {
+                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(predictiveBackCallback);
+            } catch (RuntimeException ignored) { }
+            predictiveBackRegistered = false;
+        }
         clearLaunchPresentation();
         root.removeCallbacks(updateRefresh);
         stopNetworkRecovery();

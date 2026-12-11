@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/admin-navigation';
+import { FcFilterBar } from '@/components/fc/fc-filter-bar';
 import {
   FcEmptyState,
   FcErrorState,
@@ -40,6 +41,16 @@ export default function AdminLeaguesPage() {
     );
 
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const visibleLeagues = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return leagues.filter((membership) => {
+      if (pendingOnly && membership.league.pendingApplications <= 0) return false;
+      if (!q) return true;
+      return [membership.league.name, membership.league.code, membership.adminRole].some((v) => v?.toLowerCase().includes(q));
+    });
+  }, [leagues, search, pendingOnly]);
   const initialLoad = useRecoverableLoad(async signal => {
     setLoading(true);
     try {
@@ -64,8 +75,33 @@ export default function AdminLeaguesPage() {
           actionHref="/leagues"
         />
       ) : (
-        <section className="grid gap-3 lg:grid-cols-2">
-          {leagues.map(
+        <div className="space-y-4">
+          <FcFilterBar
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: 'Search league name or code...',
+              ariaLabel: 'Search admin leagues',
+            }}
+            actions={
+              <button
+                type="button"
+                aria-pressed={pendingOnly}
+                onClick={() => setPendingOnly((prev) => !prev)}
+                className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${pendingOnly ? 'theme-primary-button' : 'theme-secondary-button'}`}
+              >
+                Has pending requests
+              </button>
+            }
+            hasActiveFilters={Boolean(search.trim()) || pendingOnly}
+            onReset={() => { setSearch(''); setPendingOnly(false); }}
+            resultSummary={`${visibleLeagues.length} of ${leagues.length} leagues`}
+          />
+          {visibleLeagues.length === 0 ? (
+            <FcEmptyState title="No matching leagues" description="Try another league name or clear filters." />
+          ) : (
+            <section className="grid gap-3 lg:grid-cols-2">
+              {visibleLeagues.map(
             (
               membership,
             ) => (
@@ -132,7 +168,9 @@ export default function AdminLeaguesPage() {
               </FcPanel>
             ),
           )}
-        </section>
+            </section>
+          )}
+        </div>
       )}
     </SecondaryFeaturePage>
   );

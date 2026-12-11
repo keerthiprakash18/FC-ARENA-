@@ -2,9 +2,10 @@
 import { NativePhonePushSettings } from '@/components/notifications/phone-push';
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AppShell } from "@/components/app/app-shell";
+import { FcShowMoreBar } from "@/components/fc/fc-filter-bar";
 
 import {
   FcEmptyState,
@@ -158,6 +159,8 @@ export default function NotificationsPage() {
 
   const [filter, setFilter] = useState<NotificationFilter>("inbox");
   const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "RESULTS" | "MATCHES" | "LEAGUES" | "ADMIN">("ALL");
+  const [limit, setLimit] = useState(20);
   const resultStatusView = filter === "pending-results" || filter === "confirmed-results";
   const resultView = filter === "results" || resultStatusView;
 
@@ -277,9 +280,16 @@ export default function NotificationsPage() {
   }, [user, loadNotifications, invalidateRequests]);
 
   const query = search.trim().toLocaleLowerCase();
-  const visibleNotifications = query ? data.notifications.filter(notification =>
-    [notification.title, notification.message].some(value => value.toLocaleLowerCase().includes(query)),
-  ) : data.notifications;
+  const visibleNotifications = useMemo(() => {
+    return data.notifications.filter((notification) => {
+      if (typeFilter === "RESULTS" && !notification.type.startsWith("RESULT_") && notification.type !== "STATISTICS_UPDATED") return false;
+      if (typeFilter === "MATCHES" && !notification.type.startsWith("MATCH_") && !notification.type.startsWith("DISPUTE_")) return false;
+      if (typeFilter === "LEAGUES" && !notification.type.startsWith("LEAGUE_") && !notification.type.startsWith("TOURNAMENT_")) return false;
+      if (typeFilter === "ADMIN" && !notification.type.includes("FAIR_PLAY") && !notification.type.includes("SAFETY") && !notification.type.includes("ADMIN")) return false;
+      if (!query) return true;
+      return [notification.title, notification.message].some((value) => value.toLocaleLowerCase().includes(query));
+    });
+  }, [data.notifications, typeFilter, query]);
 
   async function markAsRead(notificationId: string) {
     const currentNotification = data.notifications.find(
@@ -362,7 +372,11 @@ export default function NotificationsPage() {
   }
 
   if (loading || (!user && !error)) {
-    return <FcLoadingScreen label="Loading Notifications..." />;
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcLoadingScreen label="Loading Notifications..." embedded />
+      </AppShell>
+    );
   }
 
   const playerName =
@@ -370,7 +384,7 @@ export default function NotificationsPage() {
 
   return (
     <AppShell playerName={playerName}>
-      <div className="fc-notification-page space-y-6">
+      <div className="fc-notification-page space-y-4">
         <FcPageHeader
           icon="bell"
           eyebrow="FC ARENA Activity"
@@ -455,18 +469,33 @@ export default function NotificationsPage() {
               ))}
             </div>
           ) : null}
-          <div className="mt-4 border-t border-[var(--theme-border)] pt-4">
-            <label className="theme-text grid gap-2 text-sm font-semibold">
+          <div className="mt-3 flex flex-col gap-3 border-t border-[var(--theme-border)] pt-3 sm:flex-row sm:items-end">
+            <label className="theme-text grid min-w-0 flex-1 gap-1.5 text-sm font-semibold">
               Search loaded notifications
-              <input type="search" value={search} onChange={event => setSearch(event.target.value)}
-                placeholder="Search titles and messages" className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 font-normal" />
+              <input type="search" value={search} onChange={event => { setSearch(event.target.value); setLimit(20); }}
+                placeholder="Search titles and messages" className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 font-normal" />
             </label>
-            {query ? <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} loaded notifications match this search.</p>
-              <button type="button" onClick={() => setSearch("")} className="theme-secondary-button min-h-11 rounded-lg border px-3 text-xs">Clear search</button>
-            </div> : null}
-            {query && data.unreadCount > 0 ? <p className="theme-secondary-text mt-2 text-xs">Mark all as read applies to your entire inbox, not only the search results.</p> : null}
+            <label className="theme-text grid min-w-[160px] gap-1.5 text-sm font-semibold">
+              Category
+              <select
+                aria-label="Filter notifications by category"
+                value={typeFilter}
+                onChange={(event) => { setTypeFilter(event.target.value as "ALL" | "RESULTS" | "MATCHES" | "LEAGUES" | "ADMIN"); setLimit(20); }}
+                className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm font-medium"
+              >
+                <option value="ALL">All categories</option>
+                <option value="RESULTS">Results &amp; stats</option>
+                <option value="MATCHES">Matches &amp; disputes</option>
+                <option value="LEAGUES">Leagues &amp; cups</option>
+                <option value="ADMIN">Fair play &amp; safety</option>
+              </select>
+            </label>
+            {(query || typeFilter !== "ALL") ? <button type="button" onClick={() => { setSearch(""); setTypeFilter("ALL"); setLimit(20); }} className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold">Reset</button> : null}
           </div>
+          {query || typeFilter !== "ALL" ? <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} loaded notifications match.</p>
+          </div> : null}
+          {query && data.unreadCount > 0 ? <p className="theme-secondary-text mt-2 text-xs">Mark all as read applies to your entire inbox, not only the search results.</p> : null}
         </FcPanel>
 
         <p className="theme-muted text-sm" role="status">
@@ -485,7 +514,7 @@ export default function NotificationsPage() {
           aria-label={`${filter} notifications`}
           aria-busy={refreshing}
         >
-          {visibleNotifications.map((notification) => {
+          {visibleNotifications.slice(0, limit).map((notification) => {
             const unread = !notification.readAt;
 
             const content = (
@@ -597,6 +626,14 @@ export default function NotificationsPage() {
               }
             />
           ) : null}
+          <FcShowMoreBar
+            shownCount={Math.min(limit, visibleNotifications.length)}
+            totalCount={visibleNotifications.length}
+            step={20}
+            noun="notifications"
+            onShowMore={() => setLimit((prev) => prev + 20)}
+            onShowAll={() => setLimit(visibleNotifications.length)}
+          />
         </section>
       </div>
     </AppShell>

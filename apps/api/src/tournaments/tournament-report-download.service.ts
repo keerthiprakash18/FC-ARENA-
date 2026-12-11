@@ -3,6 +3,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto
 import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PrismaService } from '../database/prisma.service.js';
+import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import { TournamentReportService } from './tournament-report.service.js';
 import { renderTournamentReport, renderTournamentTeamList, TournamentReportRenderLimitError, type RenderedTournamentReport, type TournamentReportFormat } from './tournament-report-renderer.js';
 import type { TournamentReport, TournamentTeamList } from './tournament-report.types.js';
@@ -17,17 +18,21 @@ const FILE_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\
 const FILENAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,110}\.(pdf|png)$/;
 const TTL = 5 * 60_000;
 const MIME = { pdf: 'application/pdf', png: 'image/png' } as const;
+const MAX_CONCURRENT_RENDERS = 2;
+const MAX_QUEUED_RENDERS = 8;
 
 @Injectable()
 export class TournamentReportDownloadService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TournamentReportDownloadService.name);
   private timer?: ReturnType<typeof setInterval>;
-  private rendering = false;
+  private activeRenders = 0;
+  private readonly renderWaiters: Array<() => void> = [];
   private readonly renderer: Renderer;
   constructor(
     private readonly prisma: PrismaService,
     private readonly reports: TournamentReportService,
     @Optional() @Inject(TOURNAMENT_REPORT_RENDERER) renderer?: Renderer,
+    @Optional() private readonly rateLimit?: AuthRateLimitService,
   ) { this.renderer = renderer ?? ((report, format, kind) => kind === 'teams' ? renderTournamentTeamList(report as TournamentTeamList, format) : renderTournamentReport(report as TournamentReport, format)); }
 
   private root() { return resolve(process.env.TOURNAMENT_REPORT_EXPORT_DIR ?? 'storage/tournament-report-exports'); }
@@ -48,6 +53,10 @@ export class TournamentReportDownloadService implements OnModuleInit, OnModuleDe
     }
   }
   private async rate(viewer: ReportExportViewer) {
+    if (this.rateLimit) {
+      await this.rateLimit.consume('TOURNAMENT_REPORT_EXPORT', `tournament-report-export:${viewer.sub}`, 4, 60_000);
+      return;
+    }
     const keyHash = createHash('sha256').update('tournament-report-export:' + viewer.sub).digest('hex');
     const limits = await this.prisma.$queryRaw<{ attemptCount: number }[]>`
       INSERT INTO auth_rate_limits (action, "keyHash", "windowStartedAt", "attemptCount", "updatedAt")
@@ -59,15 +68,32 @@ export class TournamentReportDownloadService implements OnModuleInit, OnModuleDe
     if (!limits[0] || limits[0].attemptCount > 4) throw new HttpException({ success: false, data: null, error: { code: 'REPORT_EXPORT_RATE_LIMIT', message: 'Several reports were prepared recently. Wait a minute and try again.' } }, 429);
   }
 
+  private async acquireRenderSlot() {
+    if (this.activeRenders < MAX_CONCURRENT_RENDERS) {
+      this.activeRenders++;
+      return;
+    }
+    if (this.renderWaiters.length >= MAX_QUEUED_RENDERS) {
+      throw new HttpException({ success: false, data: null, error: { code: 'REPORT_EXPORT_BUSY', message: 'Several reports are being prepared right now. Try again shortly.' } }, 429);
+    }
+    await new Promise<void>((resolve) => this.renderWaiters.push(resolve));
+    this.activeRenders++;
+  }
+
+  private releaseRenderSlot() {
+    this.activeRenders = Math.max(0, this.activeRenders - 1);
+    const next = this.renderWaiters.shift();
+    next?.();
+  }
+
   async create(viewer: ReportExportViewer, tournamentId: string, format: TournamentReportFormat, kind: ReportExportKind = 'full') {
     if (!['pdf', 'png'].includes(format)) throw new BadRequestException('Choose PDF or PNG for this report.');
     if (!['full', 'teams'].includes(kind)) throw new BadRequestException('Choose a tournament report or team list.');
     await this.active(viewer);
     await (kind === 'teams' ? this.reports.assertTeamListAccess(viewer.sub, tournamentId) : this.reports.assertReportAccess(viewer.sub, tournamentId));
-    if (this.rendering) throw new HttpException({ success: false, data: null, error: { code: 'REPORT_EXPORT_BUSY', message: 'Another report is being prepared. Try again shortly.' } }, 429);
-    this.rendering = true;
+    await this.rate(viewer);
+    await this.acquireRenderSlot();
     try {
-      await this.rate(viewer);
       const report = await (kind === 'teams' ? this.reports.getTeamList(viewer.sub, tournamentId) : this.reports.getReport(viewer.sub, tournamentId));
       const output = await this.renderer(report, format, kind);
       const max = format === 'pdf' ? 48 * 1024 * 1024 : 10 * 1024 * 1024;
@@ -84,7 +110,7 @@ export class TournamentReportDownloadService implements OnModuleInit, OnModuleDe
     } catch (error) {
       if (error instanceof TournamentReportRenderLimitError) throw new BadRequestException({ success: false, data: null, error: { code: 'REPORT_EXPORT_TOO_LARGE', message: error.message } });
       throw error;
-    } finally { this.rendering = false; }
+    } finally { this.releaseRenderSlot(); }
   }
 
   async download(id: string, raw?: string) {

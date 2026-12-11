@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { FcFilterBar } from '@/components/fc/fc-filter-bar';
 import { PremiumHero } from '@/components/fc/premium-ui';
 import {
   useEffect,
@@ -259,6 +260,8 @@ export default function LeagueWarPage() {
       'PENDING' |
       'COMPLETED'
     >('ALL');
+  const [warSearch, setWarSearch] = useState('');
+  const [warSort, setWarSort] = useState<'RECENT' | 'TITLE'>('RECENT');
 
   async function load() {
     if (loadInFlight.current) return;
@@ -340,49 +343,16 @@ export default function LeagueWarPage() {
         ),
     );
 
-  const visibleWars =
-    useMemo(
-      () =>
-        wars.filter(
-          (
-            war,
-          ) => {
-            if (
-              filter ===
-              'ALL'
-            ) {
-              return true;
-            }
-
-            if (
-              filter ===
-              'LIVE'
-            ) {
-              return war.status ===
-                'LIVE';
-            }
-
-            if (
-              filter ===
-              'COMPLETED'
-            ) {
-              return war.status ===
-                'COMPLETED';
-            }
-
-            return [
-              'INVITED',
-              'ACCEPTED',
-            ].includes(
-              war.status,
-            );
-          },
-        ),
-      [
-        filter,
-        wars,
-      ],
-    );
+  const visibleWars = useMemo(() => {
+    const q = warSearch.trim().toLowerCase();
+    const list = wars.filter((war) => {
+      const ok = filter === 'ALL' ? true : filter === 'LIVE' ? war.status === 'LIVE' : filter === 'COMPLETED' ? war.status === 'COMPLETED' : ['INVITED', 'ACCEPTED'].includes(war.status);
+      if (!ok) return false;
+      if (!q) return true;
+      return [war.name, war.homeLeague?.name, war.homeLeague?.code, war.awayLeague?.name, war.awayLeague?.code].some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
+    });
+    return warSort === 'TITLE' ? [...list].sort((a, b) => (a.name || '').localeCompare(b.name || '')) : list;
+  }, [filter, warSearch, warSort, wars]);
 
   async function createWar(
     event:
@@ -521,7 +491,7 @@ export default function LeagueWarPage() {
 
   if (!user && loading) {
     return (
-      <FcLoadingScreen label="Loading League Wars..." />
+      <AppShell currentUser={user ?? undefined}><FcLoadingScreen label="Loading League Wars..." embedded /></AppShell>
     );
   }
 
@@ -1023,6 +993,13 @@ export default function LeagueWarPage() {
         </section>
         </details>
 
+        <FcFilterBar
+          search={{ value: warSearch, onChange: setWarSearch, placeholder: 'Search war title, code or league...', ariaLabel: 'Search League Wars' }}
+          sort={{ label: 'Sort', value: warSort, onChange: (value) => setWarSort(value as 'RECENT' | 'TITLE'), options: [{ value: 'RECENT', label: 'Recent wars' }, { value: 'TITLE', label: 'Title (A-Z)' }] }}
+          hasActiveFilters={Boolean(warSearch.trim()) || filter !== 'ALL' || warSort !== 'RECENT'}
+          onReset={() => { setWarSearch(''); setFilter('ALL'); setWarSort('RECENT'); }}
+          resultSummary={`${visibleWars.length} of ${wars.length} wars`}
+        />
         <FcPanel className="p-2">
           <div role="group" aria-label="Filter League Wars by status" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(

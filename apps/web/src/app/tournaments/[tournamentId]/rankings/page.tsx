@@ -1,6 +1,7 @@
 'use client';
 import { PremiumHero } from '@/components/fc/premium-ui';
-import { FcCrest, competitionLabel, FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
+import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
+import { FcCrest, competitionLabel, FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel } from '@/components/fc/fc-ui';
 import { CompactStandingsTable } from '@/components/tournaments/compact-standings-table';
 
 import Link from 'next/link';
@@ -171,6 +172,8 @@ export default function RankingsPage() {
 
   const [error, setError] =
     useState('');
+  const [search, setSearch] = useState('');
+  const [rowLimit, setRowLimit] = useState(25);
 
   useEffect(() => {
     async function load() {
@@ -214,7 +217,9 @@ export default function RankingsPage() {
     !data
   ) {
     return (
-      error ? <main className="fc-state-screen"><FcErrorState message={error} onRetry={() => window.location.reload()} /></main> : <FcLoadingScreen label="Loading Rankings..." />
+      <AppShell currentUser={user ?? undefined}>
+        {error ? <FcErrorState message={error} onRetry={() => window.location.reload()} /> : <FcLoadingScreen label="Loading Rankings..." embedded />}
+      </AppShell>
     );
   }
 
@@ -260,6 +265,19 @@ export default function RankingsPage() {
       categories.topGoals.entries;
   }
 
+  const query = search.trim().toLowerCase();
+  const filteredPlayerRows = query
+    ? playerRows.filter((player) =>
+        [player.inGameName, player.fullName, player.playerCode].some((val) => val?.toLowerCase().includes(query)),
+      )
+    : playerRows;
+  const visiblePlayerRows = filteredPlayerRows.slice(0, rowLimit);
+  const teamRows = categories.bestTeams.entries;
+  const filteredTeamRows = query
+    ? teamRows.filter((team) => team.entryName.toLowerCase().includes(query))
+    : teamRows;
+  const visibleTeamRows = filteredTeamRows.slice(0, rowLimit);
+
   return (
     <AppShell
       playerName={
@@ -267,18 +285,18 @@ export default function RankingsPage() {
           ?.inGameName
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div className="flex flex-wrap gap-4">
           <Link
             href={`/tournaments/${params.tournamentId}`}
-            className="text-sm font-bold text-slate-500 hover:text-white"
+            className="theme-secondary-text text-sm font-semibold hover:underline"
           >
             ← Tournament
           </Link>
 
           <Link
             href={`/tournaments/${params.tournamentId}/standings`}
-            className="text-sm font-bold text-sky-400"
+            className="theme-text-link text-sm font-semibold hover:underline"
           >
             Standings
           </Link>
@@ -292,55 +310,30 @@ export default function RankingsPage() {
           </div>
         </PremiumHero>
 
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {[
-            [
-              'BEST_PLAYERS',
-              'Best Players',
+        <FcFilterBar
+          search={{
+            value: search,
+            onChange: (value) => { setSearch(value); setRowLimit(25); },
+            placeholder: tab === 'TEAMS' ? 'Search team name...' : 'Search player name or Player ID...',
+            ariaLabel: 'Search tournament rankings',
+          }}
+          chips={{
+            ariaLabel: 'Ranking categories',
+            value: tab,
+            onChange: (value) => { setTab(value as RankingTab); setRowLimit(25); },
+            items: [
+              { value: 'BEST_PLAYERS', label: 'Best Players' },
+              { value: 'MOST_WINS', label: 'Most Wins' },
+              { value: 'WIN_RATE', label: 'Win Rate' },
+              { value: 'GOALS', label: 'Top Goals' },
+              { value: 'GOAL_DIFFERENCE', label: 'Best GD' },
+              { value: 'TEAMS', label: 'Best Teams' },
             ],
-            [
-              'MOST_WINS',
-              'Most Wins',
-            ],
-            [
-              'WIN_RATE',
-              'Win Rate',
-            ],
-            [
-              'GOALS',
-              'Top Goals',
-            ],
-            [
-              'GOAL_DIFFERENCE',
-              'Best GD',
-            ],
-            [
-              'TEAMS',
-              'Best Teams',
-            ],
-          ].map(
-            ([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={tab === value}
-                onClick={() =>
-                  setTab(
-                    value as
-                      RankingTab,
-                  )
-                }
-                className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black ${
-                  tab === value
-                    ? 'bg-sky-400 text-[#041019]'
-                    : 'border border-white/10 text-slate-400'
-                }`}
-              >
-                {label}
-              </button>
-            ),
-          )}
-        </div>
+          }}
+          hasActiveFilters={Boolean(query)}
+          onReset={() => { setSearch(''); setRowLimit(25); }}
+          resultSummary={tab === 'TEAMS' ? `${filteredTeamRows.length} teams` : `${filteredPlayerRows.length} players`}
+        />
 
         {tab === 'GOALS' &&
         !categories.topGoals
@@ -370,67 +363,68 @@ export default function RankingsPage() {
           !categories.topGoals
             .available
         ) ? (
-          <section className="overflow-hidden rounded-[24px] border border-white/10 bg-[#0a1018]">
+          <>
+          <FcPanel className="overflow-hidden">
             <ol className="fc-mobile-standings sm:hidden" aria-label="Player rankings">
-              {playerRows.map(player => <li key={player.userId} className="fc-standing-row">
+              {visiblePlayerRows.map(player => <li key={player.userId} className="fc-standing-row">
                 <div className="fc-standing-top"><span className="fc-standing-rank">{player.position}</span><strong className="min-w-0 flex-1 break-words">{playerName(player)}</strong><span className="fc-standing-points">{rankingMetric(tab, player)[0]}<small>{rankingMetric(tab, player)[1]}</small></span></div>
                 <details className="fc-row-details"><summary>Player statistics</summary><dl className="fc-standing-stats">{[['Matches', player.matches], ['Wins', player.wins], ['Draws', player.draws], ['Losses', player.losses], ['Goals', player.goalsFor], ['GD', player.goalDifference]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="theme-muted mt-3 text-xs">Form: {player.form || '—'}</p></details>
               </li>)}
             </ol>
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[900px]">
-                <thead className="border-b border-white/10 bg-white/[0.03] text-xs uppercase text-slate-500">
+                <thead className="theme-soft-accent border-b border-[var(--theme-border)] text-xs uppercase theme-muted">
                   <tr>
-                    <th className="p-4 text-left">
+                    <th className="p-3.5 text-left">
                       Rank
                     </th>
 
-                    <th className="p-4 text-left">
+                    <th className="p-3.5 text-left">
                       Player
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       MP
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       W
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       D
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       L
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       GF
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       GD
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       Win %
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       Form
                     </th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {playerRows.map(
+                  {visiblePlayerRows.map(
                     (player) => (
                       <tr
                         key={
                           player.userId
                         }
-                        className="border-b border-white/5 text-center"
+                        className="border-b border-[var(--theme-border)] text-center"
                       >
                         <td className="p-4 text-left">
                           <span className={`font-black ${
@@ -515,64 +509,74 @@ export default function RankingsPage() {
               </table>
             </div>
 
-            {playerRows.length ===
+            {filteredPlayerRows.length ===
             0 ? (
               <FcEmptyState title="No ranked players yet" description="Rankings will appear after confirmed results." />
             ) : null}
-          </section>
+          </FcPanel>
+          <FcShowMoreBar
+            shownCount={visiblePlayerRows.length}
+            totalCount={filteredPlayerRows.length}
+            step={25}
+            noun="players"
+            onShowMore={() => setRowLimit((prev) => prev + 25)}
+            onShowAll={() => setRowLimit(filteredPlayerRows.length)}
+          />
+          </>
         ) : null}
 
         {tab === 'TEAMS' &&
         categories.bestTeams
           .available ? (
-          <section className="overflow-hidden rounded-[24px] border border-white/10 bg-[#0a1018]">
-            <CompactStandingsTable label="Team rankings" rows={categories.bestTeams.entries} />
+          <>
+          <FcPanel className="overflow-hidden">
+            <CompactStandingsTable label="Team rankings" rows={visibleTeamRows} />
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[800px]">
-                <thead className="border-b border-white/10 bg-white/[0.03] text-xs uppercase text-slate-500">
+                <thead className="theme-soft-accent border-b border-[var(--theme-border)] text-xs uppercase theme-muted">
                   <tr>
-                    <th className="p-4 text-left">
+                    <th className="p-3.5 text-left">
                       Rank
                     </th>
 
-                    <th className="p-4 text-left">
+                    <th className="p-3.5 text-left">
                       Team
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       P
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       W
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       D
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       L
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       GD
                     </th>
 
-                    <th className="p-4">
+                    <th className="p-3.5">
                       PTS
                     </th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {categories.bestTeams.entries.map(
+                  {visibleTeamRows.map(
                     (team) => (
                       <tr
                         key={
                           team.registrationId
                         }
-                        className="border-b border-white/5 text-center"
+                        className="border-b border-[var(--theme-border)] text-center"
                       >
                         <td className="p-4 text-left font-black text-sky-400">
                           #
@@ -623,18 +627,27 @@ export default function RankingsPage() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </FcPanel>
+          <FcShowMoreBar
+            shownCount={visibleTeamRows.length}
+            totalCount={filteredTeamRows.length}
+            step={25}
+            noun="teams"
+            onShowMore={() => setRowLimit((prev) => prev + 25)}
+            onShowAll={() => setRowLimit(filteredTeamRows.length)}
+          />
+          </>
         ) : null}
 
-        <section className="rounded-[24px] border border-white/10 bg-[#0a1018] p-6">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
+        <FcPanel className="p-5">
+          <p className="theme-muted text-xs font-bold uppercase tracking-[0.14em]">
             Data Integrity
           </p>
 
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400">
+          <p className="theme-secondary-text mt-2 max-w-3xl text-sm leading-6">
             FC ARENA rankings use confirmed tournament statistics only. Assists are intentionally unavailable until verified Match Event data exists.
           </p>
-        </section>
+        </FcPanel>
       </div>
     </AppShell>
   );

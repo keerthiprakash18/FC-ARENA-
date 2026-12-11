@@ -1,19 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { PrismaService } from '../database/prisma.service.js';
 import { assertImageFormat } from '../security/image-format.js';
-import { fetchWithTimeout } from '../security/external-request.js';
-
-interface CloudinaryUploadResponse {
-  secure_url?: string;
-  error?: { message?: string };
-}
-
-interface CloudinaryDestroyResponse {
-  result?: string;
-  error?: { message?: string };
-}
+import { destroyCloudinaryImage, resolveCloudinaryConfig, uploadCloudinaryImage } from '../security/cloudinary.helper.js';
 
 @Injectable()
 export class LeagueLogoService {
@@ -70,43 +59,29 @@ export class LeagueLogoService {
       });
     }
 
-    const { cloudName, apiKey, apiSecret } = this.cloudinaryConfig();
-    const timestamp = Math.floor(Date.now() / 1000);
+    const config = this.cloudinaryConfig();
     const publicId = this.publicId(leagueId);
-    const signature = this.sign(
-      { invalidate: 'true', overwrite: 'true', public_id: publicId, timestamp: String(timestamp) },
-      apiSecret,
-    );
+    const uploaded = await uploadCloudinaryImage(config, {
+      buffer: optimized,
+      filename: 'league-logo.webp',
+      mimeType: 'image/webp',
+      publicId,
+    });
 
-    const formData = new FormData();
-    formData.append('file', new Blob([new Uint8Array(optimized)], { type: 'image/webp' }), 'league-logo.webp');
-    formData.append('api_key', apiKey);
-    formData.append('timestamp', String(timestamp));
-    formData.append('public_id', publicId);
-    formData.append('overwrite', 'true');
-    formData.append('invalidate', 'true');
-    formData.append('signature', signature);
-
-    const response = await fetchWithTimeout(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
-      { method: 'POST', body: formData },
-    );
-    const payload = (await response.json()) as CloudinaryUploadResponse;
-
-    if (!response.ok || !payload.secure_url) {
+    if (!uploaded.ok || !uploaded.secureUrl) {
       throw new InternalServerErrorException({
         success: false,
         data: null,
         error: {
           code: 'LEAGUE_LOGO_UPLOAD_FAILED',
-          message: payload.error?.message ?? 'League logo could not be uploaded.',
+          message: uploaded.errorMessage ?? 'League logo could not be uploaded.',
         },
       });
     }
 
     const updated = await this.prisma.league.update({
       where: { id: leagueId },
-      data: { logoUrl: payload.secure_url },
+      data: { logoUrl: uploaded.secureUrl },
       select: { logoUrl: true },
     });
 
@@ -121,34 +96,16 @@ export class LeagueLogoService {
     const league = await this.assertAdmin(userId, leagueId);
 
     if (league.logoUrl) {
-      const { cloudName, apiKey, apiSecret } = this.cloudinaryConfig();
-      const timestamp = Math.floor(Date.now() / 1000);
-      const publicId = this.publicId(leagueId);
-      const signature = this.sign(
-        { invalidate: 'true', public_id: publicId, timestamp: String(timestamp) },
-        apiSecret,
-      );
+      const config = this.cloudinaryConfig();
+      const destroyed = await destroyCloudinaryImage(config, this.publicId(leagueId));
 
-      const formData = new FormData();
-      formData.append('api_key', apiKey);
-      formData.append('timestamp', String(timestamp));
-      formData.append('public_id', publicId);
-      formData.append('invalidate', 'true');
-      formData.append('signature', signature);
-
-      const response = await fetchWithTimeout(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
-        { method: 'POST', body: formData },
-      );
-      const payload = (await response.json()) as CloudinaryDestroyResponse;
-
-      if (!response.ok && payload.error) {
+      if (!destroyed.ok && destroyed.errorMessage) {
         throw new InternalServerErrorException({
           success: false,
           data: null,
           error: {
             code: 'LEAGUE_LOGO_REMOVE_FAILED',
-            message: payload.error.message ?? 'League logo could not be removed.',
+            message: destroyed.errorMessage ?? 'League logo could not be removed.',
           },
         });
       }
@@ -196,25 +153,9 @@ export class LeagueLogoService {
   }
 
   private cloudinaryConfig() {
-    const cloudinaryUrl = process.env.CLOUDINARY_URL?.trim();
-    if (cloudinaryUrl) {
-      try {
-        const parsed = new URL(cloudinaryUrl);
-        if (parsed.protocol !== 'cloudinary:') throw new Error('Invalid Cloudinary protocol.');
-        const apiKey = decodeURIComponent(parsed.username);
-        const apiSecret = decodeURIComponent(parsed.password);
-        const cloudName = parsed.hostname;
-        if (cloudName && apiKey && apiSecret) return { cloudName, apiKey, apiSecret };
-      } catch {
-        // Fall through to individual environment variables.
-      }
-    }
-
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-
-    if (!cloudName || !apiKey || !apiSecret) {
+    try {
+      return resolveCloudinaryConfig();
+    } catch {
       throw new InternalServerErrorException({
         success: false,
         data: null,
@@ -224,20 +165,9 @@ export class LeagueLogoService {
         },
       });
     }
-
-    return { cloudName, apiKey, apiSecret };
   }
 
   private publicId(leagueId: string) {
     return `fc-arena/leagues/${leagueId}/logo`;
-  }
-
-  private sign(values: Record<string, string>, apiSecret: string) {
-    const unsigned = Object.entries(values)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, value]) => `${key}=${value}`)
-      .join('&');
-
-    return createHash('sha1').update(`${unsigned}${apiSecret}`).digest('hex');
   }
 }

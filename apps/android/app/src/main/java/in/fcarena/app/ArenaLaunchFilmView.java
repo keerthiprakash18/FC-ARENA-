@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -43,6 +44,7 @@ final class ArenaLaunchFilmView extends FrameLayout
     private static final String TAG = "FCArenaBrandFilm";
     private final TextureView video;
     private final TextView audioButton;
+    private final TextView skipButton;
     private final Completion completion;
     private final SoundPreference preference;
     private final float density;
@@ -78,12 +80,12 @@ final class ArenaLaunchFilmView extends FrameLayout
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         audioButton = new TextView(context);
-        audioButton.setTextColor(0xFFE8E8E8);
+        audioButton.setTextColor(0xFFF5F6F4);
         audioButton.setTextSize(11f);
         audioButton.setTypeface(Typeface.DEFAULT_BOLD);
         audioButton.setGravity(Gravity.CENTER);
-        audioButton.setPadding(dp(15), dp(9), dp(15), dp(9));
-        audioButton.setBackgroundColor(0x990A0D14);
+        audioButton.setPadding(dp(14), dp(8), dp(14), dp(8));
+        audioButton.setBackground(pillBackground(0xCC0C1722, 0x44F5F6F4));
         audioButton.setClickable(true);
         audioButton.setFocusable(true);
         audioButton.setOnClickListener(view -> {
@@ -92,12 +94,54 @@ final class ArenaLaunchFilmView extends FrameLayout
             applySoundVolume();
             updateSoundLabel();
         });
-        FrameLayout.LayoutParams buttonLayout = new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams audioLayout = new FrameLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        buttonLayout.bottomMargin = dp(24);
-        addView(audioButton, buttonLayout);
+                Gravity.BOTTOM | Gravity.START);
+        audioLayout.leftMargin = dp(20);
+        audioLayout.bottomMargin = dp(24);
+        addView(audioButton, audioLayout);
         updateSoundLabel();
+
+        skipButton = new TextView(context);
+        skipButton.setText("SKIP  ›");
+        skipButton.setContentDescription("Skip the FC ARENA opening film");
+        skipButton.setTextColor(0xFFD9B977);
+        skipButton.setTextSize(11f);
+        skipButton.setTypeface(Typeface.DEFAULT_BOLD);
+        skipButton.setGravity(Gravity.CENTER);
+        skipButton.setPadding(dp(16), dp(8), dp(16), dp(8));
+        skipButton.setBackground(pillBackground(0xCC0C1722, 0x88D9B977));
+        skipButton.setClickable(true);
+        skipButton.setFocusable(true);
+        skipButton.setOnClickListener(view -> {
+            stopAudioQuietly();
+            finish(true);
+        });
+        FrameLayout.LayoutParams skipLayout = new FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        skipLayout.rightMargin = dp(20);
+        skipLayout.bottomMargin = dp(24);
+        addView(skipButton, skipLayout);
+    }
+
+    private GradientDrawable pillBackground(int fillColor, int strokeColor) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fillColor);
+        shape.setCornerRadius(dp(999));
+        shape.setStroke(dp(1), strokeColor);
+        return shape;
+    }
+
+    private void stopAudioQuietly() {
+        MediaPlayer current = player;
+        if (current == null || released) return;
+        try {
+            current.setVolume(0f, 0f);
+            if (current.isPlaying()) current.pause();
+        } catch (RuntimeException ignored) {
+            // Release cleans up immediately on finish.
+        }
     }
 
     private int dp(float value) {

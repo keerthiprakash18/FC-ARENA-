@@ -7,6 +7,7 @@ import {
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import {
   createHash,
@@ -24,6 +25,7 @@ import {
 } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
+import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 interface ExportViewer {
@@ -44,7 +46,10 @@ const TTL = 5 * 60_000;
 export class PlayerCardExportService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PlayerCardExportService.name);
   private timer?: ReturnType<typeof setInterval>;
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly rateLimit?: AuthRateLimitService,
+  ) {}
   private root() {
     return resolve(process.env.CARD_EXPORT_DIR ?? 'storage/card-exports');
   }
@@ -93,22 +98,26 @@ export class PlayerCardExportService implements OnModuleInit, OnModuleDestroy {
     await this.active(viewer);
     if (!FILENAME.test(requestedName))
       throw new BadRequestException('Choose a valid PNG filename.');
-    // Use the existing database-backed rate-limit table; no in-memory per-process bypass.
-    const keyHash = createHash('sha256')
-      .update('card-export:' + viewer.sub)
-      .digest('hex');
-    const limits = await this.prisma.$queryRaw<{ attemptCount: number }[]>`
-      INSERT INTO auth_rate_limits (action, "keyHash", "windowStartedAt", "attemptCount", "updatedAt")
-      VALUES ('PLAYER_CARD_EXPORT', ${keyHash}, (NOW() AT TIME ZONE 'UTC'), 1, (NOW() AT TIME ZONE 'UTC'))
-      ON CONFLICT (action, "keyHash") DO UPDATE SET
-        "attemptCount" = CASE WHEN auth_rate_limits."windowStartedAt" <= (NOW() AT TIME ZONE 'UTC') - INTERVAL '1 minute' THEN 1 ELSE LEAST(auth_rate_limits."attemptCount" + 1, 11) END,
-        "windowStartedAt" = CASE WHEN auth_rate_limits."windowStartedAt" <= (NOW() AT TIME ZONE 'UTC') - INTERVAL '1 minute' THEN (NOW() AT TIME ZONE 'UTC') ELSE auth_rate_limits."windowStartedAt" END,
-        "updatedAt" = (NOW() AT TIME ZONE 'UTC') RETURNING "attemptCount"`;
-    if (!limits[0] || limits[0].attemptCount > 10)
-      throw new HttpException(
-        'You have prepared several cards. Please wait a minute and try again.',
-        429,
-      );
+    // Use the shared rate-limit service (with DB fallback when unit-tested standalone).
+    if (this.rateLimit) {
+      await this.rateLimit.consume('PLAYER_CARD_EXPORT', 'card-export:' + viewer.sub, 10, 60_000);
+    } else {
+      const keyHash = createHash('sha256')
+        .update('card-export:' + viewer.sub)
+        .digest('hex');
+      const limits = await this.prisma.$queryRaw<{ attemptCount: number }[]>`
+        INSERT INTO auth_rate_limits (action, "keyHash", "windowStartedAt", "attemptCount", "updatedAt")
+        VALUES ('PLAYER_CARD_EXPORT', ${keyHash}, (NOW() AT TIME ZONE 'UTC'), 1, (NOW() AT TIME ZONE 'UTC'))
+        ON CONFLICT (action, "keyHash") DO UPDATE SET
+          "attemptCount" = CASE WHEN auth_rate_limits."windowStartedAt" <= (NOW() AT TIME ZONE 'UTC') - INTERVAL '1 minute' THEN 1 ELSE LEAST(auth_rate_limits."attemptCount" + 1, 11) END,
+          "windowStartedAt" = CASE WHEN auth_rate_limits."windowStartedAt" <= (NOW() AT TIME ZONE 'UTC') - INTERVAL '1 minute' THEN (NOW() AT TIME ZONE 'UTC') ELSE auth_rate_limits."windowStartedAt" END,
+          "updatedAt" = (NOW() AT TIME ZONE 'UTC') RETURNING "attemptCount"`;
+      if (!limits[0] || limits[0].attemptCount > 10)
+        throw new HttpException(
+          'You have prepared several cards. Please wait a minute and try again.',
+          429,
+        );
+    }
     if (
       !file?.buffer?.length ||
       file.size > 5 * 1024 * 1024 ||

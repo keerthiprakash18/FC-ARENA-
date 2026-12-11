@@ -1,6 +1,7 @@
 'use client';
 
 import { AwardCeremony } from '@/components/fc/award-ceremony';
+import { AwardTrophyArt } from '@/components/fc/award-trophy-art';
 import Link from 'next/link';
 import {
   useParams,
@@ -123,12 +124,12 @@ interface SummaryResponse {
 
 function PodiumCard({
   label,
-  icon,
+  kind,
   entry,
   featured = false,
 }: {
   label: string;
-  icon: string;
+  kind: 'champion' | 'runner-up' | 'third';
   entry: EntrySummary | null;
   featured?: boolean;
 }) {
@@ -136,27 +137,28 @@ function PodiumCard({
     <FcPanel
       className={
         featured
-          ? 'relative overflow-hidden border-amber-300/30 bg-amber-300/[0.045] p-6 text-center md:-translate-y-3'
-          : 'relative overflow-hidden p-6 text-center'
+          ? 'fc-award-reveal relative overflow-hidden border-[#d9b977]/50 bg-[#0c1722] p-5 text-center text-[#f6f8f7] md:-translate-y-2'
+          : 'fc-award-reveal relative overflow-hidden p-5 text-center'
       }
     >
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-current to-transparent opacity-20" />
-      <p className="text-4xl">{icon}</p>
-      <p className="mt-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+      <div className="mx-auto flex justify-center">
+        <AwardTrophyArt kind={kind} size={featured ? 56 : 46} />
+      </div>
+      <p className={`mt-3 text-[10px] font-black uppercase tracking-[0.2em] ${featured ? 'text-[#d9b977]' : 'theme-muted'}`}>
         {label}
       </p>
-      <div className="mt-4 flex justify-center">
+      <div className="mt-3 flex justify-center">
         <FcCrest
           name={entry?.name ?? label}
           imageUrl={entry?.logoUrl}
           size="lg"
         />
       </div>
-      <h3 className={featured ? 'mt-4 text-2xl font-black text-amber-200' : 'mt-4 text-xl font-black'}>
+      <h3 className={`mt-3 font-black ${featured ? 'text-xl text-[#f5d892]' : 'theme-text text-lg'}`}>
         {entry?.name ?? 'Not awarded'}
       </h3>
       {entry?.members?.length ? (
-        <p className="mt-2 text-xs leading-5 text-slate-500">
+        <p className={`mt-1.5 text-xs leading-5 ${featured ? 'text-[#b9c7d0]' : 'theme-secondary-text'}`}>
           {entry.members.map((member) => member.name).join(' • ')}
         </p>
       ) : null}
@@ -165,41 +167,43 @@ function PodiumCard({
 }
 
 function AwardCard({
-  icon,
+  kind,
   title,
   winners,
 }: {
-  icon: string;
+  kind: 'boot' | 'glove' | 'playmaker';
   title: string;
   winners: AwardWinner[];
 }) {
   return (
-    <FcPanel className="relative overflow-hidden p-5">
-      <div className="absolute -right-5 -top-6 text-8xl opacity-[0.045]">
-        {icon}
+    <FcPanel className="fc-award-reveal relative overflow-hidden p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        <AwardTrophyArt kind={kind} size={46} />
+        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#8a631f] dark:text-[#e6c681]">
+          {title}
+        </p>
       </div>
-      <p className="text-3xl">{icon}</p>
-      <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
-        {title}
-      </p>
       {winners.length ? (
-        <div className="mt-3 space-y-3">
+        <div className="mt-3.5 space-y-3">
           {winners.map((winner) => (
-            <div key={winner.userId}>
-              <p className="text-lg font-black">{winner.name}</p>
-              <p className="mt-1 font-mono text-[10px] text-slate-600">
-                {winner.playerCode || 'FC Arena Player'}
-              </p>
-              {winner.description ? (
-                <p className="mt-2 text-xs leading-5 text-slate-500">
-                  {winner.description}
+            <div key={winner.userId} className="flex items-start gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+              <FcCrest name={winner.name} imageUrl={winner.profileImageUrl} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="theme-text truncate text-base font-bold">{winner.name}</p>
+                <p className="theme-muted mt-0.5 font-mono text-[10px]">
+                  {winner.playerCode || 'FC Arena Player'}
                 </p>
-              ) : null}
+                {winner.description ? (
+                  <p className="theme-secondary-text mt-1.5 text-xs leading-5">
+                    {winner.description}
+                  </p>
+                ) : null}
+              </div>
             </div>
           ))}
         </div>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">Not awarded for this tournament.</p>
+        <p className="theme-muted mt-3 text-sm">Not awarded for this tournament.</p>
       )}
     </FcPanel>
   );
@@ -470,7 +474,7 @@ export default function TournamentSummaryPage() {
           <div className="grid gap-4 md:grid-cols-3 md:items-end">
             <PodiumCard
               label="Runner-Up"
-              icon="🥈"
+              kind="runner-up"
               entry={
                 summary.placements
                   .runnerUp
@@ -479,7 +483,7 @@ export default function TournamentSummaryPage() {
 
             <PodiumCard
               label="Champion"
-              icon="🏆"
+              kind="champion"
               featured
               entry={
                 summary.placements
@@ -494,7 +498,7 @@ export default function TournamentSummaryPage() {
                   ? 'Joint Third'
                   : 'Third Place'
               }
-              icon="🥉"
+              kind="third"
               entry={
                 thirdPlace[0] ??
                 null
@@ -536,7 +540,10 @@ export default function TournamentSummaryPage() {
                   winners: summary.teamHonours.defensiveRecord.map(row => ({ entry: row.entry, value: row.cleanSheets, unit: 'clean sheets' })) },
               ].map(category => (
                 <FcPanel key={category.id} className="p-4 sm:p-5">
-                  <h3 className="text-base font-black">{category.icon} {category.label}</h3>
+                  <h3 className="flex items-center gap-2.5 text-base font-black">
+                    <AwardTrophyArt kind={category.id === 'team-boot' ? 'boot' : 'glove'} size={34} />
+                    <span>{category.label}</span>
+                  </h3>
                   {category.winners.length ? category.winners.map(winner => (
                     <div key={winner.entry?.registrationId ?? category.id} className="mt-3 flex items-center gap-3">
                       <FcCrest name={winner.entry?.name ?? 'Team'} imageUrl={winner.entry?.logoUrl} size="sm" />
@@ -562,7 +569,7 @@ export default function TournamentSummaryPage() {
             winner={summary.awards.goldenBoot.map(winner => winner.name).join(' · ')} />}
           <div className="mt-4 grid gap-4 md:grid-cols-3">
             <AwardCard
-              icon="⚽"
+              kind="boot"
               title="Golden Boot"
               winners={
                 summary.awards
@@ -570,7 +577,7 @@ export default function TournamentSummaryPage() {
               }
             />
             <AwardCard
-              icon="🧤"
+              kind="glove"
               title="Golden Glove"
               winners={
                 summary.awards
@@ -578,7 +585,7 @@ export default function TournamentSummaryPage() {
               }
             />
             <AwardCard
-              icon="⭐"
+              kind="playmaker"
               title="Player of the Tournament"
               winners={
                 summary.awards

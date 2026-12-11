@@ -3,9 +3,10 @@ import { TournamentRegistrationSummary, type RegistrationSummaryData } from '@/c
 
 import Link from 'next/link';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/admin-navigation';
+import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import {
   FcEmptyState,
   FcErrorState,
@@ -53,10 +54,19 @@ export default function AdminTournamentsPage() {
 
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [leagueFilter, setLeagueFilter] = useState("ALL");
+  const [limit, setLimit] = useState(16);
   const query = search.trim().toLocaleLowerCase();
-  const visibleTournaments = query ? tournaments.filter(tournament =>
-    [tournament.name, tournament.code, tournament.leagueName, tournament.status].some(value => value.toLocaleLowerCase().includes(query)),
-  ) : tournaments;
+  const leagueNames = useMemo(() => Array.from(new Set(tournaments.map((t) => t.leagueName))).sort(), [tournaments]);
+  const visibleTournaments = useMemo(() => tournaments.filter((tournament) => {
+    if (leagueFilter !== "ALL" && tournament.leagueName !== leagueFilter) return false;
+    if (statusFilter === "DRAFT" && tournament.status !== "DRAFT") return false;
+    if (statusFilter === "LIVE" && !["ACTIVE", "REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(tournament.status)) return false;
+    if (statusFilter === "COMPLETED" && !["COMPLETED", "CANCELLED"].includes(tournament.status)) return false;
+    if (!query) return true;
+    return [tournament.name, tournament.code, tournament.leagueName, tournament.status].some(value => value.toLocaleLowerCase().includes(query));
+  }), [tournaments, leagueFilter, statusFilter, query]);
   const initialLoad = useRecoverableLoad(async signal => {
     setLoading(true);
     try {
@@ -86,17 +96,40 @@ export default function AdminTournamentsPage() {
         />
       ) : (
         <section className="space-y-4" aria-label="Manage tournaments">
-          <FcPanel className="p-4">
-            <label className="theme-text grid gap-2 text-sm font-semibold">
-              Find a tournament
-              <input type="search" value={search} onChange={event => setSearch(event.target.value)}
-                placeholder="Name, code, league or status" className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 font-normal" />
-            </label>
-            <p role="status" className="theme-secondary-text mt-2 text-xs">{visibleTournaments.length} of {tournaments.length} tournaments</p>
-          </FcPanel>
+          <FcFilterBar
+            search={{
+              value: search,
+              onChange: (value) => { setSearch(value); setLimit(16); },
+              placeholder: "Name, code, league or status...",
+              ariaLabel: "Find a tournament",
+            }}
+            selects={[
+              {
+                id: "admin-tournament-league",
+                label: "League",
+                value: leagueFilter,
+                onChange: (value) => { setLeagueFilter(value); setLimit(16); },
+                options: [{ value: "ALL", label: "All leagues" }, ...leagueNames.map((name) => ({ value: name, label: name }))],
+              },
+            ]}
+            chips={{
+              ariaLabel: "Filter admin tournaments by status",
+              value: statusFilter,
+              onChange: (value) => { setStatusFilter(value); setLimit(16); },
+              items: [
+                { value: "ALL", label: "All", count: tournaments.length },
+                { value: "LIVE", label: "Active / Reg" },
+                { value: "DRAFT", label: "Drafts" },
+                { value: "COMPLETED", label: "Completed" },
+              ],
+            }}
+            hasActiveFilters={Boolean(query) || statusFilter !== "ALL" || leagueFilter !== "ALL"}
+            onReset={() => { setSearch(""); setStatusFilter("ALL"); setLeagueFilter("ALL"); setLimit(16); }}
+            resultSummary={`${visibleTournaments.length} of ${tournaments.length} tournaments`}
+          />
           {visibleTournaments.length === 0 ? <FcEmptyState title="No matching tournaments" description="Try another name, code, league or status." /> : null}
           <div className="grid gap-4 lg:grid-cols-2">
-          {visibleTournaments.map(
+          {visibleTournaments.slice(0, limit).map(
             (
               tournament,
             ) => (
@@ -187,6 +220,14 @@ export default function AdminTournamentsPage() {
             ),
           )}
           </div>
+          <FcShowMoreBar
+            shownCount={Math.min(limit, visibleTournaments.length)}
+            totalCount={visibleTournaments.length}
+            step={16}
+            noun="tournaments"
+            onShowMore={() => setLimit((prev) => prev + 16)}
+            onShowAll={() => setLimit(visibleTournaments.length)}
+          />
         </section>
       )}
     </SecondaryFeaturePage>

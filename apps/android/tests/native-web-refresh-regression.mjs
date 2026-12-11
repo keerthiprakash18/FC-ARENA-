@@ -22,15 +22,15 @@ try{
    if(baseline){assert.equal(selection,'arena-tamil');console.log('CONFIRMED old native-session bug: losing sessionStorage changes KICKOFF FC back to primary FC ARENA TAMIL (1/48).');continue;}
    assert.equal(selection,'kickoff');await f.page.getByText('36 registered',{exact:true}).waitFor();
    await f.page.getByText('KICKOFF FC · FCA-T-UE22UX',{exact:true}).waitFor();
-   assert.equal(await f.page.getByRole('combobox',{name:'Active tournament league'}).inputValue(),'kickoff');
+   assert.equal(await f.page.getByRole('combobox',{name:'Active tournament league'}).count(),0);
    await checkLayout(f.page,'Persistent native Home '+width);
    await f.page.locator('.fc-tournament-panel').screenshot({path:`.cache/native-web-refresh/home-${width}.png`});
    passed++;console.log(`PASS ${width}px new WebView session retains KICKOFF FC and its registered/approved/pending totals and unique tournament code`);
-   await f.page.getByRole('combobox',{name:'Active tournament league'}).selectOption('arena-tamil');
+   await f.page.getByRole('combobox',{name:'Dashboard league context'}).selectOption('arena-tamil');
    await f.page.getByText('1 registered',{exact:true}).waitFor();await f.page.getByText('FC ARENA TAMIL · FCA-T-PXCHVC',{exact:true}).waitFor();
    await f.page.getByRole('link',{name:'Cup',exact:true}).click();await f.page.getByText('FCA-T-PXCHVC',{exact:true}).waitFor();
    assert.equal(await f.page.getByText('FCA-T-UE22UX',{exact:true}).count(),0);assert.deepEqual(f.errors,[]);
-   passed++;console.log(`PASS ${width}px changing the card league changes Home and Cup together without combining identically named tournaments`);
+   passed++;console.log(`PASS ${width}px changing the unified dashboard league changes Home and Cup together without combining identically named tournaments`);
   }finally{await f.context.close();}
  }
  if(!baseline){

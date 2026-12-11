@@ -12,6 +12,7 @@ type DrawerItem = { href: string; label: string; icon: FcIconName; fantasyOnly?:
 
 const baseMenuGroups: DrawerItem[][] = [
   [
+    { href: '/dashboard', label: 'Dashboard', icon: 'home' },
     { href: '/fantasy', label: 'Arena Fantasy', icon: 'award', fantasyOnly: true },
     { href: '/leaderboards', label: 'Leaderboards', icon: 'leaderboard' },
     { href: '/league-war', label: 'League War', icon: 'war' },

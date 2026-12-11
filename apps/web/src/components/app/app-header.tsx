@@ -530,14 +530,12 @@ export function AppHeader({
             href="/experience#daily-check-in"
             aria-label="Check-in Calendar"
             title="Check-in Calendar"
-            className="fc-header-calendar theme-profile-chip hidden sm:grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition duration-200"
+            className="fc-header-calendar theme-profile-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition duration-200"
           >
             <FcIcon name="calendar" size={20} />
           </Link>
 
-          <div className="hidden sm:block">
-            <ThemeQuickPicker />
-          </div>
+          <ThemeQuickPicker />
 
           <NotificationBell />
 

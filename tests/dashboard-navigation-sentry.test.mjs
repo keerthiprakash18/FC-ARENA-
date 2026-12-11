@@ -25,7 +25,7 @@ test('navigation avoids mobile crowding, de-duplicates mobile drawer links, and 
   assert.match(shell, /canManageCompetitions \? 'Create Tournament' : 'Browse Tournaments'/);
 
   const drawer = read('apps/web/src/components/app/mobile-app-menu.tsx');
-  assert.doesNotMatch(drawer, /href: '\/dashboard'/);
+  assert.doesNotMatch(drawer, /href: '\/leagues'/);
   assert.doesNotMatch(drawer, /href: '\/more'/);
   assert.match(drawer, /href: '\/fantasy'/);
   assert.match(drawer, /href: '\/clubs'/);
@@ -35,8 +35,7 @@ test('navigation avoids mobile crowding, de-duplicates mobile drawer links, and 
   const header = read('apps/web/src/components/app/app-header.tsx');
   assert.match(header, /href: '\/fantasy'/);
   assert.match(header, /href: '\/clubs'/);
-  assert.match(header, /hidden sm:grid/);
-  assert.match(header, /hidden sm:block/);
+  assert.match(header, /href: '\/arena-talk'/);
 
   const more = read('apps/web/src/app/more/page.tsx');
   assert.match(more, /"Sign Out"/);

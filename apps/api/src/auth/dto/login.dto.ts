@@ -1,5 +1,4 @@
 import {
-  IsEmail,
   IsOptional,
   IsString,
   MaxLength,
@@ -16,7 +15,8 @@ export class LoginDto {
    * older web/mobile clients.
    */
   @IsOptional()
-  @IsEmail()
+  @IsString()
+  @MaxLength(255)
   email?: string;
 
   @IsString()

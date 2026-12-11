@@ -122,6 +122,8 @@ const deploymentId = (
 )?.slice(0, 32);
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+
   env: {
     NEXT_PUBLIC_FC_ARENA_VERSION:
       appVersion,

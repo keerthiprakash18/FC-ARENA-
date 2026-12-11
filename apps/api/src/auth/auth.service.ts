@@ -85,8 +85,8 @@ export class AuthService {
       });
     }
 
-    const email = dto.email.trim().toLowerCase();
-    const inGameName = dto.inGameName.trim();
+    const email = normalizeLoginIdentifier(dto.email).toLowerCase();
+    const inGameName = normalizeLoginIdentifier(dto.inGameName);
     const inGameNameNormalized = inGameName.toLowerCase();
     const phoneNumber = normalizeWhatsAppNumber(dto.phoneNumber);
     const gameUid = dto.gameUid?.trim() || null;
@@ -1320,35 +1320,56 @@ export class AuthService {
       },
     } as const;
 
-    const user =
-      identifier.includes('@')
-        ? await this.prisma.user.findUnique({
-            where: {
-              email:
-                identifier.toLowerCase(),
-            },
-            include:
-              userInclude,
-          })
-        : (
-            await this.prisma.playerIdentity.findUnique({
-              where: {
-                inGameNameNormalized:
-                  identifier.toLowerCase(),
-              },
-              include: {
-                player: {
-                  include: {
-                    user: {
-                      include:
-                        userInclude,
-                    },
+    const normalizedLower = identifier.toLowerCase();
+    let user = identifier.includes('@')
+      ? await this.prisma.user.findUnique({
+          where: { email: normalizedLower },
+          include: userInclude,
+        })
+      : null;
+
+    if (!user && identifier.includes('@') && typeof this.prisma.user.findFirst === 'function') {
+      user = await this.prisma.user.findFirst({
+        where: { email: { equals: identifier, mode: 'insensitive' } },
+        include: userInclude,
+      });
+    }
+
+    if (!user) {
+      user =
+        (
+          await this.prisma.playerIdentity.findUnique({
+            where: { inGameNameNormalized: normalizedLower },
+            include: {
+              player: {
+                include: {
+                  user: {
+                    include: userInclude,
                   },
                 },
               },
-            })
-          )?.player.user ??
-          null;
+            },
+          })
+        )?.player.user ?? null;
+    }
+
+    if (!user && typeof this.prisma.playerIdentity.findFirst === 'function') {
+      user =
+        (
+          await this.prisma.playerIdentity.findFirst({
+            where: { inGameName: { equals: identifier, mode: 'insensitive' } },
+            include: {
+              player: {
+                include: {
+                  user: {
+                    include: userInclude,
+                  },
+                },
+              },
+            },
+          })
+        )?.player.user ?? null;
+    }
 
     if (!user) {
       throw this.invalidCredentials();
@@ -2327,10 +2348,10 @@ export class AuthService {
       return true;
     }
 
-    const mobileNormalized =
-      submittedPassword
-        .normalize('NFKC')
-        .trim();
+    const mobileNormalized = submittedPassword
+      .normalize('NFKC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .trim();
 
     if (
       mobileNormalized ===

@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { normalizeLoginIdentifier } from '../auth/login-identifier.js';
 import type { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { isOpposingFixtureMember, normalizeWhatsAppNumber, whatsappContactUrl } from './whatsapp-contact.js';
 
@@ -182,8 +183,9 @@ export class PlayerCareerService {
           } = {};
 
           if (inGameName !== undefined) {
-            identityData.inGameName = inGameName;
-            identityData.inGameNameNormalized = inGameName.toLowerCase();
+            const normalizedInGameName = normalizeLoginIdentifier(inGameName);
+            identityData.inGameName = normalizedInGameName;
+            identityData.inGameNameNormalized = normalizedInGameName.toLowerCase();
           }
 
           if (gameUid !== undefined) {

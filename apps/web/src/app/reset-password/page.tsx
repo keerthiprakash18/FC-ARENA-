@@ -83,8 +83,8 @@ export default function ResetPasswordPage() {
       await apiRequest('/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify({
-          email,
-          otp,
+          email: email.trim().toLowerCase(),
+          otp: otp.trim(),
           newPassword: String(form.get('newPassword') ?? ''),
           confirmPassword: String(
             form.get('confirmPassword') ?? '',

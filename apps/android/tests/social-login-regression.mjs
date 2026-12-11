@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {chromium} from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
 import {createUiContext,checkLayout,user} from './phase-ui-harness.mjs';
 const chrome=process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'/usr/bin/google-chrome';
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||(existsSync(chrome)?chrome:undefined)});
@@ -89,6 +90,8 @@ try {
         await f.page.getByLabel('WhatsApp number',{exact:true}).fill('+919876543210');
       }else await f.page.getByLabel('FC ARENA password',{exact:true}).fill('Existing123!');
       await checkLayout(f.page,'social '+kind);
+      assert.equal(await f.page.locator('main').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(10, 16, 22)');
+      const axe=await new AxeBuilder({page:f.page}).include('main').analyze();assert.deepEqual(axe.violations,[]);
       await f.page.locator('form button[type=submit]').click();await f.page.waitForURL('**/dashboard');
       assert.equal(completed,1);assert.deepEqual(f.errors,[]);
       console.log(`PASS mobile ${kind}: provider button, PKCE callback, required completion/password connection and session`);

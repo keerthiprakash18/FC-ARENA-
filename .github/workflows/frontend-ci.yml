@@ -137,6 +137,8 @@ jobs:
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/next-match-navigation-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/awards-ranking-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/social-login-regression.mjs
+          SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 SMOKE_OUTPUT=/tmp/fcarena-mobile-ui node apps/android/tests/login-stadium-regression.mjs
+          SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 SMOKE_OUTPUT=/tmp/fcarena-mobile-ui node apps/android/tests/auth-journey-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/duo-progress-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/result-card-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/top-twelve-playoffs-regression.mjs
@@ -152,6 +154,9 @@ jobs:
           path: |
             /tmp/fcarena-mobile-ui/*.png
             /tmp/fcarena-mobile-ui/results.json
+            /tmp/fcarena-mobile-ui/report.json
+            /tmp/fcarena-mobile-ui/login-stadium-report.json
+            /tmp/fcarena-mobile-ui/auth-journey-report.json
             /tmp/fcarena-mobile-ui/signature-accessibility-*/*.png
             /tmp/fcarena-mobile-ui/signature-accessibility-*/signature-accessibility-results.json
           if-no-files-found: warn

@@ -29,6 +29,7 @@ export default function FantasyContestPage() {
   if (!detail || detail.contest.id !== contestId) return <FcLoadingScreen embedded label="Opening the contest…" />;
   const round = detail.rounds.find(item => item.id === roundId) ?? detail.rounds.find(item => item.id === detail.editableRoundId) ?? detail.contest.currentRound ?? detail.rounds.at(-1) ?? null;
   const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
+  const closed = ['COMPLETED', 'CANCELLED'].includes(detail.contest.status);
   return <div className={styles.stack}>
     <Link href="/fantasy" className={styles.textButton} style={{ justifySelf: 'start' }}>← All fantasy contests</Link>
     <FcPageHeader eyebrow={`${detail.contest.mode} FANTASY · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={detail.contest.tournamentName}
@@ -37,16 +38,17 @@ export default function FantasyContestPage() {
       {detail.rounds.length > 0 && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={round?.id ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.status.toLowerCase()}</option>)}</select></label>}
     </div>
     <nav className={styles.tabs} aria-label="Contest views">{tabs.filter(value => value !== 'admin' || detail.permissions.canManage).map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{labels[value]}</a>)}</nav>
-    {load.refreshError && <p className={styles.notice} role="status">{load.refreshError}</p>}
+    {load.refreshError && <p className={styles.notice} role="status">{load.refreshError} <button type="button" className={styles.textButton} onClick={() => void load.reload()}>Retry refresh</button></p>}
     {savedRound && <p className={styles.notice} data-tone="success" role="status">Squad saved for {savedRound}. Your selections can be edited until the round deadline.</p>}
     {detail.contest.status === 'PAUSED' && <p className={styles.notice}>This contest is paused. Squad changes are unavailable until the organiser resumes it.</p>}
-    {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title="The opening round is being prepared" description="The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here." icon="calendar" />)}
+    {closed && <p className={styles.notice}>{detail.contest.status === 'CANCELLED' ? 'This contest was cancelled.' : 'This contest is complete.'} Selections are closed. Saved squads, points and round history remain available.</p>}
+    {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title={closed ? 'No published rounds' : 'The opening round is being prepared'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here.'} icon="calendar" />)}
     {tab === 'points' && <FantasyPoints detail={detail} round={round} />}
     {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={round?.id ?? null} />}
     {tab === 'help' && <FantasyHelp rules={detail.rules} />}
     {tab === 'rounds' && <div className={styles.stack}>
       <div><h2 className={styles.sectionTitle}>Every stage has its round.</h2><p className={styles.sectionCopy}>Rounds follow this tournament’s fixtures. Squad limits can change as the field narrows; always check before the next deadline.</p></div>
-      {detail.rounds.length === 0 && <FcEmptyState title="Rounds are on the way" description="The organiser will publish the first round with its eligible fixtures and deadline." icon="calendar" />}
+      {detail.rounds.length === 0 && <FcEmptyState title={closed ? 'No published rounds' : 'Rounds are on the way'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will publish the first round with its eligible fixtures and deadline.'} icon="calendar" />}
       {detail.rounds.map(item => <FcPanel className={styles.panel} key={item.id}><div className={styles.row}><div><p className={styles.kicker}>Round {item.number}</p><h3 className={styles.sectionTitle}>{item.name}</h3></div><FcStatusBadge label={item.status} tone={item.status === 'OPEN' ? 'emerald' : 'slate'} /></div>
         <p className={styles.sectionCopy}>{item.squadSize} selections · {item.fixtureCount} eligible fixtures · Deadline {fantasyDate(item.deadlineAt)}</p>
         <details className={styles.details} style={{ marginTop: 16 }}><summary>View eligible fixtures</summary>{detail.fixtures.filter(fixture => item.fixtureIds.includes(fixture.id)).map(fixture => <p key={fixture.id}><strong>{fixture.name}</strong> · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</p>)}</details>

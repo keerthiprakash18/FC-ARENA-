@@ -16,6 +16,7 @@ import {
 } from '@/components/fc/fc-icons';
 
 import { MobileAppMenu } from './mobile-app-menu';
+import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 
 import {
   useTheme,
@@ -47,14 +48,35 @@ const quickSearchItems = [
     href: '/tournaments',
   },
   {
+    label: 'Arena Fantasy',
+    keywords: 'fantasy squad lineup captain gameweek points',
+    href: '/fantasy',
+    fantasyOnly: true,
+  },
+  {
     label: 'Elite Cup',
-    keywords: 'elite cup ucl league phase playoffs rankings',
+    keywords: 'elite cup league phase playoffs rankings',
     href: '/elite-cup',
+  },
+  {
+    label: 'UCL Cup',
+    keywords: 'ucl champions cup standings knockouts',
+    href: '/ucl-cup',
   },
   {
     label: 'Fixtures',
     keywords: 'fixtures matches schedule results',
     href: '/fixtures',
+  },
+  {
+    label: 'Clubs',
+    keywords: 'clubs crests squads roster',
+    href: '/clubs',
+  },
+  {
+    label: 'Arena Talk',
+    keywords: 'arena talk chat community feed announcements',
+    href: '/arena-talk',
   },
   {
     label: 'Awards',
@@ -70,6 +92,11 @@ const quickSearchItems = [
     label: 'Career Stats',
     keywords: 'career stats performance player rating',
     href: '/career',
+  },
+  {
+    label: 'Season Recaps',
+    keywords: 'season recaps history summary archive',
+    href: '/career/season-recaps',
   },
   {
     label: 'Profile',
@@ -102,6 +129,16 @@ const quickSearchItems = [
     href: '/fair-play',
   },
   {
+    label: 'Dashboard Settings',
+    keywords: 'dashboard sections customize hide layout',
+    href: '/settings/dashboard',
+  },
+  {
+    label: 'Settings',
+    keywords: 'settings appearance password privacy account',
+    href: '/settings',
+  },
+  {
     label: 'More',
     keywords: 'more settings help awards achievements',
     href: '/more',
@@ -113,13 +150,18 @@ export function AppHeader({
   playerName,
   playerRole,
   playerImageUrl,
+  onSignOut,
+  signingOut = false,
 }: {
   playerName?: string | null;
   playerRole?: string | null;
   playerImageUrl?: string | null;
+  onSignOut?: () => void;
+  signingOut?: boolean;
 }) {
   const router =
     useRouter();
+  const fantasyEnabled = useFantasyAvailability();
 
 
   const {
@@ -202,6 +244,11 @@ export function AppHeader({
   }, []);
 
 
+  const availableSearchItems = useMemo(
+    () => quickSearchItems.filter(item => !('fantasyOnly' in item && item.fantasyOnly) || fantasyEnabled),
+    [fantasyEnabled],
+  );
+
   const results =
     useMemo(
       () => {
@@ -211,13 +258,13 @@ export function AppHeader({
             .toLowerCase();
 
         if (!value) {
-          return quickSearchItems.slice(
+          return availableSearchItems.slice(
             0,
-            5,
+            6,
           );
         }
 
-        return quickSearchItems.filter(
+        return availableSearchItems.filter(
           (
             item,
           ) =>
@@ -227,7 +274,7 @@ export function AppHeader({
             ),
         );
       },
-      [query],
+      [availableSearchItems, query],
     );
 
   const hasGlobalSearch = query.trim().length >= 2;
@@ -292,7 +339,13 @@ export function AppHeader({
   return (
     <header className="theme-top-header sticky top-0 z-30 border-b">
       <div className="fc-header-layout mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <MobileAppMenu playerName={playerName} playerRole={playerRole} playerImageUrl={playerImageUrl} />
+        <MobileAppMenu
+          playerName={playerName}
+          playerRole={playerRole}
+          playerImageUrl={playerImageUrl}
+          onSignOut={onSignOut}
+          signingOut={signingOut}
+        />
 
 
         <div className="fc-header-search relative hidden min-w-0 w-full max-w-[440px] lg:block" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
@@ -477,12 +530,14 @@ export function AppHeader({
             href="/experience#daily-check-in"
             aria-label="Check-in Calendar"
             title="Check-in Calendar"
-            className="fc-header-calendar theme-profile-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition duration-200"
+            className="fc-header-calendar theme-profile-chip hidden sm:grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition duration-200"
           >
             <FcIcon name="calendar" size={20} />
           </Link>
 
-          <ThemeQuickPicker />
+          <div className="hidden sm:block">
+            <ThemeQuickPicker />
+          </div>
 
           <NotificationBell />
 

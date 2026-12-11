@@ -98,6 +98,15 @@ export default async function RootLayout({
   const nonce =
     (await headers()).get('x-nonce') ??
     undefined;
+  const sentryDsn = (
+    process.env.SENTRY_DSN ??
+    process.env.NEXT_PUBLIC_SENTRY_DSN ??
+    ''
+  ).trim();
+  const sentryEnv =
+    process.env.SENTRY_ENVIRONMENT?.trim() ||
+    process.env.NODE_ENV ||
+    'production';
 
   const themeBootstrap = `
     (function () {
@@ -146,6 +155,12 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {sentryDsn ? (
+          <>
+            <meta name="fc-arena-sentry-dsn" content={sentryDsn} />
+            <meta name="fc-arena-sentry-env" content={sentryEnv} />
+          </>
+        ) : null}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{

@@ -834,9 +834,16 @@
   }
   .fc-public-home-header {
     padding-block: 14px;
+    gap: 10px;
   }
-  .fc-public-home-header nav a:first-child {
-    display: none;
+  .fc-public-home-header nav {
+    gap: 6px;
+  }
+  .fc-public-home-header nav a {
+    min-height: 38px;
+    padding-inline: 11px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
   .fc-public-home-feature {
     padding: 22px 18px;

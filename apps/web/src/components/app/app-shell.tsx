@@ -43,6 +43,7 @@ import {
 import {
   getActivePrimarySection,
   getPrimaryNavigation,
+  mobilePrimaryNavigation,
   shouldShowPrimaryBottomNavigation,
 } from './primary-navigation';
 
@@ -71,30 +72,32 @@ type SidebarIconName =
   | 'logout';
 
 
-const quickLinks = [
-  { label: 'Player Journey', href: '/experience', icon: 'profile' as const },
-  { label: 'Arena Talk', href: '/arena-talk', icon: 'more' as const },
-  {
-    label: 'Join League',
-    href: '/leagues',
-    icon: 'join' as const,
-  },
-  {
-    label: 'Create Tournament',
-    href: '/tournaments',
-    icon: 'create' as const,
-  },
-  {
-    label: 'View Profile',
-    href: '/profile',
-    icon: 'profile' as const,
-  },
-  {
-    label: 'Help & Support',
-    href: '/help',
-    icon: 'help' as const,
-  },
-] as const;
+function getQuickLinks(canManageCompetitions: boolean) {
+  return [
+    { label: 'Player Journey', href: '/experience', icon: 'award' as const },
+    { label: 'Arena Talk', href: '/arena-talk', icon: 'more' as const },
+    {
+      label: 'Join League',
+      href: '/leagues',
+      icon: 'join' as const,
+    },
+    {
+      label: canManageCompetitions ? 'Create Tournament' : 'Browse Tournaments',
+      href: canManageCompetitions ? '/tournaments/studio' : '/tournaments',
+      icon: 'create' as const,
+    },
+    {
+      label: 'View Profile',
+      href: '/profile',
+      icon: 'profile' as const,
+    },
+    {
+      label: 'Help & Support',
+      href: '/help',
+      icon: 'help' as const,
+    },
+  ] as const;
+}
 
 
 function SidebarIcon({
@@ -706,11 +709,13 @@ export function AppShell({
       .toUpperCase();
 
 
+  const quickLinks = getQuickLinks(leagueRole !== 'Player');
+
   return (
     <div className="fc-app-shell min-h-screen" data-arena-area={arenaArea}>
       <PullToRefresh />
       <PushSync />
-      {!loggingOut&&rewardUserId&&<DailyRewards key={rewardUserId} userId={rewardUserId} />}
+      {!loggingOut && rewardUserId && pathname === '/dashboard' && <DailyRewards key={rewardUserId} userId={rewardUserId} />}
       <a href="#main-content" className="fc-skip-link">Skip to content</a>
       <aside className="theme-sidebar fc-sidebar-art fixed inset-y-0 left-0 z-40 hidden w-[270px] overflow-hidden border-r lg:flex lg:flex-col">
         <div className="theme-sidebar-divider shrink-0 border-b px-[22px] py-5">
@@ -903,6 +908,8 @@ export function AppShell({
           playerImageUrl={
             playerImageUrl
           }
+          onSignOut={() => void logout()}
+          signingOut={loggingOut}
         />
 
         <main id="main-content" tabIndex={-1}
@@ -923,9 +930,9 @@ export function AppShell({
 
       {showBottomNavigation ? (
         <BottomNavigation
-          items={navigationItems}
+          items={mobilePrimaryNavigation}
           active={
-            active
+            active === '/fantasy' ? '/more' : active
           }
         />
       ) : null}

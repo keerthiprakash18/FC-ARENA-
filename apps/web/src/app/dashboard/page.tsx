@@ -443,6 +443,8 @@ export default function DashboardPage() {
 
   const [selectedFixture, setSelectedFixture] = useState<{ leagueId: string; id: string } | null>(null);
 
+  const [selectedTournament, setSelectedTournament] = useState<{ leagueId: string; id: string } | null>(null);
+
   const [hiddenSections, setHiddenSections] = useState<DashboardSection[]>([]);
 
 
@@ -550,14 +552,30 @@ export default function DashboardPage() {
     [scopedTournaments, fixtures, selectedMembership],
   );
 
-  const activeTournament = useMemo(
+  const openScopedTournaments = useMemo(
     () =>
+      scopedTournaments.filter(
+        (tournament) => !["COMPLETED", "CANCELLED"].includes(tournament.status),
+      ),
+    [scopedTournaments],
+  );
+
+  const defaultActiveTournament = useMemo(
+    () =>
+      openScopedTournaments.find(tournament => fixtures.some(fixture => fixture.tournamentId === tournament.id)) ??
       scopedTournaments.find(tournament => fixtures.some(fixture => fixture.tournamentId === tournament.id)) ??
       scopedTournaments.find(tournament => career?.tournamentHistory.some(entry => entry.tournament.id === tournament.id)) ??
-      scopedTournaments.find(
-        (tournament) => !["COMPLETED", "CANCELLED"].includes(tournament.status),
-      ) ?? null,
-    [scopedTournaments, fixtures, career],
+      openScopedTournaments[0] ??
+      null,
+    [openScopedTournaments, scopedTournaments, fixtures, career],
+  );
+
+  const activeTournament = useMemo(
+    () =>
+      (selectedTournament?.leagueId === selectedLeagueId
+        ? scopedTournaments.find(tournament => tournament.id === selectedTournament.id)
+        : null) ?? defaultActiveTournament,
+    [selectedTournament, selectedLeagueId, scopedTournaments, defaultActiveTournament],
   );
 
   const registrationIdsByTournament = useMemo(
@@ -940,6 +958,37 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
+        {memberships.length > 1 && selectedMembership && (showLeague || showTournament) ? (
+          <FcPanel className="theme-soft-accent border p-3.5 sm:p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <label
+                  htmlFor="dashboard-league-context"
+                  className="theme-text block text-xs font-semibold uppercase tracking-[0.12em]"
+                >
+                  Dashboard league context
+                </label>
+                <p className="theme-muted mt-0.5 text-xs">
+                  Match, tournament and league cards follow this selected league.
+                </p>
+              </div>
+              <select
+                id="dashboard-league-context"
+                aria-label="Dashboard league context"
+                value={selectedMembership.league.id}
+                onChange={(event) => setSelectedLeagueId(event.target.value)}
+                className="theme-input min-h-11 w-full rounded-lg border px-3 text-sm font-semibold sm:w-auto sm:min-w-[240px]"
+              >
+                {memberships.map((membership) => (
+                  <option key={membership.league.id} value={membership.league.id}>
+                    {membership.league.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </FcPanel>
+        ) : null}
+
         {showLeague || showTournament ? (
           <div className={`home-competition-grid grid items-start gap-4 sm:gap-5 ${showLeague && showTournament ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]" : ""}`}>
             {showTournament && activeTournament ? <FcPanel className="fc-tournament-panel p-4 sm:p-5">
@@ -949,12 +998,28 @@ export default function DashboardPage() {
                 href="/tournaments"
               />
 
-              {memberships.length > 1 ? <label className="mt-2 grid gap-1 text-xs font-semibold theme-muted">League
-                <select aria-label="Active tournament league" value={selectedLeagueId} onChange={event => setSelectedLeagueId(event.target.value)}
-                  className="theme-field min-h-11 w-full rounded-xl border px-3 py-2 text-sm">
-                  {memberships.map(membership => <option key={membership.league.id} value={membership.league.id}>{membership.league.name}</option>)}
-                </select>
-              </label> : null}
+              {openScopedTournaments.length > 1 ? (
+                <label className="mt-2 grid gap-1 text-xs font-semibold theme-muted">
+                  Tournament ({openScopedTournaments.length} active)
+                  <select
+                    aria-label="Select active tournament"
+                    value={activeTournament.id}
+                    onChange={(event) =>
+                      setSelectedTournament({
+                        leagueId: selectedLeagueId,
+                        id: event.target.value,
+                      })
+                    }
+                    className="theme-field min-h-11 w-full rounded-xl border px-3 py-2 text-sm"
+                  >
+                    {openScopedTournaments.map((tournament) => (
+                      <option key={tournament.id} value={tournament.id}>
+                        {tournament.name} · {tournament.status}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
 
               {activeTournament ? (
                 <>
@@ -1042,35 +1107,6 @@ export default function DashboardPage() {
 
               {selectedMembership ? (
                 <>
-                  {memberships.length > 1 ? (
-                    <div className="theme-soft-accent mt-2 rounded-xl border p-3">
-                      <label
-                        htmlFor="dashboard-league-context"
-                        className="theme-text block text-xs font-semibold uppercase tracking-[0.12em]"
-                      >
-                        Dashboard league context
-                      </label>
-
-                      <select
-                        id="dashboard-league-context"
-                        aria-label="Dashboard league context"
-                        value={selectedMembership.league.id}
-                        onChange={(event) => setSelectedLeagueId(event.target.value)}
-                        className="theme-input mt-2 min-h-11 w-full rounded-lg border px-3 text-sm font-semibold"
-                      >
-                        {memberships.map((membership) => (
-                          <option key={membership.league.id} value={membership.league.id}>
-                            {membership.league.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <p className="theme-muted mt-2 text-xs">
-                        Match and tournament cards use the selected League.
-                      </p>
-                    </div>
-                  ) : null}
-
                   <div className="mt-3 flex items-center gap-3">
                     <FcCrest
                       name={selectedMembership.league.name}
@@ -1134,7 +1170,7 @@ export default function DashboardPage() {
           </FcPanel>
         </section> : null}
 
-        <div className={`fc-quick-actions-panel ${!isVisible("quickActions") ? "hidden" : ""}`}>
+        {isVisible("quickActions") ? <div className="fc-quick-actions-panel">
           <SectionTitle icon="activity" title="Quick Actions" />
 
           <div className="home-core-actions mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -1193,8 +1229,8 @@ export default function DashboardPage() {
               <FcQuickActionTile href="/league-war" icon="war" title="League War" description="League versus league" tone="cyan" />
             </div>
           </details>
-        </div>
-        <FcPanel className={`fc-activity-panel p-4 sm:p-5 ${!isVisible("activity") ? "hidden" : ""}`}>
+        </div> : null}
+        {isVisible("activity") ? <FcPanel className="fc-activity-panel p-4 sm:p-5">
           <SectionTitle
             icon="history"
             title="Latest Activity"
@@ -1203,7 +1239,7 @@ export default function DashboardPage() {
           />
 
           {recentActivity.length > 0 ? (
-            <div className="mt-2 divide-y divide-[#203141]">
+            <div className="mt-2 divide-y divide-[var(--theme-border)]">
               {recentActivity.map((activity) => (
                 <Link
                   key={activity.id}
@@ -1256,7 +1292,7 @@ export default function DashboardPage() {
               <p className="theme-muted text-sm">Verified match results will appear here.</p>
             </div>
           )}
-        </FcPanel>
+        </FcPanel> : null}
       </div>
     </AppShell>
   );

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import './instrument.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { configureHttpSecurity } from './security/http-security.js';

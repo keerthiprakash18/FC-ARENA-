@@ -131,7 +131,7 @@ export function MobileAppMenu({
               <ul key={group[0].href}>
                 {group.map(item => (
                   <li key={item.href}>
-                    <Link href={item.href} onNavigate={closeForNavigation} aria-current={pathname === item.href ? 'page' : undefined}>
+                    <Link href={item.href} prefetch={false} onNavigate={closeForNavigation} aria-current={pathname === item.href ? 'page' : undefined}>
                       <FcIcon name={item.icon} size={21} />
                       {item.label}
                       <FcIcon className={styles.shortcutChevron} name="chevronRight" size={15} />

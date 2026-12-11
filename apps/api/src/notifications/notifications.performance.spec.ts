@@ -104,3 +104,48 @@ describe('immediate League join notifications', () => {
     }));
   });
 });
+
+describe('batched notification synchronization', () => {
+  it('reads preferences once, skips unchanged alerts, and batch-inserts new alerts with createMany', async () => {
+    const eventAt = new Date('2026-12-08T10:00:00.000Z');
+    const prisma = {
+      ...Object.fromEntries([
+        'leagueApplication', 'leagueMember', 'tournament', 'tournamentRegistration',
+        'fixture', 'matchDispute', 'achievement',
+      ].map((model) => [model, { findMany: vi.fn().mockResolvedValue([]) }])),
+      leagueAdmin: { findMany: vi.fn().mockResolvedValue([]) },
+      resultSubmission: { findMany: vi.fn().mockResolvedValue([]) },
+      seasonalAward: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'award-existing', title: 'Golden Boot', seasonId: 'season-1', awardedAt: eventAt },
+          { id: 'award-new', title: 'MVP', seasonId: 'season-1', awardedAt: eventAt },
+        ]),
+      },
+      ballonSeason: { findMany: vi.fn().mockResolvedValue([{ id: 'season-1', name: 'Season 1' }]) },
+      user: { findUnique: vi.fn().mockResolvedValue({ notificationPreferences: {} }) },
+      notification: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            dedupeKey: 'alice:seasonal-award:award-existing',
+            title: 'Seasonal Award Received',
+            message: 'Golden Boot — Season 1',
+            href: '/awards',
+            eventAt,
+          },
+        ]),
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        upsert: vi.fn().mockResolvedValue({}),
+      },
+    };
+    const service = new NotificationsService(prisma as unknown as PrismaService);
+    await service.syncForUser('alice');
+
+    expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
+    expect(prisma.notification.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ userId: 'alice', dedupeKey: 'alice:seasonal-award:award-new' })],
+      skipDuplicates: true,
+    });
+    expect(prisma.notification.upsert).not.toHaveBeenCalled();
+  });
+});

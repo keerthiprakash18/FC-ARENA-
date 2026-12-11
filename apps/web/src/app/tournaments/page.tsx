@@ -25,6 +25,7 @@ import {
   authenticatedRequest,
   type CurrentUser,
   getCurrentUser,
+  getMyLeaguesCached,
 } from "@/lib/auth-client";
 
 
@@ -144,20 +145,13 @@ export default function TournamentsPage() {
 
   const initialLoad = useRecoverableLoad(async signal => {
       try {
-        const [currentUser, leagueResponse] = await Promise.all([
+        const [currentUser, leagues] = await Promise.all([
           getCurrentUser({ signal }),
-
-          authenticatedRequest<{
-            data: {
-              leagues: Membership[];
-            };
-          }>("/leagues/my", { signal }),
+          getMyLeaguesCached<Membership[]>(null, { signal }),
         ]);
 
         if (signal.aborted) return;
         setUser(currentUser);
-
-        const leagues = leagueResponse.data.leagues;
 
         setMemberships(leagues);
 

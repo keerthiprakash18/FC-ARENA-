@@ -46,19 +46,47 @@ declare global {
   }
 }
 
-const pendingReads = new Map<string, Promise<unknown>>();
+interface SharedRead {
+  promise: Promise<unknown>;
+  controller: AbortController | null;
+  subscribers: number;
+  settled: boolean;
+}
+const pendingReads = new Map<string, SharedRead>();
+let myLeaguesCache: { userId: string | null; leagues: unknown[]; epoch: number; expiresAt: number } | null = null;
 
 const notificationRequests = new Map<string, Promise<unknown>>();
 const notificationCaches = new Map<string, { value: unknown; expiresAt: number }>();
 let notificationGeneration = 0;
-function clearNotificationCache() { pendingReads.clear(); notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
+function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
 
 let sessionEpoch = 0;
 let profileEpoch = 0;
 let currentUserCache: { user: CurrentUser; epoch: number; expiresAt: number } | null = null;
 interface ProfileRead { promise: Promise<CurrentUser>; controller: AbortController; subscribers: number; settled: boolean; epoch: number }
 let currentUserRead: ProfileRead | null = null;
-function invalidateCurrentUser() { profileEpoch++; currentUserCache = null; currentUserRead = null; }
+function invalidateCurrentUser() { profileEpoch++; currentUserCache = null; currentUserRead = null; myLeaguesCache = null; }
+
+/** Seed cached league memberships when a broader summary (e.g. dashboard) already fetched them. */
+export function seedMyLeaguesCache(leagues: unknown[], userId: string | null = currentUserCache?.user.id ?? null): void {
+  if (!Array.isArray(leagues)) return;
+  myLeaguesCache = { userId, leagues, epoch: profileEpoch, expiresAt: Date.now() + 15_000 };
+}
+
+export async function getMyLeaguesCached<T = unknown[]>(userId?: string | null, options: RequestInit = {}): Promise<T> {
+  const expectedUserId = userId ?? currentUserCache?.user.id ?? null;
+  if (
+    myLeaguesCache &&
+    myLeaguesCache.epoch === profileEpoch &&
+    myLeaguesCache.expiresAt > Date.now() &&
+    (!expectedUserId || !myLeaguesCache.userId || myLeaguesCache.userId === expectedUserId)
+  ) {
+    return myLeaguesCache.leagues as T;
+  }
+  const response = await authenticatedRequest<{ data: { leagues: T } }>('/leagues/my', options);
+  seedMyLeaguesCache(response.data.leagues as unknown[], expectedUserId);
+  return response.data.leagues;
+}
 
 /** Refresh visible data without ending or rotating the signed-in account. */
 export function invalidateAppReadCaches(): void {
@@ -92,6 +120,7 @@ function flushNativeAuthCookie(): void {
 export function establishLoginSession(
   token: string,
   expiresInSeconds: number,
+  user?: Partial<CurrentUser> | null,
 ): void {
   sessionEpoch++;
   invalidateCurrentUser();
@@ -102,6 +131,10 @@ export function establishLoginSession(
     Date.now() +
     expiresInSeconds *
       1000;
+
+  if (user && typeof user.id === 'string' && typeof user.role === 'string') {
+    currentUserCache = { user: user as CurrentUser, epoch: profileEpoch, expiresAt: Date.now() + 30_000 };
+  }
 
   refreshPromise = null;
   flushNativeAuthCookie();
@@ -132,6 +165,7 @@ export async function refreshAccessToken(
   }
 
   const epoch = sessionEpoch;
+  const currentProfileEpoch = profileEpoch;
   const pending =
     (async (): Promise<string> => {
       const refresh =
@@ -141,6 +175,7 @@ export async function refreshAccessToken(
           data: {
             accessToken: string;
             expiresIn: number;
+            user?: CurrentUser;
           };
 
           error: null;
@@ -159,6 +194,15 @@ export async function refreshAccessToken(
         Date.now() +
         refresh.data.expiresIn *
           1000;
+
+      if (
+        refresh.data.user &&
+        typeof refresh.data.user.id === 'string' &&
+        currentProfileEpoch === profileEpoch &&
+        !currentUserCache
+      ) {
+        currentUserCache = { user: refresh.data.user, epoch: profileEpoch, expiresAt: Date.now() + 30_000 };
+      }
 
       flushNativeAuthCookie();
 
@@ -209,10 +253,14 @@ export async function authenticatedRequest<T>(
     clearNotificationCache();
   }
 
-  const perform = (bearerToken: string) => {
+  const perform = (bearerToken: string, requestSignal?: AbortSignal | null) => {
     const headers = new Headers(options.headers);
     headers.set('Authorization', `Bearer ${bearerToken}`);
-    return apiRequest<T>(path, { ...options, headers });
+    return apiRequest<T>(path, {
+      ...options,
+      ...(requestSignal !== undefined ? { signal: requestSignal } : {}),
+      headers,
+    });
   };
 
   /*
@@ -221,10 +269,11 @@ export async function authenticatedRequest<T>(
    * duplicate result submissions or duplicate writes.
    */
   const request =
-    async () => {
+    async (requestSignal?: AbortSignal | null) => {
       try {
         return await perform(
           token,
+          requestSignal,
         );
       } catch (
         error
@@ -247,6 +296,7 @@ export async function authenticatedRequest<T>(
 
           return perform(
             freshToken,
+            requestSignal,
           );
         }
 
@@ -278,7 +328,7 @@ export async function authenticatedRequest<T>(
     path !== '/notifications?summary=true'
   ) {
     // Share only simultaneous, default GETs. Never cache resolved private data
-    // or merge requests with different headers, signals or freshness options.
+    // or merge requests with different headers or freshness options.
     if (
       !Object.keys(
         options,
@@ -287,7 +337,8 @@ export async function authenticatedRequest<T>(
           key,
         ) =>
           key ===
-          'method',
+          'method' ||
+          (key === 'signal' && typeof AbortController !== 'undefined'),
       )
     ) {
       return request();
@@ -296,40 +347,57 @@ export async function authenticatedRequest<T>(
     const key =
       `${token}\0${path}`;
 
-    const existing =
-      pendingReads.get(
-        key,
-      );
-
-    if (
-      existing
-    ) {
-      return existing as
-        Promise<T>;
+    const callerSignal = options.signal;
+    if (callerSignal?.aborted) {
+      throw callerSignal.reason ?? new DOMException('Request cancelled.', 'AbortError');
     }
 
-    const pending =
-      request()
-        .finally(
-          () => {
-            if (
-              pendingReads.get(
-                key,
-              ) === pending
-            ) {
-              pendingReads.delete(
-                key,
-              );
-            }
-          },
-        );
+    let job = pendingReads.get(key);
+    if (!job) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const entry: SharedRead = {
+        controller,
+        subscribers: 0,
+        settled: false,
+        promise: Promise.resolve(),
+      };
+      entry.promise = request(controller ? controller.signal : undefined).finally(() => {
+        entry.settled = true;
+        if (pendingReads.get(key) === entry) {
+          pendingReads.delete(key);
+        }
+      });
+      pendingReads.set(key, entry);
+      job = entry;
+    }
 
-    pendingReads.set(
-      key,
-      pending,
-    );
+    job.subscribers++;
+    if (!callerSignal) {
+      return (job.promise as Promise<T>).finally(() => {
+        job.subscribers--;
+      });
+    }
 
-    return pending;
+    return new Promise<T>((resolve, reject) => {
+      let finished = false;
+      const finish = (failed: boolean, err: unknown, value?: T) => {
+        if (finished) return;
+        finished = true;
+        callerSignal.removeEventListener('abort', cancel);
+        job.subscribers--;
+        if (!job.settled && job.subscribers === 0) {
+          if (pendingReads.get(key) === job) {
+            pendingReads.delete(key);
+          }
+          job.controller?.abort(err);
+        }
+        if (failed) reject(err); else resolve(value!);
+      };
+      const cancel = () => finish(true, callerSignal.reason ?? new DOMException('Request cancelled.', 'AbortError'));
+      callerSignal.addEventListener('abort', cancel, { once: true });
+      job.promise.then(value => finish(false, null, value as T), err => finish(true, err));
+      if (callerSignal.aborted) cancel();
+    });
   }
 
   const notificationCache = notificationCaches.get(path);

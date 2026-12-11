@@ -1,6 +1,7 @@
-const CACHE_NAME = 'fc-arena-v9';
+const CACHE_NAME = 'fc-arena-v10';
 
 const PRECACHE = [
+  '/fonts/geist-latin.woff2',
   '/icons/icon-192-v3.png',
   '/icons/icon-512-v3.png',
   '/icons/apple-touch-icon-v3.png'
@@ -45,6 +46,7 @@ self.addEventListener('fetch', (event) => {
   // static assets are content-hashed, and keeping them out of the service
   // worker prevents an older worker from pinning a previous application build.
   const cacheable =
+    url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/brand/');
 

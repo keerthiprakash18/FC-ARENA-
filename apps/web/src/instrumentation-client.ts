@@ -39,19 +39,11 @@ if (dsn && !Sentry.getClient()) {
       cookies: false,
       httpBodies: [],
     },
-    tracesSampleRate: process.env.NODE_ENV === 'development' ? 1.0 : 0.1,
-    replaysSessionSampleRate: 0.05,
-    replaysOnErrorSampleRate: 1.0,
+    tracesSampleRate: process.env.NODE_ENV === 'development' ? 1.0 : 0.05,
     ignoreErrors: [
       'AbortError',
       'ResizeObserver loop limit exceeded',
       'ResizeObserver loop completed with undelivered notifications.',
-    ],
-    integrations: [
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
     ],
   });
 }

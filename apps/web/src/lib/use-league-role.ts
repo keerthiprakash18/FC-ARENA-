@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { authenticatedRequest, getCurrentUser, type CurrentUser } from './auth-client';
+import { getCurrentUser, getMyLeaguesCached, type CurrentUser } from './auth-client';
 import { useActiveLeague } from './active-league';
 
 interface Membership {
@@ -18,23 +18,27 @@ export function useLeagueRole(currentUser?: CurrentUser, explicitRole?: string |
 
   useEffect(() => {
     if (explicitRole) return;
-    let active = true, pending = false;
-    async function load() {
+    let active = true, pending = false, lastLoadedAt = 0;
+    const controller = new AbortController();
+    async function load(force = false) {
       if (pending || navigator.onLine === false) return;
+      if (!force && lastLoadedAt > 0 && Date.now() - lastLoadedAt < 15_000) return;
       pending = true;
       try {
-        const identity = currentUser ?? await getCurrentUser();
-        const response = await authenticatedRequest<{ data: { leagues: Membership[] } }>('/leagues/my');
-        // A response started under a previous login must not supply the next account's role.
-        const latest = await getCurrentUser();
-        if (active && latest.id === identity.id) setContext({ userId: identity.id, memberships: response.data.leagues });
+        const identity = currentUser ?? await getCurrentUser({ signal: controller.signal });
+        const leagues = await getMyLeaguesCached<Membership[]>(identity.id, { signal: controller.signal });
+        if (active && !controller.signal.aborted) {
+          lastLoadedAt = Date.now();
+          setContext({ userId: identity.id, memberships: leagues });
+        }
       } catch { /* Keep the page usable; an unknown role is never presented as Player. */ }
       finally { pending = false; }
     }
-    void load();
-    window.addEventListener('focus', load);
-    window.addEventListener('online', load);
-    return () => { active = false; window.removeEventListener('focus', load); window.removeEventListener('online', load); };
+    void load(true);
+    const onResume = () => { void load(false); };
+    window.addEventListener('focus', onResume);
+    window.addEventListener('online', onResume);
+    return () => { active = false; controller.abort(); window.removeEventListener('focus', onResume); window.removeEventListener('online', onResume); };
   }, [currentUser, explicitRole]);
 
   if (explicitRole) return explicitRole;

@@ -24,6 +24,7 @@ import {
   authenticatedRequest,
   type CurrentUser,
   getCurrentUser,
+  getMyLeaguesCached,
 } from "@/lib/auth-client";
 
 interface MyLeague {
@@ -99,12 +100,12 @@ export default function LeaguesPage() {
   }
 
   const initialLoad = useRecoverableLoad(async signal => {
-    const [current, response] = await Promise.all([
+    const [current, leagues] = await Promise.all([
       getCurrentUser({ signal }),
-      authenticatedRequest<{ data: { leagues: MyLeague[] } }>('/leagues/my', { signal }),
+      getMyLeaguesCached<MyLeague[]>(null, { signal }),
     ]);
     if (signal.aborted) return;
-    setUser(current); setLeagues(response.data.leagues);
+    setUser(current); setLeagues(leagues);
   }, '', { preserveLeagueInvite: true });
 
   useEffect(() => {

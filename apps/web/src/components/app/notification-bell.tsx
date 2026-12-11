@@ -72,17 +72,27 @@ export function NotificationBell() {
   useEffect(() => {
     active.current = true;
     mountedAt.current = Date.now();
+    let lastCheckedAt = Date.now();
     void loadUnreadCount();
 
     const timer =
       window.setInterval(
         () => {
+          lastCheckedAt = Date.now();
           void loadUnreadCount();
         },
-        20_000,
+        45_000,
       );
 
     const refresh = () => {
+      const now = Date.now();
+      if (now - lastCheckedAt < 10_000) return;
+      lastCheckedAt = now;
+      void loadUnreadCount();
+    };
+
+    const forceRefresh = () => {
+      lastCheckedAt = Date.now();
       void loadUnreadCount();
     };
 
@@ -95,7 +105,7 @@ export function NotificationBell() {
 
     window.addEventListener(
       'fc-arena:notifications-changed',
-      refresh,
+      forceRefresh,
     );
 
     return () => {
@@ -113,7 +123,7 @@ export function NotificationBell() {
 
       window.removeEventListener(
         'fc-arena:notifications-changed',
-        refresh,
+        forceRefresh,
       );
     };
   }, [

@@ -408,8 +408,29 @@ export class NotificationsService {
   private async synchronizeForUser(
     userId: string,
   ) {
-    const adminRoles =
-      await this.prisma.leagueAdmin.findMany({
+    const pendingInputs: NotificationInput[] = [];
+    const canPreloadExisting =
+      typeof this.prisma.notification?.findMany === 'function' &&
+      typeof this.prisma.notification?.createMany === 'function';
+
+    const [
+      userRow,
+      existingRows,
+      adminRoles,
+    ] = await Promise.all([
+      typeof this.prisma.user?.findUnique === 'function'
+        ? this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { notificationPreferences: true },
+          })
+        : Promise.resolve(null),
+      canPreloadExisting
+        ? this.prisma.notification.findMany({
+            where: { userId },
+            select: { dedupeKey: true, title: true, message: true, href: true, eventAt: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.leagueAdmin.findMany({
         where: {
           userId,
         },
@@ -423,7 +444,18 @@ export class NotificationsService {
             },
           },
         },
-      });
+      }),
+    ]);
+
+    const preferences = userRow?.notificationPreferences;
+    const existingByKey = existingRows
+      ? new Map(
+          existingRows
+            .filter((row): row is { dedupeKey: string; title: string; message: string; href: string | null; eventAt: Date } =>
+              Boolean(row?.dedupeKey && row.eventAt))
+            .map((row) => [row.dedupeKey, row]),
+        )
+      : null;
 
     const adminLeagueIds =
       adminRoles.map(
@@ -485,8 +517,7 @@ export class NotificationsService {
           application.user
             .fullName;
 
-        await this.ensure(
-          userId,
+        pendingInputs.push(
           {
             type:
               'LEAGUE_JOIN_REQUESTED',
@@ -545,8 +576,7 @@ export class NotificationsService {
         application.status ===
         'APPROVED';
 
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             approved
@@ -649,8 +679,7 @@ export class NotificationsService {
           tournament.createdAt >=
           membership.joinedAt
         ) {
-          await this.ensure(
-            userId,
+          pendingInputs.push(
             {
               type:
                 'TOURNAMENT_CREATED',
@@ -684,8 +713,7 @@ export class NotificationsService {
           tournament.registrationOpenedAt >=
             membership.joinedAt
         ) {
-          await this.ensure(
-            userId,
+          pendingInputs.push(
             {
               type:
                 'TOURNAMENT_REGISTRATION_OPENED',
@@ -719,8 +747,7 @@ export class NotificationsService {
             'COMPLETED' &&
           tournament.completedAt
         ) {
-          await this.ensure(
-            userId,
+          pendingInputs.push(
             {
               type:
                 'TOURNAMENT_COMPLETED',
@@ -786,8 +813,7 @@ export class NotificationsService {
         registration.status ===
         'APPROVED';
 
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             approved
@@ -919,8 +945,7 @@ export class NotificationsService {
       const fixture
       of fixtures
     ) {
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'FIXTURE_CREATED',
@@ -953,8 +978,7 @@ export class NotificationsService {
       if (
         fixture.scheduledAt
       ) {
-        await this.ensure(
-          userId,
+        pendingInputs.push(
           {
             type:
               'FIXTURE_CHANGED',
@@ -997,8 +1021,7 @@ export class NotificationsService {
             fixture.scheduledAt >
               thirtyMinuteLimit
           ) {
-            await this.ensure(
-              userId,
+            pendingInputs.push(
               {
                 type:
                   'MATCH_REMINDER',
@@ -1033,8 +1056,7 @@ export class NotificationsService {
             fixture.scheduledAt >
               fiveMinuteLimit
           ) {
-            await this.ensure(
-              userId,
+            pendingInputs.push(
               {
                 type:
                   'MATCH_REMINDER',
@@ -1067,8 +1089,7 @@ export class NotificationsService {
             fixture.scheduledAt <=
             fiveMinuteLimit
           ) {
-            await this.ensure(
-              userId,
+            pendingInputs.push(
               {
                 type:
                   'MATCH_REMINDER',
@@ -1145,8 +1166,7 @@ export class NotificationsService {
           if (
             opponentReadyAt
           ) {
-            await this.ensure(
-              userId,
+            pendingInputs.push(
               {
                 type:
                   'MATCH_READY',
@@ -1185,8 +1205,7 @@ export class NotificationsService {
                 ? myReadyAt
                 : opponentReadyAt;
 
-            await this.ensure(
-              userId,
+            pendingInputs.push(
               {
                 type:
                   'MATCH_READY',
@@ -1283,8 +1302,7 @@ export class NotificationsService {
           result.submittedBy
             .fullName;
 
-        await this.ensure(
-          userId,
+        pendingInputs.push(
           {
             type:
               'RESULT_SUBMITTED',
@@ -1377,8 +1395,7 @@ export class NotificationsService {
       const result
       of participantPendingResults
     ) {
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'RESULT_SUBMITTED',
@@ -1441,8 +1458,7 @@ export class NotificationsService {
         result.reviewedAt ??
         result.updatedAt;
 
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'RESULT_REJECTED',
@@ -1537,8 +1553,7 @@ export class NotificationsService {
         result.reviewedAt ??
         result.updatedAt;
 
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'RESULT_CONFIRMED',
@@ -1565,8 +1580,7 @@ export class NotificationsService {
         },
       );
 
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'STATISTICS_UPDATED',
@@ -1658,8 +1672,7 @@ export class NotificationsService {
           dispute.raisedBy
             .fullName;
 
-        await this.ensure(
-          userId,
+        pendingInputs.push(
           {
             type:
               'DISPUTE_OPENED',
@@ -1725,8 +1738,7 @@ export class NotificationsService {
       const dispute
       of resolvedDisputes
     ) {
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'DISPUTE_RESOLVED',
@@ -1781,8 +1793,7 @@ export class NotificationsService {
       const achievement
       of achievements
     ) {
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'ACHIEVEMENT_RECEIVED',
@@ -1866,8 +1877,7 @@ export class NotificationsService {
       const award
       of seasonalAwards
     ) {
-      await this.ensure(
-        userId,
+      pendingInputs.push(
         {
           type:
             'ACHIEVEMENT_RECEIVED',
@@ -1895,18 +1905,100 @@ export class NotificationsService {
         },
       );
     }
+
+    await this.flushEnsuredNotifications(userId, preferences, existingByKey, pendingInputs);
+  }
+
+  private async flushEnsuredNotifications(
+    userId: string,
+    preferences: unknown,
+    existingByKey: Map<string, { dedupeKey: string; title: string; message: string; href: string | null; eventAt: Date }> | null,
+    inputs: NotificationInput[],
+  ): Promise<void> {
+    if (inputs.length === 0) return;
+
+    const deduped = new Map<string, NotificationInput>();
+    for (const item of inputs) {
+      if (!this.isEnabled(preferences, item.type)) continue;
+      deduped.set(`${userId}:${item.dedupeKey}`, item);
+    }
+    if (deduped.size === 0) return;
+
+    if (!existingByKey || typeof this.prisma.notification.createMany !== 'function') {
+      for (const item of deduped.values()) {
+        await this.ensure(userId, item, preferences);
+      }
+      return;
+    }
+
+    const toCreate: Array<{
+      userId: string;
+      type: NotificationType;
+      title: string;
+      message: string;
+      href: string | null;
+      entityType: string | null;
+      entityId: string | null;
+      dedupeKey: string;
+      eventAt: Date;
+    }> = [];
+    const toUpdate: NotificationInput[] = [];
+
+    for (const [fullKey, item] of deduped) {
+      const existing = existingByKey.get(fullKey);
+      if (!existing) {
+        toCreate.push({
+          userId,
+          type: item.type,
+          title: item.title,
+          message: item.message,
+          href: item.href ?? null,
+          entityType: item.entityType ?? null,
+          entityId: item.entityId ?? null,
+          dedupeKey: fullKey,
+          eventAt: item.eventAt,
+        });
+        continue;
+      }
+
+      const nextHref = item.href ?? null;
+      if (
+        existing.title !== item.title ||
+        existing.message !== item.message ||
+        (existing.href ?? null) !== nextHref ||
+        new Date(existing.eventAt).getTime() !== new Date(item.eventAt).getTime()
+      ) {
+        toUpdate.push(item);
+      }
+    }
+
+    if (toCreate.length > 0) {
+      await this.prisma.notification.createMany({
+        data: toCreate,
+        skipDuplicates: true,
+      });
+    }
+
+    if (toUpdate.length > 0) {
+      await Promise.all(toUpdate.map((item) => this.ensure(userId, item, preferences)));
+    }
   }
 
   private async ensure(
     userId: string,
     input:
       NotificationInput,
+    preloadedPreferences?: unknown,
   ) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { notificationPreferences: true },
-    });
-    if (!this.isEnabled(user?.notificationPreferences, input.type)) {
+    let preferences = preloadedPreferences;
+    if (preferences === undefined) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { notificationPreferences: true },
+      });
+      preferences = user?.notificationPreferences;
+    }
+    if (!this.isEnabled(preferences, input.type)) {
       return;
     }
 

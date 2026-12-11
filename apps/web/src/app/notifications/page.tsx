@@ -490,7 +490,30 @@ export default function NotificationsPage() {
                 <option value="ADMIN">Fair play &amp; safety</option>
               </select>
             </label>
-            {(query || typeFilter !== "ALL") ? <button type="button" onClick={() => { setSearch(""); setTypeFilter("ALL"); setLimit(20); }} className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold">Reset</button> : null}
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setLimit(20);
+                }}
+                className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold"
+              >
+                Clear search
+              </button>
+            ) : null}
+            {typeFilter !== "ALL" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTypeFilter("ALL");
+                  setLimit(20);
+                }}
+                className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold"
+              >
+                Reset category
+              </button>
+            ) : null}
           </div>
           {query || typeFilter !== "ALL" ? <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} loaded notifications match.</p>

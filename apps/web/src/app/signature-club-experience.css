@@ -169,7 +169,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .fc-premium .fc-main .fc-signature-score {
+  html:not(.fc-native-android) .fc-premium .fc-main .fc-signature-score {
     animation: fc-confirmed-score-reveal 240ms cubic-bezier(.2,.75,.25,1) both;
   }
   .fc-signature-option { transition: border-color 160ms ease, box-shadow 160ms ease; }
@@ -178,6 +178,10 @@
 @keyframes fc-confirmed-score-reveal {
   from { opacity: .65; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
+}
+html.fc-native-android .fc-premium .fc-main .fc-signature-score {
+  animation: none !important;
+  transform: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .fc-premium .fc-main .fc-signature-score, .fc-signature-option { animation: none !important; transition: none !important; transform: none !important; }

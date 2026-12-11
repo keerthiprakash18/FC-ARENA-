@@ -96,6 +96,7 @@ export default function LoginPage() {
       establishLoginSession(
         response.data.accessToken,
         response.data.expiresIn,
+        response.data.user as unknown as Parameters<typeof establishLoginSession>[2],
       );
 
       applyThemePreference(

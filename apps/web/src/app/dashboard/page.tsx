@@ -31,6 +31,7 @@ import {
   authenticatedRequest,
   type CurrentUser,
   getCurrentUser,
+  seedMyLeaguesCache,
 } from "@/lib/auth-client";
 
 interface CareerData {
@@ -460,31 +461,25 @@ export default function DashboardPage() {
   const initialLoad = useRecoverableLoad(async signal => {
     if (!career) setLoading(true);
     try {
-      const [currentUser, summary] = await Promise.all([
+      const [currentUser, summary, preferencesResult] = await Promise.all([
         getCurrentUser({ signal }),
         authenticatedRequest<{ data: { career: CareerData; memberships: Membership[];
           tournaments: DashboardTournament[]; fixtures: DashboardFixture[] } }>("/players/me/dashboard", { signal }),
+        authenticatedRequest<{ data: { preferences: { hiddenSections: DashboardSection[] } } }>(
+          "/auth/preferences/dashboard", { signal },
+        ).catch(() => null),
       ]);
       if (signal.aborted) return;
+      seedMyLeaguesCache(summary.data.memberships, currentUser.id);
+      if (preferencesResult?.data?.preferences?.hiddenSections) {
+        setHiddenSections(preferencesResult.data.preferences.hiddenSections);
+      }
       setUser(currentUser); setCareer(summary.data.career); setMemberships(summary.data.memberships);
       setTournaments(summary.data.tournaments); setFixtures(summary.data.fixtures); setNowMs(Date.now());
     } finally { if (!signal.aborted) setLoading(false); }
   }, String(retryCount));
   const error = initialLoad.error;
   const reloadDashboard = initialLoad.reload;
-
-  // Personal display preferences must not hold up the player's fixture data.
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-    const controller = new AbortController();
-    void authenticatedRequest<{ data: { preferences: { hiddenSections: DashboardSection[] } } }>(
-      "/auth/preferences/dashboard", { signal: controller.signal },
-    ).then(result => {
-      if (!cancelled) setHiddenSections(result.data.preferences.hiddenSections ?? []);
-    }).catch(() => {});
-    return () => { cancelled = true; controller.abort(); };
-  }, [user?.id, retryCount]);
 
   // Revalidate without hiding loaded cards, running offline/background requests,
   // or issuing duplicate requests on focus + visibility + online events.

@@ -543,6 +543,7 @@ function QuickActionItem({
   return (
     <Link
       href={href}
+      prefetch={false}
       className="theme-quick-action group flex h-[46px] items-center gap-3 rounded-[11px] border px-3.5 text-[14px] font-medium transition duration-200"
     >
       <span className="theme-quick-action-icon grid h-7 w-7 shrink-0 place-items-center transition duration-200">

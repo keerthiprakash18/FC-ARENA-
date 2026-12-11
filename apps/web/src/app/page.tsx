@@ -85,8 +85,8 @@ export default function Home() {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className="theme-primary-button premium-button">Enter the Arena <span aria-hidden="true">→</span></Link>
-              <Link href="/about" className="theme-secondary-button premium-button">Explore FC ARENA</Link>
+              <Link href="/register" prefetch={false} className="theme-primary-button premium-button">Enter the Arena <span aria-hidden="true">→</span></Link>
+              <Link href="/about" prefetch={false} className="theme-secondary-button premium-button">Explore FC ARENA</Link>
             </div>
 
             <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#9fb1c2]">

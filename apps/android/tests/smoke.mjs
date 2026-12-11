@@ -49,6 +49,9 @@ async function prepare(page) {
   // origin so Android allowlisting and same-origin SPA links are exercised.
   await page.context().route('**/*', async (route) => {
     const url = new URL(route.request().url());
+    if (url.hostname.endsWith('.sentry.io')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    }
     if (url.pathname.startsWith('/api/')) {
       let data;
       switch (url.pathname) {

@@ -92,12 +92,18 @@ export class AuthService {
     const gameUid = dto.gameUid?.trim() || null;
     const dateOfBirth = parseDateOfBirth(dto.dateOfBirth);
 
-    const existingUser = await this.prisma.user.findUnique({
+    let existingUser = await this.prisma.user.findUnique({
       where: { email },
     });
 
+    if (!existingUser && typeof this.prisma.user.findFirst === 'function') {
+      existingUser = await this.prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+      });
+    }
+
     if (existingUser) {
-      throw this.registrationConflict();
+      throw this.emailTakenConflict();
     }
 
     await this.assertPhoneAvailable(phoneNumber);
@@ -107,14 +113,7 @@ export class AuthService {
     });
 
     if (existingIdentity) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code: 'INGAME_NAME_TAKEN',
-          message: 'This in-game name is already registered.',
-        },
-      });
+      throw this.inGameNameTakenConflict();
     }
 
     if (gameUid) {
@@ -123,7 +122,7 @@ export class AuthService {
       });
 
       if (existingUid) {
-        throw this.registrationConflict();
+        throw this.gameUidTakenConflict();
       }
     }
 
@@ -194,21 +193,8 @@ export class AuthService {
         error: null,
       };
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException({
-          success: false,
-          data: null,
-          error: {
-            code: 'REGISTRATION_CONFLICT',
-            message:
-              'One of the supplied account or player values is already registered.',
-          },
-        });
+      if (this.isUniqueConstraintError(error)) {
+        throw this.uniqueConflictForError(error);
       }
 
       throw error;
@@ -1243,7 +1229,7 @@ export class AuthService {
   private async assertPhoneAvailable(phoneNumber: string, exceptUserId?: string) {
     const conflict=await this.prisma.user.findFirst({where:{phoneNumber:{in:phoneAliases(phoneNumber)},
       ...(exceptUserId?{id:{not:exceptUserId}}:{})},select:{id:true}});
-    if(conflict)throw this.registrationConflict();
+    if(conflict)throw this.phoneTakenConflict();
   }
 
   private isUniqueConstraintError(error: unknown): boolean {
@@ -1257,7 +1243,7 @@ export class AuthService {
       const changed=await this.prisma.user.updateMany({where:{id:userId,status:'ACTIVE'},data:{dateOfBirth,phoneNumber}});
       if(changed.count!==1)throw this.invalidCredentials();
     } catch(error) {
-      if(this.isUniqueConstraintError(error))throw this.registrationConflict();
+      if(this.isUniqueConstraintError(error))throw this.uniqueConflictForError(error);
       throw error;
     }
     return {success:true,data:{dateOfBirth:dateOfBirth.toISOString().slice(0,10),phoneNumber},error:null};
@@ -2401,17 +2387,75 @@ export class AuthService {
     };
   }
 
-  private registrationConflict() {
+  private conflictError(code: string, message: string) {
     return new ConflictException({
       success: false,
       data: null,
       error: {
-        code:
-          'REGISTRATION_CONFLICT',
-        message:
-          'Unable to create an account with the supplied details.',
+        code,
+        message,
       },
     });
+  }
+
+  private emailTakenConflict() {
+    return this.conflictError(
+      'EMAIL_TAKEN',
+      'This email address is already registered. Sign in instead or reset your password.',
+    );
+  }
+
+  private phoneTakenConflict() {
+    return this.conflictError(
+      'PHONE_NUMBER_TAKEN',
+      'This WhatsApp number is already linked to an existing account. Sign in or use a different WhatsApp number.',
+    );
+  }
+
+  private inGameNameTakenConflict() {
+    return this.conflictError(
+      'INGAME_NAME_TAKEN',
+      'This in-game name is already registered. Choose a different In-Game Name or sign in.',
+    );
+  }
+
+  private gameUidTakenConflict() {
+    return this.conflictError(
+      'GAME_UID_TAKEN',
+      'This Game UID is already linked to another player account. Leave it blank or check your UID.',
+    );
+  }
+
+  private uniqueConflictForError(error: unknown) {
+    const targetRaw =
+      typeof error === 'object' &&
+      error !== null &&
+      'meta' in error &&
+      typeof error.meta === 'object' &&
+      error.meta !== null &&
+      'target' in error.meta
+        ? error.meta.target
+        : null;
+    const target = Array.isArray(targetRaw)
+      ? targetRaw.map(item => (typeof item === 'string' ? item : '')).join(',').toLowerCase()
+      : typeof targetRaw === 'string'
+        ? targetRaw.toLowerCase()
+        : '';
+
+    if (target.includes('email')) return this.emailTakenConflict();
+    if (target.includes('phonenumber') || target.includes('phone')) return this.phoneTakenConflict();
+    if (target.includes('ingamenamenormalized') || target.includes('ingamename')) {
+      return this.inGameNameTakenConflict();
+    }
+    if (target.includes('gameuid')) return this.gameUidTakenConflict();
+    return this.registrationConflict();
+  }
+
+  private registrationConflict() {
+    return this.conflictError(
+      'REGISTRATION_CONFLICT',
+      'One of the supplied email, WhatsApp number, In-Game Name, or Game UID values is already registered. Sign in if you already have an account.',
+    );
   }
 
   private invalidPasswordReset() {

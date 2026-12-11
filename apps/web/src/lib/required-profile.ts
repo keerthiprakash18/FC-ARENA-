@@ -1,4 +1,4 @@
-import { leagueInviteQuery } from './league-invite';
+import { leagueInviteQuery } from './league-invite.ts';
 
 export function hasWhatsAppNumber(value: unknown): boolean {
   if (typeof value !== 'string') return false;

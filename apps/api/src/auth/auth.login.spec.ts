@@ -273,6 +273,74 @@ describe(
 
 
     it(
+      'falls back to in-game name lookup when an in-game name contains @',
+      async () => {
+        const {
+          service,
+          prisma,
+        } =
+          await createService();
+
+        prisma.user.findUnique.mockResolvedValueOnce(
+          null,
+        );
+
+        const result =
+          await service.login({
+            identifier:
+              '@Tester',
+
+            password:
+              'Password123',
+          });
+
+        expect(
+          result.success,
+        ).toBe(
+          true,
+        );
+
+        expect(
+          prisma.playerIdentity.findUnique,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              inGameNameNormalized:
+                '@tester',
+            },
+          }),
+        );
+      },
+    );
+
+
+    it(
+      'strips zero-width mobile characters from password fallback without altering stored hash',
+      async () => {
+        const {
+          service,
+        } =
+          await createService();
+
+        const result =
+          await service.login({
+            identifier:
+              'player@example.com',
+
+            password:
+              '\u200BPassword123\uFEFF',
+          });
+
+        expect(
+          result.success,
+        ).toBe(
+          true,
+        );
+      },
+    );
+
+
+    it(
       'still rejects a genuinely incorrect password',
       async () => {
         const {

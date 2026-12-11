@@ -79,7 +79,7 @@ export function NotificationBell() {
         () => {
           void loadUnreadCount();
         },
-        60_000,
+        20_000,
       );
 
     const refresh = () => {
@@ -90,6 +90,8 @@ export function NotificationBell() {
       'focus',
       refresh,
     );
+
+    document.addEventListener('visibilitychange', refresh);
 
     window.addEventListener(
       'fc-arena:notifications-changed',
@@ -106,6 +108,8 @@ export function NotificationBell() {
         'focus',
         refresh,
       );
+
+      document.removeEventListener('visibilitychange', refresh);
 
       window.removeEventListener(
         'fc-arena:notifications-changed',

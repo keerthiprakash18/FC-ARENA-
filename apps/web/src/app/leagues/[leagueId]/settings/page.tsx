@@ -198,6 +198,48 @@ export default function LeagueSettingsPage() {
     return () => cancelAnimationFrame(frame);
   }, [league?.id, leagueId, loadedLeagueId, initialLoad.error]);
 
+  useEffect(() => {
+    const canManageMembers =
+      league?.canManageMembers ?? Boolean(league?.adminRole);
+    if (league?.id !== leagueId || loadedLeagueId !== leagueId || !canManageMembers) return;
+
+    let active = true;
+    let pending = false;
+    let controller: AbortController | null = null;
+    const refreshApplications = async () => {
+      if (pending || busy || document.visibilityState === 'hidden') return;
+      pending = true;
+      controller = new AbortController();
+      try {
+        const response = await authenticatedRequest<{
+          data: { applications: Application[] };
+        }>(`/leagues/${leagueId}/applications`, { signal: controller.signal });
+        if (!active || controller.signal.aborted) return;
+        setApplications(response.data.applications);
+        setLeague((current) =>
+          current?.id === leagueId
+            ? { ...current, pendingApplications: response.data.applications.length }
+            : current,
+        );
+      } catch {
+        // Keep the last successful list; focus and the next interval retry it.
+      } finally {
+        pending = false;
+      }
+    };
+
+    const timer = window.setInterval(() => void refreshApplications(), 20_000);
+    window.addEventListener('focus', refreshApplications);
+    document.addEventListener('visibilitychange', refreshApplications);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshApplications);
+      document.removeEventListener('visibilitychange', refreshApplications);
+    };
+  }, [busy, league?.adminRole, league?.canManageMembers, league?.id, leagueId, loadedLeagueId]);
+
   async function uploadLeagueLogo(
     file: File,
   ) {

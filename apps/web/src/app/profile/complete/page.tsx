@@ -61,7 +61,7 @@ export default function CompleteProfilePage() {
     <AuthCard
       eyebrow="COMPLETE YOUR ACCOUNT"
       title="Your player details"
-      description="Add your date of birth and WhatsApp number to continue. Both fields are required."
+      description={user?.dateOfBirth ? 'Add your WhatsApp number to continue.' : 'Add your date of birth and WhatsApp number to continue. Both fields are required.'}
     >
       {user ? (
         <form className="auth-form" onSubmit={submit}>
@@ -93,8 +93,9 @@ export default function CompleteProfilePage() {
             />
           </div>
           <p className="theme-muted text-sm">
-            These account details stay private. Sharing a WhatsApp contact with
-            other players is a separate choice in your profile.
+            Your date of birth is used for birthday wishes and stays private. Sharing a
+            WhatsApp contact with other players is a separate choice in your
+            profile.
           </p>
           {error ? (
             <p role="alert" className="text-sm text-red-400">

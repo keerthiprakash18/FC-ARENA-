@@ -11,7 +11,7 @@ import {
 import { DateOfBirthForm } from "@/components/profile/date-of-birth-form";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth-client";
 import { useRecoverableLoad } from "@/lib/use-recoverable-load";
-import { leagueInviteQuery } from "@/lib/league-invite";
+import { signedInDestination } from "@/lib/required-profile";
 
 export default function DateOfBirthPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -19,8 +19,7 @@ export default function DateOfBirthPage() {
   const initialLoad = useRecoverableLoad(async (signal) => {
     const current = await getCurrentUser({ signal });
     if (!signal.aborted) {
-      const invite = leagueInviteQuery(window.location.search);
-      if (invite) setNext(`/leagues${invite}`);
+      setNext(signedInDestination(current, window.location.search));
       setUser(current);
     }
   });
@@ -40,32 +39,43 @@ export default function DateOfBirthPage() {
           subtitle={
             user.dateOfBirth
               ? "Review or update your private account details."
-              : "Welcome back. Add your date of birth to complete your player profile."
+              : "Add your date of birth to continue using FC ARENA."
           }
         />
         <DateOfBirthForm
           key={user.id}
           user={user}
-          onSaved={(dateOfBirth) =>
-            setUser((current) =>
-              current ? { ...current, dateOfBirth } : current,
-            )
-          }
+          onSaved={(dateOfBirth) => {
+            const updated = { ...user, dateOfBirth };
+            setUser(updated);
+            setNext(signedInDestination(updated, window.location.search));
+          }}
         />
-        <div className="flex flex-wrap gap-5">
-          <Link
-            href={next}
-            className="theme-text inline-flex min-h-11 items-center text-sm font-bold"
-          >
-            {next !== "/dashboard" ? "Continue to league invite" : user.dateOfBirth ? "Continue to home" : "I'll add it later"}
-          </Link>
-          <Link
-            href="/settings"
-            className="theme-muted inline-flex min-h-11 items-center text-sm"
-          >
-            Account settings
-          </Link>
-        </div>
+        {user.dateOfBirth ? (
+          <div className="flex flex-wrap gap-5">
+            <Link
+              href={next}
+              className="theme-text inline-flex min-h-11 items-center text-sm font-bold"
+            >
+              {next.startsWith("/leagues")
+                ? "Continue to league invite"
+                : next === "/profile/complete"
+                  ? "Continue to complete your profile"
+                  : "Continue to home"}
+            </Link>
+            <Link
+              href="/settings"
+              className="theme-muted inline-flex min-h-11 items-center text-sm"
+            >
+              Account settings
+            </Link>
+          </div>
+        ) : (
+          <p role="note" className="theme-muted text-sm">
+            You can continue after saving your date of birth. It stays private
+            and is not shown on your public profile.
+          </p>
+        )}
       </div>
     </AppShell>
   );

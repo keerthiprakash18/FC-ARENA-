@@ -235,8 +235,8 @@ export default function SocialCallbackPage() {
                 />
               </div>
               <p className="theme-muted text-xs leading-5">
-                These details stay private. Sharing a WhatsApp contact with
-                other players remains a separate choice.
+                Your date of birth is used for birthday wishes and stays private. Sharing a
+                WhatsApp contact with other players remains a separate choice.
               </p>
             </>
           )}

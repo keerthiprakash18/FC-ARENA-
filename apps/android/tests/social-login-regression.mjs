@@ -9,12 +9,18 @@ const ok=(route,headers,data)=>route.fulfill({headers,json:{success:true,data,er
 const session={kind:'session',accessToken:'synthetic-only',expiresIn:900,user};
 try {
   for(const width of [320,390,1280]) {
-    let current={...user,dateOfBirth:null,phoneNumber:null},writes=0;
+    let current={...user,dateOfBirth:null,phoneNumber:null},dobWrites=0,writes=0;
     const f=await createUiContext(browser,{width,overrides:{'/api/auth/me':(route,headers)=>ok(route,headers,{user:current})},onMutation:(route,headers)=>{
       const path=new URL(route.request().url()).pathname;
       if(path==='/api/auth/login')return ok(route,headers,{...session,user:current});
+      const body=route.request().postDataJSON();
+      if(path==='/api/auth/me/date-of-birth') {
+        dobWrites++;assert.deepEqual(body,{dateOfBirth:'2000-02-29'});
+        current={...current,dateOfBirth:body.dateOfBirth};
+        return ok(route,headers,{dateOfBirth:current.dateOfBirth});
+      }
       assert.equal(path,'/api/auth/me/profile');writes++;
-      const body=route.request().postDataJSON();assert.deepEqual(body,{dateOfBirth:'2000-02-29',phoneNumber:'+91 98765 43210'});
+      assert.deepEqual(body,{dateOfBirth:'2000-02-29',phoneNumber:'+91 98765 43210'});
       if(width===320&&writes===1)return route.fulfill({headers,status:503,json:{success:false,error:{code:'TEST_UNAVAILABLE',message:'Temporary test interruption'}}});
       current={...current,dateOfBirth:body.dateOfBirth,phoneNumber:'+919876543210'};
       return ok(route,headers,{dateOfBirth:current.dateOfBirth,phoneNumber:current.phoneNumber});
@@ -24,15 +30,20 @@ try {
       await f.page.getByLabel('Email or Game Name',{exact:true}).fill(user.email);
       await f.page.getByLabel('Password',{exact:true}).fill('Fixture123!');
       await f.page.getByRole('button',{name:'Sign In',exact:true}).click();
+      await f.page.waitForURL('**/profile/date-of-birth');
+      const dob=f.page.getByLabel('Date of birth',{exact:true});
+      await dob.fill('2000-02-29');assert.equal(await dob.evaluate(input=>input.required),true);
+      await f.page.getByRole('button',{name:'Save date of birth',exact:true}).click();
+      assert.equal(dobWrites,1);assert.equal(writes,0);
       await f.page.waitForURL('**/profile/complete');
-      const dob=f.page.getByLabel('Date of birth',{exact:true}),phone=f.page.getByLabel('WhatsApp number',{exact:true});
-      await phone.waitFor();assert.equal(await f.page.getByText("I'll add it later",{exact:true}).count(),0);
-      await dob.fill('2000-02-29');await f.page.getByRole('button',{name:'Save and continue',exact:true}).click();
-      assert.equal(writes,0);assert.equal(await phone.evaluate(input=>input.required),true);
+      const completeDob=f.page.getByLabel('Date of birth',{exact:true}),phone=f.page.getByLabel('WhatsApp number',{exact:true});
+      await phone.waitFor();assert.equal(await completeDob.inputValue(),'2000-02-29');
+      assert.equal(await f.page.getByText("I'll add it later",{exact:true}).count(),0);
+      assert.equal(await completeDob.evaluate(input=>input.required),true);assert.equal(await phone.evaluate(input=>input.required),true);
       await phone.fill('+91 98765 43210');await f.page.getByRole('button',{name:'Save and continue',exact:true}).click();
       if(width===320){await f.page.getByRole('alert').filter({hasText:'Temporary test interruption'}).waitFor();assert.equal(writes,1);assert.equal(await phone.inputValue(),'+91 98765 43210');await f.page.getByRole('button',{name:'Save and continue',exact:true}).click();}
-      await f.page.waitForURL('**/dashboard');assert.equal(writes,width===320?2:1);assert.deepEqual(f.errors,[]);
-      console.log(`PASS ${width}px: legacy login requires both private profile fields, no skip, save continues`);
+      await f.page.waitForURL('**/dashboard');assert.equal(dobWrites,1);assert.equal(writes,width===320?2:1);assert.deepEqual(f.errors,[]);
+      console.log(`PASS ${width}px: existing login requires private birth date, then WhatsApp completion with no skip`);
     }finally{await f.context.close();}
     let registered=null;
     const registration=await createUiContext(browser,{width,onMutation:(route,headers)=>{

@@ -64,3 +64,43 @@ describe('concurrent notification synchronization', () => {
     expect(work).toHaveBeenCalledTimes(5);
   });
 });
+
+
+describe('immediate League join notifications', () => {
+  it('creates an alert for the league owner and assigned admins when a request is submitted', async () => {
+    const application = {
+      id: 'application-1',
+      leagueId: 'league-1',
+      userId: 'player-1',
+      status: 'PENDING',
+      createdAt: new Date('2026-12-06T10:00:00.000Z'),
+      updatedAt: new Date('2026-12-06T10:00:00.000Z'),
+      league: { name: 'Chennai League', creatorUserId: 'owner-1' },
+      user: { fullName: 'Player Name', player: { identity: { inGameName: 'Player' } } },
+    };
+    const prisma = {
+      leagueApplication: { findUnique: vi.fn().mockResolvedValue(application) },
+      leagueAdmin: { findMany: vi.fn().mockResolvedValue([{ userId: 'admin-1' }]) },
+      user: { findUnique: vi.fn().mockResolvedValue({ notificationPreferences: {} }) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      pushDelivery: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const service = new NotificationsService(prisma as unknown as PrismaService);
+
+    await service.notifyLeagueJoinRequest('application-1');
+
+    expect(prisma.notification.upsert).toHaveBeenCalledTimes(2);
+    expect(prisma.notification.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { dedupeKey: 'owner-1:league-join-request:application-1' },
+      create: expect.objectContaining({
+        userId: 'owner-1',
+        type: 'LEAGUE_JOIN_REQUESTED',
+        message: 'Player wants to join Chennai League.',
+      }),
+    }));
+    expect(prisma.notification.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { dedupeKey: 'admin-1:league-join-request:application-1' },
+      create: expect.objectContaining({ userId: 'admin-1', type: 'LEAGUE_JOIN_REQUESTED' }),
+    }));
+  });
+});

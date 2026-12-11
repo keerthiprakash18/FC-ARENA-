@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import { SafetyService } from '../security/safety.service.js';
@@ -24,6 +25,7 @@ export class LeaguesService {
     private readonly prisma: PrismaService,
     private readonly safetyService: SafetyService,
     private readonly authorization: AuthorizationService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async createLeague(userId: string, dto: CreateLeagueDto) {
@@ -565,6 +567,11 @@ export class LeaguesService {
         where: { leagueId_userId: { leagueId: league.id, userId } },
       });
     }, { isolationLevel: 'Serializable' });
+
+    await this.notifications.notifyLeagueJoinRequest(
+      application.id,
+      Boolean(existingApplication),
+    );
 
     return {
       success: true,

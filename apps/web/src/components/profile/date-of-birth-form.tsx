@@ -100,8 +100,8 @@ export function DateOfBirthForm({
         />
       </label>
       <p className="theme-muted text-sm">
-        Your date of birth stays private in your account. It is not shown on
-        public player profiles.
+        Your date of birth is used for birthday wishes. It stays private and is not
+        shown on public player profiles.
       </p>
       {error ? (
         <p role="alert" className="theme-muted text-sm">

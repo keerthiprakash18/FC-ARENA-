@@ -689,6 +689,7 @@ export default function FixturesPage() {
                   <span className="theme-secondary-text text-xs font-medium">League</span>
                   <select
                     id="fixture-league"
+                    aria-label="League"
                     value={selectedLeagueId}
                     onChange={(event) => setSelectedLeagueId(event.target.value)}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
@@ -704,6 +705,7 @@ export default function FixturesPage() {
                   <span className="theme-secondary-text text-xs font-medium">Tournament</span>
                   <select
                     id="fixture-tournament"
+                    aria-label="Tournament"
                     value={selectedTournamentId}
                     onChange={(event) => {
                       setSelectedTournamentId(event.target.value);
@@ -726,6 +728,7 @@ export default function FixturesPage() {
                 <label className="grid gap-1">
                   <span className="theme-secondary-text text-xs font-medium">Group</span>
                   <select
+                    aria-label="Group"
                     value={selectedGroupId}
                     onChange={(event) => {
                       setSelectedGroupId(event.target.value);
@@ -743,6 +746,7 @@ export default function FixturesPage() {
                 <label className="grid gap-1">
                   <span className="theme-secondary-text text-xs font-medium">Matchday</span>
                   <select
+                    aria-label="Matchday"
                     value={selectedMatchday}
                     onChange={(event) => setSelectedMatchday(event.target.value)}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
@@ -756,6 +760,7 @@ export default function FixturesPage() {
                 <label className="grid gap-1">
                   <span className="theme-secondary-text text-xs font-medium">Stage</span>
                   <select
+                    aria-label="Stage"
                     value={selectedStage}
                     onChange={(event) => setSelectedStage(event.target.value)}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
@@ -769,6 +774,7 @@ export default function FixturesPage() {
                 <label className="grid gap-1">
                   <span className="theme-secondary-text text-xs font-medium">Team</span>
                   <select
+                    aria-label="Team"
                     value={selectedTeam}
                     onChange={(event) => {
                       setSelectedTeam(event.target.value);

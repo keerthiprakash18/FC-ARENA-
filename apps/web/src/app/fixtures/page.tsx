@@ -622,6 +622,24 @@ export default function FixturesPage() {
               </section>
             </div>
 
+            <div
+              className="fc-fixture-filters grid gap-2"
+              role="group"
+              aria-label="Filter matches by status"
+            >
+              {(["ALL", "UPCOMING", "LIVE", "COMPLETED"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className="fc-fixture-filter min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap"
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+
             <FcFilterBar
               search={{
                 value: searchQuery,
@@ -629,38 +647,6 @@ export default function FixturesPage() {
                 placeholder: "Search player, team, code or round...",
                 ariaLabel: "Search fixtures",
               }}
-              selects={[
-                {
-                  id: "fixture-league",
-                  label: "League",
-                  value: selectedLeagueId,
-                  onChange: (value) => setSelectedLeagueId(value),
-                  options: memberships.map((membership) => ({
-                    value: membership.league.id,
-                    label: membership.league.name,
-                  })),
-                },
-                {
-                  id: "fixture-tournament",
-                  label: "Tournament",
-                  value: selectedTournamentId,
-                  onChange: (value) => {
-                    setSelectedTournamentId(value);
-                    setSelectedGroupId("ALL");
-                    setSelectedMatchday("ALL");
-                    setSelectedStage("ALL");
-                    setSelectedTeam("ALL");
-                    setExpandedResultMatchId(null);
-                  },
-                  options: [
-                    { value: "ALL", label: "All Tournaments" },
-                    ...tournaments.map((tournament) => ({
-                      value: tournament.id,
-                      label: tournament.name,
-                    })),
-                  ],
-                },
-              ]}
               sort={{
                 label: "Schedule order",
                 value: sortOrder,
@@ -669,84 +655,6 @@ export default function FixturesPage() {
                   { value: "earliest", label: "Earliest first" },
                   { value: "latest", label: "Latest first" },
                 ],
-              }}
-              chips={{
-                ariaLabel: "Filter matches by status",
-                value: filter,
-                onChange: (value) => setFilter(value as Filter),
-                items: [
-                  { value: "ALL", label: "All", count: fixtures.length },
-                  { value: "UPCOMING", label: "Upcoming", count: upcomingCount },
-                  { value: "LIVE", label: "Live", count: liveCount },
-                  { value: "COMPLETED", label: "Completed", count: completedCount },
-                ],
-              }}
-              moreFilters={{
-                activeCount: [selectedGroupId, selectedMatchday, selectedStage, selectedTeam].filter((value) => value !== "ALL").length,
-                label: "Group, matchday, stage & team filters",
-                children: (
-                  <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                    <label className="grid gap-1">
-                      <span className="theme-secondary-text text-xs font-medium">Group</span>
-                      <select
-                        value={selectedGroupId}
-                        onChange={(event) => {
-                          setSelectedGroupId(event.target.value);
-                          setSelectedTeam("ALL");
-                          setExpandedResultMatchId(null);
-                        }}
-                        className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm"
-                      >
-                        <option value="ALL">All Groups</option>
-                        {availableGroups.map(([id, name]) => (
-                          <option key={id} value={id}>{name}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="theme-secondary-text text-xs font-medium">Matchday</span>
-                      <select
-                        value={selectedMatchday}
-                        onChange={(event) => setSelectedMatchday(event.target.value)}
-                        className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm"
-                      >
-                        <option value="ALL">All Matchdays</option>
-                        {availableMatchdays.map((matchday) => (
-                          <option key={matchday} value={matchday}>Matchday {matchday}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="theme-secondary-text text-xs font-medium">Stage</span>
-                      <select
-                        value={selectedStage}
-                        onChange={(event) => setSelectedStage(event.target.value)}
-                        className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm"
-                      >
-                        <option value="ALL">All Stages</option>
-                        <option value="LEAGUE">League / Round Robin</option>
-                        <option value="GROUP_STAGE">Group Stage</option>
-                        <option value="KNOCKOUT">Knockout</option>
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="theme-secondary-text text-xs font-medium">Team</span>
-                      <select
-                        value={selectedTeam}
-                        onChange={(event) => {
-                          setSelectedTeam(event.target.value);
-                          setExpandedResultMatchId(null);
-                        }}
-                        className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm"
-                      >
-                        <option value="ALL">All Teams</option>
-                        {availableTeams.map((team) => (
-                          <option key={team} value={team}>{team}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                ),
               }}
               hasActiveFilters={
                 Boolean(searchQuery.trim()) ||
@@ -768,6 +676,114 @@ export default function FixturesPage() {
               }}
               resultSummary={`${visibleFixtures.length} matching fixtures`}
             />
+
+            <details className="premium-filter-workbench theme-panel rounded-2xl border px-3.5 py-1">
+              <summary className="theme-text flex min-h-11 items-center justify-between gap-2 text-sm">
+                <span>League, tournament &amp; stage filters</span>
+                <span className="theme-secondary-text text-xs font-medium">
+                  {selectedMembership?.league.name ?? "All"}
+                </span>
+              </summary>
+              <div className="grid gap-2.5 pb-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">League</span>
+                  <select
+                    id="fixture-league"
+                    value={selectedLeagueId}
+                    onChange={(event) => setSelectedLeagueId(event.target.value)}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    {memberships.map((membership) => (
+                      <option key={membership.league.id} value={membership.league.id}>
+                        {membership.league.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Tournament</span>
+                  <select
+                    id="fixture-tournament"
+                    value={selectedTournamentId}
+                    onChange={(event) => {
+                      setSelectedTournamentId(event.target.value);
+                      setSelectedGroupId("ALL");
+                      setSelectedMatchday("ALL");
+                      setSelectedStage("ALL");
+                      setSelectedTeam("ALL");
+                      setExpandedResultMatchId(null);
+                    }}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    <option value="ALL">All Tournaments</option>
+                    {tournaments.map((tournament) => (
+                      <option key={tournament.id} value={tournament.id}>
+                        {tournament.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Group</span>
+                  <select
+                    value={selectedGroupId}
+                    onChange={(event) => {
+                      setSelectedGroupId(event.target.value);
+                      setSelectedTeam("ALL");
+                      setExpandedResultMatchId(null);
+                    }}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    <option value="ALL">All Groups</option>
+                    {availableGroups.map(([id, name]) => (
+                      <option key={id} value={id}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Matchday</span>
+                  <select
+                    value={selectedMatchday}
+                    onChange={(event) => setSelectedMatchday(event.target.value)}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    <option value="ALL">All Matchdays</option>
+                    {availableMatchdays.map((matchday) => (
+                      <option key={matchday} value={matchday}>Matchday {matchday}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Stage</span>
+                  <select
+                    value={selectedStage}
+                    onChange={(event) => setSelectedStage(event.target.value)}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    <option value="ALL">All Stages</option>
+                    <option value="LEAGUE">League / Round Robin</option>
+                    <option value="GROUP_STAGE">Group Stage</option>
+                    <option value="KNOCKOUT">Knockout</option>
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Team</span>
+                  <select
+                    value={selectedTeam}
+                    onChange={(event) => {
+                      setSelectedTeam(event.target.value);
+                      setExpandedResultMatchId(null);
+                    }}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
+                  >
+                    <option value="ALL">All Teams</option>
+                    {availableTeams.map((team) => (
+                      <option key={team} value={team}>{team}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </details>
 
             <section>
               <FcSectionHeading

@@ -566,6 +566,9 @@ export default function DashboardPage() {
       scopedTournaments.find(tournament => fixtures.some(fixture => fixture.tournamentId === tournament.id)) ??
       scopedTournaments.find(tournament => career?.tournamentHistory.some(entry => entry.tournament.id === tournament.id)) ??
       openScopedTournaments[0] ??
+      scopedTournaments.find(
+        (tournament) => !["COMPLETED", "CANCELLED"].includes(tournament.status),
+      ) ??
       null,
     [openScopedTournaments, scopedTournaments, fixtures, career],
   );
@@ -969,7 +972,7 @@ export default function DashboardPage() {
                   Dashboard league context
                 </label>
                 <p className="theme-muted mt-0.5 text-xs">
-                  Match, tournament and league cards follow this selected league.
+                  Match and tournament cards use the selected League.
                 </p>
               </div>
               <select

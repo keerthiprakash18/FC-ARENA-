@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         </p>
 
         <p>
-          Effective date: 1 November 2026. Updated: 26 November 2026.
+          Effective date: 1 November 2026. Updated: 6 December 2026.
         </p>
       </PublicInfoCard>
 
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
         icon="settings"
       >
         <p>
-          We use information to create and secure accounts, provide sign-in and password recovery, display player profiles, operate Leagues and Tournaments, generate fixtures, verify results, calculate standings and statistics, deliver notifications, resolve disputes, provide support and improve service reliability and security.
+          We use information to create and secure accounts, provide sign-in and password recovery, display player profiles, operate Leagues and Tournaments, generate fixtures, verify results, calculate standings and statistics, deliver notifications and birthday greetings using your private date of birth, resolve disputes, provide support and improve service reliability and security.
         </p>
 
         <p>

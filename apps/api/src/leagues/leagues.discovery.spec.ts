@@ -28,7 +28,7 @@ describe('LeaguesService discovery', () => {
         ]),
       },
     };
-    const service = new LeaguesService(prisma as never, {} as never, {} as never);
+    const service = new LeaguesService(prisma as never, {} as never, {} as never, {} as never);
 
     const response = await service.discoverLeagues('viewer-1', { page: 1, pageSize: 10, sort: 'POPULAR' });
 

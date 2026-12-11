@@ -23,7 +23,7 @@ describe('Native Home tournament context and registration totals on real data',(
   }
   pending=(await db.tournamentRegistration.create({data:{tournamentId:cups[1],registeredByUserId:owner,entryName:'Pending team',status:'PENDING'}})).id;
   for(const status of ['REJECTED','WITHDRAWN']as const)await db.tournamentRegistration.create({data:{tournamentId:cups[1],registeredByUserId:owner,entryName:status,status}});
-  const leagues=new LeaguesService(db,null as never,new AuthorizationService(db));
+  const leagues=new LeaguesService(db,null as never,new AuthorizationService(db),{} as never);
   service=new PlayerDashboardService(db,leagues,{getMyCareer:async()=>({data:{profile:{},lifetimeStatistics:{},tournamentHistory:[],matchHistory:[]}})}as unknown as PlayerCareerService);
  },60000);
  afterAll(async()=>{await db?.$disconnect();});

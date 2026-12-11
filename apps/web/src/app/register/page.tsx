@@ -95,7 +95,7 @@ export default function RegisterPage() {
         <div className="field">
           <label htmlFor="auth-dateOfBirth">Date of birth</label>
           <input id="auth-dateOfBirth" name="dateOfBirth" type="date" autoComplete="bday" min="1900-01-01" max={todayForBirthDate()} required />
-          <p className="theme-muted text-sm">Private account information. Not shown on public profiles.</p>
+          <p className="theme-muted text-sm">Used for birthday wishes. It stays private and is not shown on public profiles.</p>
         </div>
         <div className="field">
           <label htmlFor="auth-phoneNumber">WhatsApp number</label>

@@ -19,6 +19,7 @@ import { AuditService } from '../src/security/audit.service.js';
 import { SafetyService } from '../src/security/safety.service.js';
 import { AuthorizationService } from '../src/security/authorization.service.js';
 import { LeaguesService } from '../src/leagues/leagues.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { AdminOpsService } from '../src/admin-ops/admin-ops.service.js';
 
 describe('Player progress and Arena Talk with real PostgreSQL', () => {
@@ -129,7 +130,7 @@ describe('Player progress and Arena Talk with real PostgreSQL', () => {
   const viewer = () => ({ sub: member });
   it('attributes approved invite applications, rejects expired tokens and restricts aggregate analytics', async () => {
     const authorization = new AuthorizationService(db);
-    const leagues = new LeaguesService(db, new SafetyService(db, new AuditService(db)), authorization);
+    const leagues = new LeaguesService(db, new SafetyService(db, new AuditService(db)), authorization, new NotificationsService(db));
     const adminOps = new AdminOpsService(db);
     const candidate = await db.user.create({
       data: { fullName: 'Invite Player', email: `invite-${run}@example.invalid`, passwordHash: 'synthetic-test-record' },

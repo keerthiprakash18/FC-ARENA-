@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
@@ -57,6 +58,7 @@ const ACTION_TYPES: NotificationType[] = ['MATCH_REMINDER', 'MATCH_READY', 'RESU
 @Injectable()
 export class NotificationsService {
   private readonly pendingSyncs = new Map<string, Promise<void>>();
+  private readonly logger = new Logger(NotificationsService.name);
   constructor(
     private readonly prisma: PrismaService,
   ) {}
@@ -243,6 +245,91 @@ export class NotificationsService {
     await this.ensure(userId, input);
   }
 
+  async notifyLeagueJoinRequest(applicationId: string, isResubmission = false) {
+    try {
+      const application = await this.prisma.leagueApplication.findUnique({
+        where: { id: applicationId },
+        include: {
+          league: true,
+          user: {
+            select: {
+              fullName: true,
+              player: {
+                select: {
+                  identity: { select: { inGameName: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!application || application.status !== 'PENDING') return;
+
+      const admins = await this.prisma.leagueAdmin.findMany({
+        where: { leagueId: application.leagueId },
+        select: { userId: true },
+      });
+      const recipients = new Set([
+        application.league.creatorUserId,
+        ...admins.map((admin) => admin.userId),
+      ]);
+      recipients.delete(application.userId);
+
+      const applicant =
+        application.user.player?.identity?.inGameName ??
+        application.user.fullName;
+      const results = await Promise.allSettled(
+        [...recipients].map(async (userId) => {
+          await this.createForUser(userId, {
+            type: 'LEAGUE_JOIN_REQUESTED',
+            title: 'New League Join Request',
+            message: `${applicant} wants to join ${application.league.name}.`,
+            href: `/leagues/${application.leagueId}`,
+            entityType: 'LeagueApplication',
+            entityId: application.id,
+            dedupeKey: `league-join-request:${application.id}`,
+            eventAt: application.updatedAt,
+          });
+
+          if (!isResubmission) return;
+          const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { notificationPreferences: true },
+          });
+          if (!this.isEnabled(user?.notificationPreferences, 'LEAGUE_JOIN_REQUESTED')) return;
+
+          const notification = await this.prisma.notification.findUnique({
+            where: { dedupeKey: `${userId}:league-join-request:${application.id}` },
+            select: { id: true },
+          });
+          if (!notification) return;
+
+          const now = new Date();
+          await this.prisma.notification.update({
+            where: { id: notification.id },
+            data: { readAt: null, eventAt: application.updatedAt },
+          });
+          await this.prisma.pushDelivery.updateMany({
+            where: {
+              notificationId: notification.id,
+              leaseUntil: { lte: now },
+            },
+            data: {
+              deliveredAt: null,
+              attempts: 0,
+              leaseUntil: new Date(0),
+            },
+          });
+        }),
+      );
+      if (results.some((result) => result.status === 'rejected')) {
+        this.logger.warn('A League join notification will retry on the next inbox sync.');
+      }
+    } catch {
+      this.logger.warn('League join notification sync will retry on the next inbox sync.');
+    }
+  }
+
   async getPreferences(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -423,7 +510,7 @@ export class NotificationsService {
               `league-join-request:${application.id}`,
 
             eventAt:
-              application.createdAt,
+              application.updatedAt,
           },
         );
       }

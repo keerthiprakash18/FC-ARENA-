@@ -914,10 +914,9 @@ export function AppShell({
         >
           <NetworkStatus />
           <DateOfBirthReminder currentUser={currentUser} />
-          <RequiredProfileGate currentUser={currentUser}/>
-          {
-            children
-          }
+          <RequiredProfileGate currentUser={currentUser}>
+            {children}
+          </RequiredProfileGate>
         </main>
       </div>
 

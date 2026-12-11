@@ -58,11 +58,14 @@ let myLeaguesCache: { userId: string | null; leagues: unknown[]; epoch: number; 
 const notificationRequests = new Map<string, Promise<unknown>>();
 const notificationCaches = new Map<string, { value: unknown; expiresAt: number }>();
 const swrReadCaches = new Map<string, { value: unknown; epoch: number; expiresAt: number }>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { swrReadCaches.clear(); });
+}
 let notificationGeneration = 0;
 function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; swrReadCaches.clear(); notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
 
 function swrTtlForPath(path: string): number {
-  if (path === '/leagues/my' || path === '/players/me/dashboard' || path === '/awards/overview') return 15_000;
+  if (path === '/leagues/my' || path === '/awards/overview') return 15_000;
   if (path.startsWith('/experience/me/check-in') || path === '/clubs' || path === '/auth/preferences/dashboard') return 15_000;
   return 0;
 }

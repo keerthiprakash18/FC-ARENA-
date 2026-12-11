@@ -30,7 +30,7 @@ export function AwardRaceBoard({
   entries,
   title,
   entryLabel = 'player',
-  initialLimit = 10,
+  initialLimit,
 }: {
   kind: 'boot' | 'glove';
   entries: AwardRaceEntry[];
@@ -38,7 +38,7 @@ export function AwardRaceBoard({
   entryLabel?: 'player' | 'team' | 'entry';
   initialLimit?: number;
 }) {
-  const [limit, setLimit] = useState(initialLimit);
+  const [limit, setLimit] = useState(initialLimit ?? Number.MAX_SAFE_INTEGER);
   const boot = kind === 'boot';
   const leaders = entries.filter((entry) => entry.position === 1).length;
   const award = boot ? 'Golden Boot' : 'Golden Glove';
@@ -65,30 +65,6 @@ export function AwardRaceBoard({
           Live race
         </span>
       </div>
-
-      {topLeader ? (
-        <div className={styles.spotlight}>
-          <div className={styles.spotlightIdentity}>
-            <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={44} />
-            <FcCrest
-              name={topLeader.name}
-              imageUrl={topLeader.profileImageUrl ?? topLeader.logoUrl}
-              size="sm"
-            />
-            <div className="min-w-0 flex-1">
-              <span className={styles.spotlightEyebrow}>
-                {leaders > 1 ? `Joint ${award} Leader` : `${award} Frontrunner`}
-              </span>
-              <p className={styles.spotlightName}>{topLeader.name}</p>
-              {topLeader.detail ? <p className={styles.spotlightDetail}>{topLeader.detail}</p> : null}
-            </div>
-          </div>
-          <div className={styles.spotlightStat}>
-            <strong>{topValue}</strong>
-            <span>{boot ? 'Goals' : 'Clean sheets'}</span>
-          </div>
-        </div>
-      ) : null}
 
       {entries.length ? (
         <>
@@ -132,6 +108,9 @@ export function AwardRaceBoard({
                     <span className={styles.rank} aria-label={`Rank ${entry.position}`}>
                       {entry.position}
                     </span>
+                    {entry.position === 1 ? (
+                      <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={34} />
+                    ) : null}
                     <FcCrest
                       name={entry.name}
                       imageUrl={entry.profileImageUrl ?? entry.logoUrl}

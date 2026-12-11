@@ -485,7 +485,7 @@ export default function AwardCategoryPage() {
         const first = verified[raceKey][0];
         if (first) {
           return {
-            winner: first.name,
+            winner: `Leading · ${first.name}`,
             tournament: race.tournament.name,
             metric:
               raceKey === 'goldenBoot'
@@ -497,7 +497,7 @@ export default function AwardCategoryPage() {
       const row = race.data[raceKey][0];
       if (row) {
         return {
-          winner: playerName(row),
+          winner: `Leading · ${playerName(row)}`,
           tournament: race.tournament.name,
           metric: `${raceMetric(raceKey, row)} · ${race.tournament.name}`,
         };
@@ -641,8 +641,6 @@ export default function AwardCategoryPage() {
           subtitle={spotlightLeader.metric}
         />
       ) : null}
-
-      {scoringDetails}
 
       {config.raceKey ? (
         <section className="space-y-3">
@@ -846,7 +844,7 @@ export default function AwardCategoryPage() {
         </section>
       ) : null}
 
-      {scoreRace ? scoringDetails : null}
+      {scoringDetails}
 
       {config.seasonal ? (
         <section>

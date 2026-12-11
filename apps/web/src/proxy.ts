@@ -16,7 +16,7 @@ function buildContentSecurityPolicy(nonce: string) {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://api.fcarena.in",
+    "connect-src 'self' https://api.fcarena.in https://*.ingest.de.sentry.io https://*.ingest.sentry.io",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     ...(development ? [] : ["upgrade-insecure-requests"]),

@@ -4,32 +4,51 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { FcIcon, type FcIconName } from '@/components/fc/fc-icons';
+import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 import { useDrawerMotion } from './use-drawer-motion';
 import styles from './mobile-app-menu.module.css';
 
-const menuGroups: { href: string; label: string; icon: FcIconName }[][] = [
+type DrawerItem = { href: string; label: string; icon: FcIconName; fantasyOnly?: boolean };
+
+const baseMenuGroups: DrawerItem[][] = [
   [
     { href: '/dashboard', label: 'Dashboard', icon: 'home' },
-    { href: '/tournaments', label: 'Tournaments', icon: 'trophy' },
-    { href: '/fixtures', label: 'Matches', icon: 'calendar' },
-  ],
-  [
+    { href: '/fantasy', label: 'Arena Fantasy', icon: 'award', fantasyOnly: true },
     { href: '/leaderboards', label: 'Leaderboards', icon: 'leaderboard' },
-    { href: '/leagues', label: 'Leagues', icon: 'shield' },
+    { href: '/league-war', label: 'League War', icon: 'war' },
+    { href: '/clubs', label: 'Clubs', icon: 'shield' },
     { href: '/community/teams', label: 'Teams', icon: 'team' },
   ],
   [
+    { href: '/experience', label: 'Player Journey', icon: 'calendar' },
+    { href: '/awards', label: 'Awards', icon: 'trophy' },
+    { href: '/arena-talk', label: 'Arena Talk', icon: 'announcement' },
+    { href: '/notifications', label: 'Notifications', icon: 'bell' },
+  ],
+  [
     { href: '/settings/appearance', label: 'Appearance', icon: 'settings' },
-    { href: '/help', label: 'Support', icon: 'help' },
-    { href: '/more', label: 'More', icon: 'more' },
+    { href: '/settings/dashboard', label: 'Dashboard Settings', icon: 'settings' },
+    { href: '/help', label: 'Help & Support', icon: 'help' },
   ],
 ];
 
-export function MobileAppMenu({ playerName, playerRole, playerImageUrl }: {
+export function MobileAppMenu({
+  playerName,
+  playerRole,
+  playerImageUrl,
+  onSignOut,
+  signingOut = false,
+}: {
   playerName?: string | null;
   playerRole?: string | null;
   playerImageUrl?: string | null;
+  onSignOut?: () => void;
+  signingOut?: boolean;
 }) {
+  const fantasyEnabled = useFantasyAvailability();
+  const menuGroups = baseMenuGroups
+    .map(group => group.filter(item => !item.fantasyOnly || fantasyEnabled))
+    .filter(group => group.length > 0);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const motion = useDrawerMotion(dialog);
@@ -122,6 +141,23 @@ export function MobileAppMenu({ playerName, playerRole, playerImageUrl }: {
               </ul>
             ))}
           </nav>
+
+          {onSignOut ? (
+            <div className={styles.drawerFooter}>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => {
+                  closeForNavigation();
+                  onSignOut();
+                }}
+                className={`theme-danger-button border ${styles.signOutButton} disabled:opacity-50`}
+              >
+                <FcIcon name="logout" size={18} />
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
+              </button>
+            </div>
+          ) : null}
         </div>
       </dialog>
     </div>

@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import type { Request, Response } from 'express';
 import { REQUEST_ID_HEADER } from './request-correlation.js';
 import { PublicServiceUnavailableException } from './public-service-unavailable.exception.js';
@@ -17,13 +18,27 @@ export class SafeExceptionFilter implements ExceptionFilter {
       const requestId = response.locals?.requestId
         ?? request?.get?.(REQUEST_ID_HEADER)
         ?? 'unknown';
+      const rawPath = request?.originalUrl ?? request?.url;
+      const safePath = rawPath ? rawPath.split('?')[0] : undefined;
       this.logger.error(JSON.stringify({
         event: 'api_request_failed',
         requestId,
         method: request?.method,
-        path: request?.originalUrl ?? request?.url,
+        path: safePath ?? rawPath,
         status,
       }));
+      if (Sentry.isInitialized()) {
+        Sentry.withScope((scope) => {
+          scope.setTag('requestId', String(requestId));
+          if (request?.method) {
+            scope.setTag('http.method', request.method);
+          }
+          if (safePath) {
+            scope.setExtra('path', safePath);
+          }
+          Sentry.captureException(exception);
+        });
+      }
       response.status(status).json(exception instanceof PublicServiceUnavailableException ? exception.getResponse() : {
         success: false, data: null,
         error: { code: 'SERVICE_UNAVAILABLE', message: 'Unable to complete this request right now. Please try again.' },

@@ -233,18 +233,19 @@ export default function MorePage() {
           <details key={group.title} className="theme-panel rounded-2xl p-4" open={index === 1 ? true : undefined}>
             <summary className="theme-text min-h-11 cursor-pointer font-semibold">{group.title}</summary>
             <div className="mt-4 grid gap-3 md:grid-cols-2">{group.items.map(item => <FcMenuRow key={item.href} {...item} />)}</div>
-            {group.title === "App & Support" ? (
+          </details>
+        ))}
+
+        <div className="pt-2">
           <button
             type="button"
             disabled={loggingOut}
             onClick={() => void logout()}
-            className="theme-danger-button mt-4 min-h-11 w-full rounded-[10px] border px-4 text-sm font-semibold transition disabled:opacity-50"
+            className="theme-danger-button min-h-11 w-full rounded-[10px] border px-4 text-sm font-semibold transition disabled:opacity-50"
           >
-            {loggingOut ? "Signing Out..." : "Logout"}
+            {loggingOut ? "Signing Out..." : "Sign Out"}
           </button>
-            ) : null}
-          </details>
-        ))}
+        </div>
 
       </div>
     </AppShell>

@@ -1,26 +1,32 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 import { FcErrorState } from '@/components/fc/fc-ui';
 
 export default function AppError({
   error,
+  reset,
   retry,
 }: {
   error: Error & { digest?: string };
-  retry: () => void;
+  reset?: () => void;
+  retry?: () => void;
 }) {
   useEffect(() => {
+    Sentry.captureException(error);
     console.error(
       'FC ARENA route error',
       error.digest ?? error.name,
     );
   }, [error]);
 
+  const handleRetry = reset ?? retry ?? (() => window.location.reload());
+
   return (
     <main className="fc-state-screen">
       <section>
-        <FcErrorState title="FC ARENA could not load this screen" message="Your data was not submitted again. Check your connection and retry the page." onRetry={retry} />
+        <FcErrorState title="FC ARENA could not load this screen" message="Your data was not submitted again. Check your connection and retry the page." onRetry={handleRetry} />
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a
             href="/dashboard"

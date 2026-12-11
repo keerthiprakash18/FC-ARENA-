@@ -18,9 +18,9 @@ test('dashboard consolidates league selector, supports tournament switching, and
   assert.doesNotMatch(dashboard, /fc-activity-panel p-4 sm:p-5 \$\{!isVisible\("activity"\)/);
 });
 
-test('navigation avoids mobile crowding, de-duplicates mobile drawer links, and surfaces sign out', () => {
+test('navigation de-duplicates mobile drawer links, limits daily modal, and surfaces sign out', () => {
   const shell = read('apps/web/src/components/app/app-shell.tsx');
-  assert.match(shell, /items=\{mobilePrimaryNavigation\}/);
+  assert.match(shell, /items=\{navigationItems\}/);
   assert.match(shell, /pathname === '\/dashboard' && <DailyRewards/);
   assert.match(shell, /canManageCompetitions \? 'Create Tournament' : 'Browse Tournaments'/);
 

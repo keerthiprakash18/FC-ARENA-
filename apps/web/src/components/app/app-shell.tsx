@@ -43,7 +43,6 @@ import {
 import {
   getActivePrimarySection,
   getPrimaryNavigation,
-  mobilePrimaryNavigation,
   shouldShowPrimaryBottomNavigation,
 } from './primary-navigation';
 
@@ -930,9 +929,9 @@ export function AppShell({
 
       {showBottomNavigation ? (
         <BottomNavigation
-          items={mobilePrimaryNavigation}
+          items={navigationItems}
           active={
-            active === '/fantasy' ? '/more' : active
+            active
           }
         />
       ) : null}

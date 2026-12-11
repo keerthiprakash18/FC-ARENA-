@@ -176,5 +176,75 @@ describe(
         });
       },
     );
+
+    it(
+      'returns specific conflict codes and messages for duplicate email, phone, IGN, and Game UID',
+      async () => {
+        const baseInput = {
+          dateOfBirth: '1998-05-10',
+          phoneNumber: '9488681735',
+          fullName: 'Alpha Player',
+          email: 'alpha@example.com',
+          inGameName: 'ALPHA',
+          gameUid: '1050826633895358464',
+          password: 'Password1',
+          confirmPassword: 'Password1',
+        };
+
+        const makeService = (overrides: {
+          userFindUnique?: unknown;
+          userFindFirst?: (args: { where?: { email?: unknown; phoneNumber?: unknown } }) => Promise<unknown>;
+          identityFindUnique?: (args: { where: { inGameNameNormalized?: string; gameUid?: string } }) => Promise<unknown>;
+        }) =>
+          new AuthService(
+            {
+              user: {
+                findUnique: vi.fn().mockResolvedValue(overrides.userFindUnique ?? null),
+                findFirst: vi.fn(overrides.userFindFirst ?? (async () => null)),
+              },
+              playerIdentity: {
+                findUnique: vi.fn(
+                  overrides.identityFindUnique ?? (async () => null),
+                ),
+              },
+            } as never,
+            {} as never,
+            { sendVerificationOtp: vi.fn() } as never,
+          );
+
+        await expect(
+          makeService({ userFindUnique: { id: 'u1' } }).register(baseInput),
+        ).rejects.toMatchObject({
+          response: { error: { code: 'EMAIL_TAKEN' } },
+        });
+
+        await expect(
+          makeService({
+            userFindFirst: async ({ where }) =>
+              where?.phoneNumber ? { id: 'u2' } : null,
+          }).register(baseInput),
+        ).rejects.toMatchObject({
+          response: { error: { code: 'PHONE_NUMBER_TAKEN' } },
+        });
+
+        await expect(
+          makeService({
+            identityFindUnique: async ({ where }) =>
+              where.inGameNameNormalized ? { id: 'p1' } : null,
+          }).register(baseInput),
+        ).rejects.toMatchObject({
+          response: { error: { code: 'INGAME_NAME_TAKEN' } },
+        });
+
+        await expect(
+          makeService({
+            identityFindUnique: async ({ where }) =>
+              where.gameUid ? { id: 'p2' } : null,
+          }).register(baseInput),
+        ).rejects.toMatchObject({
+          response: { error: { code: 'GAME_UID_TAKEN' } },
+        });
+      },
+    );
   },
 );

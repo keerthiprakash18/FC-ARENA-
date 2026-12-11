@@ -8,6 +8,8 @@ import { AuthService } from './auth.service.js';
 describe('required private account details', () => {
   it.each([
     ['98765 43210', '+919876543210'],
+    ['09488681735', '+919488681735'],
+    ['\u200B9488681735\uFEFF', '+919488681735'],
     ['+91 (98765) 43210', '+919876543210'],
     ['+44 7700 900123', '+447700900123'],
   ])('normalizes %s without publishing a contact', (input, expected) =>

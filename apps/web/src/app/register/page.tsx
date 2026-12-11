@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
 import { FcNotice } from '@/components/fc/fc-ui';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, ApiError } from '@/lib/api';
 import { todayForBirthDate } from '@/lib/date-of-birth';
 import {SocialSignIn} from '@/components/auth/social-sign-in';
 
@@ -21,9 +21,17 @@ interface RegisterResponse {
   };
 }
 
+const EXISTING_ACCOUNT_CONFLICT_CODES = new Set([
+  'EMAIL_TAKEN',
+  'PHONE_NUMBER_TAKEN',
+  'INGAME_NAME_TAKEN',
+  'REGISTRATION_CONFLICT',
+]);
+
 export default function RegisterPage() {
   const router = useRouter();
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -31,22 +39,29 @@ export default function RegisterPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setLoading(true);
+    setErrorCode('');
 
     const form = new FormData(event.currentTarget);
 
     const payload = {
-      fullName: String(form.get('fullName') ?? ''),
-      dateOfBirth: String(form.get('dateOfBirth') ?? ''),
+      fullName: String(form.get('fullName') ?? '').trim(),
+      dateOfBirth: String(form.get('dateOfBirth') ?? '').trim(),
       email: String(form.get('email') ?? '')
         .trim()
         .toLowerCase(),
-      phoneNumber: String(form.get('phoneNumber') ?? ''),
-      inGameName: String(form.get('inGameName') ?? ''),
-      gameUid: String(form.get('gameUid') ?? '') || undefined,
+      phoneNumber: String(form.get('phoneNumber') ?? '').trim(),
+      inGameName: String(form.get('inGameName') ?? '').trim(),
+      gameUid: String(form.get('gameUid') ?? '').trim() || undefined,
       password: String(form.get('password') ?? ''),
       confirmPassword: String(form.get('confirmPassword') ?? ''),
     };
+
+    if (payload.password !== payload.confirmPassword) {
+      setError('Password and confirm password do not match.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const result = await apiRequest<RegisterResponse>('/auth/register', {
@@ -61,6 +76,7 @@ export default function RegisterPage() {
 
       router.push(`/login${leagueInviteQuery(window.location.search)}`);
     } catch (err) {
+      setErrorCode(err instanceof ApiError ? err.code : '');
       setError(
         err instanceof Error
           ? err.message
@@ -176,7 +192,23 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <FcNotice tone="error">{error}</FcNotice>
+        <FcNotice tone="error">
+          {error ? (
+            <div className="space-y-2">
+              <p>{error}</p>
+              {EXISTING_ACCOUNT_CONFLICT_CODES.has(errorCode) ? (
+                <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                  <Link className="underline underline-offset-2" href="/login">
+                    Sign in to existing account
+                  </Link>
+                  <Link className="underline underline-offset-2" href="/forgot-password">
+                    Forgot password?
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </FcNotice>
 
         <button
           className="primary-button"

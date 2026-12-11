@@ -10,12 +10,15 @@ export interface CloudinaryConfig {
 export function resolveCloudinaryConfig(): CloudinaryConfig {
   const rawUrl = process.env.CLOUDINARY_URL?.trim();
   if (rawUrl) {
-    const parsed = new URL(rawUrl);
-    const cloudName = parsed.hostname;
-    const apiKey = decodeURIComponent(parsed.username);
-    const apiSecret = decodeURIComponent(parsed.password);
-    if (cloudName && apiKey && apiSecret) {
-      return { cloudName, apiKey, apiSecret };
+    // Parse cloudinary://<apiKey>:<apiSecret>@<cloudName> without URL.password to keep secret typing explicit.
+    const match = /^cloudinary:\/\/([^:/?#]+):([^@/?#]+)@([^/?#]+)/i.exec(rawUrl);
+    if (match) {
+      const apiKey = decodeURIComponent(match[1]);
+      const apiSecret = decodeURIComponent(match[2]);
+      const cloudName = match[3];
+      if (cloudName && apiKey && apiSecret) {
+        return { cloudName, apiKey, apiSecret };
+      }
     }
   }
 
@@ -36,7 +39,7 @@ export function signCloudinaryParams(
     .sort()
     .map((key) => `${key}=${params[key]}`)
     .join('&');
-  return createHash('sha1').update(`${serialized}${apiSecret}`).digest('hex');
+  return createHash('sha256').update(`${serialized}${apiSecret}`).digest('hex');
 }
 
 export async function uploadCloudinaryImage(

@@ -400,8 +400,8 @@ export default function AdminResultsPage() {
                   </span>
                 </div>
                 {Boolean(item.duoGames?.length) && (
-                  <section aria-label="Duo game breakdown" className="rounded-xl border border-amber-400/25 bg-amber-400/[.05] p-4">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-300">Duo aggregate · Individual games</p>
+                  <section aria-label="Team game breakdown" className="rounded-xl border border-amber-400/25 bg-amber-400/[.05] p-4">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-300">Aggregate · Individual games</p>
                     <ol className="grid gap-2 text-sm">
                       {item.duoGames?.map((game, index) => <li key={index} className="flex flex-wrap items-start justify-between gap-2">
                         <span className="break-words">Game {index + 1} · {duoPlayerName(item.match.fixture.homeRegistration, game.homePlayerId)}
@@ -409,7 +409,7 @@ export default function AdminResultsPage() {
                         <strong className="tabular-nums">{game.homeGoals} – {game.awayGoals}</strong>
                       </li>)}
                     </ol>
-                    <p className="theme-muted mt-2 text-xs">Confirm both games before verifying the combined result.</p>
+                    <p className="theme-muted mt-2 text-xs">Confirm all individual games before verifying the combined result.</p>
                   </section>
                 )}
                 {item.homePenaltyScore != null ? (

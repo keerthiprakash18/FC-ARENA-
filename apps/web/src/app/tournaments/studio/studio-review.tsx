@@ -57,14 +57,14 @@ export function StudioReview({ studio, endpoint, reload, onBack }: {
   }
 
   return <div className={styles.formStack}>
-    {tournament.mode === 'DUO' && (
+    {['DUO', 'TEAM'].includes(tournament.mode) && (
       <div className={styles.notice} role="note">
-        <strong>{tournament.duoAggregateEnabled ? 'Aggregate Duo scoring' : 'Legacy Duo scoring'}</strong>
+        <strong>{tournament.duoAggregateEnabled ? `Aggregate ${tournament.mode === 'TEAM' ? 'Team' : 'Duo'} scoring` : `Legacy ${tournament.mode === 'TEAM' ? 'Team' : 'Duo'} scoring`}</strong>
         <p>{tournament.duoAggregateEnabled
-          ? tournament.duoGamesPerFixture === 4
+          ? tournament.mode === 'DUO' && tournament.duoGamesPerFixture === 4
             ? 'Each player faces both opponents. Enter all four scores and add the goals on each side to decide the team result.'
-            : 'Each Duo contains two players. Each player plays one game. Both members\' goals are added together for the team score, then the combined goals decide the match winner. The scores of both games must be verified.'
-          : 'This existing Duo tournament retains its original scoring rules; historical results will not be recalculated under new aggregate rules.'}</p>
+            : `Each ${tournament.mode === 'TEAM' ? 'team' : 'Duo'} contains ${tournament.teamSize} players. Each player plays one game. All members' goals are added together for the team score, then the combined goals decide the match winner. Individual player stats also update Golden Boot, Golden Glove, Ballon d'Or, Career, and Fantasy.`
+          : 'This existing tournament retains its original scoring rules; historical results will not be recalculated under new aggregate rules.'}</p>
       </div>
     )}
     <div className={styles.reviewStats}>
@@ -73,9 +73,9 @@ export function StudioReview({ studio, endpoint, reload, onBack }: {
       <div><span>{grouped ? 'Estimated group matches' : 'Estimated matches'}</span><strong>{stageMatches ?? 'See fixture preview'}</strong></div>
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
-    {tournament.mode === 'DUO' && approved.length > 0 && !['COMPLETED', 'CANCELLED'].includes(tournament.status) && (
+    {['DUO', 'TEAM'].includes(tournament.mode) && approved.length > 0 && !['COMPLETED', 'CANCELLED'].includes(tournament.status) && (
       <div className={styles.inlineActions}>
-        <Link href={endpoint + '/teams#tournament-teams'} className={styles.subButton}>Assign clubs to Duo teams</Link>
+        <Link href={endpoint + '/teams#tournament-teams'} className={styles.subButton}>Assign clubs to {tournament.mode === 'DUO' ? 'Duo ' : ''}teams</Link>
       </div>
     )}
     <Roster entries={entries} groups={tournament.groups} duo={tournament.mode === 'DUO'} />

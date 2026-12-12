@@ -419,7 +419,7 @@ export class FantasyService {
           const key = [...roster].sort().join(',');
           if (!key) continue;
           const values = histories.get(key) ?? [];
-          const games = contest.tournament.mode === 'DUO' ? parseDuoGames(result.duoGames) : undefined;
+          const games = ['DUO', 'TEAM'].includes(contest.tournament.mode) ? parseDuoGames(result.duoGames) : undefined;
           const divisor = games?.length ?? 1;
           values.push({ scored: (sideName === 'home' ? result.homeScore : result.awayScore) / divisor,
             conceded: (sideName === 'home' ? result.awayScore : result.homeScore) / divisor });

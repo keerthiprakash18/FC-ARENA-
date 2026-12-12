@@ -1,22 +1,22 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { parseDuoGames, validateDuoAggregate, type DuoGameScore } from './duo-aggregate.js';
+import { aggregateGameCount, parseDuoGames, validateDuoAggregate, type DuoGameScore } from './duo-aggregate.js';
 
 export interface SavedDuoGame extends DuoGameScore { version: number }
 export interface DuoProgress { revision: number; games: SavedDuoGame[]; homePlayerIds?: string[]; awayPlayerIds?: string[] }
-interface Tournament { mode: string; duoAggregateEnabled: boolean; duoGamesPerFixture?: number }
+interface Tournament { mode: string; duoAggregateEnabled: boolean; duoGamesPerFixture?: number; teamSize?: number }
 const goal = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 99;
 
 export function readDuoProgress(value: unknown): DuoProgress {
   if (value === null || value === undefined) return { revision: 0, games: [] };
   if (typeof value !== 'object' || Array.isArray(value)) throw new ConflictException('Saved Duo scores could not be read. Contact an administrator.');
   const stored = value as Partial<DuoProgress>;
-  if (!Number.isSafeInteger(stored.revision) || Number(stored.revision) < 0 || !Array.isArray(stored.games) || stored.games.length > 4 ||
+  if (!Number.isSafeInteger(stored.revision) || Number(stored.revision) < 0 || !Array.isArray(stored.games) || stored.games.length > 11 ||
     stored.games.some(game => !game || typeof game.homePlayerId !== 'string' || typeof game.awayPlayerId !== 'string' ||
       !goal(game.homeGoals) || !goal(game.awayGoals) || !Number.isSafeInteger(game.version) || game.version < 1)) {
     throw new ConflictException('Saved Duo scores could not be read. Contact an administrator.');
   }
   for (const ids of [stored.homePlayerIds, stored.awayPlayerIds]) {
-    if (ids !== undefined && (!Array.isArray(ids) || ids.length !== 2 || ids.some(id => typeof id !== 'string') || new Set(ids).size !== 2)) {
+    if (ids !== undefined && (!Array.isArray(ids) || ids.length < 2 || ids.length > 11 || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length)) {
       throw new ConflictException('Saved Duo lineup could not be read. Contact an administrator.');
     }
   }
@@ -68,20 +68,39 @@ function normalizePair<T extends Pair>(game: T, home: readonly Member[], away: r
 export function duoFixturePlan(progress: DuoProgress, homeMembers: readonly Member[], awayMembers: readonly Member[],
   count: number, aliases: DuoAliases = noAliases) {
   const home = ordered(homeMembers), away = ordered(awayMembers);
-  if (home.length !== 2 || away.length !== 2 || new Set(home.map(m => m.userId)).size !== 2 ||
-      new Set(away.map(m => m.userId)).size !== 2 || home.some(m => away.some(a => a.userId === m.userId))) throw lineupError();
+  const sideSize = home.length;
+  const crossPlay = sideSize === 2 && count === 4;
+  if (sideSize < 2 || sideSize > 11 || away.length !== sideSize || (!crossPlay && count !== sideSize) ||
+      new Set(home.map(m => m.userId)).size !== sideSize ||
+      new Set(away.map(m => m.userId)).size !== sideSize || home.some(m => away.some(a => a.userId === m.userId))) throw lineupError();
   const slots = progress.games.map(game => normalizePair(game, home, away, aliases));
   if (slots.length > count || new Set(slots.map(pairKey)).size !== slots.length) throw lineupError();
-  if (count === 2 && (new Set(slots.map(g => g.homePlayerId)).size !== slots.length ||
+  if (!crossPlay && (new Set(slots.map(g => g.homePlayerId)).size !== slots.length ||
     new Set(slots.map(g => g.awayPlayerId)).size !== slots.length)) throw lineupError();
-  const swap = slots.length > 0 && home.findIndex(m => m.userId === slots[0]!.homePlayerId) !==
-    away.findIndex(m => m.userId === slots[0]!.awayPlayerId);
-  const pairings = home.flatMap((member, i) => (count === 4 ? away : [away[swap ? 1-i : i]!]).map(opponent => {
-    const slot = { homePlayerId: member.userId, awayPlayerId: opponent.userId };
-    const index = slots.findIndex(game => pairKey(game) === pairKey(slot));
-    const saved = index < 0 ? undefined : progress.games[index];
-    return saved ? { homePlayerId: saved.homePlayerId, awayPlayerId: saved.awayPlayerId } : slot;
-  }));
+  let pairings: Pair[];
+  if (crossPlay) {
+    pairings = home.flatMap(member => away.map(opponent => {
+      const slot = { homePlayerId: member.userId, awayPlayerId: opponent.userId };
+      const index = slots.findIndex(game => pairKey(game) === pairKey(slot));
+      const saved = index < 0 ? undefined : progress.games[index];
+      return saved ? { homePlayerId: saved.homePlayerId, awayPlayerId: saved.awayPlayerId } : slot;
+    }));
+  } else {
+    const savedByHome = new Map<string, Pair>();
+    const usedAway = new Set<string>();
+    slots.forEach((slot, idx) => {
+      savedByHome.set(slot.homePlayerId, { homePlayerId: progress.games[idx]!.homePlayerId, awayPlayerId: progress.games[idx]!.awayPlayerId });
+      usedAway.add(slot.awayPlayerId);
+    });
+    const remainingAway = away.filter(member => !usedAway.has(member.userId));
+    pairings = home.map(member => {
+      const saved = savedByHome.get(member.userId);
+      if (saved) return saved;
+      const opponent = remainingAway.shift();
+      if (!opponent) throw lineupError();
+      return { homePlayerId: member.userId, awayPlayerId: opponent.userId };
+    });
+  }
   if (progress.games.some(game => !pairings.some(pair => pairKey(pair) === pairKey(game)))) throw lineupError();
   return { home, away, pairings };
 }
@@ -112,14 +131,20 @@ export function duoProgressSummary(progress: DuoProgress, requiredGames: number)
 
 export function saveDuoGameProgress(tournament: Tournament, home: readonly Member[], away: readonly Member[],
   progress: DuoProgress, input: DuoGameScore & { expectedVersion: number }, aliases: DuoAliases = noAliases): DuoProgress {
-  if (tournament.mode !== 'DUO' || !tournament.duoAggregateEnabled || home.length !== 2 || away.length !== 2) {
-    throw new BadRequestException('Individual game saving requires an aggregate Duo fixture with two players on each side.');
+  const expectedSize = tournament.mode === 'DUO' ? 2 : (tournament.teamSize && tournament.teamSize >= 3 && tournament.teamSize <= 11 ? tournament.teamSize : home.length);
+  if (!['DUO', 'TEAM'].includes(tournament.mode) || !tournament.duoAggregateEnabled || expectedSize < 2 || home.length !== expectedSize || away.length !== expectedSize) {
+    throw new BadRequestException('Individual game saving requires an aggregate Duo or Team fixture with matching squad rosters.');
   }
-  const count = tournament.duoGamesPerFixture === 4 ? 4 : 2;
+  const count = aggregateGameCount(tournament, expectedSize);
   const plan = duoFixturePlan(progress, home, away, count, aliases);
   const existing = progress.games.find(game => pairKey(game) === pairKey(input));
-  const validPair = plan.pairings.some(pair => pairKey(pair) === pairKey(input)) ||
-    (count === 2 && !progress.games.length && home.some(m => m.userId === input.homePlayerId) && away.some(m => m.userId === input.awayPlayerId));
+  const savedHomeUsed = new Set(progress.games.map(g => aliases.home.get(g.homePlayerId) ?? g.homePlayerId));
+  const savedAwayUsed = new Set(progress.games.map(g => aliases.away.get(g.awayPlayerId) ?? g.awayPlayerId));
+  const crossPlay = tournament.mode === 'DUO' && count === 4;
+  const validPair = Boolean(existing) || (crossPlay
+    ? plan.pairings.some(pair => pairKey(pair) === pairKey(input))
+    : home.some(m => m.userId === input.homePlayerId) && away.some(m => m.userId === input.awayPlayerId) &&
+      !savedHomeUsed.has(input.homePlayerId) && !savedAwayUsed.has(input.awayPlayerId));
   if (!validPair || !goal(input.homeGoals) || !goal(input.awayGoals)) {
     throw new BadRequestException('Choose this fixture’s current players for unsaved games, or edit a saved game, and enter whole-number scores from 0 to 99.');
   }
@@ -133,7 +158,8 @@ export function saveDuoGameProgress(tournament: Tournament, home: readonly Membe
   const updated = { revision: progress.revision + 1, games, homePlayerIds: plan.home.map(member => member.userId), awayPlayerIds: plan.away.map(member => member.userId) };
   duoFixturePlan(updated, home, away, count, aliases);
   const summary = duoProgressSummary(updated, count);
-  if (summary.homeScore > 99 || summary.awayScore > 99) throw new BadRequestException('The combined score must be 99 or fewer goals per side.');
+  const maxTotal = tournament.mode === 'TEAM' ? Math.min(396, count * 99) : 99;
+  if (summary.homeScore > maxTotal || summary.awayScore > maxTotal) throw new BadRequestException(`The combined score must be ${maxTotal} or fewer goals per side.`);
   return updated;
 }
 

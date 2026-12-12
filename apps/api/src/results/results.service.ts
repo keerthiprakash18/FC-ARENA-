@@ -25,7 +25,7 @@ import {
 import type { RejectResultDto } from './dto/reject-result.dto.js';
 import type { SubmitResultDto } from './dto/submit-result.dto.js';
 import { calculateResultDelta } from './result-outcome.js';
-import { duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames } from './duo-aggregate.js';
+import { aggregateGameCount, duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames } from './duo-aggregate.js';
 import { resultPlayerIds } from './result-roster.js';
 import { duoProgressSummary, duoFixturePlan, duoReplacementAliases, readDuoProgress, saveDuoGameProgress, validateDuoFixtureResult } from './duo-progress.js';
 import type { SaveDuoGameDto } from './dto/save-duo-game.dto.js';
@@ -293,6 +293,9 @@ export class ResultsService {
 
             const homeMembers = currentMatch.fixture.homeRegistration?.members ?? [];
             const awayMembers = currentMatch.fixture.awayRegistration?.members ?? [];
+            if (currentMatch.tournament.mode !== 'TEAM' && (dto.homeScore > 99 || dto.awayScore > 99)) {
+              throw new BadRequestException('Scores must be 99 or fewer goals per side.');
+            }
             if (currentMatch.tournament.duoAggregateEnabled && !canVerifyResult &&
                 ![...homeMembers, ...awayMembers].some(member => member.userId === userId)) {
               throw new ForbiddenException('Only current participants or an authorized result administrator may submit this fixture.');
@@ -405,7 +408,7 @@ export class ResultsService {
       const updated = saveDuoGameProgress(match.tournament, home, away, saved, dto, aliases);
       await tx.match.update({ where: { id: matchId }, data: { duoGameProgress: { ...(updated.homePlayerIds ? { homePlayerIds: updated.homePlayerIds } : {}), ...(updated.awayPlayerIds ? { awayPlayerIds: updated.awayPlayerIds } : {}), revision: updated.revision, games: updated.games.map(game => ({ ...game })) }, status: 'LIVE' } });
       await tx.fixture.update({ where: { id: match.fixtureId }, data: { status: 'LIVE' } });
-      return duoProgressSummary(updated, match.tournament.duoGamesPerFixture === 4 ? 4 : 2);
+      return duoProgressSummary(updated, aggregateGameCount(match.tournament, home.length));
     }, { isolationLevel: 'Serializable' });
     this.realtime.publish(matchId, 'duo_game_saved', { completedGames: progress.completedGames });
     return { success: true, data: { message: 'Game saved. Fixture standings update after the complete result is verified.', progress }, error: null };
@@ -463,8 +466,9 @@ export class ResultsService {
     );
 
     const savedProgress = match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? readDuoProgress(match.duoGameProgress) : null;
+    const expectedGames = aggregateGameCount(match.tournament, match.fixture.homeRegistration?.members.length);
     const duoLineup = savedProgress ? duoFixturePlan(savedProgress, match.fixture.homeRegistration?.members ?? [],
-      match.fixture.awayRegistration?.members ?? [], match.tournament.duoGamesPerFixture === 4 ? 4 : 2,
+      match.fixture.awayRegistration?.members ?? [], expectedGames,
       await this.duoAliases(this.prisma, match.fixture, savedProgress.games)) : null;
     const lineupUsers = duoLineup ? await this.prisma.user.findMany({
       where: { id: { in: [...new Set([...duoLineup.home, ...duoLineup.away].map(member => member.userId)
@@ -595,7 +599,7 @@ export class ResultsService {
 
         submissions,
         duoContext: match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? {
-          gameCount: match.tournament.duoGamesPerFixture === 4 ? 4 : 2,
+          gameCount: expectedGames,
           penaltiesAllowed: match.tournament.competitionFormat === 'UCL_CUP' && match.fixture.phase === 'PLAYOFF' && !(match.fixture.roundName.startsWith('UCL ') && match.fixture.matchday === 1),
           home: match.fixture.homeRegistration ? { id: match.fixture.homeRegistration.id, members: lineupLabels(duoLineup!.home) } : null,
           away: match.fixture.awayRegistration ? { id: match.fixture.awayRegistration.id, members: lineupLabels(duoLineup!.away) } : null,
@@ -603,7 +607,7 @@ export class ResultsService {
             player: lineupLabels([{ userId: pair.homePlayerId }])[0],
             opponent: lineupLabels([{ userId: pair.awayPlayerId }])[0],
           })),
-          progress: duoProgressSummary(savedProgress!, match.tournament.duoGamesPerFixture === 4 ? 4 : 2),
+          progress: duoProgressSummary(savedProgress!, expectedGames),
         } : null,
       },
       error: null,

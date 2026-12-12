@@ -296,7 +296,7 @@ export default function TournamentOverviewPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-black uppercase tracking-widest text-amber-300">Awards &amp; Honours</p>
-              <h2 className="mt-1 text-lg font-black">{tournament.mode === 'DUO' ? 'DUO Player + Team Awards' : tournament.mode === 'TEAM' ? 'Team Awards' : 'Player Awards'}</h2>
+              <h2 className="mt-1 text-lg font-black">{tournament.mode === 'DUO' ? 'DUO Player + Team Awards' : tournament.mode === 'TEAM' ? 'Team Player + Team Awards' : 'Player Awards'}</h2>
               <p className="mt-1 max-w-xl text-sm leading-6 text-slate-400">
                 {tournament.status === 'COMPLETED'
                   ? 'Official winners are published. See the awards page, plus the saved team trophy archive in Tournament Summary.'

@@ -173,6 +173,9 @@ export class ResultCorrectionService {
           });
         }
 
+        if (match.tournament.mode !== 'TEAM' && (dto.homeScore > 99 || dto.awayScore > 99)) {
+          throw new BadRequestException('Scores must be 99 or fewer goals per side.');
+        }
         const duoGames = validateDuoAggregate(match.tournament, home.members, away.members, dto);
 
         const isUclKnockout = match.tournament.competitionFormat === 'UCL_CUP' && fixture.phase === 'PLAYOFF';

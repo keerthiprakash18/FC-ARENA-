@@ -682,6 +682,11 @@ export default function DashboardPage() {
             available: boolean;
             goldenBoot: Array<{ userId: string; position: number; goalsFor: number }>;
             goldenGlove: Array<{ userId: string; position: number; cleanSheets: number }>;
+            verifiedScoreRaces?: {
+              scope: 'PLAYER' | 'TEAM';
+              goldenBoot: Array<{ id: string; position: number; goals: number }>;
+              goldenGlove: Array<{ id: string; position: number; cleanSheets: number }>;
+            };
           };
         }>;
       };
@@ -690,24 +695,46 @@ export default function DashboardPage() {
         if (controller.signal.aborted) return;
         const races = res.data?.races ?? [];
         const matched = races.find((entry) => entry.tournament.id === tournamentId) ?? races[0];
-        if (!matched || !matched.data?.available) {
+        if (!matched) {
           setAwardRanks({ tournamentId, tournamentName: tournamentName ?? "", boot: null, glove: null });
           return;
         }
-        const bootRows = matched.data.goldenBoot ?? [];
-        const gloveRows = matched.data.goldenGlove ?? [];
-        const myBoot = bootRows.find((r) => r.userId === userId);
-        const myGlove = gloveRows.find((r) => r.userId === userId);
-        setAwardRanks({
-          tournamentId: matched.tournament.id,
-          tournamentName: matched.tournament.name || tournamentName || "",
-          boot: myBoot
-            ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goalsFor, leaderValue: bootRows[0]?.goalsFor ?? 0 }
-            : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goalsFor ?? 0 },
-          glove: myGlove
-            ? { rank: myGlove.position, total: gloveRows.length, value: myGlove.cleanSheets, leaderValue: gloveRows[0]?.cleanSheets ?? 0 }
-            : { rank: null, total: gloveRows.length, value: 0, leaderValue: gloveRows[0]?.cleanSheets ?? 0 },
-        });
+        if (matched.data?.available) {
+          const bootRows = matched.data.goldenBoot ?? [];
+          const gloveRows = matched.data.goldenGlove ?? [];
+          const myBoot = bootRows.find((r) => r.userId === userId);
+          const myGlove = gloveRows.find((r) => r.userId === userId);
+          setAwardRanks({
+            tournamentId: matched.tournament.id,
+            tournamentName: matched.tournament.name || tournamentName || "",
+            boot: myBoot
+              ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goalsFor, leaderValue: bootRows[0]?.goalsFor ?? 0 }
+              : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goalsFor ?? 0 },
+            glove: myGlove
+              ? { rank: myGlove.position, total: gloveRows.length, value: myGlove.cleanSheets, leaderValue: gloveRows[0]?.cleanSheets ?? 0 }
+              : { rank: null, total: gloveRows.length, value: 0, leaderValue: gloveRows[0]?.cleanSheets ?? 0 },
+          });
+          return;
+        }
+        const verified = matched.data?.verifiedScoreRaces;
+        if (verified?.scope === "PLAYER") {
+          const bootRows = verified.goldenBoot ?? [];
+          const gloveRows = verified.goldenGlove ?? [];
+          const myBoot = bootRows.find((r) => r.id === userId);
+          const myGlove = gloveRows.find((r) => r.id === userId);
+          setAwardRanks({
+            tournamentId: matched.tournament.id,
+            tournamentName: matched.tournament.name || tournamentName || "",
+            boot: myBoot
+              ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goals, leaderValue: bootRows[0]?.goals ?? 0 }
+              : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goals ?? 0 },
+            glove: myGlove
+              ? { rank: myGlove.position, total: gloveRows.length, value: myGlove.cleanSheets, leaderValue: gloveRows[0]?.cleanSheets ?? 0 }
+              : { rank: null, total: gloveRows.length, value: 0, leaderValue: gloveRows[0]?.cleanSheets ?? 0 },
+          });
+          return;
+        }
+        setAwardRanks({ tournamentId, tournamentName: tournamentName ?? "", boot: null, glove: null });
       })
       .catch(() => {
         if (!controller.signal.aborted) setAwardRanks(null);
@@ -1158,7 +1185,7 @@ export default function DashboardPage() {
             {user.features?.arenaFantasy === true ? (
               <Link href={fantasySummary?.href ?? "/fantasy"} className={v4Styles.fantasyCard}>
                 <div className={`${v4Styles.cardEyebrow} ${v4Styles.fantasyEyebrow}`}>
-                  <span>{fantasySummary?.roundName ? `Fantasy · ${fantasySummary.roundName}` : "Arena Fantasy"}</span>
+                  <span>{fantasySummary?.roundName ? `Arena Fantasy · ${fantasySummary.roundName}` : "Arena Fantasy"}</span>
                   <FcIcon name="sparkle" size={14} />
                 </div>
 

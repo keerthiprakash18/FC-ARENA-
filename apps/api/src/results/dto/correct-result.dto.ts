@@ -14,21 +14,21 @@ import {
 export class CorrectResultDto {
   @IsInt()
   @Min(0)
-  @Max(99)
+  @Max(396)
   homeScore!: number;
 
-  /** Required for new aggregate-scored Duo tournaments; rejected for all other modes. */
+  /** Required for aggregate-scored Duo and Team tournaments; rejected for other modes. */
   @IsOptional()
   @IsArray()
   @ArrayMinSize(2)
-  @ArrayMaxSize(4)
+  @ArrayMaxSize(11)
   @ValidateNested({ each: true })
   @Type(() => DuoGameDto)
   duoGames?: DuoGameDto[];
 
   @IsInt()
   @Min(0)
-  @Max(99)
+  @Max(396)
   awayScore!: number;
 
   @IsOptional()

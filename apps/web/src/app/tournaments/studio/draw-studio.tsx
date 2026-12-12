@@ -22,7 +22,7 @@ const tools: [Tool, string][] = [['IMPORT', 'Import pairs'], ['PLAYER', 'Player 
 export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: Studio; endpoint: string; storageKey: string; reload: () => Promise<Studio> }) {
   const [form, setForm] = useState<Form>(() => ({
     ...initial,
-    tool: studio.tournament.mode === 'DUO' && studio.tournament.registrationMode === 'ADMIN_ONLY' ? 'MANUAL' : initial.tool,
+    tool: ['DUO', 'TEAM'].includes(studio.tournament.mode) && studio.tournament.registrationMode === 'ADMIN_ONLY' ? 'MANUAL' : initial.tool,
     ...readStored<Partial<Form>>(storageKey + ':form'),
   }));
   const [pending, setPending] = useState(() => readStored<Pending>(storageKey));
@@ -159,20 +159,22 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
     </div>}
     {!editable && <div className={styles.notice}>
       <p>Draws are locked after fixture preview or publication. The roster and saved outcomes are available below.</p>
-      {tournament.mode === 'DUO' && approved.length > 0 && !['COMPLETED', 'CANCELLED'].includes(tournament.status) && (
-        <Link href={endpoint + '/teams#tournament-teams'} className={styles.subButton}>Assign clubs to Duo teams</Link>
+      {['DUO', 'TEAM'].includes(tournament.mode) && approved.length > 0 && !['COMPLETED', 'CANCELLED'].includes(tournament.status) && (
+        <Link href={endpoint + '/teams#tournament-teams'} className={styles.subButton}>Assign clubs to {tournament.mode === 'DUO' ? 'Duo ' : ''}teams</Link>
       )}
     </div>}
     {editable && <fieldset disabled={drawBusy} className={styles.formStack}>
-      {tournament.mode === 'DUO' && form.tool !== 'IMPORT' && entries.length === 0 &&
-        <p className={styles.muted}>Already have your teams? Choose Import pairs to keep those pairings.</p>}
+      {['DUO', 'TEAM'].includes(tournament.mode) && form.tool !== 'IMPORT' && entries.length === 0 &&
+        <p className={styles.muted}>Already have your teams? Choose {tournament.mode === 'DUO' ? 'Import pairs' : 'Import teams'} to keep those squads.</p>}
       <div className={styles.drawTools} role="group" aria-label="Draw tools">
         {tools.filter(([value]) => (value !== 'GROUP' || tournament.competitionFormat === 'GROUP_STAGE_KNOCKOUT') &&
-          (value !== 'IMPORT' || tournament.mode === 'DUO')).map(([value, label]) => (
-          <button key={value} type="button" className={styles.subButton} aria-pressed={form.tool === value} onClick={() => selectTool(value)}>{label}</button>
+          (value !== 'IMPORT' || ['DUO', 'TEAM'].includes(tournament.mode))).map(([value, label]) => (
+          <button key={value} type="button" className={styles.subButton} aria-pressed={form.tool === value} onClick={() => selectTool(value)}>
+            {value === 'IMPORT' && tournament.mode === 'TEAM' ? 'Import teams' : label}
+          </button>
         ))}
       </div>
-      {form.tool === 'IMPORT' && tournament.mode === 'DUO' && <ImportDuoPairs studio={studio} storageKey={storageKey + ':import'}
+      {form.tool === 'IMPORT' && ['DUO', 'TEAM'].includes(tournament.mode) && <ImportDuoPairs studio={studio} storageKey={storageKey + ':import'}
         onImport={pairs => run({ kind: 'IMPORT', pairs })} />}
       {form.tool === 'MANUAL' && <form className={styles.formStack} onSubmit={event => {
         event.preventDefault();

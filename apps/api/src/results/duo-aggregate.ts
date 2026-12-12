@@ -17,6 +17,7 @@ interface DuoTournament {
   mode: string;
   duoAggregateEnabled: boolean;
   duoGamesPerFixture?: number;
+  teamSize?: number;
 }
 interface DuoSide { userId: string }
 interface DuoTotals { homeScore: number; awayScore: number; duoGames?: unknown }
@@ -24,8 +25,21 @@ interface DuoTotals { homeScore: number; awayScore: number; duoGames?: unknown }
 const isGoal = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 99;
 
+export function aggregateGameCount(tournament: DuoTournament, fallbackSideSize?: number): number {
+  if (tournament.mode === 'DUO') return tournament.duoGamesPerFixture === 4 ? 4 : 2;
+  if (tournament.mode === 'TEAM') {
+    const size = tournament.teamSize && tournament.teamSize >= 3 && tournament.teamSize <= 11
+      ? tournament.teamSize
+      : tournament.duoGamesPerFixture && tournament.duoGamesPerFixture >= 3 && tournament.duoGamesPerFixture <= 11
+        ? tournament.duoGamesPerFixture
+        : fallbackSideSize ?? 3;
+    return Math.max(3, Math.min(11, size));
+  }
+  return 2;
+}
+
 export function parseDuoGames(value: unknown): DuoGameScore[] | undefined {
-  if (!Array.isArray(value) || (value.length !== 2 && value.length !== 4)) return undefined;
+  if (!Array.isArray(value) || value.length < 2 || value.length > 11) return undefined;
   const games: DuoGameScore[] = [];
   for (const item of value) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return undefined;
@@ -54,29 +68,39 @@ export function validateDuoAggregate(
     }
     return undefined;
   }
-  if (tournament.mode !== 'DUO' || homeMembers.length !== 2 || awayMembers.length !== 2) {
-    throw new BadRequestException('An aggregate Duo result requires two players on each team.');
+  if (!['DUO', 'TEAM'].includes(tournament.mode)) {
+    throw new BadRequestException('Individual game aggregation requires a Duo or Team tournament.');
+  }
+  const sideSize = tournament.mode === 'DUO'
+    ? 2
+    : tournament.teamSize && tournament.teamSize >= 3 && tournament.teamSize <= 11
+      ? tournament.teamSize
+      : homeMembers.length;
+  const modeLabel = tournament.mode === 'DUO' ? 'Duo' : 'Team';
+  if (sideSize < 2 || sideSize > 11 || homeMembers.length !== sideSize || awayMembers.length !== sideSize) {
+    throw new BadRequestException(`An aggregate ${modeLabel} result requires ${sideSize} players on each team.`);
   }
   const games = parseDuoGames(scores.duoGames);
-  const gameCount = tournament.duoGamesPerFixture === 4 ? 4 : 2;
+  const gameCount = aggregateGameCount(tournament, sideSize);
+  const crossPlay = tournament.mode === 'DUO' && gameCount === 4;
   if (!games || games.length !== gameCount) {
-    throw new BadRequestException('Enter all ' + gameCount + ' Duo game scores.');
+    throw new BadRequestException('Enter all ' + gameCount + ` ${modeLabel} game scores.`);
   }
   const home = new Set(homeMembers.map(member => member.userId));
   const away = new Set(awayMembers.map(member => member.userId));
-  if (home.size !== 2 || away.size !== 2 ||
+  if (home.size !== sideSize || away.size !== sideSize ||
     games.some(game => !home.has(game.homePlayerId) || !away.has(game.awayPlayerId)) ||
     new Set(games.map(game => JSON.stringify([game.homePlayerId, game.awayPlayerId]))).size !== gameCount ||
-    new Set(games.map(game => game.homePlayerId)).size !== 2 ||
-    new Set(games.map(game => game.awayPlayerId)).size !== 2) {
-    throw new BadRequestException(gameCount === 4
+    new Set(games.map(game => game.homePlayerId)).size !== sideSize ||
+    new Set(games.map(game => game.awayPlayerId)).size !== sideSize) {
+    throw new BadRequestException(crossPlay
       ? 'Each player must play both opposing players once.'
-      : 'Each Duo player must appear exactly once on their own team side.');
+      : `Each ${modeLabel} player must appear exactly once on their own team side.`);
   }
   const homeTotal = games.reduce((sum, game) => sum + game.homeGoals, 0);
   const awayTotal = games.reduce((sum, game) => sum + game.awayGoals, 0);
   if (homeTotal !== scores.homeScore || awayTotal !== scores.awayScore) {
-    throw new BadRequestException('Duo team totals must exactly equal the sum of the individual games.');
+    throw new BadRequestException(`${modeLabel} team totals must exactly equal the sum of the individual games.`);
   }
   return games;
 }

@@ -180,7 +180,7 @@ export class TournamentStudioService {
     if (dto.poolPlayerIds && dto.kind !== 'PLAYER' && dto.kind !== 'AUTO') {
       throw new BadRequestException('The player pool is only used for random player draws.');
     }
-    if (dto.pairs && dto.kind !== 'IMPORT') throw new BadRequestException('Pairs are only accepted when importing Duo teams.');
+    if (dto.pairs && dto.kind !== 'IMPORT') throw new BadRequestException('Team lists are only accepted when importing entries.');
     const fingerprint = JSON.stringify(Object.entries(dto).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b)));
     const result = await this.prisma.$transactionWithRetry(async tx => {
       await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${id}::uuid FOR UPDATE`;
@@ -242,13 +242,14 @@ export class TournamentStudioService {
     const requested = dto.playerIds ?? [];
     let squads: string[][];
     if (dto.kind === 'IMPORT') {
-      if (tournament.mode !== 'DUO' || size !== 2 || !dto.pairs?.length || dto.entryId || dto.captainId || requested.length) {
-        throw new BadRequestException('Choose a Duo tournament and provide complete pairs.');
+      if (!['DUO', 'TEAM'].includes(tournament.mode) || size < 2 || size > 11 || !dto.pairs?.length || dto.entryId || dto.captainId || requested.length ||
+          dto.pairs.some(pair => pair.playerIds.length !== size || new Set(pair.playerIds).size !== size)) {
+        throw new BadRequestException(`Choose a Duo or Team tournament and provide complete squads of ${size} players.`);
       }
       if (dto.pairs.length > remaining) throw new ConflictException('The list exceeds the remaining team capacity.');
       squads = dto.pairs.map(pair => pair.playerIds);
       const ids = squads.flat();
-      if (new Set(ids).size !== ids.length) throw new BadRequestException('A player appears in more than one Duo team.');
+      if (new Set(ids).size !== ids.length) throw new BadRequestException('A player appears in more than one team.');
       if (ids.some(id => !playerMap.has(id))) throw new ConflictException('Some players are already assigned or no longer eligible in this league.');
     } else if (dto.kind === 'MANUAL') {
       if (requested.length !== size || new Set(requested).size !== size) throw new BadRequestException('Choose exactly ' + size + ' distinct eligible players.');

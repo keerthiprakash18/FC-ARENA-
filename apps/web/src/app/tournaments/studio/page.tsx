@@ -225,7 +225,9 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
         </div>
         <p className={styles.muted}>{settings.mode === 'DUO'
           ? `${settings.maxEntries || 0} Duo teams × 2 players = ${(settings.maxEntries || 0) * 2} players for a full draw. Each player faces both opponents in a four-game fixture.`
-          : `${teamSize(settings)} ${teamSize(settings) === 1 ? 'player' : 'players'} per entry.`} League members need an active account and a saved game identity.</p>
+          : settings.mode === 'TEAM'
+            ? `${settings.maxEntries || 0} teams × ${teamSize(settings)} players per squad. Each player plays one 1v1 game per fixture, combined into the team score.`
+            : `${teamSize(settings)} player per entry.`} League members need an active account and a saved game identity.</p>
         <label>Who can register?
           <select value={registrationMode} disabled={settings.competitionFormat === 'ELITE_CUP'} aria-describedby="registration-mode-help"
             onChange={event => update({ registrationMode: event.target.value as Settings['registrationMode'] })}>
@@ -243,7 +245,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
       {saved.create && <p className={styles.muted}>A previous save is pending. Continue to recover it.</p>}
       {id && <div className={styles.inlineActions}>
         <Link className={styles.subButton} href={registrationHref}>Manage registrations</Link>
-        {studio?.tournament.mode !== 'DUO' && studio?.tournament.status === 'DRAFT' && studio.tournament.registrationMode !== 'ADMIN_ONLY' && (
+        {!['DUO', 'TEAM'].includes(studio?.tournament.mode ?? '') && studio?.tournament.status === 'DRAFT' && studio.tournament.registrationMode !== 'ADMIN_ONLY' && (
           <button type="button" className={styles.subButton} disabled={busy || !studio.editable} onClick={() => void openRegistration()}>Open player registration</button>
         )}
       </div>}
@@ -254,11 +256,11 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
     </form>
   );
   else if (step === 2 && studio) panel = <>
-    {studio.tournament.mode === 'DUO' && <section className={styles.notice} aria-labelledby="duo-registration-heading">
-      <h3 id="duo-registration-heading">{studio.tournament.registrationMode === 'ADMIN_ONLY' ? 'Admin adds Duo teams' : 'Captains can register their Duo'}</h3>
+    {['DUO', 'TEAM'].includes(studio.tournament.mode) && <section className={styles.notice} aria-labelledby="duo-registration-heading">
+      <h3 id="duo-registration-heading">{studio.tournament.registrationMode === 'ADMIN_ONLY' ? `Admin adds ${studio.tournament.mode === 'DUO' ? 'Duo' : 'squad'} teams` : `Captains can register their ${studio.tournament.mode === 'DUO' ? 'Duo' : 'team'}`}</h3>
       <p>{studio.tournament.registrationMode === 'ADMIN_ONLY'
-        ? 'Choose Manual to assign a club to two linked player accounts, or Import pairs to add your existing teams together. Both players can see their entry under Registration.'
-        : 'Share the registration page with league members. One captain submits the club name and their partner’s Player ID. Both accounts can see the same entry.'}</p>
+        ? `Choose Manual to assign a club to ${studio.tournament.teamSize} linked player accounts, or Import ${studio.tournament.mode === 'DUO' ? 'pairs' : 'teams'} to add your existing squads together. All squad members can see their entry under Registration.`
+        : `Share the registration page with league members. One captain submits the club name and all ${studio.tournament.teamSize} squad Player IDs. Every member can see the same entry.`}</p>
       <div className={styles.inlineActions}>
         {studio.tournament.registrationMode !== 'ADMIN_ONLY' && studio.tournament.status === 'DRAFT' && studio.editable && (
           <button type="button" className={styles.subButton} disabled={busy} onClick={() => void openRegistration()}>Open player registration</button>

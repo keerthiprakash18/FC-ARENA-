@@ -157,6 +157,7 @@ interface AwardTournament {
   id: string;
   name: string;
   code: string;
+  mode?: string;
   status: string;
   league: {
     id: string;
@@ -750,7 +751,9 @@ export default function AwardCategoryPage() {
 
                     {verified ? <p className="border-b border-white/[0.07] px-5 py-3 text-xs text-slate-400">{verified.scope === 'TEAM'
                       ? 'Team record · aggregate scores; individual player honours are separate.'
-                      : 'Player record · verified individual DUO games.'}</p> : null}
+                      : race.tournament.mode === 'TEAM'
+                        ? 'Player record · verified individual Team games.'
+                        : 'Player record · verified individual DUO games.'}</p> : null}
                     {race.data.available || verified ? (key === 'goldenBoot' || key === 'goldenGlove' ? (
                       <AwardRaceBoard kind={key === 'goldenBoot' ? 'boot' : 'glove'}
                         entryLabel={verified?.scope === 'TEAM' ? 'team' : 'player'}

@@ -229,7 +229,10 @@ try {
     await page.locator('.fc-dashboard-hero').waitFor();
     await checkScroll(page, `dashboard-${width || 'emulator'}`, true);
     await page.screenshot({ path: `${output}/dashboard-${width || 'emulator'}.png` });
-    await page.evaluate(() => { window.__smokeDocument = 'same-document'; });
+    await page.evaluate(() => {
+      window.__smokeDocument = 'same-document';
+      localStorage.setItem('fc-arena:fantasy-guide:arena-v1:smoke', 'seen');
+    });
     await page.locator('.theme-bottom-nav a[href="/fantasy"]').waitFor();
     assert.equal(await page.locator('.theme-bottom-nav a').count(), 5, 'Mobile navigation must have five tabs');
     const navWidths = await page.locator('.theme-bottom-nav a').evaluateAll((nodes) =>
@@ -273,7 +276,10 @@ try {
       // /profile and /career above are intentional full-document navigations,
       // so establish the lifecycle continuity marker only after returning to
       // the page that will actually be backgrounded/resumed.
-      await page.evaluate(() => { window.__smokeDocument = 'same-document'; });
+      await page.evaluate(() => {
+      window.__smokeDocument = 'same-document';
+      localStorage.setItem('fc-arena:fantasy-guide:arena-v1:smoke', 'seen');
+    });
 
       // Real background/resume lifecycle: background the app with HOME, wait,
       // resume the SAME activity (no force-stop). Validate process survival,

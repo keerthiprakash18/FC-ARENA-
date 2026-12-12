@@ -42,6 +42,14 @@ export function BottomNavigation({
                 href={
                   item.href
                 }
+                onClick={() => {
+                  try {
+                    const uiBridge = (window as { FC_ARENA_ANDROID_UI?: { haptic?: (kind: string) => void } }).FC_ARENA_ANDROID_UI;
+                    uiBridge?.haptic?.('tick');
+                  } catch {
+                    // Web-only browsers have no native Android feedback bridge.
+                  }
+                }}
                 aria-current={
                   selected
                     ? 'page'

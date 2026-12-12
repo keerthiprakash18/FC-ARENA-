@@ -116,7 +116,7 @@ export class OcrService
       process.cwd(),
       process.env.OCR_UPLOAD_DIR ?? 'storage/match-results',
     );
-    let removed = 0;
+    const removableIds: string[] = [];
 
     for (const extraction of extractions) {
       const imagePath = resolve(extraction.imagePath);
@@ -140,18 +140,23 @@ export class OcrService
         }
       }
 
-      const result = await this.prisma.ocrExtraction.deleteMany({
-        where: {
-          id: extraction.id,
-          resultSubmission: {
-            is: null,
-          },
-        },
-      });
-      removed += result.count;
+      removableIds.push(extraction.id);
     }
 
-    return removed;
+    if (removableIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.prisma.ocrExtraction.deleteMany({
+      where: {
+        id: removableIds.length === 1 ? removableIds[0] : { in: removableIds },
+        resultSubmission: {
+          is: null,
+        },
+      },
+    });
+
+    return result.count;
   }
 
   async uploadScreenshot(

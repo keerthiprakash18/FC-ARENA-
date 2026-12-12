@@ -31,7 +31,7 @@ export function WebReleaseNotice() {
     }
     const resume = () => { void check(); };
     void check();
-    const timer = setInterval(resume, 60000);
+    const timer = setInterval(resume, 300_000);
     window.addEventListener('focus', resume); window.addEventListener('online', resume);
     document.addEventListener('visibilitychange', resume);
     return () => {

@@ -125,6 +125,15 @@ const deploymentId = (
 const nextConfig: NextConfig = {
   poweredByHeader: false,
 
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'https', hostname: 'fcarena.in' },
+      { protocol: 'https', hostname: 'api.fcarena.in' },
+    ],
+  },
+
   env: {
     NEXT_PUBLIC_FC_ARENA_VERSION:
       appVersion,

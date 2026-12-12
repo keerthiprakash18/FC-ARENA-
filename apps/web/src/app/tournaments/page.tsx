@@ -29,6 +29,7 @@ import {
 } from "@/lib/auth-client";
 
 
+import { FcFilterBar } from '@/components/fc/fc-filter-bar';
 import { FcIcon, type FcIconName } from '@/components/fc/fc-icons';
 import styles from './cup.module.css';
 
@@ -119,6 +120,9 @@ export default function TournamentsPage() {
   const [selectedLeagueId, selectLeague] = useActiveLeague(user?.id, memberships, searchParams.get('leagueId'));
   const [record, setRecord] = useState<{ leagueId: string; tournaments: Tournament[] } | null>(null);
   const [search, setSearch] = useState('');
+  const [modeFilter, setModeFilter] = useState<'ALL' | 'SOLO' | 'DUO' | 'TEAM'>('ALL');
+  const [openOnly, setOpenOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'SPOTS' | 'NAME'>('DEFAULT');
   const searchTerm = search.trim().toLowerCase();
   const tournaments = useMemo(() => record?.leagueId === selectedLeagueId ? record.tournaments : [], [record, selectedLeagueId]);
   const requestedView = searchParams.get('view');
@@ -176,8 +180,8 @@ export default function TournamentsPage() {
   );
 
   const filtered = useMemo(
-    () =>
-      tournaments.filter((tournament) => {
+    () => {
+      const list = tournaments.filter((tournament) => {
         if (tournamentFilter(tournament) !== filter) {
           return false;
         }
@@ -186,9 +190,25 @@ export default function TournamentsPage() {
           return false;
         }
 
+        if (modeFilter !== 'ALL' && tournament.mode !== modeFilter) {
+          return false;
+        }
+
+        if (openOnly && tournament.status !== 'REGISTRATION_OPEN') {
+          return false;
+        }
+
         return !searchTerm || [tournament.name, tournament.code].some(value => value.toLowerCase().includes(searchTerm));
-      }),
-    [tournaments, filter, formatFilter, searchTerm],
+      });
+      if (sortBy === 'NAME') {
+        return [...list].sort((a, b) => a.name.localeCompare(b.name));
+      }
+      if (sortBy === 'SPOTS') {
+        return [...list].sort((a, b) => (b.maxEntries - b.approvedEntries) - (a.maxEntries - a.approvedEntries));
+      }
+      return list;
+    },
+    [tournaments, filter, formatFilter, modeFilter, openOnly, sortBy, searchTerm],
   );
 
   const counts = useMemo(
@@ -304,12 +324,72 @@ export default function TournamentsPage() {
                 <h2 id="cup-stage">{stageLabel} tournaments</h2>
                 {!searchTerm && filter !== 'COMPLETED' && !filtered.length && counts.COMPLETED > 0 && <button type="button" onClick={() => setFilter('COMPLETED')}>View completed</button>}
               </div>
-              <div className="fc-directory-search mb-3">
-                <input className="theme-input border" type="search" aria-label="Search tournaments" placeholder="Search by name or code" value={search} onChange={event => setSearch(event.target.value)} />
-                {search && <button type="button" className="theme-secondary-button border text-sm font-semibold" onClick={() => setSearch('')}>Clear search</button>}
-              </div>
-              {!loading && !tournamentLoad.error && record?.leagueId === leagueId ? <p role="status" className="theme-secondary-text mb-3 text-xs tabular-nums">{filtered.length} {stageLabel.toLowerCase()} {filtered.length === 1 ? 'tournament' : 'tournaments'} shown</p> : null}
-              {formatFilter && <button className={styles.filterClear} type="button" onClick={() => setFormatFilter(null)}>{competitionLabel(formatFilter)} <span aria-hidden="true">×</span><span className="sr-only">, clear format filter</span></button>}
+              <FcFilterBar
+                className="mb-3"
+                search={{
+                  value: search,
+                  onChange: setSearch,
+                  placeholder: 'Search by tournament name or code',
+                  ariaLabel: 'Search tournaments',
+                }}
+                selects={[
+                  {
+                    id: 'tournament-format-filter',
+                    label: 'Format',
+                    value: formatFilter ?? 'ALL',
+                    onChange: (value) => setFormatFilter(value === 'ALL' ? null : value as CompetitionFormat),
+                    options: [
+                      { value: 'ALL', label: 'All formats' },
+                      { value: 'ELITE_CUP', label: 'Elite Cup' },
+                      { value: 'UCL_CUP', label: 'UCL Cup' },
+                      { value: 'LEAGUE_ROUND_ROBIN', label: 'League Round Robin' },
+                      { value: 'DOUBLE_ROUND_ROBIN', label: 'Double Round Robin' },
+                      { value: 'SINGLE_ELIMINATION', label: 'Single Elimination' },
+                      { value: 'GROUP_STAGE_KNOCKOUT', label: 'Group Stage + Knockout' },
+                    ],
+                  },
+                ]}
+                sort={{
+                  label: 'Sort',
+                  value: sortBy,
+                  onChange: (value) => setSortBy(value as 'DEFAULT' | 'SPOTS' | 'NAME'),
+                  options: [
+                    { value: 'DEFAULT', label: 'Recommended' },
+                    { value: 'SPOTS', label: 'Most spots open' },
+                    { value: 'NAME', label: 'Name (A-Z)' },
+                  ],
+                }}
+                chips={{
+                  ariaLabel: 'Filter tournaments by mode',
+                  value: modeFilter,
+                  onChange: (value) => setModeFilter(value as 'ALL' | 'SOLO' | 'DUO' | 'TEAM'),
+                  items: [
+                    { value: 'ALL', label: 'All modes' },
+                    { value: 'SOLO', label: 'Solo' },
+                    { value: 'DUO', label: 'Duo' },
+                    { value: 'TEAM', label: 'Team' },
+                  ],
+                }}
+                actions={
+                  <button
+                    type="button"
+                    aria-pressed={openOnly}
+                    onClick={() => setOpenOnly((prev) => !prev)}
+                    className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${openOnly ? 'theme-primary-button' : 'theme-secondary-button'}`}
+                  >
+                    Open reg only
+                  </button>
+                }
+                hasActiveFilters={Boolean(searchTerm) || Boolean(formatFilter) || modeFilter !== 'ALL' || openOnly || sortBy !== 'DEFAULT'}
+                onReset={() => {
+                  setSearch('');
+                  setFormatFilter(null);
+                  setModeFilter('ALL');
+                  setOpenOnly(false);
+                  setSortBy('DEFAULT');
+                }}
+                resultSummary={!loading && !tournamentLoad.error && record?.leagueId === leagueId ? `${filtered.length} ${stageLabel.toLowerCase()} ${filtered.length === 1 ? 'tournament' : 'tournaments'} shown` : undefined}
+              />
               {tournamentLoad.error ? <FcErrorState message={tournamentLoad.error} onRetry={tournamentLoad.retry} /> : loading || record?.leagueId !== leagueId ? (
                 <div className={styles.skeleton} role="status"><span className="sr-only">Loading tournaments</span></div>
               ) : filtered.length ? (

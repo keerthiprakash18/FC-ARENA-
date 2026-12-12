@@ -2,11 +2,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 
 type DiscoverType =
   | 'all'
@@ -20,6 +22,7 @@ export class DiscoverService {
   constructor(
     private readonly prisma:
       PrismaService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async search(
@@ -174,6 +177,16 @@ export class DiscoverService {
     await this.assertActiveUser(
       userId,
     );
+
+    if (this.cache) {
+      return this.cache.getOrSetJson(`discover:featured:v1:${userId}`, 45, () =>
+        this.computeFeatured(userId),
+      );
+    }
+    return this.computeFeatured(userId);
+  }
+
+  private async computeFeatured(userId: string) {
 
     const memberLeagueIds =
       await this.memberLeagueIds(

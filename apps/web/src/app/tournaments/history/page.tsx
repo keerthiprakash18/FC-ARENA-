@@ -6,8 +6,10 @@ import {
 } from 'next/navigation';
 import {
   useEffect,
+  useMemo,
   useState,
 } from 'react';
+import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 
 import {
   AppShell,
@@ -108,6 +110,41 @@ export default function TournamentHistoryPage() {
   ] =
     useState('');
 
+  const [search, setSearch] = useState('');
+  const [leagueFilter, setLeagueFilter] = useState('ALL');
+  const [modeFilter, setModeFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<'NEWEST' | 'OLDEST' | 'NAME'>('NEWEST');
+  const [limit, setLimit] = useState(12);
+
+  const leagueOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of items) {
+      map.set(item.tournament.league.id, item.tournament.league.name);
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = items.filter((item) => {
+      if (leagueFilter !== 'ALL' && item.tournament.league.id !== leagueFilter) return false;
+      if (modeFilter !== 'ALL' && item.tournament.mode !== modeFilter) return false;
+      if (!q) return true;
+      return [
+        item.tournament.name,
+        item.tournament.code,
+        item.tournament.league.name,
+        item.summary?.placements?.champion?.name,
+      ].some((val) => val?.toLowerCase().includes(q));
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === 'NAME') return a.tournament.name.localeCompare(b.tournament.name);
+      const timeA = a.tournament.completedAt ? new Date(a.tournament.completedAt).getTime() : 0;
+      const timeB = b.tournament.completedAt ? new Date(b.tournament.completedAt).getTime() : 0;
+      return sortBy === 'OLDEST' ? timeA - timeB : timeB - timeA;
+    });
+  }, [items, search, leagueFilter, modeFilter, sortBy]);
+
   useEffect(() => {
     let active = true;
 
@@ -168,11 +205,16 @@ export default function TournamentHistoryPage() {
     loading
   ) {
     return (
-      <FcLoadingScreen
-        label="Loading Tournament History..."
-      />
+      <AppShell currentUser={user ?? undefined}>
+        <FcLoadingScreen
+          label="Loading Tournament History..."
+          embedded
+        />
+      </AppShell>
     );
   }
+
+  const visibleItems = filteredItems.slice(0, limit);
 
   return (
     <AppShell
@@ -182,7 +224,7 @@ export default function TournamentHistoryPage() {
           ?.inGameName
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-4">
         <BackHeader
           backHref="/tournaments"
           backLabel="Tournaments"
@@ -192,7 +234,7 @@ export default function TournamentHistoryPage() {
         />
 
         {error ? (
-          <FcPanel className="border-red-400/20 p-5 text-sm text-red-300">
+          <FcPanel className="border-[var(--theme-danger)] p-4 text-sm text-[var(--theme-danger)]">
             {error}
           </FcPanel>
         ) : null}
@@ -206,8 +248,55 @@ export default function TournamentHistoryPage() {
             actionHref="/tournaments"
           />
         ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {items.map(
+          <>
+            <FcFilterBar
+              search={{
+                value: search,
+                onChange: (value) => { setSearch(value); setLimit(12); },
+                placeholder: 'Search tournament, champion, or league...',
+                ariaLabel: 'Search tournament history',
+              }}
+              selects={[
+                {
+                  id: 'history-league',
+                  label: 'League',
+                  value: leagueFilter,
+                  onChange: (value) => { setLeagueFilter(value); setLimit(12); },
+                  options: [{ value: 'ALL', label: 'All leagues' }, ...leagueOptions],
+                },
+              ]}
+              sort={{
+                label: 'Order',
+                value: sortBy,
+                onChange: (value) => setSortBy(value as 'NEWEST' | 'OLDEST' | 'NAME'),
+                options: [
+                  { value: 'NEWEST', label: 'Recently completed' },
+                  { value: 'OLDEST', label: 'Oldest first' },
+                  { value: 'NAME', label: 'Name (A-Z)' },
+                ],
+              }}
+              chips={{
+                ariaLabel: 'Filter history by competition mode',
+                value: modeFilter,
+                onChange: (value) => { setModeFilter(value); setLimit(12); },
+                items: [
+                  { value: 'ALL', label: 'All modes', count: items.length },
+                  { value: 'SOLO', label: 'Solo' },
+                  { value: 'DUO', label: 'Duo' },
+                  { value: 'TEAM', label: 'Team' },
+                ],
+              }}
+              hasActiveFilters={Boolean(search.trim()) || leagueFilter !== 'ALL' || modeFilter !== 'ALL' || sortBy !== 'NEWEST'}
+              onReset={() => { setSearch(''); setLeagueFilter('ALL'); setModeFilter('ALL'); setSortBy('NEWEST'); setLimit(12); }}
+              resultSummary={`${filteredItems.length} of ${items.length} completed tournaments`}
+            />
+
+            {filteredItems.length === 0 ? (
+              <FcEmptyState title="No matching tournaments" description="Try clearing your search or league filter." />
+            ) : (
+              <>
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {visibleItems.map(
               (
                 item,
               ) => {
@@ -368,7 +457,18 @@ export default function TournamentHistoryPage() {
                 );
               },
             )}
-          </div>
+                </div>
+                <FcShowMoreBar
+                  shownCount={visibleItems.length}
+                  totalCount={filteredItems.length}
+                  step={12}
+                  noun="tournaments"
+                  onShowMore={() => setLimit((prev) => prev + 12)}
+                  onShowAll={() => setLimit(filteredItems.length)}
+                />
+              </>
+            )}
+          </>
         )}
       </div>
     </AppShell>

@@ -382,4 +382,30 @@ public class MainActivityRecoveryTest {
         assertTrue(shadowOf(web(activity)).getLastLoadedUrl().contains("fc_native_refresh=" + BuildConfig.VERSION_CODE));
         assertEquals(View.LAYER_TYPE_NONE, web(activity).getLayerType());
     }
+
+    @Test public void launchFilmPlaysOnceWithSkipControlAndThenUsesFastSplash() throws Exception {
+        preferences.edit().putBoolean("launch_film_enabled", true).remove("launch_film_seen").commit();
+        MainActivity firstLaunch = launch();
+        ArenaLaunchFilmView film = (ArenaLaunchFilmView) field(firstLaunch, "launchFilm");
+        assertNotNull("First install launch must present the 7-second brand film", film);
+        View skipButton = null;
+        for (int i = 0; i < film.getChildCount(); i++) {
+            View child = film.getChildAt(i);
+            if (child instanceof android.widget.TextView
+                    && "Skip the FC ARENA opening film".contentEquals(child.getContentDescription())) {
+                skipButton = child;
+                break;
+            }
+        }
+        assertNotNull("Opening film must provide a Skip control", skipButton);
+        skipButton.performClick();
+        assertTrue((boolean) field(firstLaunch, "launchFilmFinished"));
+        assertTrue(preferences.getBoolean("launch_film_seen", false));
+        controller.pause().stop().destroy();
+
+        controller = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
+        assertNull("Repeat cold opens must skip the 7-second film and launch fast",
+                field(controller.get(), "launchFilm"));
+        assertNotNull(field(controller.get(), "launchIntro"));
+    }
 }

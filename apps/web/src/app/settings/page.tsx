@@ -49,9 +49,12 @@ export default function SettingsPage() {
     !user
   ) {
     return (
-      <FcLoadingScreen
-        label="Loading Settings..."
-      />
+      <AppShell>
+        <FcLoadingScreen
+          label="Loading Settings..."
+          embedded
+        />
+      </AppShell>
     );
   }
 

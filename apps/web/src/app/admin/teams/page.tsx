@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/admin-navigation';
+import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import {
   FcCrest,
   FcEmptyState,
@@ -52,6 +53,18 @@ export default function AdminTeamsPage() {
     useState<TeamItem[]>(
       [],
     );
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [limit, setLimit] = useState(24);
+
+  const visibleTeams = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return teams.filter((team) => {
+      if (statusFilter !== 'ALL' && team.status !== statusFilter) return false;
+      if (!q) return true;
+      return [team.entryName, team.tournamentName, team.leagueName].some((v) => v?.toLowerCase().includes(q));
+    });
+  }, [teams, search, statusFilter]);
 
   useEffect(() => {
     void (async () => {
@@ -160,8 +173,34 @@ export default function AdminTeamsPage() {
           actionHref="/tournaments"
         />
       ) : (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {teams.map(
+        <div className="space-y-4">
+          <FcFilterBar
+            search={{
+              value: search,
+              onChange: (value) => { setSearch(value); setLimit(24); },
+              placeholder: 'Search team, tournament or league...',
+              ariaLabel: 'Search tournament teams',
+            }}
+            chips={{
+              ariaLabel: 'Filter teams by approval status',
+              value: statusFilter,
+              onChange: (value) => { setStatusFilter(value); setLimit(24); },
+              items: [
+                { value: 'ALL', label: 'All', count: teams.length },
+                { value: 'APPROVED', label: 'Approved', count: teams.filter((t) => t.status === 'APPROVED').length },
+                { value: 'PENDING', label: 'Pending', count: teams.filter((t) => t.status === 'PENDING').length },
+              ],
+            }}
+            hasActiveFilters={Boolean(search.trim()) || statusFilter !== 'ALL'}
+            onReset={() => { setSearch(''); setStatusFilter('ALL'); setLimit(24); }}
+            resultSummary={`${visibleTeams.length} of ${teams.length} entries`}
+          />
+          {visibleTeams.length === 0 ? (
+            <FcEmptyState title="No matching entries" description="Try another team name or clear your status filter." />
+          ) : (
+            <>
+              <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {visibleTeams.slice(0, limit).map(
             (
               team,
             ) => (
@@ -222,8 +261,19 @@ export default function AdminTeamsPage() {
                 </Link>
               </FcPanel>
             ),
+                )}
+              </section>
+              <FcShowMoreBar
+                shownCount={Math.min(limit, visibleTeams.length)}
+                totalCount={visibleTeams.length}
+                step={24}
+                noun="teams"
+                onShowMore={() => setLimit((prev) => prev + 24)}
+                onShowAll={() => setLimit(visibleTeams.length)}
+              />
+            </>
           )}
-        </section>
+        </div>
       )}
     </SecondaryFeaturePage>
   );

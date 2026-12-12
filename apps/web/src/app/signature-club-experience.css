@@ -125,9 +125,9 @@
 .fc-premium .fc-main .fc-signature-matchboard .fc-signature-score {
   color: var(--theme-matchday-text) !important;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-size: clamp(1.85rem, 4.8vw, 2.9rem);
   line-height: 1;
-  letter-spacing: -.045em;
+  letter-spacing: -.04em;
 }
 .fc-premium .fc-main .fc-signature-matchboard .premium-match-context {
   gap: 8px 12px;
@@ -168,7 +168,7 @@
     text-wrap: pretty;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+@media (prefers-reduced-motion: no-preference) {
   :root:not([data-native-app="android"]) .fc-premium .fc-main .fc-signature-score {
     animation: fc-confirmed-score-reveal 220ms cubic-bezier(.2,.75,.25,1) both;
   }
@@ -178,6 +178,10 @@
 @keyframes fc-confirmed-score-reveal {
   from { opacity: .65; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
+}
+html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
+  animation: none !important;
+  transform: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .fc-premium .fc-main .fc-signature-score, .fc-signature-option { animation: none !important; transition: none !important; transform: none !important; }

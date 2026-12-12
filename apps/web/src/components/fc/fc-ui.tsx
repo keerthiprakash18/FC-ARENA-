@@ -443,7 +443,7 @@ export function FcActionRow({
       href={
         href
       }
-      className="fc-menu-action theme-action-row group flex min-h-[78px] items-center gap-4 rounded-2xl border p-4 transition duration-200"
+      className="fc-menu-action theme-action-row group flex min-h-[60px] items-center gap-3.5 rounded-2xl border p-3 transition duration-200"
     >
       <span
         className={
@@ -654,7 +654,7 @@ export function FcQuickActionTile({
       href={
         href
       }
-      className="theme-action-row fc-quick-action-tile group flex min-h-24 items-center gap-4 rounded-2xl border p-4 transition duration-200 sm:p-5"
+      className="theme-action-row fc-quick-action-tile group flex min-h-[68px] items-center gap-3.5 rounded-2xl border p-3 transition duration-200 sm:p-3.5"
     >
       <span
         className={

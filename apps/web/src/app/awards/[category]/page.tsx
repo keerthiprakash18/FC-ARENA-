@@ -2,6 +2,8 @@
 
 import { AwardCeremony } from '@/components/fc/award-ceremony';
 import { AwardRaceBoard } from '@/components/fc/award-race-board';
+import { AwardTrophyArt, type AwardTrophyKind } from '@/components/fc/award-trophy-art';
+import { FcFilterBar } from '@/components/fc/fc-filter-bar';
 import Link from 'next/link';
 import {
   useParams,
@@ -334,6 +336,8 @@ export default function AwardCategoryPage() {
 
   const [attempt, setAttempt] = useState(0);
   const [raceOffset, setRaceOffset] = useState(0);
+  const [raceSearch, setRaceSearch] = useState('');
+  const [raceLeague, setRaceLeague] = useState('ALL');
   const [pagination, setPagination] = useState<{ offset: number; limit: number; total: number; nextOffset: number | null }>({ offset: 0, limit: 6, total: 0, nextOffset: null });
 
   const [
@@ -386,7 +390,7 @@ export default function AwardCategoryPage() {
       }
     }
     void load();
-    const interval = window.setInterval(() => { void load(true); }, 60_000);
+    const interval = window.setInterval(() => { void load(true); }, 120_000);
     const refresh = () => { void load(true); };
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
@@ -455,6 +459,53 @@ export default function AwardCategoryPage() {
       ],
     );
 
+  const raceLeagueOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const race of races) {
+      map.set(race.tournament.league.id, race.tournament.league.name);
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [races]);
+  const filteredRaces = useMemo(() => {
+    const q = raceSearch.trim().toLowerCase();
+    return races.filter((race) => {
+      if (raceLeague !== 'ALL' && race.tournament.league.id !== raceLeague) return false;
+      if (!q) return true;
+      return [race.tournament.name, race.tournament.code, race.tournament.league.name].some((val) =>
+        val.toLowerCase().includes(q),
+      );
+    });
+  }, [races, raceLeague, raceSearch]);
+  const spotlightLeader = useMemo(() => {
+    const raceKey = config?.raceKey;
+    if (!raceKey) return null;
+    for (const race of races) {
+      const verified = raceKey === 'playerOfTournament' ? undefined : race.data.verifiedScoreRaces;
+      if (verified && raceKey !== 'playerOfTournament') {
+        const first = verified[raceKey][0];
+        if (first) {
+          return {
+            winner: `Leading · ${first.name}`,
+            tournament: race.tournament.name,
+            metric:
+              raceKey === 'goldenBoot'
+                ? `${first.goals} goals · ${race.tournament.name}`
+                : `${first.cleanSheets} clean sheets · ${race.tournament.name}`,
+          };
+        }
+      }
+      const row = race.data[raceKey][0];
+      if (row) {
+        return {
+          winner: `Leading · ${playerName(row)}`,
+          tournament: race.tournament.name,
+          metric: `${raceMetric(raceKey, row)} · ${race.tournament.name}`,
+        };
+      }
+    }
+    return null;
+  }, [config?.raceKey, races]);
+
   if (!config) {
     return (
       <SecondaryFeaturePage
@@ -477,6 +528,23 @@ export default function AwardCategoryPage() {
   }
 
   const scoreRace = config.raceKey === 'goldenBoot' || config.raceKey === 'goldenGlove';
+  const heroArtKind: AwardTrophyKind =
+    category === 'golden-boot'
+      ? 'boot'
+      : category === 'golden-glove'
+        ? 'glove'
+        : category === 'player-of-tournament'
+          ? 'playmaker'
+          : category === 'rising-star'
+            ? 'rising'
+            : category === 'tournament-runner-up'
+              ? 'runner-up'
+              : category === 'winning-streak'
+                ? 'streak'
+                : 'champion';
+  const myHonourCount =
+    overview?.trophyCabinet[config.backendTypes[config.backendTypes.length - 1]] ??
+    config.backendTypes.reduce((total, type) => total + (overview?.trophyCabinet[type] ?? 0), 0);
   const scoringDetails = (
       <details className="overflow-hidden rounded-[24px] border border-amber-400/15 bg-amber-400/[0.035]" open={!scoreRace}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
@@ -535,82 +603,85 @@ export default function AwardCategoryPage() {
         </span>
       }
     >
-      {scoreRace ? null : <section className="relative overflow-hidden rounded-[28px] border border-amber-400/20 bg-[#0B0F14] p-5 sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-amber-300/10 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[22px] border border-[rgba(217,185,119,0.35)] bg-[#0c1722] p-4 text-[#f6f8f7] sm:p-6">
+        <div className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-[#d9b977]/12 blur-3xl" />
 
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <span className="text-5xl">
-              {config.icon}
-            </span>
-
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
-              FC Arena Awards
-            </p>
-
-            <h2 className="mt-2 text-2xl font-black sm:text-4xl">
-              {config.title}
-            </h2>
-
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-              {config.detail}
-            </p>
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <AwardTrophyArt kind={heroArtKind} size={60} />
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d9b977]">
+                FC Arena Honours
+              </p>
+              <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">
+                {config.title}
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[#c1cbd4] sm:text-sm">
+                {config.detail}
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-4 text-center">
-            <p className="text-3xl font-black text-amber-300">
-              {
-                overview
-                  ?.trophyCabinet[
-                  config.backendTypes[
-                    config.backendTypes.length -
-                      1
-                  ]
-                ] ??
-                config.backendTypes.reduce(
-                  (
-                    total,
-                    type,
-                  ) =>
-                    total +
-                    (overview
-                      ?.trophyCabinet[
-                      type
-                    ] ??
-                      0),
-                  0,
-                )
-              }
+          <div className="rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-center">
+            <p className="text-2xl font-black tabular-nums text-[#d9b977]">
+              {myHonourCount}
             </p>
-
-            <p className="mt-1 text-[9px] font-black uppercase tracking-widest text-slate-600">
+            <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#b9c7d0]">
               My honours
             </p>
           </div>
         </div>
-      </section>}
+      </section>
 
-      {!scoreRace ? scoringDetails : null}
+      {spotlightLeader ? (
+        <AwardCeremony
+          variant={category === 'golden-boot' ? 'boot' : category === 'golden-glove' ? 'glove' : 'season'}
+          title={`${config.title} · Current Leader`}
+          winner={spotlightLeader.winner}
+          subtitle={spotlightLeader.metric}
+        />
+      ) : null}
 
       {config.raceKey ? (
-        <section>
-          <div className="flex items-end justify-between gap-4">
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
                 Live Races
               </p>
-
-              <h2 className="mt-1 text-2xl font-black">
+              <h2 className="mt-1 text-xl font-black">
                 Active Tournaments
               </h2>
             </div>
-
-            {scoreRace ? (
-              <p className="shrink-0 rounded-lg border border-[var(--theme-border)] px-3 py-2 text-xs text-[var(--theme-text-secondary)]">
-                My honours <strong className="ml-2 tabular-nums text-[var(--theme-text)]">{overview?.trophyCabinet[config.backendTypes[config.backendTypes.length - 1]] ?? config.backendTypes.reduce((total, type) => total + (overview?.trophyCabinet[type] ?? 0), 0)}</strong>
-              </p>
-            ) : <p className="text-xs font-semibold text-slate-500">Verified results auto-refresh</p>}
+            <p className="theme-secondary-text text-xs font-semibold">Verified results auto-refresh</p>
           </div>
+
+          {races.length > 0 ? (
+            <FcFilterBar
+              search={{
+                value: raceSearch,
+                onChange: setRaceSearch,
+                placeholder: 'Search tournament or league...',
+                ariaLabel: 'Search tournament award races',
+              }}
+              selects={
+                raceLeagueOptions.length > 1
+                  ? [
+                      {
+                        id: 'award-race-league',
+                        label: 'League',
+                        value: raceLeague,
+                        onChange: setRaceLeague,
+                        options: [{ value: 'ALL', label: 'All leagues' }, ...raceLeagueOptions],
+                      },
+                    ]
+                  : undefined
+              }
+              hasActiveFilters={Boolean(raceSearch.trim()) || raceLeague !== 'ALL'}
+              onReset={() => { setRaceSearch(''); setRaceLeague('ALL'); }}
+              resultSummary={`${filteredRaces.length} of ${races.length} active tournament races shown`}
+            />
+          ) : null}
 
           {pagination.total > 6 ? (
             <nav aria-label="Award race pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -626,7 +697,7 @@ export default function AwardCategoryPage() {
 
           {loading && races.length === 0 ? <p role="status" className="mt-4 text-sm text-slate-400">Loading verified races…</p> : null}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            {races.map(
+            {filteredRaces.map(
               (
                 race,
               ) => {
@@ -773,7 +844,7 @@ export default function AwardCategoryPage() {
         </section>
       ) : null}
 
-      {scoreRace ? scoringDetails : null}
+      {scoringDetails}
 
       {config.seasonal ? (
         <section>

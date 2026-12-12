@@ -2,6 +2,8 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { AwardCeremony } from '@/components/fc/award-ceremony';
+import { AwardTrophyArt, awardArtKindFromType } from '@/components/fc/award-trophy-art';
 import { AwardEmblem, PremiumPitch, PremiumPodium } from '@/components/fc/premium-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import {
@@ -1014,6 +1016,14 @@ export default function AwardsPage() {
         </div>
       </section>
 
+      {data?.currentBallon && leader ? (
+        <AwardCeremony
+          variant="ballon"
+          title={`${data.currentBallon.season.name} · ${qualifiedLeader ? 'Ballon Leader' : 'Top Qualifier'}`}
+          winner={displayName(leader)}
+          subtitle={`Rating ${leader.rating}/100 · ${leader.playerCode || 'FC Arena Player'}`}
+        />
+      ) : null}
       {data?.currentBallon ? <PremiumPodium rows={rankings} seasonId={data.currentBallon.season.id} /> : null}
       <TournamentHonoursGuide />
 
@@ -1298,12 +1308,7 @@ export default function AwardsPage() {
                         />
                       ) : (
                         <div className="grid h-full place-items-center">
-                          {
-                            award.type ===
-                            'FC_ARENA_BALLON'
-                              ? '👑'
-                              : '🚀'
-                          }
+                          <AwardTrophyArt kind={awardArtKindFromType(award.type)} size={38} />
                         </div>
                       )}
                     </div>

@@ -4,6 +4,7 @@
 
 import Link from 'next/link';
 import { AwardRaceBoard } from '@/components/fc/award-race-board';
+import { AwardTrophyArt, awardArtKindFromType } from '@/components/fc/award-trophy-art';
 import { PremiumHero } from '@/components/fc/premium-ui';
 import {
   useParams,
@@ -20,6 +21,7 @@ import {
   confirmAction,
 } from '@/components/fc/confirmation-provider';
 import {
+  FcCrest,
   FcNotice,
   FcPanel,
 } from '@/components/fc/fc-ui';
@@ -46,6 +48,7 @@ interface Achievement {
 
     player: {
       playerCode: string;
+      profileImageUrl?: string | null;
       identity: {
         inGameName: string;
       } | null;
@@ -144,27 +147,6 @@ function racePlayerName(
     row.inGameName ||
     row.fullName
   );
-}
-
-function iconFor(
-  type: string,
-) {
-  switch (type) {
-    case 'TOURNAMENT_CHAMPION':
-      return '🏆';
-    case 'TOURNAMENT_RUNNER_UP':
-      return '🥈';
-    case 'GOLDEN_BOOT':
-      return '⚽';
-    case 'GOLDEN_GLOVE':
-      return '🧤';
-    case 'BEST_PLAYER':
-      return '⭐';
-    case 'WINNING_STREAK':
-      return '🔥';
-    default:
-      return '🎖';
-  }
 }
 
 function publicAwardName(
@@ -751,43 +733,42 @@ export default function AchievementsPage() {
                       key={
                         achievement.id
                       }
-                      className="relative overflow-hidden p-6"
+                      className="fc-award-reveal relative overflow-hidden p-5"
                     >
-                      <div className="absolute -right-4 -top-5 text-7xl opacity-[0.05]">
-                        {iconFor(
-                          achievement.type,
-                        )}
+                      <div className="flex items-center justify-between gap-3">
+                        <AwardTrophyArt kind={awardArtKindFromType(achievement.type)} size={48} />
+                        <span className="theme-tone-premium rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                          {publicAwardName(
+                            achievement.type,
+                          )}
+                        </span>
                       </div>
 
-                      <p className="text-4xl">
-                        {iconFor(
-                          achievement.type,
-                        )}
-                      </p>
-
-                      <p className="mt-5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
-                        {publicAwardName(
-                          achievement.type,
-                        )}
-                      </p>
-
-                      <h3 className="mt-2 text-xl font-black">
-                        {playerName(
-                          achievement,
-                        )}
-                      </h3>
-
-                      <p className="mt-1 font-mono text-[10px] text-slate-600">
-                        {
-                          achievement.user
-                            .player
-                            ?.playerCode ||
-                          'FC Arena Player'
-                        }
-                      </p>
+                      <div className="mt-4 flex items-center gap-3">
+                        <FcCrest
+                          name={playerName(achievement)}
+                          imageUrl={achievement.user.player?.profileImageUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="theme-text truncate text-lg font-black">
+                            {playerName(
+                              achievement,
+                            )}
+                          </h3>
+                          <p className="theme-muted font-mono text-[10px]">
+                            {
+                              achievement.user
+                                .player
+                                ?.playerCode ||
+                              'FC Arena Player'
+                            }
+                          </p>
+                        </div>
+                      </div>
 
                       {achievement.description ? (
-                        <p className="mt-4 text-sm leading-6 text-slate-500">
+                        <p className="theme-secondary-text mt-3 text-xs leading-5">
                           {
                             achievement.description
                           }

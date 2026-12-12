@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 
 import {
   calculatePerformanceRatings,
@@ -82,6 +84,7 @@ export class BallonService {
   constructor(
     private readonly prisma:
       PrismaService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async createSeason(
@@ -1660,6 +1663,20 @@ export class BallonService {
   }
 
   private async getRankingsData(
+    season: any,
+    limit?: number,
+    tournamentId?: string,
+  ) {
+    if (this.cache) {
+      const cacheKey = `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}`;
+      return this.cache.getOrSetJson(cacheKey, 45, () =>
+        this.computeRankingsData(season, limit, tournamentId),
+      );
+    }
+    return this.computeRankingsData(season, limit, tournamentId);
+  }
+
+  private async computeRankingsData(
     season: any,
     limit?: number,
     tournamentId?: string,

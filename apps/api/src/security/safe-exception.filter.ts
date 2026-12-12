@@ -27,7 +27,9 @@ export class SafeExceptionFilter implements ExceptionFilter {
         path: safePath ?? rawPath,
         status,
       }));
-      if (Sentry.isInitialized()) {
+      // Handled feature-unavailable 503 responses (e.g. unconfigured push/OCR)
+      // are intentional client feedback, not unexpected server crashes.
+      if (!(exception instanceof PublicServiceUnavailableException) && Sentry.isInitialized()) {
         Sentry.withScope((scope) => {
           scope.setTag('requestId', String(requestId));
           if (request?.method) {

@@ -16,6 +16,7 @@ import { ConfirmationProvider } from '@/components/fc/confirmation-provider';
 import { AndroidUpdateNotice } from '@/components/app/android-update-notice';
 import { WebReleaseNotice } from '@/components/app/web-release-notice';
 import { AppRefreshProvider } from '@/components/app/app-refresh';
+import { SessionShellProvider } from '@/components/app/session-shell-provider';
 import { WebVitalsReporter } from '@/components/telemetry/web-vitals-reporter';
 import './globals.css';
 import './design-tokens.css';
@@ -182,7 +183,9 @@ export default async function RootLayout({
           <WebVitalsReporter />
           <AndroidUpdateNotice />
           <WebReleaseNotice />
-          <AppRefreshProvider>{children}</AppRefreshProvider>
+          <AppRefreshProvider>
+            <SessionShellProvider>{children}</SessionShellProvider>
+          </AppRefreshProvider>
         </ThemeProvider>
       </body>
     </html>

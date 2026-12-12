@@ -3,11 +3,18 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
+import { AwardTrophyArt } from '@/components/fc/award-trophy-art';
+import { FcFilterBar } from '@/components/fc/fc-filter-bar';
 import { FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import styles from './announcements.module.css';
+
+const WINNER_PATTERN = /\b(champion|champions|winner|winners|ballon|golden\s+boot|golden\s+glove|trophy|award|honours|podium|congratulations)\b/i;
+function isWinnerAnnouncement(post: { title: string; body: string }) {
+  return WINNER_PATTERN.test(post.title) || WINNER_PATTERN.test(post.body);
+}
 
 type Target = { scope: 'GLOBAL' | 'LEAGUE' | 'TOURNAMENT'; id: string; name: string };
 type Announcement = {
@@ -37,11 +44,26 @@ export default function AnnouncementsPage() {
   const [open, setOpen] = useState(Boolean(preset));
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<'ALL' | 'WINNERS' | 'GENERAL'>('ALL');
   const draftId = useRef<string | null>(null);
   const publishing = useRef(false);
   const requestEpoch = useRef(0);
   const summary = useRef<HTMLElement>(null);
   const selected = targets.find(item => targetKey(item) === target);
+
+  const visibleAnnouncements = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return announcements.filter((post) => {
+      const winner = isWinnerAnnouncement(post);
+      if (kindFilter === 'WINNERS' && !winner) return false;
+      if (kindFilter === 'GENERAL' && winner) return false;
+      if (!q) return true;
+      return [post.title, post.body, post.tournament?.name, post.league?.name, post.createdBy.fullName].some(
+        (v) => v?.toLowerCase().includes(q),
+      );
+    });
+  }, [announcements, search, kindFilter]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const epoch = ++requestEpoch.current;
@@ -109,19 +131,56 @@ export default function AnnouncementsPage() {
         </FcPanel>
       ) : null}
       {queryString ? <Link className={styles.allLink} href="/announcements">← All announcements</Link> : null}
+      {announcements.length > 0 && !announcementId ? (
+        <FcFilterBar
+          search={{
+            value: search,
+            onChange: setSearch,
+            placeholder: 'Search announcements, winners or tournaments...',
+            ariaLabel: 'Search announcements',
+          }}
+          chips={{
+            ariaLabel: 'Filter announcements by type',
+            value: kindFilter,
+            onChange: (value) => setKindFilter(value as 'ALL' | 'WINNERS' | 'GENERAL'),
+            items: [
+              { value: 'ALL', label: 'All updates', count: announcements.length },
+              { value: 'WINNERS', label: 'Winners & Honours', count: announcements.filter(isWinnerAnnouncement).length },
+              { value: 'GENERAL', label: 'General notices', count: announcements.filter((a) => !isWinnerAnnouncement(a)).length },
+            ],
+          }}
+          hasActiveFilters={Boolean(search.trim()) || kindFilter !== 'ALL'}
+          onReset={() => { setSearch(''); setKindFilter('ALL'); }}
+          resultSummary={`${visibleAnnouncements.length} of ${announcements.length} announcements`}
+        />
+      ) : null}
       <section className={styles.feed} aria-label="Official announcements">
-        {loading ? <FcPanel className="p-5"><p className="theme-secondary-text text-sm">Loading announcements…</p></FcPanel> : announcements.length === 0 ? (
-          <FcEmptyState title={announcementId ? 'Announcement unavailable' : 'No announcements yet'} description={announcementId ? 'This update may no longer be available to your account.' : 'Updates from your league and tournament administrators will appear here.'} actionLabel="Open Notifications" actionHref="/notifications" />
-        ) : announcements.map(announcement => (
-          <FcPanel key={announcement.id} className={styles.post}>
-            <div className={styles.postHeader}><Image src="/icons/icon-192-v3.png" width={40} height={40} alt="" unoptimized />
-              <div><p>{announcement.tournament?.name ?? announcement.league?.name ?? 'FC ARENA community'}</p><time dateTime={announcement.publishedAt}>{new Date(announcement.publishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></div>
-              <span className={styles.official}>Official</span>
-            </div>
-            <h2>{announcement.title}</h2><p className={styles.body}>{announcement.body}</p>
-            <p className={styles.author}>Published by {announcement.createdBy.fullName}</p>
-          </FcPanel>
-        ))}
+        {loading ? <FcPanel className="p-5"><p className="theme-secondary-text text-sm">Loading announcements…</p></FcPanel> : visibleAnnouncements.length === 0 ? (
+          <FcEmptyState title={announcementId ? 'Announcement unavailable' : announcements.length ? 'No matching announcements' : 'No announcements yet'} description={announcementId ? 'This update may no longer be available to your account.' : announcements.length ? 'Try another keyword or switch back to All updates.' : 'Updates from your league and tournament administrators will appear here.'} actionLabel="Open Notifications" actionHref="/notifications" />
+        ) : visibleAnnouncements.map(announcement => {
+          const winnerPost = isWinnerAnnouncement(announcement);
+          return (
+            <FcPanel key={announcement.id} className={`${styles.post}${winnerPost ? ` ${styles.winnerPost} fc-award-reveal` : ''}`}>
+              <div className={styles.postHeader}>
+                {winnerPost ? (
+                  <AwardTrophyArt kind="champion" size={44} />
+                ) : (
+                  <Image src="/icons/icon-192-v3.png" width={40} height={40} alt="" unoptimized />
+                )}
+                <div>
+                  <p>{announcement.tournament?.name ?? announcement.league?.name ?? 'FC ARENA community'}</p>
+                  <time dateTime={announcement.publishedAt}>{new Date(announcement.publishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                </div>
+                <span className={winnerPost ? styles.winnerBadge : styles.official}>
+                  {winnerPost ? 'Winners Spotlight' : 'Official'}
+                </span>
+              </div>
+              <h2>{announcement.title}</h2>
+              <p className={styles.body}>{announcement.body}</p>
+              <p className={styles.author}>Published by {announcement.createdBy.fullName}</p>
+            </FcPanel>
+          );
+        })}
       </section>
     </SecondaryFeaturePage>
   );

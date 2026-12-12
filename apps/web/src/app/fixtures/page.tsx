@@ -14,13 +14,12 @@ import { PremiumHero } from "@/components/fc/premium-ui";
 import { InlineResultPanel } from "@/components/fixtures/inline-result-panel";
 import { FixtureTeamButton } from '@/components/tournaments/fixture-team-button';
 
+import { FcFilterBar } from "@/components/fc/fc-filter-bar";
 import {
   FcErrorState,
   FcEmptyState,
   FcLoadingScreen,
-  FcPanel,
   FcSectionHeading,
-  FcStatCard,
   FcStatusBadge,
   legFormatLabel,
 } from "@/components/fc/fc-ui";
@@ -244,6 +243,9 @@ export default function FixturesPage() {
 
   const [selectedTeam, setSelectedTeam] = useState("ALL");
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"earliest" | "latest">("earliest");
+
   const [expandedResultMatchId, setExpandedResultMatchId] = useState<
     string | null
   >(null);
@@ -383,6 +385,19 @@ export default function FixturesPage() {
       });
     }
 
+    const q = searchQuery.trim().toLocaleLowerCase();
+    if (q) {
+      values = values.filter((fixture) =>
+        [
+          fixture.fixtureCode,
+          fixture.tournamentName,
+          fixture.roundName,
+          entryName(fixture.home),
+          entryName(fixture.away),
+        ].some((text) => text?.toLocaleLowerCase().includes(q)),
+      );
+    }
+
     return [...values].sort((first, second) => {
       if (!first.scheduledAt && !second.scheduledAt) {
         return 0;
@@ -396,10 +411,10 @@ export default function FixturesPage() {
         return -1;
       }
 
-      return (
+      const diff =
         new Date(first.scheduledAt).getTime() -
-        new Date(second.scheduledAt).getTime()
-      );
+        new Date(second.scheduledAt).getTime();
+      return sortOrder === "latest" ? -diff : diff;
     });
   }, [
     scope, user,
@@ -410,6 +425,8 @@ export default function FixturesPage() {
     selectedMatchday,
     selectedStage,
     selectedTeam,
+    searchQuery,
+    sortOrder,
   ]);
 
   const availableGroups = useMemo(() => {
@@ -490,7 +507,7 @@ export default function FixturesPage() {
     await refreshFeed.current?.(true);
   }
 
-  const filterKey = [selectedLeagueId, scope, selectedTournamentId, filter, selectedGroupId, selectedMatchday, selectedStage, selectedTeam].join('\0');
+  const filterKey = [selectedLeagueId, scope, selectedTournamentId, filter, selectedGroupId, selectedMatchday, selectedStage, selectedTeam, searchQuery, sortOrder].join('\0');
   const renderLimit = renderPage.key === filterKey ? renderPage.limit : 40;
   const displayedFixtures = useMemo(() => visibleFixtures.slice(0, renderLimit), [visibleFixtures, renderLimit]);
 
@@ -584,58 +601,123 @@ export default function FixturesPage() {
           />
         ) : (
           <>
-            <div className="flex gap-2" role="group" aria-label="Match scope">{(["MY", "ALL"] as const).map(value => <button key={value} aria-pressed={scope === value} onClick={() => setScope(value)} className={`${scope === value ? "theme-primary-button" : "theme-secondary-button"} flex-1 rounded-xl px-4 py-3 font-semibold`}>{value === "MY" ? "My Matches" : "All Matches"}</button>)}</div>
-            <details className="premium-filter-workbench"><summary>League &amp; tournament filters · {selectedMembership?.league.name}</summary>
-              <div className="premium-filters">
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    League
-                  </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-1 gap-2" role="group" aria-label="Match scope">
+                {(["MY", "ALL"] as const).map((value) => (
+                  <button
+                    key={value}
+                    aria-pressed={scope === value}
+                    onClick={() => setScope(value)}
+                    className={`${scope === value ? "theme-primary-button" : "theme-secondary-button"} min-h-10 flex-1 rounded-xl px-3.5 py-2 text-xs font-semibold sm:text-sm`}
+                  >
+                    {value === "MY" ? "My Matches" : "All Matches"}
+                  </button>
+                ))}
+              </div>
+              <section className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Matchday summary">
+                <span className="theme-soft-accent rounded-full border px-2.5 py-1 font-semibold tabular-nums">{upcomingCount} Upcoming</span>
+                <span className="theme-soft-accent rounded-full border px-2.5 py-1 font-semibold tabular-nums">{todayCount} Today</span>
+                {liveCount > 0 ? <span className="theme-tone-danger rounded-full border px-2.5 py-1 font-semibold tabular-nums">{liveCount} Live</span> : null}
+                <span className="theme-soft-accent rounded-full border px-2.5 py-1 font-semibold tabular-nums">{completedCount} Completed</span>
+              </section>
+            </div>
 
+            <div
+              className="fc-fixture-filters grid gap-2"
+              role="group"
+              aria-label="Filter matches by status"
+            >
+              {(["ALL", "UPCOMING", "LIVE", "COMPLETED"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className="fc-fixture-filter min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap"
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+
+            <FcFilterBar
+              search={{
+                value: searchQuery,
+                onChange: setSearchQuery,
+                placeholder: "Search player, team, code or round...",
+                ariaLabel: "Search fixtures",
+              }}
+              sort={{
+                label: "Schedule order",
+                value: sortOrder,
+                onChange: (value) => setSortOrder(value === "latest" ? "latest" : "earliest"),
+                options: [
+                  { value: "earliest", label: "Earliest first" },
+                  { value: "latest", label: "Latest first" },
+                ],
+              }}
+              hasActiveFilters={
+                Boolean(searchQuery.trim()) ||
+                filter !== "ALL" ||
+                selectedTournamentId !== "ALL" ||
+                selectedGroupId !== "ALL" ||
+                selectedMatchday !== "ALL" ||
+                selectedStage !== "ALL" ||
+                selectedTeam !== "ALL"
+              }
+              onReset={() => {
+                setSearchQuery("");
+                setSelectedGroupId("ALL");
+                setSelectedMatchday("ALL");
+                setSelectedStage("ALL");
+                setSelectedTeam("ALL");
+                setFilter("ALL");
+                setSelectedTournamentId("ALL");
+              }}
+              resultSummary={`${visibleFixtures.length} matching fixtures`}
+            />
+
+            <details className="premium-filter-workbench theme-panel rounded-2xl border px-3.5 py-1">
+              <summary className="theme-text flex min-h-11 items-center justify-between gap-2 text-sm">
+                <span>League, tournament &amp; stage filters</span>
+                <span className="theme-secondary-text text-xs font-medium">
+                  {selectedMembership?.league.name ?? "All"}
+                </span>
+              </summary>
+              <div className="grid gap-2.5 pb-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">League</span>
                   <select
+                    id="fixture-league"
                     aria-label="League"
                     value={selectedLeagueId}
-                    onChange={(event) =>
-                      setSelectedLeagueId(event.target.value)
-                    }
-                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 py-2 text-sm font-semibold"
+                    onChange={(event) => setSelectedLeagueId(event.target.value)}
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     {memberships.map((membership) => (
-                      <option
-                        key={membership.league.id}
-                        value={membership.league.id}
-                      >
+                      <option key={membership.league.id} value={membership.league.id}>
                         {membership.league.name}
                       </option>
                     ))}
                   </select>
                 </label>
-
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    Tournament
-                  </span>
-
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Tournament</span>
                   <select
+                    id="fixture-tournament"
                     aria-label="Tournament"
                     value={selectedTournamentId}
                     onChange={(event) => {
                       setSelectedTournamentId(event.target.value);
-
                       setSelectedGroupId("ALL");
-
                       setSelectedMatchday("ALL");
-
                       setSelectedStage("ALL");
-
                       setSelectedTeam("ALL");
-
                       setExpandedResultMatchId(null);
                     }}
-                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 py-2 text-sm font-semibold"
+                    className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Tournaments</option>
-
                     {tournaments.map((tournament) => (
                       <option key={tournament.id} value={tournament.id}>
                         {tournament.name}
@@ -643,18 +725,10 @@ export default function FixturesPage() {
                     ))}
                   </select>
                 </label>
-              </div>
-            </details>
-
-            <details className="theme-panel rounded-2xl p-4">
-              <summary className="min-h-11 cursor-pointer font-semibold">More filters · {[selectedGroupId, selectedMatchday, selectedStage, selectedTeam].filter(value => value !== "ALL").length} active</summary>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    Group
-                  </span>
-
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Group</span>
                   <select
+                    aria-label="Group"
                     value={selectedGroupId}
                     onChange={(event) => {
                       setSelectedGroupId(event.target.value);
@@ -664,130 +738,58 @@ export default function FixturesPage() {
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Groups</option>
-
                     {availableGroups.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
+                      <option key={id} value={id}>{name}</option>
                     ))}
                   </select>
                 </label>
-
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    Matchday
-                  </span>
-
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Matchday</span>
                   <select
+                    aria-label="Matchday"
                     value={selectedMatchday}
-                    onChange={(event) =>
-                      setSelectedMatchday(event.target.value)
-                    }
+                    onChange={(event) => setSelectedMatchday(event.target.value)}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Matchdays</option>
-
                     {availableMatchdays.map((matchday) => (
-                      <option key={matchday} value={matchday}>
-                        Matchday {matchday}
-                      </option>
+                      <option key={matchday} value={matchday}>Matchday {matchday}</option>
                     ))}
                   </select>
                 </label>
-
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    Stage
-                  </span>
-
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Stage</span>
                   <select
+                    aria-label="Stage"
                     value={selectedStage}
                     onChange={(event) => setSelectedStage(event.target.value)}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Stages</option>
-
                     <option value="LEAGUE">League / Round Robin</option>
-
                     <option value="GROUP_STAGE">Group Stage</option>
-
                     <option value="KNOCKOUT">Knockout</option>
                   </select>
                 </label>
-
-                <label className="grid gap-2">
-                  <span className="theme-secondary-text text-xs font-medium">
-                    Team
-                  </span>
-
+                <label className="grid gap-1">
+                  <span className="theme-secondary-text text-xs font-medium">Team</span>
                   <select
+                    aria-label="Team"
                     value={selectedTeam}
                     onChange={(event) => {
                       setSelectedTeam(event.target.value);
-
                       setExpandedResultMatchId(null);
                     }}
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Teams</option>
-
                     {availableTeams.map((team) => (
-                      <option key={team} value={team}>
-                        {team}
-                      </option>
+                      <option key={team} value={team}>{team}</option>
                     ))}
                   </select>
                 </label>
               </div>
-              <button className="theme-secondary-button mt-4 min-h-11 rounded-lg px-4" onClick={() => { setSelectedGroupId("ALL"); setSelectedMatchday("ALL"); setSelectedStage("ALL"); setSelectedTeam("ALL"); setFilter("ALL"); setSelectedTournamentId("ALL"); }}>Clear filters</button>
             </details>
-
-            <section className="premium-metrics" aria-label="Matchday summary">
-              <FcStatCard
-                label="Upcoming"
-                value={upcomingCount}
-                detail="Open schedule"
-              />
-
-              <FcStatCard
-                label="Today"
-                value={todayCount}
-                detail="Scheduled today"
-                tone="amber"
-              />
-
-              <FcStatCard
-                label="Live"
-                value={liveCount}
-                detail="In progress"
-                tone={liveCount > 0 ? "red" : "slate"}
-              />
-
-              <FcStatCard
-                label="Completed"
-                value={completedCount}
-                detail="Finished matches"
-                tone="emerald"
-              />
-            </section>
-
-            <FcPanel className="p-3">
-              <div className="fc-fixture-filters grid gap-2" role="group" aria-label="Filter matches by status">
-                {(["ALL", "UPCOMING", "LIVE", "COMPLETED"] as Filter[]).map(
-                  (value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={filter === value}
-                      onClick={() => setFilter(value)}
-                      className="fc-fixture-filter min-h-11 whitespace-nowrap rounded-xl border px-3 py-3 text-xs font-semibold transition"
-                    >
-                      {value}
-                    </button>
-                  ),
-                )}
-              </div>
-            </FcPanel>
 
             <section>
               <FcSectionHeading

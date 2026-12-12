@@ -30,6 +30,8 @@ import {
   SafetyService,
 } from './safety.service.js';
 
+import { RedisCacheService } from './redis-cache.service.js';
+
 import {
   SecurityController,
 } from './security.controller.js';
@@ -52,6 +54,7 @@ import {
     RoleManagementService,
     SafetyService,
     AdminManagementService,
+    RedisCacheService,
   ],
 
   exports: [
@@ -60,6 +63,7 @@ import {
     RoleManagementService,
     SafetyService,
     AdminManagementService,
+    RedisCacheService,
   ],
 })
 export class SecurityModule {}

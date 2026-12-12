@@ -59,7 +59,11 @@ export default function CareerPage() {
       </AppShell>
     );
   if (!user || !career)
-    return <FcLoadingScreen label="Loading Career Stats..." />;
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcLoadingScreen label="Loading Career Stats..." embedded />
+      </AppShell>
+    );
 
   const stats = career.lifetimeStatistics;
   const profile = career.profile;

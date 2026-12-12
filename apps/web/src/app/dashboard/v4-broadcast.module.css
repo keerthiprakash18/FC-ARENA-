@@ -4,6 +4,18 @@
 }
 
 /* Integrated Athlete Profile Ribbon (matches V4 top bar: single avatar, name, verified, Last 5 dots) */
+.heroCrest {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.heroCrest :global(.theme-crest),
+.heroCrest :global(.theme-crest span) {
+  background: #0b1622 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
 .athleteRibbon {
   display: flex;
   align-items: center;
@@ -131,7 +143,19 @@
 }
 
 @media (max-width: 359px) {
-  .athleteRibbon {
+  .heroCrest {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.heroCrest :global(.theme-crest),
+.heroCrest :global(.theme-crest span) {
+  background: #0b1622 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+.athleteRibbon {
     flex-wrap: wrap;
   }
   .formBlock {
@@ -502,8 +526,8 @@
   font-size: 10.5px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  color: #15803d;
-  background: #e5f6ec;
+  color: #166534;
+  background: #eaf6ef;
 }
 
 :global(:root[data-mode="dark"]) .emeraldChip {

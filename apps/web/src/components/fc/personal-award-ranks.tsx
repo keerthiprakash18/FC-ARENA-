@@ -82,8 +82,8 @@ export function PersonalAwardRanks({
         {tournamentName ? (
           <span className={styles.scope}>{tournamentName}</span>
         ) : (
-          <Link href="/awards" className={styles.scope}>
-            All Awards ›
+          <Link href="/awards/hall-of-fame" className={styles.scope}>
+            Hall of Fame ›
           </Link>
         )}
       </div>

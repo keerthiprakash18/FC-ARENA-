@@ -893,11 +893,13 @@ export default function DashboardPage() {
             <div className="home-hero-layout relative grid items-center">
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
-                  <FcCrest
-                    name={inGameName}
-                    imageUrl={career.profile.profileImageUrl}
-                    size="sm"
-                  />
+                  <span className={v4Styles.heroCrest}>
+                    <FcCrest
+                      name={inGameName}
+                      imageUrl={career.profile.profileImageUrl}
+                      size="sm"
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <h1 className="theme-text break-words font-bold tracking-[-0.025em]">
@@ -1259,6 +1261,7 @@ export default function DashboardPage() {
         ) : null}
 
         {showLeague && selectedMembership ? (
+          <div className="home-competition-grid">
           <FcPanel className="fc-league-panel p-4 sm:p-5">
             <SectionTitle
               icon="league"
@@ -1313,6 +1316,7 @@ export default function DashboardPage() {
               Open League →
             </Link>
           </FcPanel>
+          </div>
         ) : null}
 
         <PlayerOnboarding userId={user.id} profile={hasProfile} league={!!primaryMembership} registered={career.tournamentHistory.length > 0} primaryActionHref={heroAction.href} />

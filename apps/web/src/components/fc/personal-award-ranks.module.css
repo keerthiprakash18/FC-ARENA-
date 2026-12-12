@@ -36,11 +36,15 @@
 .scope {
   font-size: 11px;
   font-weight: 600;
-  color: var(--theme-text-secondary);
+  color: #475569;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:global(:root[data-mode="dark"]) .scope {
+  color: #cbd5e1;
 }
 
 .grid {
@@ -171,7 +175,6 @@
   font-weight: 760;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.82;
   white-space: nowrap;
 }
 
@@ -189,7 +192,6 @@
 .subStat {
   font-size: 11px;
   font-weight: 620;
-  opacity: 0.86;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

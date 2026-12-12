@@ -63,7 +63,7 @@ try{
    await f.page.locator('a[href="/tournaments/phase3"]').filter({hasText:'View Details'}).click();await overviewAndTeams('Home → direct Cup');
    await f.page.goto(origin+'/leagues/kickoff');await f.page.getByRole('link',{name:/Open Tournaments/}).click();
    await f.page.getByRole('link',{name:'View Tournament',exact:true}).click();await overviewAndTeams('League → tournament management');
-   await f.page.getByRole('link',{name:'Matches',exact:true}).click();await f.page.locator('h1').waitFor();
+   await f.page.getByRole('navigation',{name:'Primary navigation'}).locator('a[href="/more"]').click();await f.page.locator('a[href="/fixtures"]').first().click();await f.page.locator('h1').waitFor();
    await f.page.getByText('League & tournament filters · KICKOFF FC',{exact:false}).waitFor();
    await f.page.locator('a[href="/matches/phase3"]').first().click();await f.page.locator('a[href="/tournaments/phase3"]').first().click();await overviewAndTeams('Matches → Match Room → tournament');
    await f.page.getByRole('link',{name:'Cup',exact:true}).click();await f.page.getByText('TARGET-KICKOFF',{exact:true}).waitFor();

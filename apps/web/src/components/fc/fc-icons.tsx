@@ -446,34 +446,15 @@ export function FcIcon({
       break;
 
     case 'more':
-      return (
-        <svg
-          {...common}
-          fill="currentColor"
-          stroke="none"
-        >
-          {title ? (
-            <title>
-              {title}
-            </title>
-          ) : null}
-          <circle
-            cx="5"
-            cy="12"
-            r="1.6"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="1.6"
-          />
-          <circle
-            cx="19"
-            cy="12"
-            r="1.6"
-          />
-        </svg>
+      content = (
+        <>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+        </>
       );
+      break;
 
     case 'activity':
     default:

@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 import { FcDialog } from './fc-dialog';
-import type {
-  ReactNode,
-} from 'react';
+import { useState, type ReactNode } from 'react';
 
 import {
   FcIcon,
@@ -263,6 +261,8 @@ export function FcCrest({
     | 'md'
     | 'lg';
 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const visibleImage = imageUrl && imageUrl !== failedUrl ? imageUrl : null;
   const sizeClass =
     size ===
     'lg'
@@ -297,17 +297,13 @@ export function FcCrest({
         sizeClass
       }
     >
-      {imageUrl ? (
+      {visibleImage ? (
         <img
-          src={
-            imageUrl
-          }
+          src={visibleImage}
           loading="lazy"
           decoding="async"
-          alt={
-            name +
-            ' crest'
-          }
+          alt={name + ' crest'}
+          onError={() => setFailedUrl(visibleImage)}
           className="h-full w-full object-cover"
         />
       ) : (

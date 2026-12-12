@@ -55,13 +55,14 @@ test('mobile bottom navigation remains five equal columns', () => {
     "href: '/dashboard'",
     "href: '/leagues'",
     "href: '/tournaments'",
-    "href: '/fixtures'",
+    "href: '/fantasy'",
     "href: '/more'",
   ];
 
   for (const item of primaryItems) {
     assert.ok(navigation.includes(item), `Missing primary mobile destination: ${item}`);
   }
+  assert.ok(!navigation.includes("href: '/fixtures'"), 'Matches moved out of the 5-tab primary bar into More');
 });
 
 test('mobile visual smoke covers target production widths', () => {

@@ -291,8 +291,8 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
     if(width===390||width===1440)await page.screenshot({path:output+'/dark-'+width+'.png',fullPage:true,animations:'disabled'});
     if(width<1024){
-      await page.getByRole('navigation',{name:'Primary navigation'}).locator('a[href="/fixtures"]').click();
-      await page.waitForURL('**/fixtures');
+      await page.getByRole('navigation',{name:'Primary navigation'}).locator('a[href="/tournaments"]').click();
+      await page.waitForURL('**/tournaments');
       await page.goBack(); await page.waitForURL('**/dashboard');
     }
     // Older installations can still have a saved locale when they upgrade.
@@ -310,6 +310,7 @@ try {
       const menu = page.getByRole('dialog', {name: 'FC Arena navigation'});
       await menu.waitFor({state: 'visible'});
       assert.equal(await menu.getByRole('link', {name: 'Dashboard', exact: true}).getAttribute('aria-current'), 'page');
+      assert(await menu.getByRole('link', {name: 'Matches', exact: true}).isVisible());
       assert(await menu.getByRole('link', {name: /My career/}).isVisible());
       if (process.env.AXE_CORE_SCRIPT && width === 390) {
         await page.addScriptTag({path:process.env.AXE_CORE_SCRIPT});

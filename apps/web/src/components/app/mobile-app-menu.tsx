@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { FcIcon, type FcIconName } from '@/components/fc/fc-icons';
+import { FC_ARENA_LOGO_DATA_URI } from '@/lib/brand-assets';
 import { useFantasyAvailability } from '@/lib/use-fantasy-availability';
 import { useDrawerMotion } from './use-drawer-motion';
 import styles from './mobile-app-menu.module.css';
@@ -13,6 +14,7 @@ type DrawerItem = { href: string; label: string; icon: FcIconName; fantasyOnly?:
 const baseMenuGroups: DrawerItem[][] = [
   [
     { href: '/dashboard', label: 'Dashboard', icon: 'home' },
+    { href: '/fixtures', label: 'Matches', icon: 'fixtures' },
     { href: '/fantasy', label: 'Arena Fantasy', icon: 'award', fantasyOnly: true },
     { href: '/leaderboards', label: 'Leaderboards', icon: 'leaderboard' },
     { href: '/league-war', label: 'League War', icon: 'war' },
@@ -76,14 +78,16 @@ export function MobileAppMenu({
       <button
         ref={trigger}
         type="button"
-        aria-label={photo ? "Open navigation menu" : initials + " · Open navigation menu"}
+        aria-label="Open navigation menu"
         aria-haspopup="dialog"
         aria-controls={id}
         aria-expanded={open}
         className={`theme-profile-chip ${styles.trigger}`}
         onClick={() => { motion.open(); setOpen(true); }}
       >
-        <span className={styles.avatar} aria-hidden="true">{avatar}</span>
+        <span className={styles.avatar} aria-hidden="true">
+          <img src={FC_ARENA_LOGO_DATA_URI} alt="" className="h-full w-full object-cover" />
+        </span>
       </button>
       <Link href="/dashboard" className="fc-header-wordmark fc-display text-lg font-semibold tracking-[-0.02em]">
         FC <span className="theme-brand-accent">ARENA</span>

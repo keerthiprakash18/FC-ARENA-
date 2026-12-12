@@ -116,6 +116,7 @@ export default function MorePage() {
   const groups: { title: string; items: Parameters<typeof FcMenuRow>[0][] }[] = [
     { title: "Player essentials", items: [
       ...(fantasyEnabled ? [{ href: "/fantasy", icon: "trophy", title: "Arena Fantasy", description: "Build your squad, choose a captain and follow verified round points", tone: "amber" as const }] : []),
+      { href: "/fixtures", icon: "📅", title: "Matches & Fixtures", description: "Upcoming fixtures, live match rooms and schedules", tone: "cyan" as const },
       { href: "/experience", icon: "↗", title: "Player Journey", description: "Levels, weekly missions and your player card", tone: "amber" as const },
       { href: "/awards", icon: "🏆", title: "Awards & DUO/TEAM Honours", description: "Live Golden Boot races, official team trophies and Ballon d’Or", tone: "amber" as const },
       { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "amber" as const },

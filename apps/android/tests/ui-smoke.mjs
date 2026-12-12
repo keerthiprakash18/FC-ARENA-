@@ -306,6 +306,7 @@ try {
     await page.locator('.fc-main').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     if (width < 1024) {
+      await page.locator('.theme-bottom-nav').getByRole('link', { name: 'Fantasy', exact: true }).waitFor();
       assert.equal(await page.locator('.theme-bottom-nav a').count(),5);
       assert.equal(await page.locator('.theme-bottom-nav').getByText('Home',{exact:true}).count(),1);
       const wordmark = page.locator('.fc-header-wordmark');

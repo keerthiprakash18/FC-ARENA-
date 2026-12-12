@@ -148,7 +148,7 @@
 .stadiumHero {
   position: relative;
   border-radius: 20px;
-  padding: 14px;
+  padding: 12px 14px;
   overflow: hidden;
   border: 1px solid rgba(217, 185, 119, 0.34);
   background:
@@ -176,7 +176,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .heroTopRow {
@@ -188,6 +188,7 @@
 }
 
 .goldPill {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -196,6 +197,7 @@
   background: linear-gradient(135deg, #e5c682 0%, #caa04a 100%);
   color: #0b1622;
   font-size: 10.5px;
+  line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -335,7 +337,7 @@
 }
 
 .heroNavBtn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.18);

@@ -12,6 +12,7 @@ import {
 } from "@/components/fantasy/fantasy-api";
 import { getMatchdayGuidance, type MatchdayState } from "@/lib/matchday-guidance";
 import Link from "next/link";
+import heroStyles from "./career-hero.module.css";
 import v4Styles from "./v4-broadcast.module.css";
 import { useActiveLeague } from '@/lib/active-league';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
@@ -662,7 +663,7 @@ export default function DashboardPage() {
     );
   }, [activeTournament, browsableFixtures]);
 
-  // Load personal Golden Boot and Golden Glove ranks for the active SOLO tournament.
+  // Load personal Golden Boot and Golden Glove ranks from the aggregate live-races endpoint.
   useEffect(() => {
     const userId = user?.id;
     const tournamentId = activeTournament?.id;
@@ -675,24 +676,31 @@ export default function DashboardPage() {
     setAwardsLoading(true);
     void authenticatedRequest<{
       data: {
-        available: boolean;
-        goldenBoot: Array<{ userId: string; position: number; goalsFor: number }>;
-        goldenGlove: Array<{ userId: string; position: number; cleanSheets: number }>;
+        races: Array<{
+          tournament: { id: string; name: string };
+          data: {
+            available: boolean;
+            goldenBoot: Array<{ userId: string; position: number; goalsFor: number }>;
+            goldenGlove: Array<{ userId: string; position: number; cleanSheets: number }>;
+          };
+        }>;
       };
-    }>(`/tournaments/${tournamentId}/award-races`, { signal: controller.signal })
+    }>("/awards/live-races?limit=12", { signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
-        if (!res.data?.available) {
-          setAwardRanks({ tournamentId, tournamentName: tournamentName ?? '', boot: null, glove: null });
+        const races = res.data?.races ?? [];
+        const matched = races.find((entry) => entry.tournament.id === tournamentId) ?? races[0];
+        if (!matched || !matched.data?.available) {
+          setAwardRanks({ tournamentId, tournamentName: tournamentName ?? "", boot: null, glove: null });
           return;
         }
-        const bootRows = res.data.goldenBoot ?? [];
-        const gloveRows = res.data.goldenGlove ?? [];
+        const bootRows = matched.data.goldenBoot ?? [];
+        const gloveRows = matched.data.goldenGlove ?? [];
         const myBoot = bootRows.find((r) => r.userId === userId);
         const myGlove = gloveRows.find((r) => r.userId === userId);
         setAwardRanks({
-          tournamentId,
-          tournamentName: tournamentName ?? '',
+          tournamentId: matched.tournament.id,
+          tournamentName: matched.tournament.name || tournamentName || "",
           boot: myBoot
             ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goalsFor, leaderValue: bootRows[0]?.goalsFor ?? 0 }
             : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goalsFor ?? 0 },
@@ -726,12 +734,13 @@ export default function DashboardPage() {
         const contests = contestsRes.contests ?? [];
         const activeContest = contests.find((c) => c.joined && c.status === 'OPEN') ?? contests.find((c) => c.status === 'OPEN') ?? contests[0];
         const totalPts = (profileRes.entries ?? []).reduce((sum, entry) => sum + (entry.points ?? 0), 0);
+        const joined = Boolean(activeContest?.joined || (profileRes.entries?.length ?? 0) > 0);
         setFantasySummary({
           pts: totalPts,
           contestName: activeContest?.name ?? 'Arena Fantasy',
           roundName: activeContest?.currentRound?.name ?? null,
-          joined: Boolean(activeContest?.joined || (profileRes.entries?.length ?? 0) > 0),
-          href: activeContest ? `/fantasy/${activeContest.id}` : '/fantasy',
+          joined,
+          href: joined && activeContest ? `/fantasy/${activeContest.id}` : '/fantasy',
         });
       })
       .catch(() => {
@@ -865,7 +874,6 @@ export default function DashboardPage() {
 
   const totalOutcomes = Math.max(1, stats.wins + stats.draws + stats.losses);
   const goalsPerMatch = stats.matches > 0 ? (stats.goalsFor / stats.matches).toFixed(1) : "0.0";
-  const recentForm = career.matchHistory.slice(0, 5);
   const nextMatchHref = nextFixture
     ? nextFixture.match?.id
       ? `/matches/${nextFixture.match.id}`
@@ -878,190 +886,183 @@ export default function DashboardPage() {
       playerName={inGameName}
       playerRole={selectedMembership?.adminRole || "Player"}
     >
-      <div className={`fc-dashboard-page premium-dashboard fc-dashboard-classic relative ${v4Styles.shell}`}>
-        {/* 1. Integrated Athlete Profile Ribbon */}
-        <section className={v4Styles.athleteRibbon} aria-label="Player identity">
-          <div className={v4Styles.athleteIdentity}>
-            <FcCrest
-              name={inGameName}
-              imageUrl={career.profile.profileImageUrl}
-              size="md"
-            />
-            <div className={v4Styles.athleteCopy}>
-              <div className={v4Styles.athleteTop}>
-                <h1 className={v4Styles.athleteName}>{inGameName}</h1>
-                <span className={v4Styles.proBadge}>
-                  {career.profile.identity?.isVerified ? "PRO" : playerCode}
-                </span>
-                {user.status !== "ACTIVE" ? <FcStatusBadge label={user.status} tone="amber" /> : null}
-              </div>
-              <p className={v4Styles.athleteSub}>
-                {selectedMembership?.league.name ? `${selectedMembership.league.name} · ${playerCode}` : `Player ID · ${playerCode}`}
-              </p>
-            </div>
-          </div>
-
-          <div className={v4Styles.formBlock} aria-label="Recent match form">
-            <span className={v4Styles.formLabel}>Last 5</span>
-            <div className={v4Styles.formDots}>
-              {recentForm.length > 0 ? recentForm.map((item) => (
-                <span
-                  key={item.id}
-                  className={
-                    item.outcome === "W"
-                      ? v4Styles.formDotW
-                      : item.outcome === "D"
-                        ? v4Styles.formDotD
-                        : v4Styles.formDotL
-                  }
-                >
-                  {item.outcome}
-                </span>
-              )) : (
-                <span className="theme-muted text-xs font-semibold">No recent matches</span>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 2. Stadium Floodlight Hero Matchday Card */}
-        <section
-          id="dashboard-next-match"
-          tabIndex={-1}
-          aria-label={showNextMatch && nextFixtureKind ? fixtureHeadings[nextFixtureKind] : "Home matchday spotlight"}
-          className={v4Styles.stadiumHero}
-        >
-          <div className={v4Styles.stadiumInner}>
-            {showNextMatch && nextFixture ? (
-              <>
-                <div className={v4Styles.heroTopRow}>
-                  <span className={v4Styles.goldPill}>
-                    {nextFixtureKind === "LIVE"
-                      ? "LIVE NOW"
-                      : nextFixtureKind === "TODAY"
-                        ? "TODAY · MATCHDAY"
-                        : nextFixtureKind === "POSTPONED"
-                          ? "POSTPONED"
-                          : nextFixtureKind === "PENDING"
-                            ? "AWAITING PLAY"
-                            : nextFixtureKind === "UNSCHEDULED"
-                              ? "SCHEDULE PENDING"
-                              : `UPCOMING · ${nextFixture.roundName}`}
-                  </span>
-                  <span className={v4Styles.countdownPill}>
-                    <span className={v4Styles.liveDot} aria-hidden="true" />
-                    {nextFixtureKind === "UPCOMING" || nextFixtureKind === "TODAY"
-                      ? formatCountdown(nextFixture.scheduledAt, nowMs)
-                      : nextFixtureKind === "POSTPONED"
-                        ? "Awaiting new kickoff"
-                        : nextFixtureKind === "UNSCHEDULED"
-                          ? "Kickoff pending"
-                          : formatFixtureDateTime(nextFixture.scheduledAt)}
-                  </span>
-                </div>
-
-                <div className={v4Styles.matchupStage}>
-                  <FixtureTeamButton
-                    entry={nextFixture.home}
-                    name={entryName(nextFixture.home)}
-                    fixtureId={nextFixture.id}
-                    side="HOME"
-                    stacked
-                    size="lg"
+      <div className={`fc-dashboard-page premium-dashboard fc-dashboard-classic relative grid gap-3 sm:gap-4 ${v4Styles.shell}`}>
+        {/* 1. Integrated Athlete Hero + Stadium Floodlight Matchday Spotlight */}
+        <div className="fc-dashboard-spotlight" data-has-match={showNextMatch}>
+          <section className={`fc-dashboard-hero premium-home-hero ${heroStyles.hero}`} data-has-match={showNextMatch}>
+            <div className="home-hero-layout relative grid items-center">
+              <div className="min-w-0">
+                <div className="flex items-center gap-3">
+                  <FcCrest
+                    name={inGameName}
+                    imageUrl={career.profile.profileImageUrl}
+                    size="sm"
                   />
-                  <div className={v4Styles.vsBadge} aria-hidden="true">VS</div>
-                  <FixtureTeamButton
-                    entry={nextFixture.away}
-                    name={entryName(nextFixture.away)}
-                    fixtureId={nextFixture.id}
-                    side="AWAY"
-                    stacked
-                    size="lg"
-                  />
-                </div>
-
-                <p className={v4Styles.heroMetaLine}>
-                  {nextFixture.tournamentName} · {nextFixture.roundName} · {formatFixtureDateTime(nextFixture.scheduledAt)}
-                </p>
-
-                <div className={v4Styles.heroActions}>
-                  <Link href={nextMatchHref} className={v4Styles.heroPrimaryBtn}>
-                    {nextFixtureKind === "LIVE" ? "Open Live Match →" : "Open Match Room →"}
-                  </Link>
-                  <Link href="/fixtures" className={v4Styles.heroSecondaryBtn}>
-                    All Fixtures
-                  </Link>
-                </div>
-
-                {browsableFixtures.length > 1 ? (
-                  <nav aria-label="Upcoming match navigation" className={v4Styles.heroCarousel}>
-                    <button
-                      type="button"
-                      disabled={fixtureIndex === 0}
-                      onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex - 1].id })}
-                      className={v4Styles.heroNavBtn}
-                    >
-                      ← Prev
-                    </button>
-                    <div className={v4Styles.carouselDots} aria-live="polite" aria-atomic="true" title={`${fixtureIndex + 1} of ${browsableFixtures.length}`}>
-                      {browsableFixtures.slice(0, 6).map((item, idx) => (
-                        <span
-                          key={item.id}
-                          className={idx === fixtureIndex ? v4Styles.carouselDotActive : v4Styles.carouselDot}
-                        />
-                      ))}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h1 className="theme-text break-words font-bold tracking-[-0.025em]">
+                        <span className="home-welcome">Welcome back, </span><span className="home-player-name">{inGameName}</span>
+                      </h1>
+                      <span className={v4Styles.proBadge}>
+                        {career.profile.identity?.isVerified ? "PRO" : playerCode}
+                      </span>
+                      {user.status !== "ACTIVE" ? <FcStatusBadge label={user.status} tone="amber" /> : null}
                     </div>
-                    <button
-                      type="button"
-                      disabled={fixtureIndex === browsableFixtures.length - 1}
-                      onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex + 1].id })}
-                      className={v4Styles.heroNavBtn}
-                    >
-                      Next →
-                    </button>
-                  </nav>
-                ) : null}
-
-                {matchdayGuidance ? (
-                  <div className={v4Styles.guidanceStrip} aria-label="Your matchday next action">
-                    <h3 className={v4Styles.guidanceTitle}>{matchdayGuidance.heading}</h3>
-                    <p className={v4Styles.guidanceBody}>{matchdayGuidance.description}</p>
+                    <p className="theme-secondary-text mt-0.5 truncate text-xs font-medium">
+                      {selectedMembership?.league.name ? `${selectedMembership.league.name} · ${playerCode}` : `Player ID · ${playerCode}`}
+                    </p>
+                  </div>
+                </div>
+                {isVisible("stats") ? (
+                  <div className={`home-hero-career ${heroStyles.overview}`} aria-label="Overall career overview">
+                    <Link href="/career" className={heroStyles.details}>
+                      <div className={heroStyles.heading}>
+                        <span>Overall career</span>
+                        <span className={heroStyles.detailsLabel}>Full stats <span aria-hidden="true">→</span></span>
+                      </div>
+                      <dl className={heroStyles.metrics}>
+                        <div><dt>Matches</dt><dd>{stats.matches}</dd></div>
+                        <div><dt>Win rate</dt><dd>{stats.winRate}<small>%</small></dd></div>
+                        <div><dt>Goals</dt><dd>{stats.goalsFor}</dd></div>
+                        <div><dt>Achievements</dt><dd>{stats.achievements ?? 0}</dd></div>
+                      </dl>
+                      {stats.matches > 0 ? (
+                        <div className={heroStyles.form}>
+                          <span aria-label={`${stats.wins} wins, ${stats.draws} draws, ${stats.losses} losses`}>
+                            <i className={heroStyles.win} aria-hidden="true" />{stats.wins}W{" "}
+                            <i className={heroStyles.draw} aria-hidden="true" />{stats.draws}D{" "}
+                            <i className={heroStyles.loss} aria-hidden="true" />{stats.losses}L
+                          </span>
+                          <span className={heroStyles.gd}>
+                            GD {stats.goalDifference > 0 ? `+${stats.goalDifference}` : stats.goalDifference}
+                          </span>
+                        </div>
+                      ) : null}
+                    </Link>
                   </div>
                 ) : null}
-              </>
-            ) : (
-              <>
-                <div className={v4Styles.heroTopRow}>
-                  <span className={v4Styles.goldPill}>MATCHDAY HUB</span>
-                  <span className={v4Styles.countdownPill}>
-                    <span className={v4Styles.liveDot} aria-hidden="true" />
-                    {activeTournament ? activeTournament.name : "Season Active"}
-                  </span>
-                </div>
-                <div className="py-1 text-center">
-                  <h2 className="text-lg font-extrabold tracking-tight text-white">
-                    {activeTournament ? "No fixture scheduled yet" : "Ready to enter the pitch"}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-300">
-                    {!hasProfile
-                      ? "Finish your player profile to join official league competitions."
-                      : !selectedMembership
-                        ? "Join a league to unlock verified fixtures, honours, and rankings."
-                        : "Check open tournament fixtures or explore upcoming competitions."}
-                  </p>
-                </div>
-                <div className={v4Styles.heroActions}>
-                  <Link href={heroAction.href} className={v4Styles.heroPrimaryBtn}>
+              </div>
+
+              <div className="home-hero-action">
+                {heroAction.jump ? (
+                  <Link
+                    href={heroAction.href}
+                    className="theme-secondary-button inline-flex min-h-11 items-center justify-center rounded-[10px] border px-4 text-sm font-semibold"
+                  >
                     {heroAction.label}
                   </Link>
-                  <Link href="/fixtures" className={v4Styles.heroSecondaryBtn}>
-                    All Fixtures
+                ) : (
+                  <Link
+                    href={heroAction.href}
+                    className="theme-primary-button inline-flex min-h-11 items-center justify-center rounded-[10px] px-4 text-sm font-semibold"
+                  >
+                    {heroAction.label}
                   </Link>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {showNextMatch && nextFixture ? (
+            <section id="dashboard-next-match" tabIndex={-1} aria-label="Match overview" className="scroll-mt-20">
+              <div className={`fc-next-match-panel ${v4Styles.stadiumHero}`}>
+                <div className={v4Styles.stadiumInner}>
+                  <div className={v4Styles.heroTopRow}>
+                    <h2 className={v4Styles.goldPill}>
+                      {nextFixtureKind ? fixtureHeadings[nextFixtureKind] : "Next Match"}
+                    </h2>
+                    <span className={v4Styles.countdownPill}>
+                      <span className={v4Styles.liveDot} aria-hidden="true" />
+                      {nextFixtureKind === "UPCOMING" || nextFixtureKind === "TODAY"
+                        ? formatCountdown(nextFixture.scheduledAt, nowMs)
+                        : nextFixtureKind === "POSTPONED"
+                          ? "Awaiting new kickoff"
+                          : nextFixtureKind === "UNSCHEDULED"
+                            ? "Kickoff pending"
+                            : formatFixtureDateTime(nextFixture.scheduledAt)}
+                    </span>
+                  </div>
+
+                  <div className={v4Styles.matchupStage}>
+                    <FixtureTeamButton
+                      entry={nextFixture.home}
+                      name={entryName(nextFixture.home)}
+                      fixtureId={nextFixture.id}
+                      side="HOME"
+                      stacked
+                      size="lg"
+                    />
+                    <div className={v4Styles.vsBadge} aria-hidden="true">VS</div>
+                    <FixtureTeamButton
+                      entry={nextFixture.away}
+                      name={entryName(nextFixture.away)}
+                      fixtureId={nextFixture.id}
+                      side="AWAY"
+                      stacked
+                      size="lg"
+                    />
+                  </div>
+
+                  <p className={v4Styles.heroMetaLine}>
+                    {nextFixture.tournamentName} · {nextFixture.roundName} · {formatFixtureDateTime(nextFixture.scheduledAt)}
+                  </p>
+
+                  <div className={v4Styles.heroActions}>
+                    <Link href={nextMatchHref} className={`theme-primary-button ${v4Styles.heroPrimaryBtn}`}>
+                      {nextFixtureKind === "LIVE" ? "Open Live Match →" : "View Match →"}
+                    </Link>
+                    <Link href="/fixtures" className={v4Styles.heroSecondaryBtn}>
+                      All Fixtures
+                    </Link>
+                  </div>
+
+                  {browsableFixtures.length > 1 ? (
+                    <nav aria-label="Upcoming match navigation" className={v4Styles.heroCarousel}>
+                      <button
+                        type="button"
+                        aria-label="Previous match"
+                        disabled={fixtureIndex === 0}
+                        onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex - 1].id })}
+                        className={v4Styles.heroNavBtn}
+                      >
+                        ← Prev
+                      </button>
+                      <div className="flex items-center gap-2">
+                        <span aria-live="polite" aria-atomic="true" className="text-xs font-semibold text-slate-300">
+                          {fixtureIndex + 1} of {browsableFixtures.length}
+                        </span>
+                        <div className={v4Styles.carouselDots} aria-hidden="true">
+                          {browsableFixtures.slice(0, 6).map((item, idx) => (
+                            <span
+                              key={item.id}
+                              className={idx === fixtureIndex ? v4Styles.carouselDotActive : v4Styles.carouselDot}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Next match"
+                        disabled={fixtureIndex === browsableFixtures.length - 1}
+                        onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex + 1].id })}
+                        className={v4Styles.heroNavBtn}
+                      >
+                        Next →
+                      </button>
+                    </nav>
+                  ) : null}
+
+                  {matchdayGuidance ? (
+                    <div className={v4Styles.guidanceStrip} aria-label="Your matchday next action">
+                      <h3 className={v4Styles.guidanceTitle}>{matchdayGuidance.heading}</h3>
+                      <p className={v4Styles.guidanceBody}>{matchdayGuidance.description}</p>
+                    </div>
+                  ) : null}
                 </div>
-              </>
-            )}
-          </div>
-        </section>
+              </div>
+            </section>
+          ) : null}
+        </div>
 
         {/* 3. Asymmetric Performance Bento (Win Rate W-D-L bar & Goals/Honours) */}
         {isVisible("stats") ? (
@@ -1106,7 +1107,7 @@ export default function DashboardPage() {
         {(showTournament && activeTournament) || user.features?.arenaFantasy === true ? (
           <section className={v4Styles.bentoPair} aria-label="Competitions and Fantasy">
             {showTournament && activeTournament ? (
-              <div className={v4Styles.bentoCard}>
+              <div className={`fc-tournament-panel ${v4Styles.bentoCard}`}>
                 <div className={v4Styles.cardEyebrow}>
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span className={v4Styles.liveDot} aria-hidden="true" />
@@ -1179,7 +1180,7 @@ export default function DashboardPage() {
                 </div>
 
                 <span className={v4Styles.cardLink}>
-                  {fantasySummary?.joined ? "Manage Squad →" : "Enter Fantasy →"}
+                  {fantasySummary?.joined ? "Manage Squad →" : "Play Fantasy →"}
                 </span>
               </Link>
             ) : null}

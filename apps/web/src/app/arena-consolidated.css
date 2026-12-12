@@ -4546,8 +4546,9 @@ html[data-native-app="android"] .theme-bottom-item {
   --om-quiet-shadow: 0 4px 24px rgba(12,23,34,.035);
 }
 :root[data-theme="luxury-gold"][data-mode="light"] {
-  --theme-background: #f5f1e8;
+  --theme-background: #f5f6f4;
   --theme-secondary-background: #eee9de;
+  --fc-pearl-canvas: #f5f1e8;
   --theme-surface: #ffffff;
   --theme-elevated: #fbf9f4;
   --theme-sidebar: #0c1722;
@@ -4570,8 +4571,8 @@ html[data-native-app="android"] .theme-bottom-item {
   --theme-border: #e4ddd0;
   --theme-control-border: #8b8374;
   --theme-focus: #8e671e;
-  --theme-success: #23815c;
-  --theme-success-soft: #e7f6ee;
+  --theme-success: #1c704f;
+  --theme-success-soft: #eaf6ef;
   --theme-danger: #ba3948;
   --theme-danger-soft: #fceef0;
   --theme-card-shadow: 0 4px 20px rgba(11,22,34,.045);

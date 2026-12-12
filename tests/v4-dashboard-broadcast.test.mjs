@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relPath) => fs.readFileSync(path.join(root, relPath), 'utf8');
 
-test('Fantasy replaces Matches in the 5-tab mobile bottom bar with distinct icons', () => {
+test('Fantasy includes Sparkle icon while keeping all 6 navigation destinations', () => {
   const nav = read('apps/web/src/components/app/primary-navigation.ts');
   const icons = read('apps/web/src/components/fc/fc-icons.tsx');
   assert.match(nav, /label:\s*'FANTASY'.*href:\s*'\/fantasy'.*icon:\s*'sparkle'/s);
-  assert.match(nav, /primaryNavigation\[4\]/);
+  assert.match(nav, /\.\.\.primaryNavigation\.slice\(3\)/);
   assert.match(icons, /case 'sparkle':/);
 });
 
@@ -36,5 +36,5 @@ test('Dashboard uses V4 broadcast modules, W-D-L bar, Fantasy preview, and Perso
   assert.match(dashboard, /v4Styles\.fantasyCard/);
   assert.match(v4Css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(obsidian, /backdrop-filter: blur\(20px\)/);
-  assert.match(obsidian, /--theme-background: #f5f1e8/);
+  assert.match(obsidian, /--fc-pearl-canvas: #f5f1e8/);
 });

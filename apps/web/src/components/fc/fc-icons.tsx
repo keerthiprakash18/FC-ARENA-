@@ -34,6 +34,7 @@ export type FcIconName =
   | 'search'
   | 'settings'
   | 'shield'
+  | 'sparkle'
   | 'team'
   | 'tournament'
   | 'trophy'
@@ -88,6 +89,7 @@ const legacyMap:
     'search': 'search',
     'settings': 'settings',
     'shield': 'shield',
+    'sparkle': 'sparkle',
     'team': 'team',
     'tournament': 'tournament',
     'trophy': 'trophy',
@@ -431,6 +433,15 @@ export function FcIcon({
     case 'chevronDown':
       content = (
         <path d="m6 9 6 6 6-6" />
+      );
+      break;
+
+    case 'sparkle':
+      content = (
+        <>
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
+          <path d="M19 3.5v2.5M20.25 4.75h-2.5" />
+        </>
       );
       break;
 

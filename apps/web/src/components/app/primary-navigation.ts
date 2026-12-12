@@ -50,8 +50,8 @@ export function getPrimaryNavigation(fantasyEnabled: boolean): PrimaryNavigation
   if (!fantasyEnabled) return primaryNavigation;
   return [
     ...primaryNavigation.slice(0, 3),
-    { label: 'FANTASY', shortLabel: 'Fantasy', href: '/fantasy', icon: 'award' },
-    ...primaryNavigation.slice(3),
+    { label: 'FANTASY', shortLabel: 'Fantasy', href: '/fantasy', icon: 'sparkle' },
+    primaryNavigation[4],
   ];
 }
 

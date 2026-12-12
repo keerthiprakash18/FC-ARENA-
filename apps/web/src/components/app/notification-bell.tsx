@@ -15,11 +15,11 @@ export function NotificationBell() {
   const session = useSessionNotifications();
   const unreadCount = session?.unreadCount ?? 0;
   const notice = session?.toastNotice ?? null;
+  const registerBell = session?.registerBell;
 
   useEffect(() => {
-    // Trigger a lazy check only if the root provider has not fetched recently.
-    session?.refreshNotifications(false);
-  }, [session]);
+    return registerBell?.();
+  }, [registerBell]);
 
   return (
     <>

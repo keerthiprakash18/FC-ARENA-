@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { authenticatedRequest, peekCurrentUser } from '@/lib/auth-client';
 
 export interface IncomingNotification {
@@ -25,6 +25,7 @@ interface SessionShellState {
   toastNotice: IncomingNotification | null;
   dismissToast: () => void;
   refreshNotifications: (force?: boolean) => void;
+  registerBell: () => () => void;
 }
 
 const SessionShellContext = createContext<SessionShellState | null>(null);
@@ -36,12 +37,13 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
   const seen = useRef(new Set<string>());
   const mountedAt = useRef(0);
   const active = useRef(true);
+  const activeBellCount = useRef(0);
   const requestVersion = useRef(0);
   const lastCheckedAt = useRef(0);
 
   const loadUnreadCount = useCallback(async (force = false) => {
     if (typeof document === 'undefined' || document.visibilityState === 'hidden' || navigator.onLine === false) return;
-    if (!peekCurrentUser()) return;
+    if (!force && activeBellCount.current === 0 && !peekCurrentUser()) return;
     const now = Date.now();
     if (!force && lastCheckedAt.current > 0 && now - lastCheckedAt.current < 15_000) return;
     lastCheckedAt.current = now;
@@ -72,10 +74,14 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
     active.current = true;
     mountedAt.current = Date.now();
     const timer = window.setInterval(() => {
-      void loadUnreadCount(true);
+      if (activeBellCount.current > 0 || peekCurrentUser()) {
+        void loadUnreadCount(true);
+      }
     }, 60_000);
     const onResume = () => {
-      void loadUnreadCount(false);
+      if (activeBellCount.current > 0 || peekCurrentUser()) {
+        void loadUnreadCount(false);
+      }
     };
     const onChanged = () => {
       void loadUnreadCount(true);
@@ -110,9 +116,21 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
   const refreshNotifications = useCallback((force = false) => {
     void loadUnreadCount(force);
   }, [loadUnreadCount]);
+  const registerBell = useCallback(() => {
+    activeBellCount.current += 1;
+    void loadUnreadCount(false);
+    return () => {
+      activeBellCount.current = Math.max(0, activeBellCount.current - 1);
+    };
+  }, [loadUnreadCount]);
+
+  const contextValue = useMemo(
+    () => ({ unreadCount, toastNotice, dismissToast, refreshNotifications, registerBell }),
+    [unreadCount, toastNotice, dismissToast, refreshNotifications, registerBell],
+  );
 
   return (
-    <SessionShellContext.Provider value={{ unreadCount, toastNotice, dismissToast, refreshNotifications }}>
+    <SessionShellContext.Provider value={contextValue}>
       {children}
     </SessionShellContext.Provider>
   );

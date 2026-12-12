@@ -97,7 +97,7 @@ async function dragDrawer(page, from, to, afterMove) {
     await session.detach();
   }
 }
-const user = { id: 'smoke', fullName: 'Android Scroll Validation Long Player Name', email: 'smoke@example.invalid',dateOfBirth:'1995-01-01',phoneNumber:'+919876543210', role: 'PLAYER', status: 'ACTIVE', themePreference: 'CLASSIC_BLUE', player: { playerCode: 'TEST01', profileImageUrl: null, identity: { inGameName: 'LongAndroidPlayerNameForLayoutValidation', gameUid: '123', isVerified: true } } };
+const user = { id: 'smoke', fullName: 'Android Scroll Validation Long Player Name', email: 'smoke@example.invalid',dateOfBirth:'1995-01-01',phoneNumber:'+919876543210', role: 'PLAYER', status: 'ACTIVE', themePreference: 'CLASSIC_BLUE', features: { arenaFantasy: true }, player: { playerCode: 'TEST01', profileImageUrl: null, identity: { inGameName: 'LongAndroidPlayerNameForLayoutValidation', gameUid: '123', isVerified: true } } };
 const career = { profile: { ...user.player, primaryLeague: null, secondaryLeague: null }, lifetimeStatistics: { matches: 20, wins: 10, draws: 5, losses: 5, goalsFor: 40, goalsAgainst: 20, goalDifference: 20, winRate: 50, form: ['W','D','L'], tournaments: 2, achievements: 0 }, matchHistory: [], tournamentHistory: [], leagueHistory: [], achievements: [] };
 async function prepare(page) {
   page.on('pageerror', (error) => errors.push(error.message));
@@ -152,6 +152,10 @@ async function prepare(page) {
           myTournamentAwards: [], mySeasonalAwards: [],
           activeAwardTournaments: [], recentSeasonalWinners: [],
         }; break;
+        case '/api/awards/live-races': data = { races: [] }; break;
+        case '/api/fantasy/config': data = { enabled: true, virtualCurrency: true, rules: {}, manageableTournaments: [] }; break;
+        case '/api/fantasy/contests': data = { contests: [] }; break;
+        case '/api/fantasy/me': data = { entries: [], transfers: [] }; break;
         case '/api/notifications': data = { notifications: [], unreadCount: 0 }; break;
         case '/api/admin/ops/system': data = {
           status:'HEALTHY', checkedAt:new Date().toISOString(),
@@ -220,6 +224,7 @@ try {
         }
         if (path === '/dashboard' && width < 1024) {
         const tabs = page.locator('.theme-bottom-nav a');
+        await page.locator('.theme-bottom-nav').getByRole('link', { name: 'Fantasy', exact: true }).waitFor();
         assert.equal(await tabs.count(), 5, 'Dashboard mobile navigation must have five tabs');
         const widths = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
         assert(Math.max(...widths) - Math.min(...widths) <= 1.5, `Dashboard ${width}: mobile tabs are uneven ${JSON.stringify(widths)}`);

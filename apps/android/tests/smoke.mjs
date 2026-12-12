@@ -9,7 +9,7 @@ const output = process.env.SMOKE_OUTPUT || '/tmp/fcarena-smoke';
 mkdirSync(output, { recursive: true });
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const user = { id: 'smoke', fullName: 'Android Scroll Validation Long Player Name', email: 'smoke@example.invalid', dateOfBirth: '1995-01-01', phoneNumber: '+919876543210', role: 'PLAYER', status: 'ACTIVE', themePreference: 'CLASSIC_BLUE', player: { playerCode: 'TEST01', profileImageUrl: null, identity: { inGameName: 'LongAndroidPlayerNameForLayoutValidation', gameUid: '123', isVerified: true } } };
+const user = { id: 'smoke', fullName: 'Android Scroll Validation Long Player Name', email: 'smoke@example.invalid', dateOfBirth: '1995-01-01', phoneNumber: '+919876543210', role: 'PLAYER', status: 'ACTIVE', themePreference: 'CLASSIC_BLUE', features: { arenaFantasy: true }, player: { playerCode: 'TEST01', profileImageUrl: null, identity: { inGameName: 'LongAndroidPlayerNameForLayoutValidation', gameUid: '123', isVerified: true } } };
 const career = { profile: { ...user.player, primaryLeague: null, secondaryLeague: null }, lifetimeStatistics: { matches: 20, wins: 10, draws: 5, losses: 5, goalsFor: 40, goalsAgainst: 20, goalDifference: 20, winRate: 50, form: ['W','D','L'], tournaments: 2, achievements: 0 }, matchHistory: [], tournamentHistory: [], leagueHistory: [], achievements: [] };
 const errors = [];
 const results = [];
@@ -72,6 +72,10 @@ async function prepare(page) {
         case '/api/matches/result-test/scheduling': data = { enabled: false, proposals: [] }; break;
         case '/api/telemetry/web-vitals': data = { accepted: true }; break;
         case '/api/awards/overview': data = { currentBallon: null, trophyCabinet: {}, myTournamentAwards: [], mySeasonalAwards: [], activeAwardTournaments: [], recentSeasonalWinners: [] }; break;
+        case '/api/awards/live-races': data = { races: [] }; break;
+        case '/api/fantasy/config': data = { enabled: true, virtualCurrency: true, rules: {}, manageableTournaments: [] }; break;
+        case '/api/fantasy/contests': data = { contests: [] }; break;
+        case '/api/fantasy/me': data = { entries: [], transfers: [] }; break;
         default: errors.push(`Unmocked API: ${url.pathname}`); return route.abort();
       }
       return route.fulfill({ json: { success: true, data, error: null }, headers: { 'access-control-allow-origin': 'https://fcarena.in', 'access-control-allow-credentials': 'true' } });
@@ -226,6 +230,7 @@ try {
     await checkScroll(page, `dashboard-${width || 'emulator'}`, true);
     await page.screenshot({ path: `${output}/dashboard-${width || 'emulator'}.png` });
     await page.evaluate(() => { window.__smokeDocument = 'same-document'; });
+    await page.locator('.theme-bottom-nav a[href="/fantasy"]').waitFor();
     assert.equal(await page.locator('.theme-bottom-nav a').count(), 5, 'Mobile navigation must have five tabs');
     const navWidths = await page.locator('.theme-bottom-nav a').evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().width),
@@ -234,7 +239,7 @@ try {
       Math.max(...navWidths) - Math.min(...navWidths) <= 1.5,
       `Mobile navigation tabs must be evenly distributed: ${JSON.stringify(navWidths)}`,
     );
-    for (const path of ['/leagues','/tournaments','/fixtures','/more','/dashboard']) {
+    for (const path of ['/leagues','/tournaments','/fantasy','/more','/dashboard']) {
       await page.locator(`.theme-bottom-nav a[href="${path}"]`).click();
       await page.waitForURL(`**${path}`);
       await page.locator('.fc-main').waitFor();

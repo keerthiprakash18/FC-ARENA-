@@ -162,8 +162,8 @@ try {
       const nav = f.page.getByRole('navigation', { name: 'Primary navigation', exact: true });
       const tab = nav.getByRole('link', { name: 'Fantasy', exact: true });
       await tab.waitFor();
-      assert.equal(await nav.getByRole('link').count(), 6);
-      for (const label of ['Home', 'League', 'Cups', 'Fantasy', 'Matches', 'More']) {
+      assert.equal(await nav.getByRole('link').count(), 5);
+      for (const label of ['Home', 'League', 'Cups', 'Fantasy', 'More']) {
         const link = nav.getByRole('link', { name: label, exact: true });
         const box = await link.boundingBox(); assert(box && box.width >= 44 && box.height >= 44, `${label} remains a usable touch target at ${width}`);
       }
@@ -179,7 +179,7 @@ try {
       await f.page.getByRole('heading', { name: card.name, exact: true }).waitFor();
       assert.equal(await nav.getByRole('link', { name: 'Fantasy', exact: true }).getAttribute('aria-current'), 'page');
       assert.equal(f.mutations.length, 0);
-      console.log(`PASS Fantasy discovery ${width}/${mode}: player Home entry, six destinations, touch targets, active nested route, axe`);
+      console.log(`PASS Fantasy discovery ${width}/${mode}: player Home entry, five destinations, touch targets, active nested route, axe`);
     } finally { await f.context.close(); }
   }
   const unavailable = await fixture(browser, { state: { enabled: false } });
@@ -187,8 +187,8 @@ try {
     await unavailable.page.goto(`${origin}/dashboard`);
     await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'Home', exact: true }).waitFor();
     assert.equal(await unavailable.page.getByRole('link', { name: /Arena Fantasy.*Play Fantasy/ }).count(), 0);
-    assert.equal(await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link').count(), 5);
-    console.log('PASS Fantasy disabled: original five destinations, no unavailable Home entry');
+    assert.equal(await unavailable.page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link').count(), 4);
+    console.log('PASS Fantasy disabled: four destinations, no unavailable Home entry');
   } finally { await unavailable.context.close(); }
   const scoped = await fixture(browser, { state: { contests: [structuredClone(card), { ...structuredClone(card), id: id(103), tournamentId: id(102), name: 'Another Cup Fantasy', tournamentName: 'Another Cup' }] } });
   try {

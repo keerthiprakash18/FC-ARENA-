@@ -52,7 +52,7 @@ try {
       assert(report.shell);
       assert(!report.horizontalOverflow, `Dashboard overflow at ${width} / ${mode}`);
       assert.equal(report.primaryControls, 4, 'Quick actions retain all four existing destinations');
-      assert.equal(report.navDestinations, 5, 'All mobile nav destinations remain');
+      assert.equal(report.navDestinations, 4, 'Mobile nav keeps all four non-fantasy destinations when Fantasy is off');
       if (width <= 768) assert(report.visibleNav, 'Mobile navigation must remain visible');
       await checkLayout(fixture.page, `Obsidian dashboard ${width} ${mode}`);
 

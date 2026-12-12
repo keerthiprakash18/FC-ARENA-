@@ -2,7 +2,6 @@
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
-import { AwardTrophyArt } from "@/components/fc/award-trophy-art";
 import { PersonalAwardRanks, type PersonalAwardRankMetric } from "@/components/fc/personal-award-ranks";
 import {
   fantasyPoints,
@@ -899,8 +898,6 @@ export default function DashboardPage() {
     }] : []),
   ].filter(action => action.href !== heroAction.href && !(showNextMatch && action.id === 'match')).slice(0, 3);
 
-  const totalOutcomes = Math.max(1, stats.wins + stats.draws + stats.losses);
-  const goalsPerMatch = stats.matches > 0 ? (stats.goalsFor / stats.matches).toFixed(1) : "0.0";
   const nextMatchHref = nextFixture
     ? nextFixture.match?.id
       ? `/matches/${nextFixture.match.id}`
@@ -924,7 +921,7 @@ export default function DashboardPage() {
                     <FcCrest
                       name={inGameName}
                       imageUrl={career.profile.profileImageUrl}
-                      size="sm"
+                      size="md"
                     />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -1093,46 +1090,7 @@ export default function DashboardPage() {
           ) : null}
         </div>
 
-        {/* 3. Asymmetric Performance Bento (Win Rate W-D-L bar & Goals/Honours) */}
-        {isVisible("stats") ? (
-          <section className={v4Styles.perfPair} aria-label="Overall career overview">
-            <Link href="/career" className={v4Styles.bentoCard}>
-              <div className={v4Styles.cardEyebrow}>
-                <span>Season Win Rate</span>
-              </div>
-              <div className={v4Styles.statMainRow}>
-                <span className={v4Styles.bigStat}>{stats.winRate}%</span>
-                <span className={v4Styles.mutedMeta}>{stats.matches} Played</span>
-              </div>
-              <div className={v4Styles.wdlBar} aria-hidden="true">
-                {stats.wins > 0 ? <span className={v4Styles.wdlWin} style={{ flexGrow: stats.wins / totalOutcomes }} /> : null}
-                {stats.draws > 0 ? <span className={v4Styles.wdlDraw} style={{ flexGrow: stats.draws / totalOutcomes }} /> : null}
-                {stats.losses > 0 ? <span className={v4Styles.wdlLoss} style={{ flexGrow: stats.losses / totalOutcomes }} /> : null}
-              </div>
-              <span className={v4Styles.mutedMeta}>
-                {stats.wins}W · {stats.draws}D · {stats.losses}L
-              </span>
-            </Link>
-
-            <Link href="/career" className={v4Styles.bentoCard}>
-              <div className={v4Styles.cardEyebrow}>
-                <span>Goals & Honours</span>
-              </div>
-              <div className={v4Styles.statMainRow}>
-                <span className={v4Styles.bigStat}>{stats.goalsFor} <small className="text-xs font-semibold">Goals</small></span>
-                <span className={v4Styles.emeraldChip}>{goalsPerMatch} / g</span>
-              </div>
-              <div className={v4Styles.featureBody}>
-                <span className={v4Styles.mutedMeta}>
-                  {stats.achievements ?? 0} Honours
-                </span>
-                <AwardTrophyArt kind="champion" size={26} />
-              </div>
-            </Link>
-          </section>
-        ) : null}
-
-        {/* 4. Feature Split: Active Competition + Champagne Silk Arena Fantasy */}
+        {/* 3. Feature Split: Active Competition + Champagne Silk Arena Fantasy */}
         {(showTournament && activeTournament) || user.features?.arenaFantasy === true ? (
           <section className={v4Styles.bentoPair} aria-label="Competitions and Fantasy">
             {showTournament && activeTournament ? (

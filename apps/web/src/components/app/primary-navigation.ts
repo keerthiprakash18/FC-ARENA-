@@ -30,12 +30,6 @@ export const primaryNavigation:
       icon: 'tournament',
     },
     {
-      label: 'FIXTURES',
-      shortLabel: 'Matches',
-      href: '/fixtures',
-      icon: 'fixtures',
-    },
-    {
       label: 'MORE',
       shortLabel: 'More',
       href: '/more',
@@ -86,7 +80,7 @@ export function getActivePrimarySection(
     pathname.startsWith('/fixtures') ||
     pathname.startsWith('/matches')
   ) {
-    return '/fixtures';
+    return '/more';
   }
 
   return '/more';

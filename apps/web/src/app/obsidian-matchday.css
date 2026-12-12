@@ -29,39 +29,40 @@
 }
 :root[data-theme="luxury-gold"][data-mode="light"] {
   --theme-background: #f5f6f4;
-  --theme-secondary-background: #eff2f1;
+  --theme-secondary-background: #eee9de;
+  --fc-pearl-canvas: #f5f1e8;
   --theme-surface: #ffffff;
-  --theme-elevated: #f9faf9;
+  --theme-elevated: #fbf9f4;
   --theme-sidebar: #0c1722;
-  --theme-sidebar-secondary: #152637;
-  --theme-sidebar-border: rgba(237,244,248,.12);
-  --theme-sidebar-text: #f6f8f7;
+  --theme-sidebar-secondary: #12263a;
+  --theme-sidebar-border: rgba(217,185,119,.16);
+  --theme-sidebar-text: #f5f6f4;
   --theme-sidebar-muted: #b9c7d0;
   --theme-sidebar-icon: #b9c7d0;
-  --theme-header: #ffffff;
-  --theme-header-alpha: #ffffff;
-  --theme-primary: #142b40;
-  --theme-primary-hover: #213e53;
+  --theme-header: rgba(255,255,255,.86);
+  --theme-header-alpha: rgba(255,255,255,.86);
+  --theme-primary: #0b1622;
+  --theme-primary-hover: #152b40;
   --theme-primary-bright: #d9b977;
-  --theme-primary-soft: #e9eeed;
-  --theme-primary-soft-strong: #dce5e4;
+  --theme-primary-soft: #f5eedd;
+  --theme-primary-soft-strong: #ebdfbe;
   --theme-on-primary: #ffffff;
-  --theme-text: #14222e;
-  --theme-text-secondary: #536372;
-  --theme-text-muted: #607080;
-  --theme-border: #e2e7e8;
-  --theme-control-border: #718392;
-  --theme-focus: #8a631f;
-  --theme-success: #23815c;
-  --theme-success-soft: #eaf5ee;
+  --theme-text: #0b1622;
+  --theme-text-secondary: #536070;
+  --theme-text-muted: #5d6775;
+  --theme-border: #e4ddd0;
+  --theme-control-border: #8b8374;
+  --theme-focus: #8e671e;
+  --theme-success: #1c704f;
+  --theme-success-soft: #eaf6ef;
   --theme-danger: #ba3948;
   --theme-danger-soft: #fceef0;
-  --theme-card-shadow: 0 2px 10px rgba(12,23,34,.025);
-  --theme-card-shadow-hover: 0 9px 24px rgba(12,23,34,.07);
-  --fc-navy: #0c1722;
-  --fc-gold: #8a631f;
+  --theme-card-shadow: 0 4px 20px rgba(11,22,34,.045);
+  --theme-card-shadow-hover: 0 10px 26px rgba(11,22,34,.08);
+  --fc-navy: #0b1622;
+  --fc-gold: #8e671e;
   --fc-gold-bright: #d9b977;
-  --fc-gold-soft: #f7efdc;
+  --fc-gold-soft: #fbf5e4;
 }
 :root[data-theme="luxury-gold"][data-mode="dark"] {
   --theme-background: #0c131c;
@@ -480,10 +481,27 @@
   border-radius: 20px;
   box-shadow: 0 9px 28px rgba(12,23,34,.11);
 }
+.fc-premium .theme-bottom-nav {
+  background: color-mix(in srgb, var(--theme-surface) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-color: var(--theme-border);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fc-premium .theme-bottom-nav {
+    background: var(--theme-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 .fc-premium .theme-bottom-nav .theme-bottom-item {
-  min-height: 56px;
-  border-radius: 15px;
+  min-height: 54px;
+  border-radius: 14px;
   font-weight: 620;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, color 160ms ease;
+}
+.fc-premium .theme-bottom-nav .theme-bottom-item:active {
+  transform: scale(0.95);
 }
 .fc-premium .fc-app-shell .theme-bottom-nav .theme-bottom-item[data-active="true"] {
   color: var(--theme-text);
@@ -493,11 +511,18 @@
   background: var(--theme-primary);
 }
 :root[data-theme="luxury-gold"][data-mode="light"] .fc-premium .fc-app-shell .theme-bottom-nav .theme-bottom-item[data-active="true"] {
-  background: #edf1ef;
-  color: #14222e;
+  background: #fbf5e4;
+  color: #8e671e;
 }
 :root[data-theme="luxury-gold"][data-mode="light"] .fc-premium .fc-app-shell .theme-bottom-nav .theme-bottom-item[data-active="true"]::after {
-  background: #8a631f;
+  background: #9e7621;
+}
+:root[data-theme="luxury-gold"][data-mode="dark"] .fc-premium .fc-app-shell .theme-bottom-nav .theme-bottom-item[data-active="true"] {
+  background: rgba(230, 198, 129, 0.14);
+  color: #e6c681;
+}
+:root[data-theme="luxury-gold"][data-mode="dark"] .fc-premium .fc-app-shell .theme-bottom-nav .theme-bottom-item[data-active="true"]::after {
+  background: #e6c681;
 }
 /* Keep fixture controls readable when the status names need more space. */
 .fc-premium .fc-app-shell .fc-main :is(.premium-hero,.premium-home-hero) h1 {

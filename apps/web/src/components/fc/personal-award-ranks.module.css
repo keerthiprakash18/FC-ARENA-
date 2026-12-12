@@ -1,0 +1,281 @@
+.showcase {
+  border-radius: 18px;
+  border: 1px solid #e4d6b5;
+  background: linear-gradient(155deg, #fbf7ec 0%, #f5ebd2 100%);
+  padding: 11px;
+  box-shadow: var(--theme-card-shadow);
+}
+
+:global(:root[data-mode="dark"]) .showcase {
+  border-color: rgba(217, 185, 119, 0.24);
+  background: linear-gradient(155deg, #161f2b 0%, #1d2229 100%);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  font-weight: 760 !important;
+  letter-spacing: 0.09em !important;
+  text-transform: uppercase;
+  color: #6f541a !important;
+}
+
+:global(:root[data-mode="dark"]) .heading {
+  color: #e6c681 !important;
+}
+
+.scope {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(:root[data-mode="dark"]) .scope {
+  color: #cbd5e1;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 340px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 10px 9px;
+  border-radius: 14px;
+  text-decoration: none;
+  overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fcRankSpringIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.card:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.card:active {
+  transform: scale(0.97);
+  transition: transform 95ms ease-out;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: 2px;
+}
+
+.bootCard {
+  border: 1px solid #d9bc7a;
+  background: linear-gradient(135deg, #fffdf7 0%, #f8ebd0 55%, #edd49b 100%);
+  color: #101b28;
+  box-shadow: 0 4px 14px rgba(142, 103, 30, 0.12);
+}
+
+.gloveCard {
+  border: 1px solid #96cdb6;
+  background: linear-gradient(135deg, #f8fffc 0%, #def4ea 55%, #b5e4cf 100%);
+  color: #0d231b;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.11);
+}
+
+:global(:root[data-mode="dark"]) .bootCard {
+  border-color: rgba(230, 198, 129, 0.34);
+  background: linear-gradient(135deg, #1b222c 0%, #2a2419 100%);
+  color: #f7f4ec;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+:global(:root[data-mode="dark"]) .gloveCard {
+  border-color: rgba(110, 231, 183, 0.3);
+  background: linear-gradient(135deg, #14222b 0%, #132c25 100%);
+  color: #effaf5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+/* One-shot metallic specular sheen sweep on arrival (GPU transform only). */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-120%, 0, 0);
+  animation: fcRankSheen 950ms cubic-bezier(0.22, 1, 0.36, 1) 240ms 1 forwards;
+}
+
+:global(:root[data-mode="dark"]) .card::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.12) 50%,
+    transparent 80%
+  );
+}
+
+.emblemWrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(11, 22, 34, 0.08);
+}
+
+:global(:root[data-mode="dark"]) .emblemWrap {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.eyebrow {
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rankLine {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 15.5px;
+  line-height: 1.15;
+  font-weight: 820;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.subStat {
+  font-size: 11px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.track {
+  margin-top: 4px;
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(11, 22, 34, 0.11);
+}
+
+:global(:root[data-mode="dark"]) .track {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.fillBoot,
+.fillGlove {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  animation: fcRankBarGrow 700ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.fillBoot {
+  background: linear-gradient(90deg, #9e7621, #d9b977);
+}
+
+.fillGlove {
+  background: linear-gradient(90deg, #0d9488, #10b981);
+}
+
+@keyframes fcRankSpringIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fcRankSheen {
+  to {
+    transform: translate3d(130%, 0, 0);
+  }
+}
+
+@keyframes fcRankBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .fillBoot,
+  .fillGlove {
+    animation: fcReducedFade 200ms ease both;
+    transform: none !important;
+  }
+  .card::after {
+    display: none;
+  }
+}
+
+@keyframes fcReducedFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-contrast: more) {
+  .showcase {
+    background: var(--theme-surface);
+    border-color: var(--theme-text);
+  }
+  .bootCard,
+  .gloveCard {
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    border: 2px solid var(--theme-text);
+  }
+}

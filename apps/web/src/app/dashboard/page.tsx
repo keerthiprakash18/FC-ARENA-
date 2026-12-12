@@ -1185,7 +1185,7 @@ export default function DashboardPage() {
             {user.features?.arenaFantasy === true ? (
               <Link href={fantasySummary?.href ?? "/fantasy"} className={v4Styles.fantasyCard}>
                 <div className={`${v4Styles.cardEyebrow} ${v4Styles.fantasyEyebrow}`}>
-                  <span>{fantasySummary?.roundName ? `Fantasy · ${fantasySummary.roundName}` : "Arena Fantasy"}</span>
+                  <span>{fantasySummary?.roundName ? `Arena Fantasy · ${fantasySummary.roundName}` : "Arena Fantasy"}</span>
                   <FcIcon name="sparkle" size={14} />
                 </div>
 

@@ -582,7 +582,7 @@ export default function AchievementsPage() {
               <h3 className="font-bold">Available now · Award Races</h3>
               <p className="mt-1 text-sm leading-5 text-slate-400">
                 Verified goals and clean sheets show provisional leaders while matches are ongoing.
-                DUO player results are only individual when individual game scores are verified.
+                DUO and aggregate TEAM player results are individual when per-player 1v1 game scores are verified.
               </p>
               {!isCompleted ? <a href="#live-award-races" className="mt-2 inline-block text-sm font-bold text-sky-300 underline underline-offset-4">See live races ↓</a> : null}
             </div>

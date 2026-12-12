@@ -587,10 +587,11 @@ export class AchievementsService {
           }
         }
 
-        // Verified per-player DUO goals are distinct from the aggregate team
+        // Verified per-player DUO and aggregate TEAM goals are distinct from the team
         // score. Never award individual Golden Boot or Glove from team totals.
-        // Existing legacy DUO tournaments without duoGames are safely skipped.
-        if (currentTournament.mode === 'DUO' && currentTournament.duoAggregateEnabled) {
+        // Existing legacy DUO/TEAM tournaments without duoGames are safely skipped.
+        if (['DUO', 'TEAM'].includes(currentTournament.mode) && currentTournament.duoAggregateEnabled) {
+          const modeWord = currentTournament.mode === 'DUO' ? 'Duo' : 'Team';
           const verified = rankVerifiedScores(completionFixtures, currentTournament);
           const approvedPlayers = new Set<string>(
             registrations.flatMap(registration => registration.members.map(member => member.userId)),
@@ -600,7 +601,7 @@ export class AchievementsService {
             await this.award(
               tx, player.userId, tournamentId, 'GOLDEN_BOOT',
               '⚽ Individual Golden Boot',
-              `Most verified individual Duo goals in ${currentTournament.name}: ${player.goalsFor} goals.`,
+              `Most verified individual ${modeWord} goals in ${currentTournament.name}: ${player.goalsFor} goals.`,
               { scope: 'PLAYER', verifiedGoals: player.goalsFor, verifiedGames: player.matches },
             );
           }
@@ -608,7 +609,7 @@ export class AchievementsService {
             await this.award(
               tx, player.userId, tournamentId, 'GOLDEN_GLOVE',
               '🧤 Individual Defensive Honour',
-              `Best verified individual Duo clean-sheet record in ${currentTournament.name}: ${player.cleanSheets}.`,
+              `Best verified individual ${modeWord} clean-sheet record in ${currentTournament.name}: ${player.cleanSheets}.`,
               { scope: 'PLAYER', cleanSheets: player.cleanSheets, verifiedGames: player.matches },
             );
           }
@@ -617,7 +618,7 @@ export class AchievementsService {
             await this.award(
               tx, player.userId, tournamentId, 'BEST_PLAYER',
               '⭐ Player of the Tournament',
-              `Highest verified individual Duo performance rating in ${currentTournament.name}: ${player.rating}/100.`,
+              `Highest verified individual ${modeWord} performance rating in ${currentTournament.name}: ${player.rating}/100.`,
               { scope: 'PLAYER', rating: player.rating, verifiedGames: player.matches },
             );
           }

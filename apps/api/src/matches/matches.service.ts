@@ -151,6 +151,8 @@ export class MatchesService {
 
             mode:
               match.tournament.mode,
+            teamSize:
+              match.tournament.teamSize,
             duoAggregateEnabled: match.tournament.duoAggregateEnabled,
             duoGamesPerFixture: match.tournament.duoGamesPerFixture,
 

@@ -53,14 +53,14 @@ export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, m
   const scored = home ? result.homeScore : result.awayScore;
   const conceded = home ? result.awayScore : result.homeScore;
   if (![scored, conceded].every(value => Number.isInteger(value) && value >= 0 && value <= 396)) return null;
-  const games = mode === 'DUO' ? parseDuoGames(result.duoGames) : undefined;
-  if (mode === 'DUO' && result.duoGames != null && !games) return null;
+  const games = ['DUO', 'TEAM'].includes(mode) ? parseDuoGames(result.duoGames) : undefined;
+  if (['DUO', 'TEAM'].includes(mode) && result.duoGames != null && !games) return null;
   if (games) {
     const allSides = ['home', 'away'] as const;
     for (const gameSide of allSides) {
       const roster = ids(record(payload[gameSide]).userIds);
       const gameIds = games.map(game => gameSide === 'home' ? game.homePlayerId : game.awayPlayerId);
-      if (roster.length !== 2 || gameIds.some(id => !roster.includes(id)) || new Set(gameIds).size !== 2) return null;
+      if (roster.length < 2 || gameIds.some(id => !roster.includes(id)) || new Set(gameIds).size !== roster.length) return null;
     }
     if (games.reduce((total, game) => total + game.homeGoals, 0) !== result.homeScore ||
       games.reduce((total, game) => total + game.awayGoals, 0) !== result.awayScore ||
@@ -68,7 +68,8 @@ export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, m
     const individual = games.reduce((total, game) => total + performancePoints(
       home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, false), 0) / games.length;
     const aggregate = scored > conceded ? rules.win : scored === conceded ? rules.draw : 0;
-    return { points: individual + aggregate, explanation: `${games.length} verified Duo games averaged; aggregate outcome counted once.` };
+    const modeLabel = mode === 'DUO' ? 'Duo' : 'Team';
+    return { points: individual + aggregate, explanation: `${games.length} verified ${modeLabel} games averaged; aggregate outcome counted once.` };
   }
   return { points: performancePoints(scored, conceded, rules), explanation: `${scored}–${conceded}; verified ${mode === 'SOLO' ? 'individual' : 'registration'} result.` };
 }

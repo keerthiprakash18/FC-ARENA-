@@ -1654,6 +1654,7 @@ export class BallonService {
         name: true,
         leagueId: true,
         mode: true,
+        teamSize: true,
         competitionFormat: true,
         legType: true,
         duoAggregateEnabled: true,
@@ -2432,7 +2433,7 @@ export class BallonService {
       // existing team-level interpretation.
       let homeDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       let awayDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
-      if (tournament.mode === 'DUO' && tournament.duoAggregateEnabled) {
+      if (['DUO', 'TEAM'].includes(tournament.mode) && tournament.duoAggregateEnabled) {
         try {
           const games = validateDuoAggregate(
             tournament,

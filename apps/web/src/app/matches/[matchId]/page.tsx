@@ -1844,7 +1844,7 @@ function MatchRoom() {
 
                       {Boolean(submission.duoGames?.length) && (
                         <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[.05] p-3">
-                          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-300">Verified Duo game breakdown</p>
+                          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-300">Verified {match.tournament.mode === 'TEAM' ? 'Team' : 'Duo'} game breakdown</p>
                           <ol className="grid gap-2">
                             {submission.duoGames?.map((game, index) => <li key={index} className="flex flex-wrap justify-between gap-2 text-sm">
                               <span className="break-words">{duoMemberName(match.fixture.home, game.homePlayerId)} vs {duoMemberName(match.fixture.away, game.awayPlayerId)}</span>

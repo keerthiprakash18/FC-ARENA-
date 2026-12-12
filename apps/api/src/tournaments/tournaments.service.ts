@@ -107,9 +107,9 @@ export class TournamentsService {
         name: dto.name.trim(),
         code,
         mode: dto.mode,
-        // New Duo tournaments aggregate the two member games, while legacy Duo results remain untouched.
-        duoAggregateEnabled: dto.mode === 'DUO',
-        duoGamesPerFixture: dto.mode === 'DUO' ? 4 : 2,
+        // New Duo (4-game) and Team (N-game paired) tournaments aggregate individual games, while legacy results remain untouched.
+        duoAggregateEnabled: dto.mode === 'DUO' || dto.mode === 'TEAM',
+        duoGamesPerFixture: dto.mode === 'DUO' ? 4 : dto.mode === 'TEAM' ? teamSize : 2,
 
         format:
           this.resolveLegacyFormat(
@@ -748,14 +748,16 @@ export class TournamentsService {
           player.userId,
       );
 
-    if (tournament.mode === 'DUO' &&
+    if (['DUO', 'TEAM'].includes(tournament.mode) &&
       players.some(player => player.user.status !== 'ACTIVE' || !player.identity?.inGameName)) {
       throw new BadRequestException({
         success: false,
         data: null,
         error: {
-          code: 'DUO_PLAYER_NOT_ELIGIBLE',
-          message: 'Both Duo players need an active FC ARENA account and a game name saved in their profile.',
+          code: tournament.mode === 'DUO' ? 'DUO_PLAYER_NOT_ELIGIBLE' : 'TEAM_PLAYER_NOT_ELIGIBLE',
+          message: tournament.mode === 'DUO'
+            ? 'Both Duo players need an active FC ARENA account and a game name saved in their profile.'
+            : 'All team players need an active FC ARENA account and a game name saved in their profile.',
         },
       });
     }
@@ -1602,14 +1604,16 @@ export class TournamentsService {
           const approvedEntries = await tx.tournamentRegistration.count({ where: { tournamentId, status: 'APPROVED' } });
           assertEntryLimitFits(dto.maxEntries, approvedEntries);
         }
-        // Existing DRAFT Duo setups may adopt aggregate scoring only when there
+        // Existing DRAFT Duo/Team setups may adopt aggregate scoring only when there
         // is no result history to reinterpret. Active/historical cups are untouched.
-        const resultHistory = nextMode === 'DUO' && (!current.duoAggregateEnabled || current.duoGamesPerFixture !== 4)
+        const adoptAggregate = ['DUO', 'TEAM'].includes(nextMode);
+        const expectedGames = nextMode === 'DUO' ? 4 : nextMode === 'TEAM' ? teamSize : 2;
+        const resultHistory = adoptAggregate && (!current.duoAggregateEnabled || current.duoGamesPerFixture !== expectedGames)
           ? await tx.resultSubmission.findFirst({
               where: { match: { tournamentId } }, select: { id: true },
             })
           : null;
-        const duoAggregateEnabled = nextMode === 'DUO'
+        const duoAggregateEnabled = adoptAggregate
           && (current.duoAggregateEnabled || !resultHistory);
         return tx.tournament.update({
         where: {
@@ -1646,7 +1650,7 @@ export class TournamentsService {
           mode:
             dto.mode,
           duoAggregateEnabled,
-          duoGamesPerFixture: duoAggregateEnabled && !resultHistory ? 4 : current.duoGamesPerFixture,
+          duoGamesPerFixture: duoAggregateEnabled && !resultHistory ? expectedGames : current.duoGamesPerFixture,
 
           competitionFormat,
 

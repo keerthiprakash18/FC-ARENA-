@@ -10,7 +10,7 @@ export class CreateStudioDraftDto extends CreateTournamentDto {
 export class ImportDuoPairDto {
   @IsArray()
   @ArrayMinSize(2)
-  @ArrayMaxSize(2)
+  @ArrayMaxSize(11)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   playerIds!: string[];

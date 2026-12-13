@@ -3,6 +3,7 @@ import { useActiveLeague } from '@/lib/active-league';
 import { registerAppRefresh } from '@/lib/app-refresh';
 
 import { hydrateFixtureFeed, loadFixtureFeed } from '@/lib/fixture-feed';
+import { readFixturesViewState, saveFixturesViewState } from '@/lib/fixture-view-state';
 import { ApiError } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -255,6 +256,10 @@ export default function FixturesPage() {
   const [error, setError] = useState("");
   const feedState = useRef<{ leagueId: string; version?: string }>({ leagueId: '' });
   const refreshFeed = useRef<((force?: boolean) => Promise<boolean>) | null>(null);
+  const hydratedUserIdRef = useRef<string | null>(null);
+  const restoredLimitRef = useRef(40);
+  const pendingScrollYRef = useRef(0);
+  const hasLoadedFeedRef = useRef(false);
   const [renderPage, setRenderPage] = useState({ key: '', limit: 40 });
 
   useEffect(() => {
@@ -267,6 +272,22 @@ export default function FixturesPage() {
           authenticatedRequest<{ data: { leagues: Membership[] } }>('/leagues/my', { signal: controller.signal }),
         ]);
         if (!active) return;
+        if (hydratedUserIdRef.current !== current.id) {
+          hydratedUserIdRef.current = current.id;
+          const saved = readFixturesViewState(current.id);
+          setScope(saved.scope);
+          setFilter(saved.filter);
+          setSelectedTournamentId(saved.selectedTournamentId);
+          setSelectedGroupId(saved.selectedGroupId);
+          setSelectedMatchday(saved.selectedMatchday);
+          setSelectedStage(saved.selectedStage);
+          setSelectedTeam(saved.selectedTeam);
+          setSearchQuery(saved.searchQuery);
+          setSortOrder(saved.sortOrder);
+          setExpandedResultMatchId(saved.expandedResultMatchId);
+          restoredLimitRef.current = saved.renderLimit;
+          pendingScrollYRef.current = saved.scrollY;
+        }
         setUser(current); setMemberships(leagues.data.leagues);
         loaded = true;
       } catch (err) {
@@ -286,11 +307,15 @@ export default function FixturesPage() {
     let active = true, epoch = 0;
     let requestController: AbortController | null = null;
     let pending: Promise<boolean> | null = null;
+    const switchedLeague = Boolean(feedState.current.leagueId) && feedState.current.leagueId !== selectedLeagueId;
     if (feedState.current.leagueId !== selectedLeagueId) {
       feedState.current = { leagueId: selectedLeagueId };
+      hasLoadedFeedRef.current = false;
       setFixtures([]); setTournaments([]); setLoading(true); setError('');
-      setSelectedTournamentId('ALL'); setSelectedGroupId('ALL'); setSelectedMatchday('ALL');
-      setSelectedStage('ALL'); setSelectedTeam('ALL'); setExpandedResultMatchId(null);
+      if (switchedLeague) {
+        setSelectedTournamentId('ALL'); setSelectedGroupId('ALL'); setSelectedMatchday('ALL');
+        setSelectedStage('ALL'); setSelectedTeam('ALL'); setExpandedResultMatchId(null);
+      }
     }
     const load = (force = false): Promise<boolean> => {
       if (!active || navigator.onLine === false || (!force && document.visibilityState === 'hidden')) return Promise.resolve(false);
@@ -305,7 +330,11 @@ export default function FixturesPage() {
           if (!feed.unchanged) {
             feedState.current = { leagueId: selectedLeagueId, version: feed.version };
             setTournaments(feed.tournaments); setFixtures(hydrateFixtureFeed(feed));
+            setSelectedTournamentId((current) =>
+              current !== 'ALL' && !feed.tournaments.some((item) => item.id === current) ? 'ALL' : current
+            );
           }
+          hasLoadedFeedRef.current = true;
           setError('');
           return true;
         } catch (err) {
@@ -509,6 +538,128 @@ export default function FixturesPage() {
 
   const filterKey = [selectedLeagueId, scope, selectedTournamentId, filter, selectedGroupId, selectedMatchday, selectedStage, selectedTeam, searchQuery, sortOrder].join('\0');
   const renderLimit = renderPage.key === filterKey ? renderPage.limit : 40;
+
+  useEffect(() => {
+    if (!selectedLeagueId || !user?.id || hydratedUserIdRef.current !== user.id) return;
+    if (restoredLimitRef.current > 40) {
+      const targetLimit = restoredLimitRef.current;
+      restoredLimitRef.current = 40;
+      setRenderPage({ key: filterKey, limit: targetLimit });
+    }
+  }, [selectedLeagueId, user?.id, filterKey]);
+
+  const latestViewStateRef = useRef({
+    userId: undefined as string | undefined,
+    scope,
+    filter,
+    selectedTournamentId,
+    selectedGroupId,
+    selectedMatchday,
+    selectedStage,
+    selectedTeam,
+    searchQuery,
+    sortOrder,
+    renderLimit,
+    expandedResultMatchId,
+  });
+
+  latestViewStateRef.current = {
+    userId: user?.id,
+    scope,
+    filter,
+    selectedTournamentId,
+    selectedGroupId,
+    selectedMatchday,
+    selectedStage,
+    selectedTeam,
+    searchQuery,
+    sortOrder,
+    renderLimit,
+    expandedResultMatchId,
+  };
+
+  const persistCurrentViewState = (explicitScrollY?: number) => {
+    const current = latestViewStateRef.current;
+    if (!current.userId || hydratedUserIdRef.current !== current.userId) return;
+    const rawScrollY =
+      typeof explicitScrollY === 'number' && Number.isFinite(explicitScrollY)
+        ? explicitScrollY
+        : typeof window !== 'undefined'
+          ? window.scrollY
+          : 0;
+    const scrollY =
+      pendingScrollYRef.current > 0 ? pendingScrollYRef.current : Math.max(0, Math.round(rawScrollY));
+    saveFixturesViewState(current.userId, {
+      scope: current.scope,
+      filter: current.filter,
+      selectedTournamentId: current.selectedTournamentId,
+      selectedGroupId: current.selectedGroupId,
+      selectedMatchday: current.selectedMatchday,
+      selectedStage: current.selectedStage,
+      selectedTeam: current.selectedTeam,
+      searchQuery: current.searchQuery,
+      sortOrder: current.sortOrder,
+      renderLimit: current.renderLimit,
+      expandedResultMatchId: current.expandedResultMatchId,
+      scrollY,
+    });
+  };
+
+  useEffect(() => {
+    if (!user?.id || hydratedUserIdRef.current !== user.id) return;
+    saveFixturesViewState(user.id, {
+      scope,
+      filter,
+      selectedTournamentId,
+      selectedGroupId,
+      selectedMatchday,
+      selectedStage,
+      selectedTeam,
+      searchQuery,
+      sortOrder,
+      renderLimit,
+      expandedResultMatchId,
+      scrollY:
+        pendingScrollYRef.current > 0
+          ? pendingScrollYRef.current
+          : Math.max(0, Math.round(typeof window !== 'undefined' ? window.scrollY : 0)),
+    });
+  }, [
+    user?.id,
+    scope,
+    filter,
+    selectedTournamentId,
+    selectedGroupId,
+    selectedMatchday,
+    selectedStage,
+    selectedTeam,
+    searchQuery,
+    sortOrder,
+    renderLimit,
+    expandedResultMatchId,
+  ]);
+
+  useEffect(() => {
+    if (!user?.id || hydratedUserIdRef.current !== user.id || !hasLoadedFeedRef.current || loading) return;
+    const targetScrollY = pendingScrollYRef.current;
+    if (targetScrollY <= 0) return;
+    pendingScrollYRef.current = 0;
+    const frameId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetScrollY, behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [user?.id, loading, fixtures.length]);
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      persistCurrentViewState(window.scrollY);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      persistCurrentViewState(window.scrollY);
+    };
+  }, []);
   const displayedFixtures = useMemo(() => visibleFixtures.slice(0, renderLimit), [visibleFixtures, renderLimit]);
 
   const grouped = useMemo(() => {
@@ -854,7 +1005,11 @@ export default function FixturesPage() {
                               key={fixture.id}
                               className="group rounded-2xl border border-[#253140] bg-[#121821] p-4 transition duration-200 hover:border-[#334155] hover:bg-[#151C26] sm:p-5"
                             >
-                              <Link href={href} className="block">
+                              <Link
+                                href={href}
+                                onClick={() => persistCurrentViewState(window.scrollY)}
+                                className="block"
+                              >
                                 <div className="flex items-start justify-between gap-3">
                                   <div>
                                     <p className="text-xs font-medium text-[#38BDF8]">
@@ -911,6 +1066,7 @@ export default function FixturesPage() {
                                 <div className="flex flex-wrap gap-2">
                                   <Link
                                     href={href}
+                                    onClick={() => persistCurrentViewState(window.scrollY)}
                                     className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[#284154] bg-[#14212D] px-3.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#38BDF8]/35"
                                   >
                                     View Match

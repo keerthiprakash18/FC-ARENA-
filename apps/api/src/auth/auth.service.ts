@@ -28,7 +28,7 @@ import type {
 } from './auth.types.js';
 import { OtpMailService } from './mail.service.js';
 import { normalizeLoginIdentifier } from './login-identifier.js';
-import { parseDateOfBirth } from './date-of-birth.service.js';
+import { getBirthdayMatch, parseDateOfBirth } from './date-of-birth.service.js';
 import { normalizeWhatsAppNumber, phoneAliases } from './whatsapp-number.js';
 import type { CompleteProfileDto } from './dto/complete-profile.dto.js';
 import type { VerifiedSocialIdentity } from './social.types.js';
@@ -1246,7 +1246,15 @@ export class AuthService {
       if(this.isUniqueConstraintError(error))throw this.uniqueConflictForError(error);
       throw error;
     }
-    return {success:true,data:{dateOfBirth:dateOfBirth.toISOString().slice(0,10),phoneNumber},error:null};
+    return {
+      success: true,
+      data: {
+        dateOfBirth: dateOfBirth.toISOString().slice(0, 10),
+        phoneNumber,
+        isBirthdayToday: getBirthdayMatch(dateOfBirth).isBirthdayToday,
+      },
+      error: null,
+    };
   }
 
   async loginSocial(identity: VerifiedSocialIdentity) {

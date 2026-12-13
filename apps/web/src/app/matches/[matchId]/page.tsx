@@ -1118,6 +1118,13 @@ function MatchRoom() {
         ) : null}
         <div className="premium-match-links flex flex-wrap gap-4">
           <Link
+            href="/fixtures"
+            className="theme-text-link inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            ← Back to Fixtures
+          </Link>
+
+          <Link
             href={`/tournaments/${match.tournament.id}`}
             className="theme-text-link inline-flex min-h-11 items-center text-sm font-semibold"
           >

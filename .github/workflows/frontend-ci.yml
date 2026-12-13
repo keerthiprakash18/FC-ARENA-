@@ -11,6 +11,7 @@ on:
       - "apps/web/**"
       - "apps/android/tests/**"
       - "tests/deployment-id.test.cjs"
+      - "tests/fixtures-scope-persistence.test.mjs"
       - "tests/vnext-unified-design.test.mjs"
       - "packages/**"
       - "package.json"
@@ -67,6 +68,9 @@ jobs:
 
       - name: Verify dated player performance calculations
         run: node --test tests/player-performance.test.mjs
+
+      - name: Verify Fixtures All Matches scope persistence
+        run: node --test tests/fixtures-scope-persistence.test.mjs
 
       - name: Validate Vercel deployment ID length
         run: node --test tests/deployment-id.test.cjs
@@ -135,6 +139,7 @@ jobs:
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 COMMUNITY_SCREENSHOTS=/tmp/fcarena-mobile-ui node apps/android/tests/player-community-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/node_modules/@playwright/test/cli.js test --config apps/android/tests/startup-web.config.mjs --workers=2 --output /tmp/fcarena-startup-web
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/next-match-navigation-regression.mjs
+          SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/fixtures-scope-persistence-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/awards-ranking-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 node apps/android/tests/social-login-regression.mjs
           SMOKE_WEB_ORIGIN=http://127.0.0.1:3000 SMOKE_OUTPUT=/tmp/fcarena-mobile-ui node apps/android/tests/login-stadium-regression.mjs

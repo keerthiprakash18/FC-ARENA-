@@ -104,6 +104,23 @@ export function invalidateAppReadCaches(): void {
   clearNotificationCache();
 }
 
+/** Update the cached user dateOfBirth immediately after a successful profile save. */
+export function syncCurrentUserDateOfBirth(
+  userId: string,
+  dateOfBirth: string,
+): void {
+  clearNotificationCache();
+  if (currentUserCache && currentUserCache.user.id === userId) {
+    currentUserCache = {
+      user: { ...currentUserCache.user, dateOfBirth },
+      epoch: profileEpoch,
+      expiresAt: Date.now() + 30_000,
+    };
+    return;
+  }
+  invalidateCurrentUser();
+}
+
 /** Synchronous identity snapshot for already-authenticated app navigation. */
 export function peekCurrentUser(): CurrentUser | null {
   return currentUserCache?.epoch === profileEpoch && currentUserCache.expiresAt > Date.now() ? currentUserCache.user : null;

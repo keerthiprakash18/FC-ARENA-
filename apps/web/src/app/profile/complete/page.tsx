@@ -44,6 +44,14 @@ export default function CompleteProfilePage() {
         }),
       });
       invalidateAppReadCaches();
+      if (user?.id) {
+        window.dispatchEvent(
+          new CustomEvent('fc-arena:birth-date-saved', {
+            detail: { userId: user.id, dateOfBirth: response.data.dateOfBirth },
+          }),
+        );
+      }
+      window.dispatchEvent(new Event('fc-arena:notifications-changed'));
       router.replace(
         signedInDestination(response.data, window.location.search),
       );

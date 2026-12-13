@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { formatBirthdayOrdinal, getBirthdayMatch } from '../auth/date-of-birth.service.js';
 import { normalizeQuietHours } from './quiet-hours.js';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -421,7 +422,12 @@ export class NotificationsService {
       typeof this.prisma.user?.findUnique === 'function'
         ? this.prisma.user.findUnique({
             where: { id: userId },
-            select: { notificationPreferences: true },
+            select: {
+              notificationPreferences: true,
+              dateOfBirth: true,
+              fullName: true,
+              player: { select: { identity: { select: { inGameName: true } } } },
+            },
           })
         : Promise.resolve(null),
       canPreloadExisting
@@ -1904,6 +1910,28 @@ export class NotificationsService {
             award.awardedAt,
         },
       );
+    }
+
+    if (userRow?.dateOfBirth) {
+      const birthday = getBirthdayMatch(userRow.dateOfBirth);
+      if (birthday.isBirthdayToday && birthday.birthdayKey) {
+        const playerName =
+          userRow.player?.identity?.inGameName?.trim() ||
+          userRow.fullName?.trim() ||
+          'Champion';
+        const milestone =
+          birthday.age !== null ? `${formatBirthdayOrdinal(birthday.age)} ` : '';
+        pendingInputs.push({
+          type: 'ACHIEVEMENT_RECEIVED',
+          title: `Happy Birthday, ${playerName}!`,
+          message: `Wishing you a joyful ${milestone}birthday from everyone at FC ARENA — enjoy your special matchday spotlight!`,
+          href: '/dashboard',
+          entityType: 'BIRTHDAY',
+          entityId: birthday.birthdayKey,
+          dedupeKey: `birthday:${birthday.birthdayKey}`,
+          eventAt: birthday.eventAt,
+        });
+      }
     }
 
     await this.flushEnsuredNotifications(userId, preferences, existingByKey, pendingInputs);

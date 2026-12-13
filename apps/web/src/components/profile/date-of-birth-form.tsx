@@ -6,9 +6,15 @@ import { ApiError } from "@/lib/api";
 import {
   authenticatedRequest,
   getCurrentUser,
+  syncCurrentUserDateOfBirth,
   type CurrentUser,
 } from "@/lib/auth-client";
-import { todayForBirthDate, validDateOfBirth } from "@/lib/date-of-birth";
+import {
+  clearBirthdayBannerDismissal,
+  getBirthdayStatus,
+  todayForBirthDate,
+  validDateOfBirth,
+} from "@/lib/date-of-birth";
 
 export function DateOfBirthForm({
   user,
@@ -23,12 +29,22 @@ export function DateOfBirthForm({
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   function saved(date: string) {
-    setMessage("Date of birth saved.");
+    syncCurrentUserDateOfBirth(user.id, date);
+    const birthday = getBirthdayStatus(date);
+    if (birthday.celebrationKey) {
+      clearBirthdayBannerDismissal(user.id, birthday.celebrationKey);
+    }
+    setMessage(
+      birthday.isBirthdayToday
+        ? "Date of birth saved — Happy Birthday! Your celebration spotlight is live."
+        : "Date of birth saved.",
+    );
     window.dispatchEvent(
       new CustomEvent("fc-arena:birth-date-saved", {
         detail: { userId: user.id, dateOfBirth: date },
       }),
     );
+    window.dispatchEvent(new Event("fc-arena:notifications-changed"));
     onSaved(date);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {

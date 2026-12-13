@@ -7,6 +7,7 @@ import { PushSync } from '@/components/notifications/phone-push';
 import { PullToRefresh } from '@/components/app/app-refresh';
 import { NetworkStatus } from './network-status';
 import { DailyRewards } from '@/components/experience/daily-rewards';
+import { BirthdayCelebration } from '@/components/profile/birthday-celebration';
 import { DateOfBirthReminder } from '@/components/profile/date-of-birth-reminder';
 import {RequiredProfileGate} from '@/components/profile/required-profile-gate';
 import Link from 'next/link';
@@ -921,6 +922,12 @@ export function AppShell({
         >
           <NetworkStatus />
           <DateOfBirthReminder currentUser={currentUser} />
+          <BirthdayCelebration
+            variant="banner"
+            currentUser={currentUser}
+            playerName={playerName}
+            playerImageUrl={playerImageUrl}
+          />
           <RequiredProfileGate currentUser={currentUser}>
             {children}
           </RequiredProfileGate>

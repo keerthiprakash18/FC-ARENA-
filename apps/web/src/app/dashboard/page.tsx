@@ -18,6 +18,7 @@ import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app/app-shell";
+import { BirthdayCelebration } from "@/components/profile/birthday-celebration";
 import { FixtureTeamButton } from '@/components/tournaments/fixture-team-button';
 
 import type { FcIconName } from "@/components/fc/fc-icons";
@@ -911,6 +912,13 @@ export default function DashboardPage() {
       playerRole={selectedMembership?.adminRole || "Player"}
     >
       <div className={`fc-dashboard-page premium-dashboard fc-dashboard-classic relative grid gap-3 sm:gap-4 ${v4Styles.shell}`}>
+        <BirthdayCelebration
+          variant="spotlight"
+          currentUser={user}
+          playerName={inGameName}
+          playerImageUrl={career.profile.profileImageUrl}
+          leagueName={selectedMembership?.league.name ?? null}
+        />
         {/* 1. Integrated Athlete Hero + Stadium Floodlight Matchday Spotlight */}
         <div className="fc-dashboard-spotlight" data-has-match={showNextMatch}>
           <section className={`fc-dashboard-hero premium-home-hero ${heroStyles.hero}`} data-has-match={showNextMatch}>

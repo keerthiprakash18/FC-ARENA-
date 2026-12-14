@@ -270,7 +270,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const roundsLocked = [round('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), round('r2', 2, 'OPEN', 5, ['a', 'b', 'c'])];
     const contest = (rounds: typeof roundsLocked) => ({
       id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
-      rules: { ...FANTASY_RULES, transferCadence: 'EVERY_5_ROUNDS', transferIntervalRounds: 5 },
+      rules: { ...FANTASY_RULES, transferCadence: 'EVERY_5_ROUNDS', transferIntervalRounds: 5, allowLateJoin: true },
       tournament, assets: ['a', 'b', 'c'].map(makeAsset), rounds,
       entries: [{ id: 'entry-1', managerUserId: 'manager', name: 'My XI', squads: [priorSquad], transfers: [] }],
     });
@@ -301,7 +301,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
     const result = await internal.prepareSquad(tx, {
       id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
-      rules: FANTASY_RULES, tournament, assets: ['a', 'b', 'c'].map(makeAsset), rounds: [r1], entries: [],
+      rules: { ...FANTASY_RULES, allowAdminParticipation: true }, tournament, assets: ['a', 'b', 'c'].map(makeAsset), rounds: [r1], entries: [],
     }, 'league-owner-admin', { roundId: 'r1', name: 'Owner XI', assetIds: ['a', 'b'], captainAssetId: 'a', viceCaptainAssetId: 'b', expectedRevision: 0 }, new Date());
     expect(result.budgetUsed).toBe(40);
   });

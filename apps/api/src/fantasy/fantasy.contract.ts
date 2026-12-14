@@ -7,7 +7,7 @@ export interface FantasyRules {
   cleanSheet: number; scoringBonus: number; concededPenalty: number; captainMultiplier: number;
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
-  allowAdminParticipation?: boolean;
+  allowAdminParticipation?: boolean; allowLateJoin?: boolean;
 }
 export interface FantasyTransferWindow {
   cadence: FantasyTransferCadence; allowed: boolean; emergencyOnly: boolean; reason: string | null;

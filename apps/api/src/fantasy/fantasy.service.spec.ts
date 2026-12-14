@@ -147,7 +147,7 @@ describe('Fantasy manager eligibility snapshots', () => {
     };
     vi.spyOn(internal, 'validateRoundFixtures').mockResolvedValue([{ id: 'fixture', publishedAt: now, homeRegistrationId: 'a', awayRegistrationId: 'b' }]);
     vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
-    vi.spyOn(internal, 'load').mockResolvedValue({ assets });
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
     vi.spyOn(internal, 'history').mockResolvedValue(new Map());
     await internal.openRound(tx, contest, round, now, 'organizer');
     expect(tx.user.findMany).toHaveBeenCalledTimes(1);
@@ -331,7 +331,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
       resultSubmission: { count: vi.fn().mockResolvedValue(0) },
     };
     vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
-    vi.spyOn(internal, 'load').mockResolvedValue({ assets });
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
     vi.spyOn(internal, 'history').mockResolvedValue(new Map());
     await internal.openRound(tx, contest, draftRound, now, 'admin');
     expect(tx.fantasyValuation.create).toHaveBeenCalledTimes(3);
@@ -341,5 +341,120 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const saved = await internal.prepareSquad(tx, contest, 'manager',
       { roundId: 'r1', name: 'Pre-draw XI', assetIds: ['asset-a', 'asset-b'], captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-b', expectedRevision: 0 }, now);
     expect(saved.budgetUsed).toBe(36);
+  });
+
+  it('supports PLAYERS selection mode across clubs, individual duoGames scoring, VC fallback, and live OPEN leaderboard', async () => {
+    const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const now = new Date();
+    const contestState: Record<string, unknown> = {};
+    const prisma: Record<string, unknown> = {
+      tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) },
+      fantasyContest: {
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: 'tournament' }),
+        findUnique: vi.fn().mockImplementation(async () => contestState.value),
+        findUniqueOrThrow: vi.fn().mockImplementation(async () => contestState.value),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ budgetUsed: number; picks: Array<{ assetId: string; name: string; price: number }> }>;
+      recalculate(tx: unknown, contest: unknown, round: unknown, now: Date): Promise<void>;
+      initializeAssets(): Promise<void>; load(): Promise<unknown>; history(): Promise<Map<string, unknown[]>>;
+    };
+    const clubMembers = (ids: string[]) => ids.map(uid => ({ userId: uid, user: { id: uid, fullName: uid.toUpperCase(), player: null } }));
+    const assets = [
+      { id: 'club-a', registrationId: 'reg-a', name: 'Club A', logoUrl: null, initialMemberIds: ['p1', 'p2'], registration: { id: 'reg-a', status: 'APPROVED', teamName: 'Club A', logoUrl: null, members: clubMembers(['p1', 'p2']) } },
+      { id: 'club-b', registrationId: 'reg-b', name: 'Club B', logoUrl: null, initialMemberIds: ['p3', 'p4'], registration: { id: 'reg-b', status: 'APPROVED', teamName: 'Club B', logoUrl: null, members: clubMembers(['p3', 'p4']) } },
+      { id: 'club-c', registrationId: 'reg-c', name: 'Club C', logoUrl: null, initialMemberIds: ['p5', 'p6'], registration: { id: 'reg-c', status: 'APPROVED', teamName: 'Club C', logoUrl: null, members: clubMembers(['p5', 'p6']) } },
+    ];
+    const draftRound = { id: 'r1', number: 1, status: 'DRAFT', deadlineAt: new Date(now.getTime() + 86_400_000), squadSize: 3, revision: 0, lastScoredAt: null, sourceHash: null, fixtures: [], valuations: [] as Array<Record<string, unknown>> };
+    const contest = {
+      id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS' as const, allowPreFixtureRounds: true },
+      tournament: { status: 'REGISTRATION_OPEN', mode: 'TEAM', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 2 },
+      assets, rounds: [draftRound], entries: [] as Array<Record<string, unknown>>,
+    };
+    const tx = {
+      fantasyValuation: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+    };
+    vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
+    vi.spyOn(internal, 'history').mockResolvedValue(new Map());
+    await internal.openRound(tx, contest, draftRound, now, 'admin');
+    expect(tx.fantasyValuation.create).toHaveBeenCalledTimes(3);
+    const createdVals = await Promise.all(tx.fantasyValuation.create.mock.results.map(r => r.value as Promise<Record<string, unknown>>));
+    draftRound.status = 'OPEN';
+    draftRound.valuations = createdVals;
+
+    const saved = await internal.prepareSquad(tx, contest, 'manager',
+      { roundId: 'r1', name: 'Dream Players', assetIds: ['p1', 'p2', 'p5'], captainAssetId: 'p5', viceCaptainAssetId: 'p2', expectedRevision: 0 }, now);
+    expect(saved.picks.map(p => p.assetId)).toEqual(['p1', 'p2', 'p5']);
+    expect(saved.picks.map(p => p.name)).toEqual(['P1', 'P2', 'P5']);
+
+    // Live OPEN leaderboard shows saved squad at 0 pts right away, but excludes unlocked squads once LOCKED
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const openSquad = { id: 'sq-open', roundId: 'r1', picks: saved.picks, captainAssetId: 'p5', viceCaptainAssetId: 'p2', points: 0, transferPenaltyPoints: 0, lockedAt: null, revision: 1 };
+    contest.entries = [{ id: 'entry-1', managerUserId: 'manager', name: 'Dream Players', manager: { id: 'manager', fullName: 'Manager', player: null }, squads: [openSquad], transfers: [] }];
+    contestState.value = contest;
+    const liveOpenBoard = await service.leaderboard('manager', 'contest');
+    expect(liveOpenBoard.data.rows).toHaveLength(1);
+    expect(liveOpenBoard.data.rows[0]).toMatchObject({ entryId: 'entry-1', squadName: 'Dream Players', points: 0 });
+
+    // Lock round and verify individual duoGames scoring with Captain DNP (club-c unplayed) -> VC (p2) receives 2x multiplier
+    draftRound.status = 'LOCKED';
+    openSquad.lockedAt = now;
+    draftRound.fixtures = [
+      {
+        fixtureId: 'fix-1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+        fixture: {
+          id: 'fix-1', status: 'COMPLETED', sequence: 1, homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+          match: {
+            id: 'match-1', status: 'COMPLETED', confirmedResultSubmissionId: 'res-1', disputes: [],
+            confirmedResult: {
+              id: 'res-1', status: 'CONFIRMED', homeScore: 4, awayScore: 2,
+              duoGames: [
+                { homePlayerId: 'p1', awayPlayerId: 'p3', homeGoals: 0, awayGoals: 2 },
+                { homePlayerId: 'p2', awayPlayerId: 'p4', homeGoals: 4, awayGoals: 0 },
+              ],
+              statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'reg-a', userIds: ['p1', 'p2'] }, away: { registrationId: 'reg-b', userIds: ['p3', 'p4'] } } }],
+            },
+          },
+        },
+      },
+      {
+        fixtureId: 'fix-2', homeRegistrationId: 'reg-c', awayRegistrationId: 'reg-b',
+        fixture: { id: 'fix-2', status: 'SCHEDULED', sequence: 2, homeRegistrationId: 'reg-c', awayRegistrationId: 'reg-b', match: null },
+      },
+    ] as never[];
+    await internal.recalculate(tx, contest, draftRound, now);
+    const updateCall = tx.fantasySquad.update.mock.calls[0]?.[0] as { data: { points: number; breakdown: Array<{ assetId: string; multiplier: number; basePoints: number; points: number }> } };
+    expect(updateCall).toBeDefined();
+    // p5 (Captain) had no verified result -> 0 pts, 1x; p2 (VC) scored 4-0 win with clean sheet -> 2x multiplier; p2 outscores p1 (0-2 loss)
+    const p1Row = updateCall.data.breakdown.find(b => b.assetId === 'p1');
+    const p2Row = updateCall.data.breakdown.find(b => b.assetId === 'p2');
+    const p5Row = updateCall.data.breakdown.find(b => b.assetId === 'p5');
+    expect(p5Row?.points).toBe(0);
+    expect(p2Row?.multiplier).toBe(2);
+    expect(p2Row!.basePoints).toBeGreaterThan(p1Row!.basePoints);
+    expect(p2Row!.points).toBe(p2Row!.basePoints * 2);
+
+    // Unlocked squad in a LOCKED round is excluded from leaderboard
+    openSquad.lockedAt = null;
+    const lockedExcludedBoard = await service.leaderboard('manager', 'contest');
+    expect(lockedExcludedBoard.data.rows).toHaveLength(0);
   });
 });

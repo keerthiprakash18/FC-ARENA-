@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyLeadingManagers } from './fantasy-manager-card';
@@ -39,13 +39,21 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     const result = await fantasyRead<FantasyLeaderboard>(`/contests/${contestId}/leaderboard${roundId ? `?roundId=${encodeURIComponent(roundId)}` : ''}`, signal);
     if (!signal.aborted) setBoard(result);
   }, `fantasy-board:${contestId}:${roundId ?? 'tournament'}`);
+  const reloadRef = useRef(load.reload);
+  useEffect(() => { reloadRef.current = load.reload; }, [load.reload]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void reloadRef.current();
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [contestId, roundId]);
   const ready = board && board.roundId === roundId;
   const me = ready ? board.rows.find(row => row.isMe) : undefined;
   const leaderPoints = ready && board.rows.length ? board.rows[0].points : 0;
   return <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>The manager standings</p><h2 className={styles.sectionTitle}>{scope === 'tournament' ? 'Tournament leaderboard' : rounds.find(round => round.id === roundId)?.name ?? 'Round leaderboard'}</h2></div>
-    <div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div></div>
-    <p className={styles.sectionCopy}>Verified points, including transfer deductions. Tied managers share rank.</p>
-    {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description="Eligible saved squads appear after their round locks. Verified performances then earn points." icon="leaderboard" /></div> : <>
+    <div className={styles.actions}><span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span><div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div><button type="button" className={styles.textButton} onClick={() => void load.reload()}>Refresh</button></div></div>
+    <p className={styles.sectionCopy}>Live verified points, including transfer deductions. Joined squads appear immediately once saved; tied managers share rank.</p>
+    {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description={rounds.some(r => r.status === 'OPEN') ? 'Save your first squad in the open round to appear live on the table. Verified results then earn points.' : 'Eligible saved squads appear once joined. Verified performances then earn points.'} icon="leaderboard" /></div> : <>
       {me && <div className={styles.myRankStrip}><div><span className={styles.kicker}>Your current standing</span><p><strong>#{me.rank}</strong> · {me.squadName}</p></div><div className={styles.myRankPoints}><strong>{fantasyPoints(me.points)} pts</strong><span>{me.rank === 1 ? 'Leading the table' : `${fantasyPoints(Math.max(0, leaderPoints - me.points))} pts behind #1`}</span></div></div>}
       <FantasyLeadingManagers rows={board.rows} />
       <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map((row, idx) => <tr key={row.entryId} data-me={row.isMe} className={styles.boardRow} style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}><td className={styles.rank}><span className={styles.rankChip} data-rank={row.rank <= 3 ? row.rank : undefined}>{row.rank}</span></td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>

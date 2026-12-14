@@ -147,7 +147,9 @@
 .field { display: grid; gap: 7px; font-size: .8rem; font-weight: 600; }
 .field :is(input,select,textarea), .search { width: 100%; min-height: 44px; border: 1px solid var(--theme-control-border); border-radius: 12px; padding: 10px 12px; background: var(--theme-surface); color: var(--theme-text); font-size: .875rem; font-weight: 400; }
 .field textarea { min-height: 90px; resize: vertical; }
-.toolbar { display: grid; grid-template-columns: minmax(0,1fr) minmax(120px,.6fr); gap: 10px; margin: 18px 0; }
+.liveBadge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--theme-success-soft); color: var(--fantasy-success); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.liveDot { width: 7px; height: 7px; border-radius: 50%; background: var(--fantasy-success); }
+.toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 18px 0; }
 .marketList { display: grid; gap: 0; }
 .marketRow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 16px 0; border-top: 1px solid var(--theme-border); align-items: center; }
 .marketRow[data-selected="true"] { border-inline-start: 3px solid var(--theme-primary); padding-inline-start: 12px; }

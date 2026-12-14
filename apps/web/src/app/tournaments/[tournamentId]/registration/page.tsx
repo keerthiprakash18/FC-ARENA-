@@ -1453,7 +1453,7 @@ export default function TournamentRegistrationPage() {
             ) : null}
 
             {myRegistration.status === 'PENDING' && tournament.teamSize > 1 && myRegistration.members.length < tournament.teamSize ? (
-              <div className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-sky-200">
+              <div className="theme-tone-primary theme-text mt-4 rounded-xl border p-4 text-sm leading-6">
                 Waiting for {tournament.teamSize - myRegistration.members.length} more player(s). Ask each teammate to log into their own FC ARENA account, open this Tournament&apos;s Registration page, and join <strong className="font-black">“{myRegistration.entryName}”</strong>.
               </div>
             ) : null}
@@ -1583,12 +1583,12 @@ export default function TournamentRegistrationPage() {
                     onClick={() => { setTeamJoinMode('INDIVIDUAL'); setError(''); }}
                     className={`min-h-11 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${
                       teamJoinMode === 'INDIVIDUAL'
-                        ? 'border-sky-400/60 bg-sky-400/10 text-sky-300'
-                        : 'border-white/10 text-slate-400 hover:border-white/20'
+                        ? 'theme-primary-button'
+                        : 'theme-secondary-button'
                     }`}
                   >
                     <span className="block">Join Individually (Team Name)</span>
-                    <span className="mt-1 block text-xs font-normal opacity-80">Each player logs in and joins the same team</span>
+                    <span className="mt-1 block text-xs font-normal opacity-85">Each player logs in and joins the same team</span>
                   </button>
                   <button
                     type="button"
@@ -1597,12 +1597,12 @@ export default function TournamentRegistrationPage() {
                     onClick={() => { setTeamJoinMode('ROSTER'); setError(''); }}
                     className={`min-h-11 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${
                       teamJoinMode === 'ROSTER'
-                        ? 'border-sky-400/60 bg-sky-400/10 text-sky-300'
-                        : 'border-white/10 text-slate-400 hover:border-white/20'
+                        ? 'theme-primary-button'
+                        : 'theme-secondary-button'
                     }`}
                   >
                     <span className="block">Submit Full Roster (Captain)</span>
-                    <span className="mt-1 block text-xs font-normal opacity-80">Enter all {tournament.teamSize} Player IDs together</span>
+                    <span className="mt-1 block text-xs font-normal opacity-85">Enter all {tournament.teamSize} Player IDs together</span>
                   </button>
                 </div>
 
@@ -1644,7 +1644,7 @@ export default function TournamentRegistrationPage() {
                               <li key={squad.id} className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <strong className="text-base font-black">{squad.entryName}</strong>
-                                  <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
+                                  <span className="theme-tone-primary theme-text rounded-full border px-2.5 py-0.5 text-[11px] font-bold">
                                     {squad.members.length} / {tournament.teamSize} filled · {spotsLeft} spot{spotsLeft === 1 ? '' : 's'} left
                                   </span>
                                 </div>
@@ -1716,10 +1716,10 @@ export default function TournamentRegistrationPage() {
                                 onClick={() => setChosenSlotIndex(slot)}
                                 className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-black transition ${
                                   taken
-                                    ? 'border-white/5 bg-white/[0.02] text-slate-600 line-through opacity-50'
+                                    ? 'border-white/10 bg-white/[0.02] text-slate-500 line-through opacity-50'
                                     : selected
-                                      ? 'border-sky-400 bg-sky-400/15 text-sky-300'
-                                      : 'border-white/10 text-slate-300 hover:border-white/25'
+                                      ? 'theme-primary-button'
+                                      : 'theme-secondary-button'
                                 }`}
                               >
                                 {roleName}{taken ? ' · Taken' : ''}
@@ -1729,7 +1729,7 @@ export default function TournamentRegistrationPage() {
                         </div>
                       </div>
                       {matchedFormingSquad ? (
-                        <p className="rounded-xl border border-sky-400/25 bg-sky-400/[0.06] p-3 text-xs leading-5 text-sky-200">
+                        <p className="theme-tone-primary theme-text rounded-xl border p-3 text-xs leading-5">
                           “{matchedFormingSquad.entryName}” already has {matchedFormingSquad.members.length} of {tournament.teamSize} players
                           {matchedFormingSquad.members.length > 0
                             ? ` (${matchedFormingSquad.members.map((member, idx) => `${member.slotLabel ?? squadSlotLabel(member.slotIndex ?? idx, tournament.mode)}: ${member.user.player?.identity?.inGameName || member.user.fullName}`).join(', ')})`

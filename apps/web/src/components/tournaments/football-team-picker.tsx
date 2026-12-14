@@ -93,7 +93,7 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
       <div className="flex flex-wrap gap-2">
         {(['CLUB', 'NATIONAL'] as const).map(type => <button type="button" key={type} aria-pressed={kind === type}
           onClick={() => { setKind(type); setQuery(''); setLimit(40); }}
-          className={`min-h-11 rounded-lg border px-4 py-2 text-sm ${kind === type ? 'border-sky-400/50 bg-sky-400/10 text-sky-300' : 'border-white/10 text-slate-400'}`}>
+          className={`min-h-11 rounded-lg border px-4 py-2 text-sm ${kind === type ? 'theme-primary-button' : 'theme-secondary-button'}`}>
           {type === 'CLUB' ? 'Clubs' : 'National teams'}
         </button>)}
       </div>

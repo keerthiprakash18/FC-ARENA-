@@ -8,7 +8,7 @@ export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', 
   goal: 3, cleanSheet: 4, scoringBonus: 3, concededPenalty: -2, captainMultiplier: 2,
   normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE',
   transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
-  allowAdminParticipation: false, allowLateJoin: false });
+  allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false });
 
 /** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
 export function resolveFantasyRules(raw: unknown): FantasyRules {
@@ -18,7 +18,8 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
     transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
     transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,
     allowAdminParticipation: stored.allowAdminParticipation === true,
-    allowLateJoin: stored.allowLateJoin === true };
+    allowLateJoin: stored.allowLateJoin === true,
+    allowPreFixtureRounds: stored.allowPreFixtureRounds === true };
 }
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

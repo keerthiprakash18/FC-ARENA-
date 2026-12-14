@@ -7,7 +7,7 @@ import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyDraftSettings } from './fantasy-settings';
-import { fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyRoundView } from './fantasy-api';
+import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
@@ -26,6 +26,19 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const available = detail.fixtures.filter(fixture => !fixture.assigned || round?.fixtureIds.includes(fixture.id));
+  const selectableFixtures = available.filter(fixture => !['LIVE', 'COMPLETED', 'CANCELLED'].includes(fixture.status));
+  const unpublishedCount = fixtures.filter(id => available.find(f => f.id === id)?.published === false).length;
+  function autoFillNextRound() {
+    if (!selectableFixtures.length) return;
+    const minRound = Math.min(...selectableFixtures.map(f => f.roundNumber ?? 1));
+    const batch = selectableFixtures.filter(f => (f.roundNumber ?? 1) === minRound);
+    setFixtures(batch.map(f => f.id));
+    if (!name.trim()) setName(batch[0]?.roundName || `Matchday ${detail.rounds.length + 1}`);
+    const dated = batch.map(f => f.scheduledAt ? new Date(f.scheduledAt).getTime() : NaN).filter(Number.isFinite);
+    const futureTimes = dated.filter(ts => ts > Date.now() + 20 * 60_000);
+    const target = futureTimes.length ? new Date(Math.min(...futureTimes) - 15 * 60_000) : new Date(Date.now() + 24 * 60 * 60_000);
+    if (!deadline) setDeadline(localDateTime(target.toISOString()));
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
@@ -36,7 +49,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save this round.'); }
     finally { setBusy(false); }
   }
-  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div>
+  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><div className={styles.actions}>{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={autoFillNextRound}>Auto-fill next matchday</button>}<button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div></div>
     <p className={styles.sectionCopy}>Choose official fixtures and a deadline before any eligible fixture begins. Draft details can be edited; opening a round freezes its schedule and selection rules.</p>
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 20, gap: 16 }}>
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 16 }}>
@@ -47,6 +60,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
         {available.length === 0 && <p className={styles.notice}>No unassigned fixtures are available. Confirm the official tournament schedule before preparing a round.</p>}
         {available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</small></span></label>)}
       </fieldset>
+      {unpublishedCount > 0 && <p className={styles.notice}>{unpublishedCount} selected {unpublishedCount === 1 ? 'fixture is' : 'fixtures are'} not published in the official tournament yet. Publish fixtures before opening this round.</p>}
       {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
       <button type="submit" disabled={busy || !fixtures.length} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Saving round…' : 'Save draft round'}</button>
       </fieldset>
@@ -93,8 +107,8 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   return <div className={styles.stack}>
     <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Authorised organisers</p><h2 className={styles.sectionTitle}>Fantasy control room</h2></div><FcStatusBadge label={detail.contest.status} /></div>
       <p className={styles.sectionCopy}>Fantasy uses official tournament entries and verified results. Review the market and round feasibility before opening. Settings and scoring rules freeze when the contest opens.</p>
-      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Free transfers / round</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Rules</dt><dd>{detail.rules.version}</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
-      {detail.management?.publishBlockedReason && ['DRAFT', 'PAUSED'].includes(detail.contest.status) && <p className={styles.notice} style={{ marginBlock: 16 }}>{detail.management.publishBlockedReason}</p>}
+      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Team change rule</dt><dd>{cadenceLabel(detail.rules.transferCadence)}</dd></div><div className={styles.stat}><dt>Free transfers</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
+      {detail.management?.publishBlockedReason && ['DRAFT', 'PAUSED'].includes(detail.contest.status) && <div className={styles.notice} style={{ marginBlock: 16 }}><p>{detail.management.publishBlockedReason}</p><Link className={styles.textButton} href={`/tournaments/${detail.contest.tournamentId}`} style={{ marginTop: 6, paddingInline: 0 }}>Open tournament setup →</Link></div>}
       {editing && <p className={styles.finePrint}>Save or close the editor before changing the contest or its rounds.</p>}
       <div className={styles.actions}>{contestActions.map(value => <button key={value} type="button" disabled={editing || busy || (!!detail.management?.publishBlockedReason && ['OPEN', 'RESUME'].includes(value))} className={value === 'OPEN' || value === 'RESUME' ? styles.button : styles.secondary} onClick={() => request({ title: actionTitles[value], path: `/contests/${detail.contest.id}/actions`, action: value,
         description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Close this Fantasy contest permanently. Managers’ saved squads, points and audit history are retained. Official tournament matches and results are unchanged.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}

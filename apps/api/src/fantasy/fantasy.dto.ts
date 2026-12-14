@@ -6,6 +6,7 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
   @IsOptional() @IsInt() @Min(0) @Max(10) freeTransfers?: number;
   @IsOptional() @IsInt() @Min(0) @Max(20) transferPenalty?: number;
+  @IsOptional() @IsIn(['WEEKLY', 'EVERY_5_ROUNDS', 'EVERY_ROUND']) transferCadence?: 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;

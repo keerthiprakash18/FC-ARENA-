@@ -211,3 +211,81 @@ describe('Fantasy starts with the tournament', () => {
     await expect(internal.prepareSquad({}, { tournament: { status } }, 'manager', {}, new Date())).rejects.toThrow(/Start the tournament/);
   });
 });
+
+describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
+  const tournament = { status: 'ACTIVE', id: 'tournament', createdByUserId: 'organizer', leagueId: 'league', mode: 'SOLO',
+    competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' };
+  const makeAsset = (id: string) => ({ id, registrationId: id, name: id.toUpperCase(), initialMemberIds: [],
+    registration: { status: 'APPROVED', members: [{ userId: `u-${id}` }] } });
+  const round = (id: string, number: number, status: string, offsetDays: number, availableIds: string[]) => ({
+    id, number, status, squadSize: 2, deadlineAt: new Date(Date.now() + offsetDays * 86_400_000),
+    fixtures: [{ fixtureId: `fix-${number}`, fixture: { status: 'SCHEDULED', match: null, scheduledAt: null } }],
+    valuations: ['a', 'b', 'c'].map(assetId => ({ assetId, price: 20, available: availableIds.includes(assetId), memberIds: [`u-${assetId}`] })),
+  });
+  const makeService = () => {
+    const authorization = { hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
+    return new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+  };
+
+  it('blocks healthy changes inside the 7-day weekly window, permits emergency unavailable swaps, and unlocks after 7 days', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number; penalty: number }>;
+    };
+    const r1Locked = new Date(Date.now() - 2 * 86_400_000);
+    const priorSquad = { id: 'sq1', roundId: 'r1', picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'b', name: 'B', price: 20 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'b', lockedAt: r1Locked, createdAt: r1Locked, transfersUsed: 0, transferPenaltyPoints: 0, revision: 1 };
+    const baseContest = (availableIds: string[]) => ({
+      id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 1, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+      tournament, assets: ['a', 'b', 'c'].map(makeAsset),
+      rounds: [round('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), round('r2', 2, 'OPEN', 5, availableIds)],
+      entries: [{ id: 'entry-1', managerUserId: 'manager', name: 'My XI', squads: [priorSquad], transfers: [] }],
+    });
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    // Inside 7 days: replacing healthy 'b' with 'c' is rejected.
+    await expect(internal.prepareSquad(tx, baseContest(['a', 'b', 'c']), 'manager',
+      { roundId: 'r2', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date())).rejects.toThrow(/Weekly team lock active/);
+    // Inside 7 days: replacing unavailable 'b' with 'c' succeeds free of transfer penalty!
+    const emergency = await internal.prepareSquad(tx, baseContest(['a', 'c']), 'manager',
+      { roundId: 'r2', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date());
+    expect(emergency.penalty).toBe(0);
+    // After 7 days: replacing healthy 'b' with 'c' unlocks cleanly!
+    const r1Old = new Date(Date.now() - 8 * 86_400_000);
+    priorSquad.lockedAt = r1Old; priorSquad.createdAt = r1Old;
+    const unlocked = await internal.prepareSquad(tx, baseContest(['a', 'b', 'c']), 'manager',
+      { roundId: 'r2', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date());
+    expect(unlocked.transfersUsed).toBe(1); expect(unlocked.penalty).toBe(0);
+  });
+
+  it('enforces every-5-rounds cadence (locked rounds 2-5, open round 6) and permits latecomer joining', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number }>;
+    };
+    const priorSquad = { id: 'sq1', roundId: 'r1', picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'b', name: 'B', price: 20 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'b', lockedAt: new Date(), createdAt: new Date(), transfersUsed: 0, transferPenaltyPoints: 0, revision: 1 };
+    const roundsLocked = [round('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), round('r2', 2, 'OPEN', 5, ['a', 'b', 'c'])];
+    const contest = (rounds: typeof roundsLocked) => ({
+      id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'EVERY_5_ROUNDS', transferIntervalRounds: 5 },
+      tournament, assets: ['a', 'b', 'c'].map(makeAsset), rounds,
+      entries: [{ id: 'entry-1', managerUserId: 'manager', name: 'My XI', squads: [priorSquad], transfers: [] }],
+    });
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    await expect(internal.prepareSquad(tx, contest(roundsLocked), 'manager',
+      { roundId: 'r2', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date())).rejects.toThrow(/Round 6/);
+    // Latecomer with no entry can still join Round 2 cleanly
+    const latecomer = await internal.prepareSquad(tx, contest(roundsLocked), 'newcomer',
+      { roundId: 'r2', name: 'Late XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date());
+    expect(latecomer.transfersUsed).toBe(0);
+    // Round 6 unlocks transfers for existing manager
+    const r5Prior = { ...priorSquad, id: 'sq5', roundId: 'r5' };
+    const sixRounds = [round('r1', 1, 'FINALIZED', -10, ['a', 'b', 'c']), round('r5', 5, 'FINALIZED', -2, ['a', 'b', 'c']), round('r6', 6, 'OPEN', 3, ['a', 'b', 'c'])];
+    const r6Contest = contest(sixRounds); r6Contest.entries[0].squads.push(r5Prior);
+    const unlocked = await internal.prepareSquad(tx, r6Contest, 'manager',
+      { roundId: 'r6', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date());
+    expect(unlocked.transfersUsed).toBe(1);
+  });
+});

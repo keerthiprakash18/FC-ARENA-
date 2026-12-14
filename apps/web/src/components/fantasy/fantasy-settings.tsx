@@ -2,21 +2,21 @@
 
 import { useState, type FormEvent } from 'react';
 import { FcPanel } from '@/components/fc/fc-ui';
-import { fantasyWrite, type FantasyContestDetail } from './fantasy-api';
+import { fantasyWrite, type FantasyContestDetail, type FantasyTransferCadence } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: FantasyContestDetail; onChanged: () => Promise<unknown>; onClose: () => void }) {
   const [expectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(detail.contest.name), [budget, setBudget] = useState(detail.contest.budget);
   const [size, setSize] = useState(detail.contest.squadSize), [free, setFree] = useState(detail.freeTransfers);
-  const [penalty, setPenalty] = useState(detail.transferPenalty), [reason, setReason] = useState('');
+  const [penalty, setPenalty] = useState(detail.transferPenalty), [cadence, setCadence] = useState<FantasyTransferCadence>(detail.rules.transferCadence ?? 'WEEKLY'), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !detail.management?.canEditSettings) return;
     setBusy(true); setError('');
     try {
       await fantasyWrite(`/contests/${detail.contest.id}`, { name: name.trim(), budget, squadSize: size, freeTransfers: free,
-        transferPenalty: penalty, reason: reason.trim(), expectedVersion }, 'PATCH');
+        transferPenalty: penalty, transferCadence: cadence, reason: reason.trim(), expectedVersion }, 'PATCH');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save contest settings.'); }
     finally { setBusy(false); }
@@ -30,7 +30,8 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
         <div className={styles.grid}>
           <label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label>
           <label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /></label>
-          <label className={styles.field}><span>Free transfers per round</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label>
+          <label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label>
+          <label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label>
           <label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label>
         </div>
         <label className={styles.field}><span>Reason for changing settings</span><textarea required minLength={8} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>

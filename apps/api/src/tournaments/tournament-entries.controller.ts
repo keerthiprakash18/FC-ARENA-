@@ -289,7 +289,7 @@ export class TournamentEntriesController {
 
         limits: {
           fileSize:
-            2 * 1024 * 1024,
+            5 * 1024 * 1024,
         },
       },
     ),

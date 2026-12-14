@@ -40,6 +40,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { prepareLogoUpload } from '@/lib/logo-upload';
 
 
 interface LeagueHome {
@@ -243,38 +244,13 @@ export default function LeagueSettingsPage() {
   async function uploadLeagueLogo(
     file: File,
   ) {
+    const canManage =
+      league?.canManageSettings ??
+      Boolean(league?.adminRole);
     if (
-      !league?.adminRole ||
+      !canManage ||
       logoBusy
     ) {
-      return;
-    }
-
-    const allowed =
-      new Set([
-        'image/png',
-        'image/jpeg',
-        'image/webp',
-      ]);
-
-    if (
-      !allowed.has(
-        file.type,
-      )
-    ) {
-      setError(
-        'Only PNG, JPG and WEBP images are allowed.',
-      );
-      return;
-    }
-
-    if (
-      file.size >
-      5 * 1024 * 1024
-    ) {
-      setError(
-        'League logo must be 5 MB or smaller.',
-      );
       return;
     }
 
@@ -283,15 +259,27 @@ export default function LeagueSettingsPage() {
     setError('');
     setMessage('');
 
-    const body =
-      new FormData();
-
-    body.append(
-      'image',
-      file,
-    );
-
     try {
+      const preparedFile =
+        await prepareLogoUpload(
+          file,
+          {
+            maxOutputBytes:
+              4 * 1024 * 1024,
+            maxDimension: 512,
+            square: true,
+            label: 'League logo',
+          },
+        );
+
+      const body =
+        new FormData();
+
+      body.append(
+        'image',
+        preparedFile,
+      );
+
       const response =
         await authenticatedUpload<{
           success: true;
@@ -688,8 +676,8 @@ export default function LeagueSettingsPage() {
                 <input
                   ref={logoInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                  className="hidden"
+                  accept="image/png,image/jpeg,image/webp,image/*,.png,.jpg,.jpeg,.webp"
+                  className="sr-only"
                   onChange={event => {
                     const file =
                       event.target.files?.[0];

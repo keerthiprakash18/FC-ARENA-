@@ -390,5 +390,47 @@ describe(
         );
       },
     );
+
+    it(
+      'allows device registration when credentials are valid even with worker polling disabled on secondary replicas',
+      async () => {
+        const previousPushEnabled = process.env.PUSH_ENABLED;
+        const previousCreds = process.env.FIREBASE_ADMIN_CREDENTIALS_JSON;
+        try {
+          process.env.PUSH_ENABLED = 'false';
+          process.env.FIREBASE_ADMIN_CREDENTIALS_JSON = JSON.stringify({
+            project_id: 'demo-proj',
+            client_email: 'push@demo-proj.iam.gserviceaccount.com',
+            private_key: '-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n',
+          });
+          const prisma: any = {
+            refreshSession: {
+              findFirst: vi.fn().mockResolvedValue({ id: 'session-1' }),
+            },
+            pushDevice: {
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              findUnique: vi.fn().mockResolvedValue(null),
+              count: vi.fn().mockResolvedValue(0),
+              upsert: vi.fn().mockResolvedValue({}),
+            },
+          };
+          const service = new PushService(prisma, {} as any);
+          service.onModuleInit();
+
+          const status = await service.status('user-1', 'session-1');
+          expect(status.data.configured).toBe(true);
+
+          const registered = await service.register('user-1', 'session-1', 'fcm-token-12345678901234567890');
+          expect(registered.data.enabled).toBe(true);
+          expect(prisma.pushDevice.upsert).toHaveBeenCalledTimes(1);
+          service.onModuleDestroy();
+        } finally {
+          if (previousPushEnabled === undefined) delete process.env.PUSH_ENABLED;
+          else process.env.PUSH_ENABLED = previousPushEnabled;
+          if (previousCreds === undefined) delete process.env.FIREBASE_ADMIN_CREDENTIALS_JSON;
+          else process.env.FIREBASE_ADMIN_CREDENTIALS_JSON = previousCreds;
+        }
+      },
+    );
   },
 );

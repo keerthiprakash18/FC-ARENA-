@@ -17,6 +17,7 @@ import { AnnouncementAudienceService } from './announcement-audience.service.js'
 @Injectable()
 export class PushService implements OnModuleInit, OnModuleDestroy {
   private app: App | null = null;
+  private credentialsConfigured = false;
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
   private readonly logger = new Logger(PushService.name);
@@ -27,18 +28,23 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     private readonly announcements?: AnnouncementAudienceService,
   ) {}
   onModuleInit() {
-    if (process.env.PUSH_ENABLED !== 'true') return;
     try {
       const value = process.env.FIREBASE_ADMIN_CREDENTIALS_JSON;
       if (!value) return;
+      // Always initialize credentials when present so secondary replicas can
+      // still handle /notifications/push/register without 503s while keeping
+      // background delivery polling on the primary instance only.
       this.app = initializeApp(
         { credential: cert(JSON.parse(value)) },
         'fc-arena-push',
       );
-      this.timer = setInterval(() => {
-        void this.tick();
-      }, 30_000);
-      this.timer.unref();
+      this.credentialsConfigured = true;
+      if (process.env.PUSH_ENABLED === 'true') {
+        this.timer = setInterval(() => {
+          void this.tick();
+        }, 30_000);
+        this.timer.unref();
+      }
     } catch {
       this.logger.warn(
         'Push credentials are not configured correctly; push remains disabled.',
@@ -73,7 +79,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       success: true,
       data: {
         configured:
-          this.app !== null,
+          this.credentialsConfigured || this.app !== null,
         bound:
           boundDevices > 0,
         boundDevices,
@@ -82,7 +88,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     };
   }
   async register(userId: string, sessionId: string | undefined, token: string) {
-    if (!this.app)
+    if (!this.credentialsConfigured && !this.app)
       throw new ServiceUnavailableException(
         'Phone notifications are not available yet.',
       );

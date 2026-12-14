@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
 import { PrismaService } from '../database/prisma.service.js';
-import { assertImageFormat } from '../security/image-format.js';
+import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import { destroyCloudinaryImage, resolveCloudinaryConfig, uploadCloudinaryImage } from '../security/cloudinary.helper.js';
 
 @Injectable()
@@ -28,7 +28,8 @@ export class LeagueLogoService {
     }
 
     const allowedMimeTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
-    if (!allowedMimeTypes.has(file.mimetype)) {
+    const mimeType = normalizeImageMime(file.mimetype);
+    if (!allowedMimeTypes.has(mimeType)) {
       throw new BadRequestException({
         success: false,
         data: null,
@@ -40,7 +41,7 @@ export class LeagueLogoService {
     try {
       const image = sharp(file.buffer, { limitInputPixels: 64_000_000 });
       const metadata = await image.metadata();
-      assertImageFormat(file.mimetype, metadata.format);
+      assertImageFormat(mimeType, metadata.format);
 
       if (!metadata.width || !metadata.height || metadata.width > 8000 || metadata.height > 8000) {
         throw new Error('League logo dimensions are not allowed.');

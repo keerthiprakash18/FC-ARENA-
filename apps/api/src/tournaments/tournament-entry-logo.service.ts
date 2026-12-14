@@ -1,4 +1,4 @@
-import { assertImageFormat } from '../security/image-format.js';
+import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import {
   BadRequestException,
   Injectable,
@@ -53,13 +53,13 @@ export class TournamentEntryLogoService {
       });
     }
 
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       throw new BadRequestException({
         success: false,
         data: null,
         error: {
           code: 'ENTRY_LOGO_TOO_LARGE',
-          message: 'Team logo must be 2 MB or smaller.',
+          message: 'Team logo must be 5 MB or smaller.',
         },
       });
     }
@@ -69,8 +69,9 @@ export class TournamentEntryLogoService {
       'image/jpeg',
       'image/webp',
     ]);
+    const mimeType = normalizeImageMime(file.mimetype);
 
-    if (!allowed.has(file.mimetype)) {
+    if (!allowed.has(mimeType)) {
       throw new BadRequestException({
         success: false,
         data: null,
@@ -89,13 +90,13 @@ export class TournamentEntryLogoService {
       });
 
       const metadata = await image.metadata();
-      assertImageFormat(file.mimetype, metadata.format);
+      assertImageFormat(mimeType, metadata.format);
 
       if (
         !metadata.width ||
         !metadata.height ||
-        metadata.width < 128 ||
-        metadata.height < 128 ||
+        metadata.width < 32 ||
+        metadata.height < 32 ||
         metadata.width > 8000 ||
         metadata.height > 8000
       ) {
@@ -116,7 +117,7 @@ export class TournamentEntryLogoService {
         data: null,
         error: {
           code: 'INVALID_ENTRY_LOGO',
-          message: 'Use a readable square-friendly image between 128 px and 8000 px.',
+          message: 'Use a readable image between 32 px and 8000 px.',
         },
       });
     }

@@ -44,11 +44,11 @@ export function FantasyMarket({ assets, selected, onToggle, locked, remainingBud
       return <article key={asset.id} className={styles.marketRow} data-selected={picked}>
         <div><div className={styles.assetIdentity}><FcCrest name={asset.name} imageUrl={asset.imageUrl} /><div>
           <button type="button" onClick={() => setScout(asset)} aria-label={`Scout ${asset.name}`}>{asset.name}<FcIcon name="chevronRight" size={14} /></button>
-          <div className={styles.assetMeta}><FantasyForm value={asset.form} /><span>{fantasyPoints(asset.points)} pts</span><span>{asset.provisional ? 'Provisional rating' : `${asset.rating} rating`}</span></div>
-        </div></div><p className={styles.assetMeta}>{asset.upcomingOpponent ? `Next: ${asset.upcomingOpponent}` : 'Next opponent to be confirmed'}{asset.unavailableReason ? ` · ${asset.unavailableReason}` : ''}</p></div>
-        <div><p className={styles.assetPrice}>{asset.price}M</p><p className={styles.trend}>{trend === null ? 'Opening price' : trend === 0 ? 'Price unchanged' : `${trend > 0 ? '↑ +' : '↓ '}${trend}M`}</p>
-          <button type="button" className={picked ? styles.secondary : styles.button} style={{ marginTop: 8, minWidth: 80 }}
-            disabled={!!reason} title={reason ?? undefined} aria-label={`${picked ? 'Remove' : 'Select'} ${asset.name}`} onClick={() => onToggle(asset)}>{picked ? 'Remove' : 'Select'}</button>
+          <div className={styles.assetMeta}><FantasyForm value={asset.form} /><span>{fantasyPoints(asset.points)} pts</span><span>{asset.provisional ? 'Provisional' : `${asset.rating} rtg`}</span></div>
+        </div></div><p className={styles.assetMeta}>{asset.upcomingOpponent ? `vs ${asset.upcomingOpponent}` : 'Opponent TBD'}{asset.unavailableReason ? ` · ${asset.unavailableReason}` : ''}</p></div>
+        <div className={styles.marketPickRight}><div><p className={styles.assetPrice}>{asset.price}M</p><p className={styles.trend}>{trend === null ? 'Opening' : trend === 0 ? 'Unchanged' : `${trend > 0 ? '↑ +' : '↓ '}${trend}M`}</p></div>
+          <button type="button" className={styles.dreamPickBtn} data-picked={picked}
+            disabled={!!reason} title={reason ?? (picked ? 'Remove from squad' : 'Add to squad')} aria-label={`${picked ? 'Remove' : 'Select'} ${asset.name}`} aria-pressed={picked} onClick={() => onToggle(asset)}><FcIcon name={picked ? 'check' : 'plus'} size={18} /></button>
         </div>
         {reason && !picked && <p className={styles.finePrint} style={{ gridColumn: '1 / -1', marginTop: -4 }}>{reason}</p>}
       </article>;

@@ -130,9 +130,9 @@ export class FantasyService {
       await this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'TOURNAMENT', tournamentId) ||
       await this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'LEAGUE', tournament.leagueId);
   }
-  /** The same result-access boundary as adminParticipant, batched at lifecycle
-   * transitions. Locked rounds retain this eligibility snapshot permanently. */
+  /** Strict result-admin exclusion applies only when allowAdminParticipation is explicitly disabled. */
   private async administratorManagers(tx: Prisma.TransactionClient, contest: Contest) {
+    if (resolveFantasyRules(contest.rules).allowAdminParticipation !== false) return new Set<string>();
     const users = await tx.user.findMany({ where: {
       fantasyEntries: { some: { contestId: contest.id } },
       OR: [
@@ -201,10 +201,14 @@ export class FantasyService {
       const name = dto.name?.trim(); if (name !== undefined && name.length < 3) throw new BadRequestException('Use a contest name of at least three characters.');
       const before = { name: contest.name, budget: contest.budget, squadSize: contest.squadSize, freeTransfers: contest.freeTransfers, transferPenalty: contest.transferPenalty, rules: contest.rules };
       const currentRules = resolveFantasyRules(contest.rules);
-      const nextRules = dto.transferCadence ? { ...currentRules, transferCadence: dto.transferCadence } : currentRules;
+      const nextRules = {
+        ...currentRules,
+        ...(dto.transferCadence ? { transferCadence: dto.transferCadence } : {}),
+        ...(dto.allowAdminParticipation !== undefined ? { allowAdminParticipation: dto.allowAdminParticipation } : {}),
+      };
       const after = { name: name ?? contest.name, budget: dto.budget ?? contest.budget, squadSize: dto.squadSize ?? contest.squadSize,
         freeTransfers: dto.freeTransfers ?? contest.freeTransfers, transferPenalty: dto.transferPenalty ?? contest.transferPenalty,
-        ...(dto.transferCadence ? { rules: json(nextRules) } : {}) };
+        ...((dto.transferCadence || dto.allowAdminParticipation !== undefined) ? { rules: json(nextRules) } : {}) };
       await tx.fantasyContest.update({ where: { id }, data: after });
       await this.log(tx, contest, 'CONTEST_UPDATED', userId, { before, after, reason: dto.reason.trim() });
       return ok({ contestId: id });
@@ -294,8 +298,9 @@ export class FantasyService {
     const entry = contest.entries.find(item => item.managerUserId === userId);
     const editable = contest.status === 'OPEN' && contest.tournament.status === 'ACTIVE' ? contest.rounds.find(round => round.status === 'OPEN' && round.deadlineAt.getTime() > Date.now()) : undefined;
     const marketRound = editable ?? [...contest.rounds].reverse().find(round => round.status !== 'DRAFT');
+    const contestRules = resolveFantasyRules(contest.rules);
     let joinBlockedReason: string | null = null;
-    if (await this.adminParticipant(userId, contest.tournamentId)) joinBlockedReason = 'Result and contest administrators cannot enter a contest they administer.';
+    if (contestRules.allowAdminParticipation === false && await this.adminParticipant(userId, contest.tournamentId)) joinBlockedReason = 'Result and contest administrators cannot enter a contest they administer.';
     else if (contest.status !== 'OPEN' || !editable) joinBlockedReason = contest.tournament.status !== 'ACTIVE'
       ? 'This tournament has not started yet. Squad selections open once the tournament starts and Round 1 opens.'
       : 'Squad selections are currently closed.';
@@ -505,7 +510,7 @@ export class FantasyService {
       const tournament = await tx.tournament.findUnique({ where: { id: tournamentId } });
       if (!tournament || ['COMPLETED', 'CANCELLED'].includes(tournament.status)) throw new BadRequestException('Choose a tournament that has not finished.');
       if (await tx.fantasyContest.findUnique({ where: { tournamentId } })) throw new ConflictException('This tournament already has a Fantasy contest.');
-      const contestRules = { ...FANTASY_RULES, transferCadence: dto.transferCadence ?? 'WEEKLY' };
+      const contestRules = { ...FANTASY_RULES, transferCadence: dto.transferCadence ?? 'WEEKLY', allowAdminParticipation: dto.allowAdminParticipation ?? true };
       const contest = await tx.fantasyContest.create({ data: { tournamentId, createdByUserId: userId, name: dto.name?.trim() || `${tournament.name} Fantasy`,
         budget: dto.budget ?? 100, squadSize: dto.squadSize ?? (tournament.mode === 'SOLO' ? 5 : 3), freeTransfers: dto.freeTransfers ?? 2,
         transferPenalty: dto.transferPenalty ?? 4, rules: json(contestRules) } });
@@ -689,7 +694,7 @@ export class FantasyService {
     const round = contest.rounds.find(item => item.id === dto.roundId);
     if (contest.status !== 'OPEN' || !round || round.status !== 'OPEN' || round.deadlineAt <= now) throw new ConflictException('The published selection deadline has passed or selections are closed.');
     if (!Number.isInteger(dto.expectedRevision) || dto.expectedRevision < 0) throw new BadRequestException('Supply the current squad revision (0 for a new squad).');
-    if (await this.adminParticipant(userId, contest.tournamentId)) throw new ForbiddenException('Result and contest administrators cannot enter a contest they administer.');
+    if (resolveFantasyRules(contest.rules).allowAdminParticipation === false && await this.adminParticipant(userId, contest.tournamentId)) throw new ForbiddenException('Result and contest administrators cannot enter a contest they administer.');
     const entry = contest.entries.find(item => item.managerUserId === userId);
     const current = entry?.squads.find(item => item.roundId === round.id);
     const previous = entry?.squads.find(item => contest.rounds.find(prior => prior.id === item.roundId)?.number === round.number - 1);

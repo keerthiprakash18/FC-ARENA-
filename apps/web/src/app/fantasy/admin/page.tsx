@@ -24,6 +24,7 @@ export default function FantasyAdminPage() {
   const [free, setFree] = useState(2);
   const [penalty, setPenalty] = useState(4);
   const [cadence, setCadence] = useState<FantasyTransferCadence>('WEEKLY');
+  const [allowAdmins, setAllowAdmins] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const initialized = useRef(false);
@@ -42,7 +43,7 @@ export default function FantasyAdminPage() {
     event.preventDefault(); if (busy || !selected) return;
     setBusy(true); setError('');
     try {
-      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, transferCadence: cadence });
+      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins });
       router.push(`/fantasy/${result.contestId}#admin`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to create this fantasy contest.'); setBusy(false); }
   }
@@ -61,6 +62,7 @@ export default function FantasyAdminPage() {
         <label className={styles.field}><span>Official tournament</span><select required value={selected ? tournamentId : ''} onChange={event => { setTournamentId(event.target.value); const tournament = tournaments.find(item => item.id === event.target.value); setSize(tournament?.mode === 'SOLO' ? 5 : 3); }}><option value="">Select a tournament</option>{tournaments.map(tournament => <option value={tournament.id} key={tournament.id}>{tournament.name}</option>)}</select></label>
         <label className={styles.field}><span>Contest name (optional)</span><input value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Use the tournament’s fantasy name" autoComplete="off" /></label>
         <div className={styles.grid}><label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label><label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /></label><label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label><label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label><label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label></div>
+        <label className={styles.fixtureCheck}><input type="checkbox" checked={allowAdmins} onChange={event => setAllowAdmins(event.target.checked)} /><span><strong>Allow organisers &amp; admins to play</strong><small>League owners and tournament admins can join and build squads while self-team selection remains disabled.</small></span></label>
         <p className={styles.notice}>Free to play. All budgets and prices are virtual. Points come only from eligible official results. Captain and vice-captain require at least two selections.</p>
         {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         <button type="submit" className={styles.button} disabled={busy || !selected} style={{ justifySelf: 'start' }}>{busy ? 'Creating draft…' : 'Create draft contest'}</button>

@@ -89,6 +89,7 @@ describe('Fantasy manager eligibility snapshots', () => {
     const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
     const internal = service as unknown as { prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<unknown> };
     await expect(internal.prepareSquad({}, { tournament: { status: 'ACTIVE' }, status: 'OPEN', tournamentId: 'tournament',
+      rules: { ...FANTASY_RULES, allowAdminParticipation: false },
       rounds: [{ id: 'current', status: 'OPEN', deadlineAt: new Date(Date.now() + 60_000) }] }, 'promoted',
     { roundId: 'current', expectedRevision: 1 }, new Date())).rejects.toThrow(/administrators cannot enter/);
   });
@@ -100,7 +101,7 @@ describe('Fantasy manager eligibility snapshots', () => {
     const excluded = squad('excluded', 'current');
     const eligible = squad('eligible', 'current');
     const round = { id: 'current', status: 'OPEN', deadlineAt: earlier, lockedAt: null };
-    const contest = { id: 'contest', tournamentId: 'tournament', tournament, entries: [
+    const contest = { id: 'contest', tournamentId: 'tournament', tournament, rules: { ...FANTASY_RULES, allowAdminParticipation: false }, entries: [
       { id: 'promoted-entry', managerUserId: 'promoted', squads: [prior, excluded] },
       { id: 'eligible-entry', managerUserId: 'eligible', squads: [eligible] },
     ] };
@@ -131,7 +132,7 @@ describe('Fantasy manager eligibility snapshots', () => {
       squadSize: 2, fixtures: [{ fixtureId: 'fixture' }] };
     const assets = ['a', 'b'].map(id => ({ id: `asset-${id}`, registrationId: id, initialMemberIds: [id],
       registration: { status: 'APPROVED', members: [{ userId: id }] } }));
-    const contest = { id: 'contest', tournamentId: 'tournament', tournament, budget: 100, assets,
+    const contest = { id: 'contest', tournamentId: 'tournament', tournament, budget: 100, assets, rules: { ...FANTASY_RULES, allowAdminParticipation: false },
       rounds: [previous, round], entries: [{ id: 'promoted-entry', managerUserId: 'promoted', squads: [priorSquad] },
         { id: 'eligible-entry', managerUserId: 'eligible', squads: [squad('eligible-prior', 'prior', now)] }] };
     const tx = { user: { findMany: vi.fn().mockResolvedValue([{ id: 'promoted' }]) },
@@ -287,5 +288,21 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const unlocked = await internal.prepareSquad(tx, r6Contest, 'manager',
       { roundId: 'r6', name: 'My XI', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0 }, new Date());
     expect(unlocked.transfersUsed).toBe(1);
+  });
+
+  it('allows organisers and tournament admins to participate by default when allowAdminParticipation is enabled', async () => {
+    const authorization = { hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(true) };
+    const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ budgetUsed: number }>;
+    };
+    const r1 = round('r1', 1, 'OPEN', 5, ['a', 'b', 'c']);
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    const result = await internal.prepareSquad(tx, {
+      id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
+      rules: FANTASY_RULES, tournament, assets: ['a', 'b', 'c'].map(makeAsset), rounds: [r1], entries: [],
+    }, 'league-owner-admin', { roundId: 'r1', name: 'Owner XI', assetIds: ['a', 'b'], captainAssetId: 'a', viceCaptainAssetId: 'b', expectedRevision: 0 }, new Date());
+    expect(result.budgetUsed).toBe(40);
   });
 });

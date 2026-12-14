@@ -82,8 +82,13 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     } catch (caught) { setPreview(null); setError(caught instanceof Error ? caught.message : 'Unable to save your squad. Please retry.'); }
     finally { setBusy(false); }
   }
-  return <div className={styles.workspace}>
-    <div className={styles.squadColumn}>
+  return <div className={styles.stack}>
+    {!locked && eligible && <section className={styles.dreamBar} aria-label="Team selection progress">
+      <div className={styles.row}><div><span className={styles.dreamBarKicker}>BUILD YOUR TEAM</span><strong>{visibleIds.length} / {round.squadSize} Picks</strong></div><div className={styles.dreamCredits}><span>Credits Left</span><strong>{detail.contest.budget - spent}M</strong></div></div>
+      <div className={styles.dreamSegments} aria-hidden="true">{Array.from({ length: round.squadSize }, (_, idx) => <span key={idx} data-filled={idx < visibleIds.length} />)}</div>
+    </section>}
+    <div className={styles.workspace}>
+    <div className={styles.squadColumn} id="dream-pitch-stage">
       <div className={styles.deadline} data-expired={locked}><div><strong>{round.name}</strong><p>{locked ? 'Selections locked' : 'Selection deadline'}</p></div><span>{fantasyDate(round.deadlineAt)}</span></div>
       {windowInfo && eligible && !locked && <div className={styles.windowBanner} data-locked={windowLocked} data-emergency={windowInfo.emergencyOnly}>
         <div><strong>{cadenceLabel(windowInfo.cadence)}</strong><p>{windowLocked ? windowInfo.reason : detail.myEntry ? 'Transfer window open · Make your weekly squad adjustments before deadline.' : 'Set your starting squad · Your picks lock once this round starts.'}</p></div>
@@ -94,9 +99,10 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         points={current?.points ?? null} totalPoints={detail.myEntry?.totalPoints ?? null} captainName={selectionName(captain)} viceCaptainName={selectionName(vice)} />}
       <FcPanel className={styles.panel}>
         <div className={styles.row}><h2 className={styles.sectionTitle}>{current ? 'My squad' : locked ? 'No saved squad for this round' : previous ? 'Prepare next round' : 'Build your first squad'}</h2><span className={styles.muted}>{visibleIds.length} / {round.squadSize} picks</span></div>
-        {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Select ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'}, then give two different picks the armbands.`}</p>}
+        {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Pick ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'} below, then tap C (2×) & VC on your pitch cards.`}</p>}
         <div className={styles.budget}><span>Virtual budget remaining</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
         <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, spent / detail.contest.budget)})` }} /></div>
+        <div className={styles.pitchHeading}><span>STARTING SQUAD · PITCH VIEW</span><span>C = 2× · VC = Cover</span></div>
         <div className={styles.pitch} aria-label="Your fantasy selections">{Array.from({ length: round.squadSize }, (_, index) => {
           const id = visibleIds[index]; const asset = selected.find(item => item.id === id);
           const pick = current?.picks.find(item => item.assetId === id);
@@ -126,7 +132,14 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         {saved && <p role="status" className={styles.notice} data-tone="success" style={{ marginTop: 16 }}>{saved}</p>}
       </FcPanel>
     </div>
-    <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !windowInfo?.emergencyOnly)} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} />
+    <div className={styles.marketCol}>
+      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !windowInfo?.emergencyOnly)} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} />
+      {!locked && eligible && <div className={styles.dreamBottomBar}>
+        <a href="#dream-pitch-stage" className={styles.secondary}>Preview pitch</a>
+        <a href="#dream-pitch-stage" className={styles.button} aria-disabled={visibleIds.length < round.squadSize}>{visibleIds.length < round.squadSize ? `Pick ${round.squadSize - visibleIds.length} more` : 'Next (C / VC) →'}</a>
+      </div>}
+    </div>
+    </div>
     <FcDialog open={!!preview} title="Ready for the round?" description={`${name.trim()} · ${round.name}. Check your selections and transfer cost, then save before the deadline.`}
       confirmLabel={busy ? 'Saving…' : 'Save squad'} busy={busy} confirmDisabled={!valid} onCancel={() => setPreview(null)} onConfirm={() => void save()} className={styles.guide}>
       <div className={styles.stack} style={{ marginTop: 20, gap: 14 }}>

@@ -1,4 +1,4 @@
-import { assertImageFormat } from '../security/image-format.js';
+import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import {
   BadRequestException,
   ConflictException,
@@ -95,10 +95,11 @@ export class TournamentLogoService {
         'image/jpeg',
         'image/webp',
       ]);
+    const mimeType = normalizeImageMime(file.mimetype);
 
     if (
       !allowedMimeTypes.has(
-        file.mimetype,
+        mimeType,
       )
     ) {
       throw new BadRequestException({
@@ -118,7 +119,7 @@ export class TournamentLogoService {
         await sharp(
           file.buffer,
         ).metadata();
-      assertImageFormat(file.mimetype, metadata.format);
+      assertImageFormat(mimeType, metadata.format);
 
       if (
         ![

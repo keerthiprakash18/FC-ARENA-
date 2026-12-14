@@ -12,17 +12,11 @@ import {
   authenticatedRequest,
   authenticatedUpload,
 } from '@/lib/auth-client';
+import { prepareLogoUpload } from '@/lib/logo-upload';
 
 
 const MAX_FILE_SIZE =
-  5 * 1024 * 1024;
-
-const ALLOWED_TYPES =
-  new Set([
-    'image/png',
-    'image/jpeg',
-    'image/webp',
-  ]);
+  15 * 1024 * 1024;
 
 
 export function TournamentLogoUpload({
@@ -122,19 +116,15 @@ export function TournamentLogoUpload({
     file:
       File,
   ) {
-    if (
-      !ALLOWED_TYPES.has(
-        file.type,
-      )
-    ) {
-      return 'Only PNG, JPG, JPEG and WEBP images are allowed.';
+    if (file.size === 0) {
+      return 'Select a Tournament logo image to upload.';
     }
 
     if (
       file.size >
       MAX_FILE_SIZE
     ) {
-      return 'Tournament logo must be 5 MB or smaller.';
+      return 'Tournament logo source file must be 15 MB or smaller.';
     }
 
     return null;
@@ -221,12 +211,24 @@ export function TournamentLogoUpload({
     );
 
     try {
+      const preparedFile =
+        await prepareLogoUpload(
+          file,
+          {
+            maxOutputBytes:
+              4 * 1024 * 1024,
+            maxDimension: 1024,
+            square: false,
+            label: 'Tournament logo',
+          },
+        );
+
       const body =
         new FormData();
 
       body.append(
         'logo',
-        file,
+        preparedFile,
       );
 
       const response =
@@ -399,8 +401,8 @@ export function TournamentLogoUpload({
         }
         type="file"
         aria-label="Choose tournament logo"
-        accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-        className="hidden"
+        accept="image/png,image/jpeg,image/webp,image/*,.png,.jpg,.jpeg,.webp"
+        className="sr-only"
         onChange={
           (
             event,

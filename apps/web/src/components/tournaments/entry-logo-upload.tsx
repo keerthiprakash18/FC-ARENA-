@@ -6,6 +6,7 @@ import {
   authenticatedRequest,
   authenticatedUpload,
 } from "@/lib/auth-client";
+import { prepareLogoUpload } from "@/lib/logo-upload";
 
 interface EntryLogoUploadProps {
   tournamentId: string;
@@ -48,24 +49,20 @@ export function EntryLogoUpload({
   async function upload(file: File) {
     if (busy || locked) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      setError("Team logo must be 2 MB or smaller.");
-      return;
-    }
-
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("Use PNG, JPG/JPEG or WEBP.");
-      return;
-    }
-
     setBusy(true);
     setProgress(0);
     setMessage("");
     setError("");
 
     try {
+      const preparedFile = await prepareLogoUpload(file, {
+        maxOutputBytes: 4 * 1024 * 1024,
+        maxDimension: 512,
+        square: true,
+        label: "Team logo",
+      });
       const body = new FormData();
-      body.append("logo", file);
+      body.append("logo", preparedFile);
 
       const response = await authenticatedUpload<EntryLogoMutationResponse>(
         `/tournaments/${tournamentId}/entries/${registrationId}/logo`,
@@ -126,7 +123,7 @@ export function EntryLogoUpload({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold">{entryName || "Team Logo"}</p>
           <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
-            PNG, JPG or WEBP · max 2 MB · auto-cropped to 1:1
+            PNG, JPG, WEBP or photo · auto-cropped to 1:1
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -156,8 +153,9 @@ export function EntryLogoUpload({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
+        aria-label={`Choose team logo for ${entryName || "team"}`}
+        accept="image/png,image/jpeg,image/webp,image/*,.png,.jpg,.jpeg,.webp"
+        className="sr-only"
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void upload(file);

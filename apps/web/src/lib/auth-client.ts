@@ -652,12 +652,21 @@ function sendUpload<T>(
               };
             } | null;
 
+          const fallbackMessage =
+            xhr.status === 413
+              ? 'Selected image is too large to upload. Please choose a smaller image.'
+              : xhr.status === 502 || xhr.status === 503 || xhr.status === 504
+                ? 'Server is temporarily busy. Please retry.'
+                : xhr.status >= 500
+                  ? 'Upload failed due to a server error. Please retry.'
+                  : 'File upload failed.';
+
           reject(
             new UploadRequestError(
               failure
                 ?.error
                 ?.message ??
-                'File upload failed.',
+                fallbackMessage,
               xhr.status,
             ),
           );

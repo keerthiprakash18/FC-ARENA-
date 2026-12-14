@@ -747,9 +747,11 @@ export class TournamentsService {
     const playersByCode = new Map(
       players.map((player) => [player.playerCode.trim().toUpperCase(), player]),
     );
-    const orderedPlayers = playerCodes
-      .map((code) => playersByCode.get(code))
-      .filter((player): player is (typeof players)[number] => Boolean(player));
+    const orderedPlayers = isIndividualEntry
+      ? players
+      : playerCodes
+          .map((code) => playersByCode.get(code.trim().toUpperCase()))
+          .filter((player): player is (typeof players)[number] => Boolean(player));
 
     const userIds = orderedPlayers.map((player) => player.userId);
 

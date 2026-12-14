@@ -339,4 +339,25 @@ describe('TEAM individual squad registration', () => {
     expect(summary).toMatchObject({ completedGames: 4, homeScore: 10, awayScore: 4, complete: true });
     expect(validateDuoAggregate(team4, home, away, { homeScore: 10, awayScore: 4, duoGames: progress.games })).toHaveLength(4);
   });
+
+  it('registers SOLO players even when playerCode contains lowercase characters', async () => {
+    const tournament = { id: 'solo-cup', leagueId: 'league-1', name: 'Solo Cup', mode: 'SOLO', status: 'REGISTRATION_OPEN', registrationMode: 'APPROVAL', teamSize: 1, maxEntries: 16 };
+    const player = { userId: 'u-solo', playerCode: 'CH-abc123-1', user: { id: 'u-solo', fullName: 'Solo Player', status: 'ACTIVE' }, identity: { inGameName: 'SoloIGN' } };
+    const db = {
+      tournament: { findUnique: vi.fn().mockResolvedValue(tournament) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'lm' }), count: vi.fn().mockResolvedValue(1) },
+      player: { findUnique: vi.fn().mockResolvedValue(player), findMany: vi.fn().mockResolvedValue([player]) },
+      tournamentRegistrationMember: { findMany: vi.fn().mockResolvedValue([]), createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      tournamentRegistration: {
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({ id: 'reg-solo', entryName: 'Belgium', status: 'PENDING', createdAt: new Date() }),
+      },
+      $transactionWithRetry: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
+    };
+    const svc = new TournamentsService(db as never, {} as never);
+    const result = await svc.register('u-solo', 'solo-cup', { entryName: 'Belgium', inGameName: 'SoloIGN' });
+    expect(result.success).toBe(true);
+    expect(db.tournamentRegistration.create).toHaveBeenCalledTimes(1);
+  });
 });

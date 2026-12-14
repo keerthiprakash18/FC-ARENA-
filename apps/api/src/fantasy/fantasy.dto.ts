@@ -9,19 +9,24 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsIn(['WEEKLY', 'EVERY_5_ROUNDS', 'EVERY_ROUND']) transferCadence?: 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
   @IsOptional() @IsBoolean() allowAdminParticipation?: boolean;
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
+  @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
   @IsISO8601({ strict: true }) deadlineAt!: string;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds!: string[];
+  @IsArray() @ArrayMinSize(0) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds!: string[];
   @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+}
+export class AttachFantasyRoundFixturesDto {
+  @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds!: string[];
 }
 export class UpdateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @IsISO8601({ strict: true }) deadlineAt?: string;
-  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds?: string[];
+  @IsOptional() @IsArray() @ArrayMinSize(0) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds?: string[];
   @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
 }
 export class SaveFantasySquadDto {

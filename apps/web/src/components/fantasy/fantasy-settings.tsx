@@ -9,14 +9,14 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
   const [expectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(detail.contest.name), [budget, setBudget] = useState(detail.contest.budget);
   const [size, setSize] = useState(detail.contest.squadSize), [free, setFree] = useState(detail.freeTransfers);
-  const [penalty, setPenalty] = useState(detail.transferPenalty), [cadence, setCadence] = useState<FantasyTransferCadence>(detail.rules.transferCadence ?? 'WEEKLY'), [allowAdmins, setAllowAdmins] = useState(detail.rules.allowAdminParticipation === true), [allowLateJoin, setAllowLateJoin] = useState(detail.rules.allowLateJoin === true), [reason, setReason] = useState('');
+  const [penalty, setPenalty] = useState(detail.transferPenalty), [cadence, setCadence] = useState<FantasyTransferCadence>(detail.rules.transferCadence ?? 'WEEKLY'), [allowAdmins, setAllowAdmins] = useState(detail.rules.allowAdminParticipation === true), [allowLateJoin, setAllowLateJoin] = useState(detail.rules.allowLateJoin === true), [allowPreFixture, setAllowPreFixture] = useState(detail.rules.allowPreFixtureRounds === true), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !detail.management?.canEditSettings) return;
     setBusy(true); setError('');
     try {
       await fantasyWrite(`/contests/${detail.contest.id}`, { name: name.trim(), budget, squadSize: size, freeTransfers: free,
-        transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, reason: reason.trim(), expectedVersion }, 'PATCH');
+        transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds: allowPreFixture, reason: reason.trim(), expectedVersion }, 'PATCH');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save contest settings.'); }
     finally { setBusy(false); }
@@ -36,6 +36,7 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
         </div>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowAdmins} onChange={event => setAllowAdmins(event.target.checked)} /><span><strong>Allow organisers &amp; admins to play</strong><small>League owners and tournament admins can join and build a squad in this contest.</small></span></label>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowLateJoin} onChange={event => setAllowLateJoin(event.target.checked)} /><span><strong>Allow late joiners in later rounds</strong><small>New managers can join during subsequent open rounds.</small></span></label>
+        <label className={styles.fixtureCheck}><input type="checkbox" checked={allowPreFixture} onChange={event => setAllowPreFixture(event.target.checked)} /><span><strong>Open squad selection before fixtures</strong><small>Allow opening Round 1 from approved registrations before fixtures are generated.</small></span></label>
         <label className={styles.field}><span>Reason for changing settings</span><textarea required minLength={8} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
         {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         <button className={styles.button} disabled={busy || reason.trim().length < 8} type="submit" style={{ justifySelf: 'start' }}>{busy ? 'Saving settings…' : 'Save draft settings'}</button>

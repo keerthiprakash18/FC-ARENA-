@@ -26,6 +26,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const available = detail.fixtures.filter(fixture => !fixture.assigned || round?.fixtureIds.includes(fixture.id));
+  const allowEmpty = detail.rules.allowPreFixtureRounds === true;
   const selectableFixtures = available.filter(fixture => !['LIVE', 'COMPLETED', 'CANCELLED'].includes(fixture.status));
   const unpublishedCount = fixtures.filter(id => available.find(f => f.id === id)?.published === false).length;
   function autoFillNextRound() {
@@ -57,12 +58,40 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
         <label className={styles.field}><span>Selection deadline · local time</span><input required type="datetime-local" value={deadline} onChange={event => setDeadline(event.target.value)} /></label></div>
       <label className={styles.field}><span>Selections per squad</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /><small className={styles.finePrint}>Use a feasible squad size as the knockout field narrows. Captain and vice-captain require two different entries.</small></label>
       <fieldset className={styles.stack} style={{ gap: 10 }}><legend className={styles.sectionTitle} style={{ marginBottom: 12 }}>Eligible official fixtures · {fixtures.length} selected</legend>
-        {available.length === 0 && <p className={styles.notice}>No unassigned fixtures are available. Confirm the official tournament schedule before preparing a round.</p>}
+        {available.length === 0 && <p className={styles.notice}>{allowEmpty ? 'No fixtures yet — pre-fixture mode is enabled, so you can save and open this round now using approved teams/players and attach fixtures later once drawn.' : 'No unassigned fixtures are available. Confirm the official tournament schedule before preparing a round, or enable Pre-fixture selection in Edit draft settings.'}</p>}
         {available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</small></span></label>)}
       </fieldset>
       {unpublishedCount > 0 && <p className={styles.notice}>{unpublishedCount} selected {unpublishedCount === 1 ? 'fixture is' : 'fixtures are'} not published in the official tournament yet. Publish fixtures before opening this round.</p>}
       {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
-      <button type="submit" disabled={busy || !fixtures.length} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Saving round…' : 'Save draft round'}</button>
+      <button type="submit" disabled={busy || (!fixtures.length && !allowEmpty)} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Saving round…' : 'Save draft round'}</button>
+      </fieldset>
+    </form>
+  </FcPanel>;
+}
+
+function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
+  const [expectedVersion] = useState(detail.management?.version);
+  const available = detail.fixtures.filter(fixture => !fixture.assigned && fixture.status !== 'CANCELLED');
+  const [fixtures, setFixtures] = useState<string[]>(() => available.filter(f => f.published !== false).map(f => f.id));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy || !fixtures.length) return;
+    setBusy(true); setError('');
+    try {
+      await fantasyWrite(`/contests/${detail.contest.id}/rounds/${round.id}/fixtures`, { fixtureIds: fixtures, expectedVersion }, 'POST');
+      await onChanged(); onClose();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to attach fixtures.'); }
+    finally { setBusy(false); }
+  }
+  return <FcPanel className={styles.panel}>
+    <div className={styles.row}><h2 className={styles.sectionTitle}>Attach fixtures to {round.name}</h2><button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div>
+    <p className={styles.sectionCopy}>Once official fixtures are drawn and published, attach them here so points reconcile automatically for this round.</p>
+    <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 18, gap: 14 }}>
+      <fieldset disabled={busy} className={styles.stack} style={{ gap: 10 }}>
+        {available.length === 0 ? <p className={styles.notice}>No unassigned fixtures exist in the official tournament yet. Generate and publish fixtures in the tournament first.</p> : available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.published === false ? 'Unpublished' : fixture.status.replaceAll('_', ' ')}</small></span></label>)}
+        {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
+        <button type="submit" disabled={busy || !fixtures.length} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Attaching…' : `Attach ${fixtures.length} fixtures`}</button>
       </fieldset>
     </form>
   </FcPanel>;
@@ -73,6 +102,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [settings, setSettings] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [edit, setEdit] = useState<FantasyRoundView | 'new' | null>(null);
+  const [attach, setAttach] = useState<FantasyRoundView | null>(null);
   const [action, setAction] = useState<AdminAction | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,7 +111,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [audit, setAudit] = useState<AuditEvent[] | null>(null);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const editing = settings || edit !== null;
+  const editing = settings || edit !== null || attach !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
     const result = await fantasyRead<{ events: AuditEvent[] }>(`/contests/${detail.contest.id}/audit`, signal);
@@ -119,6 +149,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}
     <div className={styles.row}><h2 className={styles.sectionTitle}>Rounds & deadlines</h2>{!['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setEdit('new')}>Prepare round</button>}</div>
     {edit && <RoundForm key={edit === 'new' ? 'new' : `${edit.id}:${edit.revision}`} detail={detail} round={edit === 'new' ? undefined : edit} onChanged={refresh} onClose={() => setEdit(null)} />}
+    {attach && <AttachFixturesForm key={`attach-${attach.id}`} detail={detail} round={attach} onChanged={async () => { setSuccess('Official fixtures attached.'); return refresh(); }} onClose={() => setAttach(null)} />}
     {detail.rounds.length === 0 && !edit && <FcEmptyState title={['COMPLETED', 'CANCELLED'].includes(detail.contest.status) ? 'No rounds were prepared' : 'Prepare the opening round'} description={['COMPLETED', 'CANCELLED'].includes(detail.contest.status) ? 'This contest is closed. Its audit trail remains available below.' : 'Assign official fixtures, choose a selection deadline and validate the squad size before opening the round.'} icon="calendar" />}
     {detail.rounds.map(round => {
       const activeContest = detail.contest.status === 'OPEN' || detail.contest.status === 'PAUSED';
@@ -136,6 +167,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         <p className={styles.finePrint}>{round.lastScoredAt ? `Calculated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Schedule, deadline and size can be edited while this round is a draft.' : 'Deadline, eligible fixtures and market snapshots are frozen.'}</p>
         {round.status === 'OPEN' && beforeDeadline && activeContest && <p id={`lock-deadline-${round.id}`} className={styles.finePrint}>Lock becomes available after the published selection deadline.</p>}
         <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}
+          {['OPEN', 'LOCKED'].includes(round.status) && round.fixtureCount === 0 && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setAttach(round)}>Attach fixtures</button>}
           {detail.management?.deletableRoundIds.includes(round.id) && <button type="button" disabled={editing || busy} className={styles.danger} onClick={() => request({ title: 'Delete draft round', action: 'DELETE', method: 'DELETE', path: `/contests/${detail.contest.id}/rounds/${round.id}`, confirmationName: round.name,
             description: `Delete ${round.name} and release its fixture assignments. Later unpublished rounds move up one number. Official matches and results are unchanged.` })}>Delete draft round</button>}
           {actions.map(value => <button key={value} type="button" className={styles.secondary} disabled={editing || busy || (value === 'LOCK' && beforeDeadline)} aria-describedby={value === 'LOCK' && beforeDeadline ? `lock-deadline-${round.id}` : undefined} onClick={() => request({ title: titles[value], path: `/contests/${detail.contest.id}/rounds/${round.id}/actions`, action: value,

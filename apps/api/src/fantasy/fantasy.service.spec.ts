@@ -305,4 +305,41 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     }, 'league-owner-admin', { roundId: 'r1', name: 'Owner XI', assetIds: ['a', 'b'], captainAssetId: 'a', viceCaptainAssetId: 'b', expectedRevision: 0 }, new Date());
     expect(result.budgetUsed).toBe(40);
   });
+
+  it('allows pre-fixture rounds to open and accept squads while REGISTRATION_OPEN when allowPreFixtureRounds is enabled', async () => {
+    const authorization = { hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const prisma = { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }) } };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ budgetUsed: number }>;
+      initializeAssets(): Promise<void>; load(): Promise<unknown>; history(): Promise<Map<string, unknown[]>>;
+    };
+    const now = new Date();
+    const assets = ['a', 'b', 'c'].map(id => ({ id: `asset-${id}`, registrationId: id, name: id.toUpperCase(), initialMemberIds: [id],
+      registration: { status: 'APPROVED', members: [{ userId: id }] } }));
+    const draftRound = { id: 'r1', number: 1, status: 'DRAFT', deadlineAt: new Date(now.getTime() + 86_400_000), squadSize: 2, fixtures: [], valuations: [] };
+    const contest = { id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, allowPreFixtureRounds: true, allowAdminParticipation: true },
+      tournament: { status: 'REGISTRATION_OPEN', mode: 'SOLO', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 1 },
+      assets, rounds: [draftRound], entries: [] };
+    const tx = {
+      fantasyValuation: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+    };
+    vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValue({ assets });
+    vi.spyOn(internal, 'history').mockResolvedValue(new Map());
+    await internal.openRound(tx, contest, draftRound, now, 'admin');
+    expect(tx.fantasyValuation.create).toHaveBeenCalledTimes(3);
+    expect(tx.fantasyRound.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'OPEN' }) }));
+    draftRound.status = 'OPEN';
+    draftRound.valuations = assets.map(a => ({ assetId: a.id, price: 18, available: true, memberIds: a.initialMemberIds })) as never[];
+    const saved = await internal.prepareSquad(tx, contest, 'manager',
+      { roundId: 'r1', name: 'Pre-draw XI', assetIds: ['asset-a', 'asset-b'], captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-b', expectedRevision: 0 }, now);
+    expect(saved.budgetUsed).toBe(36);
+  });
 });

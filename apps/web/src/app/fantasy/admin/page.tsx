@@ -26,6 +26,7 @@ export default function FantasyAdminPage() {
   const [cadence, setCadence] = useState<FantasyTransferCadence>('WEEKLY');
   const [allowAdmins, setAllowAdmins] = useState(true);
   const [allowLateJoin, setAllowLateJoin] = useState(true);
+  const [allowPreFixtureRounds, setAllowPreFixtureRounds] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const initialized = useRef(false);
@@ -44,7 +45,7 @@ export default function FantasyAdminPage() {
     event.preventDefault(); if (busy || !selected) return;
     setBusy(true); setError('');
     try {
-      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin });
+      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds });
       router.push(`/fantasy/${result.contestId}#admin`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to create this fantasy contest.'); setBusy(false); }
   }
@@ -65,6 +66,7 @@ export default function FantasyAdminPage() {
         <div className={styles.grid}><label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label><label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /></label><label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label><label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label><label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label></div>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowAdmins} onChange={event => setAllowAdmins(event.target.checked)} /><span><strong>Allow organisers &amp; admins to play</strong><small>League owners and tournament admins can join and build squads while self-team selection remains disabled.</small></span></label>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowLateJoin} onChange={event => setAllowLateJoin(event.target.checked)} /><span><strong>Allow late joiners in later rounds</strong><small>New managers can still enter and build a squad after Round 1 locks.</small></span></label>
+        <label className={styles.fixtureCheck}><input type="checkbox" checked={allowPreFixtureRounds} onChange={event => setAllowPreFixtureRounds(event.target.checked)} /><span><strong>Open squad selection before fixtures</strong><small>Managers can draft teams from approved registrations before match fixtures are drawn.</small></span></label>
         <p className={styles.notice}>Free to play. All budgets and prices are virtual. Points come only from eligible official results. Captain and vice-captain require at least two selections.</p>
         {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         <button type="submit" className={styles.button} disabled={busy || !selected} style={{ justifySelf: 'start' }}>{busy ? 'Creating draft…' : 'Create draft contest'}</button>

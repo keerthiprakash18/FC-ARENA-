@@ -3,10 +3,18 @@ import { authenticatedRequest } from '@/lib/auth-client';
 /** Public Fantasy API contract. Prices are virtual millions; points use display units. */
 export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
+export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 export interface FantasyRules {
   version: 'arena-v1'; completed: number; win: number; draw: number; goal: number;
   cleanSheet: number; scoringBonus: number; concededPenalty: number; captainMultiplier: number;
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
+  transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
+  allowAdminParticipation?: boolean; allowLateJoin?: boolean;
+}
+export interface FantasyTransferWindow {
+  cadence: FantasyTransferCadence; allowed: boolean; emergencyOnly: boolean; reason: string | null;
+  nextChangeAt: string | null; nextChangeRoundNumber: number | null;
+  lastChangedAt: string | null; lastChangedRoundNumber: number | null;
 }
 export interface FantasyMarketAsset {
   id: string; registrationId: string; name: string; imageUrl: string | null;
@@ -35,10 +43,12 @@ export interface FantasyContestCard {
   id: string; tournamentId: string; name: string; status: ContestStatus; mode: 'SOLO' | 'DUO' | 'TEAM';
   tournamentName: string; tournamentLogoUrl: string | null; leagueName: string; budget: number;
   squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
+  transferCadence?: FantasyTransferCadence;
 }
 export interface FantasyFixtureView {
   id: string; name: string; roundName: string; scheduledAt: string | null; status: string;
   homeRegistrationId: string | null; awayRegistrationId: string | null; assigned: boolean;
+  roundNumber?: number; published?: boolean;
 }
 export interface FantasyContestDetail {
   management?: { version: string; canEditSettings: boolean; canDelete: boolean; deleteBlockedReason: string | null;
@@ -47,6 +57,7 @@ export interface FantasyContestDetail {
   rounds: FantasyRoundView[]; market: FantasyMarketAsset[]; editableRoundId: string | null;
   myEntry: { id: string; name: string; totalPoints: number; squads: FantasySquadView[] } | null;
   permissions: { canManage: boolean; canJoin: boolean; joinBlockedReason: string | null };
+  transferWindow?: FantasyTransferWindow;
   fixtures: FantasyFixtureView[]; scoringNotice: string;
 }
 export interface FantasyLeaderboard {
@@ -86,4 +97,20 @@ export function fantasyDate(value: string | null): string {
 }
 export function fantasyPoints(value: number): string {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+}
+export function cadenceLabel(cadence?: FantasyTransferCadence): string {
+  if (cadence === 'EVERY_5_ROUNDS') return 'Every 5 rounds';
+  if (cadence === 'EVERY_ROUND') return 'Every round';
+  return 'Weekly once (7d)';
+}
+export function fantasyCountdown(targetIso: string | null, now = Date.now()): string | null {
+  if (!targetIso) return null;
+  const diff = new Date(targetIso).getTime() - now;
+  if (!Number.isFinite(diff) || diff <= 0) return null;
+  const mins = Math.ceil(diff / 60_000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  if (days > 0) return `${days}d ${hours}h left`;
+  if (hours > 0) return `${hours}h ${mins % 60}m left`;
+  return `${mins}m left`;
 }

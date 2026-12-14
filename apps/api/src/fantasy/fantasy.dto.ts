@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateFantasyContestDto {
   @IsOptional() @IsString() @MinLength(3) @MaxLength(120) name?: string;
@@ -6,6 +6,9 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
   @IsOptional() @IsInt() @Min(0) @Max(10) freeTransfers?: number;
   @IsOptional() @IsInt() @Min(0) @Max(20) transferPenalty?: number;
+  @IsOptional() @IsIn(['WEEKLY', 'EVERY_5_ROUNDS', 'EVERY_ROUND']) transferCadence?: 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
+  @IsOptional() @IsBoolean() allowAdminParticipation?: boolean;
+  @IsOptional() @IsBoolean() allowLateJoin?: boolean;
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;

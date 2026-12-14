@@ -6,7 +6,20 @@ import type { FantasyRules, FantasyScoreLine } from './fantasy.contract.js';
 
 export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', completed: 2, win: 5, draw: 2,
   goal: 3, cleanSheet: 4, scoringBonus: 3, concededPenalty: -2, captainMultiplier: 2,
-  normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE' });
+  normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE',
+  transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
+  allowAdminParticipation: false, allowLateJoin: false });
+
+/** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
+export function resolveFantasyRules(raw: unknown): FantasyRules {
+  const stored = record(raw);
+  const cadence = stored.transferCadence === 'EVERY_5_ROUNDS' || stored.transferCadence === 'EVERY_ROUND' ? stored.transferCadence : 'WEEKLY';
+  return { ...FANTASY_RULES, ...stored, version: 'arena-v1', transferCadence: cadence,
+    transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
+    transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,
+    allowAdminParticipation: stored.allowAdminParticipation === true,
+    allowLateJoin: stored.allowLateJoin === true };
+}
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export const ids = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];

@@ -4,10 +4,12 @@ import { authenticatedRequest } from '@/lib/auth-client';
 export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
+export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
 export interface FantasyRules {
   version: 'arena-v1'; completed: number; win: number; draw: number; goal: number;
   cleanSheet: number; scoringBonus: number; concededPenalty: number; captainMultiplier: number;
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
+  selectionMode?: FantasySelectionMode;
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
 }
@@ -18,6 +20,7 @@ export interface FantasyTransferWindow {
 }
 export interface FantasyMarketAsset {
   id: string; registrationId: string; name: string; imageUrl: string | null;
+  clubName?: string | null; clubLogoUrl?: string | null;
   memberNames: string[]; price: number; previousPrice: number | null; rating: number;
   provisional: boolean; available: boolean; selectable: boolean; unavailableReason: string | null;
   form: string; matches: number; winRate: number | null; goalsPerMatch: number | null;
@@ -43,7 +46,7 @@ export interface FantasyContestCard {
   id: string; tournamentId: string; name: string; status: ContestStatus; mode: 'SOLO' | 'DUO' | 'TEAM';
   tournamentName: string; tournamentLogoUrl: string | null; leagueName: string; budget: number;
   squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
-  transferCadence?: FantasyTransferCadence;
+  selectionMode?: FantasySelectionMode; transferCadence?: FantasyTransferCadence;
 }
 export interface FantasyFixtureView {
   id: string; name: string; roundName: string; scheduledAt: string | null; status: string;

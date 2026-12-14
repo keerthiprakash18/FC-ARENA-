@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
-import { fantasyRead, fantasyWrite, type FantasyConfig, type FantasyTransferCadence } from '@/components/fantasy/fantasy-api';
+import { fantasyRead, fantasyWrite, type FantasyConfig, type FantasySelectionMode, type FantasyTransferCadence } from '@/components/fantasy/fantasy-api';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import styles from '@/components/fantasy/fantasy.module.css';
 
@@ -24,6 +24,7 @@ export default function FantasyAdminPage() {
   const [free, setFree] = useState(2);
   const [penalty, setPenalty] = useState(4);
   const [cadence, setCadence] = useState<FantasyTransferCadence>('WEEKLY');
+  const [selectionMode, setSelectionMode] = useState<FantasySelectionMode>('PLAYERS');
   const [allowAdmins, setAllowAdmins] = useState(true);
   const [allowLateJoin, setAllowLateJoin] = useState(true);
   const [allowPreFixtureRounds, setAllowPreFixtureRounds] = useState(true);
@@ -45,7 +46,7 @@ export default function FantasyAdminPage() {
     event.preventDefault(); if (busy || !selected) return;
     setBusy(true); setError('');
     try {
-      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds });
+      const result = await fantasyWrite<{ contestId: string }>(`/tournaments/${tournamentId}/contest`, { name: name.trim() || undefined, budget, squadSize: size, freeTransfers: free, transferPenalty: penalty, selectionMode, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds });
       router.push(`/fantasy/${result.contestId}#admin`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to create this fantasy contest.'); setBusy(false); }
   }
@@ -63,7 +64,7 @@ export default function FantasyAdminPage() {
         <fieldset disabled={busy} className={styles.stack} style={{ gap: 20 }}>
         <label className={styles.field}><span>Official tournament</span><select required value={selected ? tournamentId : ''} onChange={event => { setTournamentId(event.target.value); const tournament = tournaments.find(item => item.id === event.target.value); setSize(tournament?.mode === 'SOLO' ? 5 : 3); }}><option value="">Select a tournament</option>{tournaments.map(tournament => <option value={tournament.id} key={tournament.id}>{tournament.name}</option>)}</select></label>
         <label className={styles.field}><span>Contest name (optional)</span><input value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Use the tournament’s fantasy name" autoComplete="off" /></label>
-        <div className={styles.grid}><label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label><label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /></label><label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label><label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={10} value={free} onChange={event => setFree(Number(event.target.value))} /></label><label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label></div>
+        <div className={styles.grid}><label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label><label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={15} value={size} onChange={event => setSize(Number(event.target.value))} /></label><label className={styles.field}><span>Pick mode</span><select value={selectionMode} onChange={event => setSelectionMode(event.target.value as FantasySelectionMode)}><option value="PLAYERS">Individual players (Dream11 style)</option><option value="REGISTRATIONS">Whole clubs / entries</option></select></label><label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label><label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={15} value={free} onChange={event => setFree(Number(event.target.value))} /></label><label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label></div>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowAdmins} onChange={event => setAllowAdmins(event.target.checked)} /><span><strong>Allow organisers &amp; admins to play</strong><small>League owners and tournament admins can join and build squads while self-team selection remains disabled.</small></span></label>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowLateJoin} onChange={event => setAllowLateJoin(event.target.checked)} /><span><strong>Allow late joiners in later rounds</strong><small>New managers can still enter and build a squad after Round 1 locks.</small></span></label>
         <label className={styles.fixtureCheck}><input type="checkbox" checked={allowPreFixtureRounds} onChange={event => setAllowPreFixtureRounds(event.target.checked)} /><span><strong>Open squad selection before fixtures</strong><small>Managers can draft teams from approved registrations before match fixtures are drawn.</small></span></label>

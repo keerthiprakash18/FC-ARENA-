@@ -39,7 +39,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const unavailable = selected.some(asset => !asset.selectable);
   const valid = eligible && !locked && (!windowLocked || windowInfo?.emergencyOnly || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
     ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
-  const selectionLabel = detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
+  const selectionLabel = detail.rules.selectionMode === 'PLAYERS' ? 'player' : detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
   const input: SquadInput = { roundId: round.id, name: name.trim(), assetIds: ids, captainAssetId: captain, viceCaptainAssetId: vice, expectedRevision: current?.revision ?? 0 };
   const changed = !!current && (name.trim() !== detail.myEntry?.name || captain !== current.captainAssetId || vice !== current.viceCaptainAssetId || ids.join(',') !== current.assetIds.join(','));
   const selectionName = (id: string) => locked ? current?.picks.find(pick => pick.assetId === id)?.name : detail.market.find(asset => asset.id === id)?.name;
@@ -111,9 +111,10 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           return <div className={styles.pick} key={id ?? `empty-${index}`} data-captain={!!id && captain === id} data-vice={!!id && vice === id}>
             <div className={styles.pickFace}>
             <span className={styles.pickRole}>{id && captain === id ? 'CAPTAIN · 2×' : id && vice === id ? 'VICE-CAPTAIN' : selectionLabel}</span>
-            {pickName ? <FcCrest name={pickName} imageUrl={asset?.imageUrl} size="lg" /> : locked ? <span className={styles.emptySlot} aria-hidden="true">—</span> : <a href="#fantasy-market" className={styles.emptySlot} aria-label={`Choose ${selectionLabel} ${index + 1}`}><FcIcon name="plus" size={22} /></a>}
+            {pickName ? <FcCrest name={pickName} imageUrl={asset?.imageUrl ?? asset?.clubLogoUrl} size="lg" /> : locked ? <span className={styles.emptySlot} aria-hidden="true">—</span> : <a href="#fantasy-market" className={styles.emptySlot} aria-label={`Choose ${selectionLabel} ${index + 1}`}><FcIcon name="plus" size={22} /></a>}
             <span className={styles.pickName}>{pickName ?? `Pick ${index + 1}`}</span>
             <span className={styles.pickPrice}>{pickPrice !== undefined ? `${pickPrice}M` : 'Your next selection'}</span>
+            {asset?.clubName && <span className={styles.pickFixture}>{asset.clubName}</span>}
             {asset?.upcomingOpponent && <span className={styles.pickFixture}>vs {asset.upcomingOpponent}</span>}
             </div>
             {asset && <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === id} onClick={() => setArmband(id, 'captain')}>C {captain === id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === id} onClick={() => setArmband(id, 'vice')}>VC</button>{!locked && (!windowLocked || !asset.selectable || !baselineIds.includes(id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>}

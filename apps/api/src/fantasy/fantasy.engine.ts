@@ -8,18 +8,21 @@ export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', 
   goal: 3, cleanSheet: 4, scoringBonus: 3, concededPenalty: -2, captainMultiplier: 2,
   normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE',
   transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
-  allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false });
+  allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false,
+  selectionMode: 'REGISTRATIONS' });
 
 /** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
 export function resolveFantasyRules(raw: unknown): FantasyRules {
   const stored = record(raw);
   const cadence = stored.transferCadence === 'EVERY_5_ROUNDS' || stored.transferCadence === 'EVERY_ROUND' ? stored.transferCadence : 'WEEKLY';
+  const selectionMode = stored.selectionMode === 'PLAYERS' ? 'PLAYERS' : 'REGISTRATIONS';
   return { ...FANTASY_RULES, ...stored, version: 'arena-v1', transferCadence: cadence,
     transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
     transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,
     allowAdminParticipation: stored.allowAdminParticipation === true,
     allowLateJoin: stored.allowLateJoin === true,
-    allowPreFixtureRounds: stored.allowPreFixtureRounds === true };
+    allowPreFixtureRounds: stored.allowPreFixtureRounds === true,
+    selectionMode };
 }
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -36,7 +39,16 @@ export interface ScoringFixture {
     confirmedResult: { id: string; status: string; homeScore: number; awayScore: number; duoGames: unknown;
       statEvents: Array<{ type: string; payload: unknown }> } | null } | null;
 }
-export interface AssetRound { id: string; registrationId: string; name: string; memberIds: string[] }
+export interface AssetRound { id: string; registrationId: string; name: string; memberIds: string[]; playerUserId?: string }
+export interface PlayerValuationSnapshot {
+  userId: string; price: number; rating: number; provisional: boolean; available: boolean;
+  stats: ReturnType<typeof valueAsset>['stats'];
+}
+export const playerSnapshotsFrom = (value: unknown): PlayerValuationSnapshot[] => {
+  const players = record(value).players;
+  if (!Array.isArray(players)) return [];
+  return players.map(record).filter(p => typeof p.userId === 'string' && typeof p.price === 'number') as unknown as PlayerValuationSnapshot[];
+};
 
 export function canonicalFantasyFixtures<T extends ScoringFixture>(fixtures: T[], competitionFormat: string, legType: string): T[] {
   return deduplicateFixtureRecords(fixtures.filter(fixture => {
@@ -79,13 +91,23 @@ export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, m
     if (games.reduce((total, game) => total + game.homeGoals, 0) !== result.homeScore ||
       games.reduce((total, game) => total + game.awayGoals, 0) !== result.awayScore ||
       new Set(games.map(game => `${game.homePlayerId}:${game.awayPlayerId}`)).size !== games.length) return null;
+    if (asset.playerUserId) {
+      const myGames = games.filter(game => (home ? game.homePlayerId : game.awayPlayerId) === asset.playerUserId);
+      if (!myGames.length) return null;
+      const pts = myGames.reduce((total, game) => total + performancePoints(
+        home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, true), 0) / myGames.length;
+      const gFor = myGames.reduce((total, game) => total + (home ? game.homeGoals : game.awayGoals), 0);
+      const gAgainst = myGames.reduce((total, game) => total + (home ? game.awayGoals : game.homeGoals), 0);
+      return { points: pts, explanation: `${gFor}–${gAgainst} across ${myGames.length} verified ${mode === 'DUO' ? 'Duo' : 'Team'} game${myGames.length === 1 ? '' : 's'}.` };
+    }
     const individual = games.reduce((total, game) => total + performancePoints(
       home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, false), 0) / games.length;
     const aggregate = scored > conceded ? rules.win : scored === conceded ? rules.draw : 0;
     const modeLabel = mode === 'DUO' ? 'Duo' : 'Team';
     return { points: individual + aggregate, explanation: `${games.length} verified ${modeLabel} games averaged; aggregate outcome counted once.` };
   }
-  return { points: performancePoints(scored, conceded, rules), explanation: `${scored}–${conceded}; verified ${mode === 'SOLO' ? 'individual' : 'registration'} result.` };
+  if (asset.playerUserId && !actualMembers.includes(asset.playerUserId)) return null;
+  return { points: performancePoints(scored, conceded, rules), explanation: `${scored}–${conceded}; verified ${asset.playerUserId ? 'player' : mode === 'SOLO' ? 'individual' : 'registration'} result.` };
 }
 
 export function scoreSquad(picks: Pick[], captain: string, vice: string, assets: AssetRound[], fixtures: ScoringFixture[],

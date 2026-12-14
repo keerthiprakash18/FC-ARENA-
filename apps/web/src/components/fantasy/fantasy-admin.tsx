@@ -56,7 +56,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 16 }}>
       <div className={styles.grid}><label className={styles.field}><span>Round name</span><input required minLength={3} maxLength={80} value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder="e.g. Group Matchday 1" /></label>
         <label className={styles.field}><span>Selection deadline · local time</span><input required type="datetime-local" value={deadline} onChange={event => setDeadline(event.target.value)} /></label></div>
-      <label className={styles.field}><span>Selections per squad</span><input required type="number" min={2} max={10} value={size} onChange={event => setSize(Number(event.target.value))} /><small className={styles.finePrint}>Use a feasible squad size as the knockout field narrows. Captain and vice-captain require two different entries.</small></label>
+      <label className={styles.field}><span>Selections per squad</span><input required type="number" min={2} max={15} value={size} onChange={event => setSize(Number(event.target.value))} /><small className={styles.finePrint}>Use a feasible squad size as the knockout field narrows. Captain and vice-captain require two different entries.</small></label>
       <fieldset className={styles.stack} style={{ gap: 10 }}><legend className={styles.sectionTitle} style={{ marginBottom: 12 }}>Eligible official fixtures · {fixtures.length} selected</legend>
         {available.length === 0 && <p className={styles.notice}>{allowEmpty ? 'No fixtures yet — pre-fixture mode is enabled, so you can save and open this round now using approved teams/players and attach fixtures later once drawn.' : 'No unassigned fixtures are available. Confirm the official tournament schedule before preparing a round, or enable Pre-fixture selection in Edit draft settings.'}</p>}
         {available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</small></span></label>)}
@@ -120,6 +120,17 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   if (!detail.permissions.canManage) return null;
   function request(next: AdminAction) { setAction({ ...next, expectedVersion: detail.management?.version }); setReason(''); setConfirmation(''); setError(''); setSuccess(''); }
   async function refresh() { await onChanged(); setRevision(value => value + 1); }
+  async function switchToPlayerPicks() {
+    if (busy) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      await fantasyWrite(`/contests/${detail.contest.id}/enable-players`, {}, 'POST');
+      setSuccess('Switched to Individual Player Picks across all clubs.');
+      await refresh();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to switch selection mode.'); }
+    finally { setBusy(false); }
+  }
+  const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && detail.contest.managerCount === 0 && !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
   async function perform() {
     if (!action || busy) return;
     setBusy(true); setError('');
@@ -137,12 +148,13 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   return <div className={styles.stack}>
     <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Authorised organisers</p><h2 className={styles.sectionTitle}>Fantasy control room</h2></div><FcStatusBadge label={detail.contest.status} /></div>
       <p className={styles.sectionCopy}>Fantasy uses official tournament entries and verified results. Review the market and round feasibility before opening. Settings and scoring rules freeze when the contest opens.</p>
-      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Team change rule</dt><dd>{cadenceLabel(detail.rules.transferCadence)}</dd></div><div className={styles.stat}><dt>Free transfers</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
+      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Pick mode</dt><dd>{detail.rules.selectionMode === 'PLAYERS' ? 'Individual players' : 'Clubs / entries'}</dd></div><div className={styles.stat}><dt>Team change rule</dt><dd>{cadenceLabel(detail.rules.transferCadence)}</dd></div><div className={styles.stat}><dt>Free transfers</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
       {detail.management?.publishBlockedReason && ['DRAFT', 'PAUSED'].includes(detail.contest.status) && <div className={styles.notice} style={{ marginBlock: 16 }}><p>{detail.management.publishBlockedReason}</p><Link className={styles.textButton} href={`/tournaments/${detail.contest.tournamentId}`} style={{ marginTop: 6, paddingInline: 0 }}>Open tournament setup →</Link></div>}
       {editing && <p className={styles.finePrint}>Save or close the editor before changing the contest or its rounds.</p>}
       <div className={styles.actions}>{contestActions.map(value => <button key={value} type="button" disabled={editing || busy || (!!detail.management?.publishBlockedReason && ['OPEN', 'RESUME'].includes(value))} className={value === 'OPEN' || value === 'RESUME' ? styles.button : styles.secondary} onClick={() => request({ title: actionTitles[value], path: `/contests/${detail.contest.id}/actions`, action: value,
         description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Close this Fantasy contest permanently. Managers’ saved squads, points and audit history are retained. Official tournament matches and results are unchanged.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}
         {detail.management?.canEditSettings && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setSettings(true); setEdit(null); }}>Edit draft settings</button>}
+        {canSwitchPlayers && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => void switchToPlayerPicks()}>Switch to Player Picks</button>}
         <button type="button" className={styles.textButton} disabled={busy || editing} onClick={() => void refresh()}>Refresh controls</button></div>
     </FcPanel>
     {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.contest.id} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}

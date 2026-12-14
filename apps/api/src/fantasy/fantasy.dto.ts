@@ -3,20 +3,21 @@ import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsIn
 export class CreateFantasyContestDto {
   @IsOptional() @IsString() @MinLength(3) @MaxLength(120) name?: string;
   @IsOptional() @IsInt() @Min(20) @Max(1000) budget?: number;
-  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
-  @IsOptional() @IsInt() @Min(0) @Max(10) freeTransfers?: number;
+  @IsOptional() @IsInt() @Min(2) @Max(15) squadSize?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(15) freeTransfers?: number;
   @IsOptional() @IsInt() @Min(0) @Max(20) transferPenalty?: number;
   @IsOptional() @IsIn(['WEEKLY', 'EVERY_5_ROUNDS', 'EVERY_ROUND']) transferCadence?: 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
   @IsOptional() @IsBoolean() allowAdminParticipation?: boolean;
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
+  @IsOptional() @IsIn(['PLAYERS', 'REGISTRATIONS']) selectionMode?: 'PLAYERS' | 'REGISTRATIONS';
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
   @IsISO8601({ strict: true }) deadlineAt!: string;
   @IsArray() @ArrayMinSize(0) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds!: string[];
-  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+  @IsOptional() @IsInt() @Min(2) @Max(15) squadSize?: number;
 }
 export class AttachFantasyRoundFixturesDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
@@ -27,12 +28,12 @@ export class UpdateFantasyRoundDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @IsISO8601({ strict: true }) deadlineAt?: string;
   @IsOptional() @IsArray() @ArrayMinSize(0) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds?: string[];
-  @IsOptional() @IsInt() @Min(2) @Max(10) squadSize?: number;
+  @IsOptional() @IsInt() @Min(2) @Max(15) squadSize?: number;
 }
 export class SaveFantasySquadDto {
   @IsUUID() roundId!: string;
   @IsString() @MinLength(2) @MaxLength(60) name!: string;
-  @IsArray() @ArrayMinSize(2) @ArrayMaxSize(10) @ArrayUnique() @IsUUID('4', { each: true }) assetIds!: string[];
+  @IsArray() @ArrayMinSize(2) @ArrayMaxSize(15) @ArrayUnique() @IsUUID('4', { each: true }) assetIds!: string[];
   @IsUUID() captainAssetId!: string;
   @IsUUID() viceCaptainAssetId!: string;
   @IsInt() @Min(0) expectedRevision!: number;

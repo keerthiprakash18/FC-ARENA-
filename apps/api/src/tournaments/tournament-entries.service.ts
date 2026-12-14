@@ -33,6 +33,7 @@ import {
   deduplicateFixtureRecords,
 } from './fixture-deduplication.js';
 import { assertUniqueEntryName, normalizeEntryName } from './entry-name.js';
+import { memberSlotTimestamp, resolveSquadSlots, squadSlotLabel } from './team-slots.js';
 import { assertTeamLogoPermission, teamLogoLock } from './team-logo-permission.js';
 
 
@@ -59,6 +60,8 @@ export class TournamentEntriesService {
         select: {
           id: true,
           leagueId: true,
+          mode: true,
+          teamSize: true,
           maxEntries: true,
           status: true,
           competitionFormat: true,
@@ -111,6 +114,7 @@ export class TournamentEntriesService {
           },
 
           members: {
+            orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
             include: {
               user: {
                 select: {
@@ -210,6 +214,16 @@ export class TournamentEntriesService {
           entries.map(
             (entry) => ({
               ...entry,
+              members: resolveSquadSlots(
+                entry.members,
+                entry.createdAt,
+                entry.registeredByUserId,
+                tournament.teamSize,
+              ).map(({ member, slotIndex }) => ({
+                ...member,
+                slotIndex,
+                slotLabel: squadSlotLabel(slotIndex, tournament.mode),
+              })),
               canManageLogo: !teamLogoLock(tournament, entry, userId, canManageSettings),
 
               fixtureCount:
@@ -561,7 +575,12 @@ export class TournamentEntriesService {
           });
         }
 
-        nextUserIds = players.map((player) => player.userId);
+        const playersByCode = new Map(
+          players.map((player) => [player.playerCode.trim().toUpperCase(), player]),
+        );
+        nextUserIds = playerCodes
+          .map((code) => playersByCode.get(code)?.userId)
+          .filter((id): id is string => Boolean(id));
         if (entry.members.some(member => member.userId === entry.registeredByUserId) && !nextUserIds.includes(entry.registeredByUserId)) {
           throw new ForbiddenException({
             success: false,
@@ -636,9 +655,15 @@ export class TournamentEntriesService {
       });
 
       if (nextUserIds) {
+        const baseTime = updatedEntry.createdAt ?? new Date();
         await tx.tournamentRegistrationMember.deleteMany({ where: { registrationId } });
         await tx.tournamentRegistrationMember.createMany({
-          data: nextUserIds.map((nextUserId) => ({ tournamentId, registrationId, userId: nextUserId })),
+          data: nextUserIds.map((nextUserId, index) => ({
+            tournamentId,
+            registrationId,
+            userId: nextUserId,
+            createdAt: memberSlotTimestamp(baseTime, index),
+          })),
         });
       }
 

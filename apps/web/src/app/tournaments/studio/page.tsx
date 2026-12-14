@@ -260,7 +260,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
       <h3 id="duo-registration-heading">{studio.tournament.registrationMode === 'ADMIN_ONLY' ? `Admin adds ${studio.tournament.mode === 'DUO' ? 'Duo' : 'squad'} teams` : `Captains can register their ${studio.tournament.mode === 'DUO' ? 'Duo' : 'team'}`}</h3>
       <p>{studio.tournament.registrationMode === 'ADMIN_ONLY'
         ? `Choose Manual to assign a club to ${studio.tournament.teamSize} linked player accounts, or Import ${studio.tournament.mode === 'DUO' ? 'pairs' : 'teams'} to add your existing squads together. All squad members can see their entry under Registration.`
-        : `Share the registration page with league members. One captain submits the club name and all ${studio.tournament.teamSize} squad Player IDs. Every member can see the same entry.`}</p>
+        : `Share the registration page with league members. Players can log in individually and join the same team name until all ${studio.tournament.teamSize} spots are filled, or one captain can submit all ${studio.tournament.teamSize} Player IDs together.`}</p>
       <div className={styles.inlineActions}>
         {studio.tournament.registrationMode !== 'ADMIN_ONLY' && studio.tournament.status === 'DRAFT' && studio.editable && (
           <button type="button" className={styles.subButton} disabled={busy} onClick={() => void openRegistration()}>Open player registration</button>

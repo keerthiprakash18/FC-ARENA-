@@ -56,7 +56,8 @@ export function duoReplacementAliases(current: readonly Member[], history: reado
 
 type Pair = Pick<DuoGameScore, 'homePlayerId' | 'awayPlayerId'>;
 const pairKey = (game: Pair) => JSON.stringify([game.homePlayerId, game.awayPlayerId]);
-const ordered = (members: readonly Member[]) => [...members].sort((a,b) => a.userId.localeCompare(b.userId));
+const ordered = (members: readonly Member[]) =>
+  members.length > 2 ? [...members] : [...members].sort((a, b) => a.userId.localeCompare(b.userId));
 function normalizePair<T extends Pair>(game: T, home: readonly Member[], away: readonly Member[], aliases: DuoAliases): T {
   const homePlayerId = aliases.home.get(game.homePlayerId) ?? game.homePlayerId;
   const awayPlayerId = aliases.away.get(game.awayPlayerId) ?? game.awayPlayerId;

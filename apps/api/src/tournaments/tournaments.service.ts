@@ -16,7 +16,9 @@ import type { UpdateTournamentSetupDto } from './dto/update-tournament-setup.dto
 import type { UpdateEntryLimitDto } from './dto/update-entry-limit.dto.js';
 import type { UpdateTournamentWizardStepDto } from './dto/update-tournament-wizard-step.dto.js';
 import type { RegisterTournamentDto } from './dto/register-tournament.dto.js';
-import { assertUniqueEntryName } from './entry-name.js';
+import type { JoinSquadDto } from './dto/join-squad.dto.js';
+import { assertUniqueEntryName, normalizeEntryName } from './entry-name.js';
+import { memberSlotTimestamp, resolveSquadSlots, squadSlotLabel } from './team-slots.js';
 import { RegistrationNotificationsService } from '../notifications/registration-notifications.service.js';
 import { teamLogoLock } from './team-logo-permission.js';
 
@@ -742,11 +744,14 @@ export class TournamentsService {
       });
     }
 
-    const userIds =
-      players.map(
-        (player) =>
-          player.userId,
-      );
+    const playersByCode = new Map(
+      players.map((player) => [player.playerCode.trim().toUpperCase(), player]),
+    );
+    const orderedPlayers = playerCodes
+      .map((code) => playersByCode.get(code))
+      .filter((player): player is (typeof players)[number] => Boolean(player));
+
+    const userIds = orderedPlayers.map((player) => player.userId);
 
     if (['DUO', 'TEAM'].includes(tournament.mode) &&
       players.some(player => player.user.status !== 'ACTIVE' || !player.identity?.inGameName)) {
@@ -881,7 +886,9 @@ export class TournamentsService {
                 tournamentId,
 
                 registeredByUserId:
-                  userId,
+                  tournament.mode === 'TEAM'
+                    ? (userIds[0] ?? userId)
+                    : userId,
 
                 entryName,
 
@@ -897,12 +904,14 @@ export class TournamentsService {
               userIds.map(
                 (
                   memberUserId,
+                  index,
                 ) => ({
                   tournamentId,
                   registrationId:
                     created.id,
                   userId:
                     memberUserId,
+                  createdAt: memberSlotTimestamp(created.createdAt ?? new Date(), index),
                 }),
               ),
           });
@@ -932,6 +941,464 @@ export class TournamentsService {
   }
 
 
+  async joinSquad(
+    userId: string,
+    tournamentId: string,
+    dto: JoinSquadDto,
+  ) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+    });
+
+    if (!tournament) {
+      throw this.tournamentNotFound();
+    }
+
+    await this.assertLeagueMember(userId, tournament.leagueId);
+
+    if (tournament.status !== 'REGISTRATION_OPEN') {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'REGISTRATION_CLOSED',
+          message: 'Tournament registration is not currently open.',
+        },
+      });
+    }
+
+    if (tournament.registrationMode === 'ADMIN_ONLY') {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'SELF_REGISTRATION_DISABLED',
+          message: 'This Tournament only allows admins to add entries.',
+        },
+      });
+    }
+
+    if (tournament.teamSize <= 1) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'INDIVIDUAL_SQUAD_UNSUPPORTED',
+          message: 'Squad joining is only available for multi-player tournaments.',
+        },
+      });
+    }
+
+    const currentPlayer = await this.prisma.player.findUnique({
+      where: { userId },
+      include: {
+        user: { select: { id: true, fullName: true, status: true } },
+        identity: { select: { inGameName: true } },
+      },
+    });
+
+    if (!currentPlayer) {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'PLAYER_PROFILE_REQUIRED',
+          message: 'Create your FC ARENA Player profile before joining a Tournament.',
+        },
+      });
+    }
+
+    if (currentPlayer.user.status !== 'ACTIVE' || !currentPlayer.identity?.inGameName) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: tournament.mode === 'DUO' ? 'DUO_PLAYER_NOT_ELIGIBLE' : 'TEAM_PLAYER_NOT_ELIGIBLE',
+          message: tournament.mode === 'DUO'
+            ? 'Both Duo players need an active FC ARENA account and a game name saved in their profile.'
+            : 'Add your Game Name to your FC ARENA profile before joining a team.',
+        },
+      });
+    }
+
+    const trimmedName = dto.entryName?.trim() || '';
+    if (!dto.registrationId && !trimmedName) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'ENTRY_NAME_REQUIRED',
+          message: 'Enter a team name or choose an open squad to join.',
+        },
+      });
+    }
+
+    if (dto.slotIndex !== undefined && (dto.slotIndex < 0 || dto.slotIndex >= tournament.teamSize)) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_SQUAD_SLOT',
+          message: `Choose a valid squad slot between 1 and ${tournament.teamSize}.`,
+        },
+      });
+    }
+
+    const outcome = await this.prisma.$transactionWithRetry(async (tx) => {
+      const current = await tx.tournament.findUnique({ where: { id: tournamentId } });
+      if (!current) throw this.tournamentNotFound();
+      if (current.status !== 'REGISTRATION_OPEN' || current.registrationMode === 'ADMIN_ONLY') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_OPEN',
+            message: 'Tournament registration is not currently open.',
+          },
+        });
+      }
+
+      const existingMembership = await tx.tournamentRegistrationMember.findFirst({
+        where: { tournamentId, userId },
+        select: { id: true, registrationId: true },
+      });
+      if (existingMembership) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'PLAYER_ALREADY_REGISTERED',
+            message: 'You are already registered in a team for this Tournament.',
+          },
+        });
+      }
+
+      const activeEntries = await tx.tournamentRegistration.findMany({
+        where: { tournamentId, status: { in: ['APPROVED', 'PENDING'] } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: { members: { orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }], select: { userId: true, createdAt: true } } },
+      });
+
+      const target = dto.registrationId
+        ? activeEntries.find((entry) => entry.id === dto.registrationId)
+        : activeEntries.find((entry) => entry.entryName && normalizeEntryName(entry.entryName) === normalizeEntryName(trimmedName));
+
+      if (dto.registrationId && !target) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_FOUND',
+            message: 'That squad could not be found in this Tournament.',
+          },
+        });
+      }
+
+      if (target) {
+        if (trimmedName && target.entryName && normalizeEntryName(target.entryName) !== normalizeEntryName(trimmedName)) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'ENTRY_NAME_MISMATCH',
+              message: 'Team name does not match the selected squad.',
+            },
+          });
+        }
+
+        if (target.members.length >= current.teamSize) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'SQUAD_FULL',
+              message: `“${target.entryName || trimmedName}” already has all ${current.teamSize} players. Choose another team name or join an open squad.`,
+            },
+          });
+        }
+
+        const resolvedSlots = resolveSquadSlots(
+          target.members,
+          target.createdAt,
+          target.registeredByUserId,
+          current.teamSize,
+        );
+        const takenSlots = new Set(resolvedSlots.map((entry) => entry.slotIndex));
+        let chosenSlot = dto.slotIndex;
+        if (chosenSlot !== undefined) {
+          if (takenSlots.has(chosenSlot)) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'SQUAD_SLOT_TAKEN',
+                message: `The ${squadSlotLabel(chosenSlot, current.mode)} slot is already filled in “${target.entryName || trimmedName}”. Choose another open role.`,
+              },
+            });
+          }
+        } else {
+          chosenSlot = Array.from({ length: current.teamSize }, (_, index) => index).find(
+            (slot) => !takenSlots.has(slot),
+          ) ?? target.members.length;
+        }
+
+        const nextCount = target.members.length + 1;
+        const isComplete = nextCount >= current.teamSize;
+        const shouldAutoApprove = target.status === 'PENDING' && isComplete && current.registrationMode === 'OPEN';
+
+        if (shouldAutoApprove) {
+          const approvedCount = await tx.tournamentRegistration.count({
+            where: { tournamentId, status: 'APPROVED' },
+          });
+          if (approvedCount >= current.maxEntries) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'TOURNAMENT_FULL',
+                message: 'The Tournament has reached its entry limit.',
+              },
+            });
+          }
+        }
+
+        await tx.tournamentRegistrationMember.create({
+          data: {
+            tournamentId,
+            registrationId: target.id,
+            userId,
+            createdAt: memberSlotTimestamp(target.createdAt ?? new Date(), chosenSlot),
+          },
+        });
+
+        const captainMissing = target.members.length === 0 && !target.members.some((member) => member.userId === target.registeredByUserId);
+        const claimedCaptainSlot = chosenSlot === 0;
+        const updated = (captainMissing || claimedCaptainSlot || shouldAutoApprove)
+          ? await tx.tournamentRegistration.update({
+              where: { id: target.id },
+              data: {
+                ...(captainMissing || claimedCaptainSlot ? { registeredByUserId: userId } : {}),
+                ...(shouldAutoApprove ? { status: 'APPROVED', reviewedAt: new Date() } : {}),
+              },
+            })
+          : target;
+
+        return {
+          action: 'JOINED' as const,
+          registration: updated,
+          memberCount: nextCount,
+          isComplete,
+          autoApproved: shouldAutoApprove,
+          slotIndex: chosenSlot,
+        };
+      }
+
+      if (current.registrationMode === 'OPEN') {
+        const approvedCount = await tx.tournamentRegistration.count({
+          where: { tournamentId, status: 'APPROVED' },
+        });
+        if (approvedCount >= current.maxEntries) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'TOURNAMENT_FULL',
+              message: 'The Tournament has reached its entry limit.',
+            },
+          });
+        }
+      }
+
+      const initialSlot = dto.slotIndex ?? 0;
+      const created = await tx.tournamentRegistration.create({
+        data: {
+          tournamentId,
+          registeredByUserId: userId,
+          entryName: trimmedName,
+          // Keep forming squads in PENDING until every spot in the roster is filled.
+          status: 'PENDING',
+        },
+      });
+
+      await tx.tournamentRegistrationMember.create({
+        data: {
+          tournamentId,
+          registrationId: created.id,
+          userId,
+          createdAt: memberSlotTimestamp(created.createdAt ?? new Date(), initialSlot),
+        },
+      });
+
+      return {
+        action: 'CREATED' as const,
+        registration: created,
+        memberCount: 1,
+        isComplete: false,
+        autoApproved: false,
+        slotIndex: initialSlot,
+      };
+    }, { isolationLevel: 'Serializable' });
+
+    if (outcome.isComplete) {
+      await this.registrationNotifications?.notify(outcome.registration.id).catch(() => {});
+    }
+
+    const teamLabel = outcome.registration.entryName || 'your squad';
+    const slotLabel = squadSlotLabel(outcome.slotIndex, tournament.mode);
+    const remaining = Math.max(0, tournament.teamSize - outcome.memberCount);
+    const message = outcome.autoApproved
+      ? `Squad complete! Joined “${teamLabel}” as ${slotLabel} (${tournament.teamSize}/${tournament.teamSize}) — approved automatically.`
+      : outcome.isComplete
+        ? `Squad complete! Joined “${teamLabel}” as ${slotLabel} (${tournament.teamSize}/${tournament.teamSize}) — ready for admin approval.`
+        : outcome.action === 'CREATED'
+          ? `Squad “${teamLabel}” created as ${slotLabel} (1/${tournament.teamSize} players). Have ${remaining} more teammate(s) log in and join “${teamLabel}”.`
+          : `Joined “${teamLabel}” as ${slotLabel} (${outcome.memberCount}/${tournament.teamSize} players). Waiting for ${remaining} more teammate(s).`;
+
+    return {
+      success: true,
+      data: {
+        message,
+        registration: outcome.registration,
+        memberCount: outcome.memberCount,
+        teamSize: tournament.teamSize,
+        isComplete: outcome.isComplete,
+        slotIndex: outcome.slotIndex,
+        slotLabel,
+      },
+      error: null,
+    };
+  }
+
+
+  async leaveSquad(
+    userId: string,
+    tournamentId: string,
+  ) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, leagueId: true, status: true, teamSize: true },
+    });
+
+    if (!tournament) {
+      throw this.tournamentNotFound();
+    }
+
+    await this.assertLeagueMember(userId, tournament.leagueId);
+
+    if (tournament.status !== 'REGISTRATION_OPEN') {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'REGISTRATION_CLOSED',
+          message: 'You can only leave a forming squad while registration is open.',
+        },
+      });
+    }
+
+    if (tournament.teamSize <= 1) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'INDIVIDUAL_SQUAD_UNSUPPORTED',
+          message: 'Squad leave is only available for multi-player tournaments.',
+        },
+      });
+    }
+
+    await this.prisma.$transactionWithRetry(async (tx) => {
+      const current = await tx.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { status: true },
+      });
+      if (!current || current.status !== 'REGISTRATION_OPEN') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_CLOSED',
+            message: 'You can only leave a forming squad while registration is open.',
+          },
+        });
+      }
+
+      const fixtures = await tx.fixture.count({ where: { tournamentId } });
+      if (fixtures > 0) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'TOURNAMENT_TEAMS_HAVE_FIXTURES',
+            message: 'Squad rosters are locked once fixtures are generated.',
+          },
+        });
+      }
+
+      const membership = await tx.tournamentRegistrationMember.findFirst({
+        where: { tournamentId, userId },
+        include: {
+          registration: {
+            include: {
+              members: {
+                orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+                select: { userId: true },
+              },
+            },
+          },
+        },
+      });
+
+      if (!membership) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_FOUND',
+            message: 'You are not currently part of a squad in this Tournament.',
+          },
+        });
+      }
+
+      if (membership.registration.status !== 'PENDING') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'ENTRY_STATUS_NOT_EDITABLE',
+            message: 'Approved entries cannot be left here. Contact a Tournament admin.',
+          },
+        });
+      }
+
+      await tx.tournamentRegistrationMember.delete({
+        where: { id: membership.id },
+      });
+
+      const remainingMembers = membership.registration.members.filter((member) => member.userId !== userId);
+      if (remainingMembers.length === 0) {
+        await tx.tournamentRegistration.update({
+          where: { id: membership.registration.id },
+          data: { status: 'WITHDRAWN' },
+        });
+      } else if (membership.registration.registeredByUserId === userId) {
+        await tx.tournamentRegistration.update({
+          where: { id: membership.registration.id },
+          data: { registeredByUserId: remainingMembers[0].userId },
+        });
+      }
+    }, { isolationLevel: 'Serializable' });
+
+    return {
+      success: true,
+      data: {
+        message: 'You have left the squad.',
+      },
+      error: null,
+    };
+  }
+
+
   async getMyRegistration(
     userId: string,
     tournamentId: string,
@@ -946,6 +1413,8 @@ export class TournamentsService {
         select: {
           leagueId:
             true,
+          mode: true,
+          teamSize: true,
           status: true,
           allowActiveTeamLogoEdits: true,
         },
@@ -1006,6 +1475,7 @@ export class TournamentsService {
           },
 
           members: {
+            orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
             include: {
               user: {
                 select: {
@@ -1056,11 +1526,27 @@ export class TournamentsService {
             : null
       : null;
 
+    const decoratedRegistration = registration
+      ? {
+          ...registration,
+          members: resolveSquadSlots(
+            registration.members,
+            registration.createdAt,
+            registration.registeredByUserId,
+            tournament.teamSize,
+          ).map(({ member, slotIndex }) => ({
+            ...member,
+            slotIndex,
+            slotLabel: squadSlotLabel(slotIndex, tournament.mode),
+          })),
+        }
+      : null;
+
     return {
       success: true,
 
       data: {
-        registration,
+        registration: decoratedRegistration,
         canEdit,
         canEditRoster,
         canManageLogo: Boolean(registration && !logoLock),
@@ -1077,7 +1563,7 @@ export class TournamentsService {
     userId: string,
     tournamentId: string,
   ) {
-    await this.getTournamentForAdmin(userId, tournamentId, 'MANAGE_PARTICIPANTS');
+    const tournament = await this.getTournamentForAdmin(userId, tournamentId, 'MANAGE_PARTICIPANTS');
 
     const registrations =
       await this.prisma.tournamentRegistration.findMany({
@@ -1107,6 +1593,7 @@ export class TournamentsService {
             },
           },
           members: {
+            orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
             include: {
               user: {
                 select: {
@@ -1132,7 +1619,19 @@ export class TournamentsService {
     return {
       success: true,
       data: {
-        registrations,
+        registrations: registrations.map((registration) => ({
+          ...registration,
+          members: resolveSquadSlots(
+            registration.members,
+            registration.createdAt,
+            registration.registeredByUserId,
+            tournament.teamSize,
+          ).map(({ member, slotIndex }) => ({
+            ...member,
+            slotIndex,
+            slotLabel: squadSlotLabel(slotIndex, tournament.mode),
+          })),
+        })),
       },
       error: null,
     };
@@ -1151,6 +1650,13 @@ export class TournamentsService {
           await tx.tournamentRegistration.findUnique({
             where: {
               id: registrationId,
+            },
+            include: {
+              members: {
+                select: {
+                  userId: true,
+                },
+              },
             },
           });
 
@@ -1189,6 +1695,22 @@ export class TournamentsService {
               id: tournamentId,
             },
           });
+
+        if (tournament.teamSize > 1) {
+          const memberCount = registration.members?.length ?? await tx.tournamentRegistrationMember.count({
+            where: { registrationId: registration.id },
+          });
+          if (memberCount !== tournament.teamSize) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'INCOMPLETE_SQUAD',
+                message: `This squad has ${memberCount} of ${tournament.teamSize} players. All ${tournament.teamSize} players must join before approval.`,
+              },
+            });
+          }
+        }
 
         const approvedCount =
           await tx.tournamentRegistration.count({

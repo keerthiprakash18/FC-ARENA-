@@ -50,6 +50,7 @@ export class RegistrationNotificationsService
             name: true,
             createdByUserId: true,
             status: true,
+            teamSize: true,
           },
         },
       },
@@ -60,6 +61,14 @@ export class RegistrationNotificationsService
       ['COMPLETED', 'CANCELLED'].includes(entry.tournament.status)
     )
       return;
+    if (
+      entry.status === 'PENDING' &&
+      entry.tournament.teamSize &&
+      entry.tournament.teamSize > 1 &&
+      entry.members.length < entry.tournament.teamSize
+    ) {
+      return;
+    }
     const cup = entry.tournament;
     const [leagueOwners, admins, legacy] = await Promise.all([
       this.prisma.leagueAdmin.findMany({

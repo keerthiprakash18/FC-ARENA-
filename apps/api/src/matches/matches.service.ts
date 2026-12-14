@@ -1,4 +1,5 @@
 import { loadTournamentFormatGuide } from '../tournaments/tournament-format-guide.js';
+import { resolveSquadSlots, squadSlotLabel } from '../tournaments/team-slots.js';
 import { getUclReturnLegAccess } from '../results/ucl-ties.js';
 import {
   BadRequestException,
@@ -194,12 +195,16 @@ export class MatchesService {
               this.mapEntry(
                 match.fixture
                   .homeRegistration,
+                match.tournament.mode,
+                match.tournament.teamSize,
               ),
 
             away:
               this.mapEntry(
                 match.fixture
                   .awayRegistration,
+                match.tournament.mode,
+                match.tournament.teamSize,
               ),
 
             homeSource:
@@ -697,6 +702,7 @@ export class MatchesService {
               homeRegistration: {
                 include: {
                   members: {
+                    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
                     include: {
                       user: {
                         select: {
@@ -724,6 +730,7 @@ export class MatchesService {
               awayRegistration: {
                 include: {
                   members: {
+                    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
                     include: {
                       user: {
                         select: {
@@ -862,10 +869,19 @@ export class MatchesService {
   private mapEntry(
     registration:
       any,
+    mode = 'TEAM',
+    teamSize?: number,
   ) {
     if (!registration) {
       return null;
     }
+
+    const orderedMembers = resolveSquadSlots(
+      (registration.members ?? []) as Array<{ userId: string; createdAt?: Date | null; user: any }>,
+      registration.createdAt,
+      registration.registeredByUserId,
+      teamSize,
+    );
 
     return {
       id:
@@ -874,30 +890,19 @@ export class MatchesService {
       entryName:
         registration.entryName,
 
-      members:
-        registration.members.map(
-          (
-            member:
-              any,
-          ) => ({
-            id:
-              member.user.id,
+      members: orderedMembers.map(({ member, slotIndex }) => ({
+        id: member.user.id,
 
-            fullName:
-              member.user.fullName,
+        fullName: member.user.fullName,
 
-            playerCode:
-              member.user.player
-                ?.playerCode ??
-              null,
+        playerCode: member.user.player?.playerCode ?? null,
 
-            inGameName:
-              member.user.player
-                ?.identity
-                ?.inGameName ??
-              null,
-          }),
-        ),
+        inGameName: member.user.player?.identity?.inGameName ?? null,
+
+        slotIndex,
+
+        roleLabel: squadSlotLabel(slotIndex, mode),
+      })),
     };
   }
 }

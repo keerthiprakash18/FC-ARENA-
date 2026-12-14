@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { duoPlayerLabel } from './duo-player-label';
+import { squadMatchupLabel } from '@/lib/team-slots';
 
 /** Individual games contribute to one combined team score. */
 export type DuoGame = {
@@ -12,11 +13,16 @@ export type DuoGame = {
 };
 export type DuoEntry = {
   id: string;
-  members: Array<{ id: string; fullName: string; inGameName: string | null }>;
+  members: Array<{ id: string; fullName: string; inGameName: string | null; slotIndex?: number; roleLabel?: string }>;
 };
 
-const members = (entry: DuoEntry | null) =>
-  [...(entry?.members ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+const members = (entry: DuoEntry | null) => {
+  const list = [...(entry?.members ?? [])];
+  if (list.length > 2) {
+    return list.sort((a, b) => (a.slotIndex ?? 0) - (b.slotIndex ?? 0));
+  }
+  return list.sort((a, b) => a.id.localeCompare(b.id));
+};
 const label = duoPlayerLabel;
 
 function fixturePairings(home: ReturnType<typeof members>, away: ReturnType<typeof members>, crossPlay: boolean, swap = false) {
@@ -88,20 +94,6 @@ export function DuoAggregateInputs({
   const crossPlay = sideSize === 2 && gameCount === 4;
   const [swapAway, setSwapAway] = useState(() =>
     Boolean(homePlayers[0] && initial?.find(game => game.homePlayerId === homePlayers[0].id)?.awayPlayerId === awayPlayers[1]?.id));
-  const [pairedAwayIds, setPairedAwayIds] = useState<string[]>(() => {
-    if (!validSquads || crossPlay) return [];
-    const used = new Set<string>();
-    return homePlayers.map((player) => {
-      const saved = initial?.find(game => game.homePlayerId === player.id)?.awayPlayerId;
-      if (saved && awayPlayers.some(m => m.id === saved) && !used.has(saved)) {
-        used.add(saved);
-        return saved;
-      }
-      const next = awayPlayers.find(m => !used.has(m.id)) ?? awayPlayers[0]!;
-      used.add(next.id);
-      return next.id;
-    });
-  });
 
   const pairings = validSquads
     ? crossPlay
@@ -110,7 +102,7 @@ export function DuoAggregateInputs({
         ? fixturePairings(homePlayers, awayPlayers, false, swapAway)
         : homePlayers.map((player, index) => ({
             player,
-            opponent: awayPlayers.find(m => m.id === pairedAwayIds[index]) ?? awayPlayers[index]!,
+            opponent: awayPlayers[index]!,
           }))
     : [];
 
@@ -121,17 +113,6 @@ export function DuoAggregateInputs({
   if (!validSquads) {
     return <p className="theme-danger" role="alert">Both entries need matching verified squad rosters before results can be submitted.</p>;
   }
-
-  const swapTeamOpponent = (index: number, nextAwayId: string) => {
-    setPairedAwayIds(current => {
-      const copy = [...current];
-      const otherIndex = copy.indexOf(nextAwayId);
-      const previousId = copy[index];
-      if (otherIndex >= 0 && previousId) copy[otherIndex] = previousId;
-      copy[index] = nextAwayId;
-      return copy;
-    });
-  };
 
   const update = (index: number, side: 'home' | 'away', value: string) => {
     setScores(current => current.map((item, currentIndex) =>
@@ -146,35 +127,27 @@ export function DuoAggregateInputs({
   return <div className="col-span-full grid min-w-0 gap-4 rounded-2xl border border-amber-400/20 bg-black/10 p-4 sm:p-5">
     <header className="space-y-1">
       <p className="text-xs font-bold uppercase tracking-widest text-amber-300">{modeLabel} aggregate · {totalGames} games</p>
-      <h3 className="theme-text text-lg font-semibold">{crossPlay ? "Each player faces both opponents" : "Each player plays one game"}</h3>
-      <p className="theme-secondary-text text-sm">The individual scores are added. The higher combined goal total wins this fixture.</p>
+      <h3 className="theme-text text-lg font-semibold">
+        {crossPlay ? 'Each player faces both opponents' : sideSize > 2 ? 'Role-by-role 1v1 matchups' : 'Each player plays one game'}
+      </h3>
+      <p className="theme-secondary-text text-sm">
+        {sideSize > 2
+          ? 'Captain vs Captain, Player 1 vs Player 1, and each matching role play 1v1. Combined goals decide the winner.'
+          : 'The individual scores are added. The higher combined goal total wins this fixture.'}
+      </p>
     </header>
     {!crossPlay && sideSize === 2 && <button type="button" disabled={disabled} onClick={() => setSwapAway(current => !current)}
       className="theme-secondary-button min-h-11 justify-self-start rounded-xl border px-4 py-2 text-sm font-semibold">
       Swap opponent pairings
     </button>}
     {pairings.map(({ player, opponent }, index) => {
+      const slotIndex = player.slotIndex ?? index;
       return <div key={player.id + ":" + opponent.id + ":" + index} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-3">
-        <p className="text-xs font-bold text-amber-300">Game {index + 1}</p>
+        <p className="text-xs font-bold text-amber-300">
+          Game {index + 1}{sideSize > 2 ? ` · ${squadMatchupLabel(slotIndex, 'TEAM')}` : ''}
+        </p>
         <p className="[overflow-wrap:anywhere] text-sm font-semibold">{label(player)} vs {label(opponent)}</p>
-        {!crossPlay && sideSize > 2 ? (
-          <label className="grid gap-1 text-xs font-semibold">
-            <span className="theme-secondary-text">Opponent for {label(player)}</span>
-            <select
-              name={prefix + 'AwayPlayer' + index}
-              value={opponent.id}
-              disabled={disabled}
-              onChange={event => swapTeamOpponent(index, event.target.value)}
-              className="theme-field min-h-10 rounded-xl border px-3 py-1.5 text-sm font-semibold"
-            >
-              {awayPlayers.map(member => (
-                <option key={member.id} value={member.id}>{label(member)}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <input type="hidden" name={prefix + 'AwayPlayer' + index} value={opponent.id} />
-        )}
+        <input type="hidden" name={prefix + 'AwayPlayer' + index} value={opponent.id} />
         <div className="grid grid-cols-2 items-end gap-3">
           {(['home', 'away'] as const).map(side => (
             <label key={side} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-xs font-semibold">

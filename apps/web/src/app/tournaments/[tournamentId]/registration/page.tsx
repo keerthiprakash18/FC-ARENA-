@@ -1,6 +1,10 @@
 'use client';
 import { FootballTeamPicker } from '@/components/tournaments/football-team-picker';
+import { confirmAction } from '@/components/fc/confirmation-provider';
+import { normalizeTeamName } from '@/lib/entry-name';
+import { squadSlotLabel } from '@/lib/team-slots';
 import { useRouteLeague } from '@/lib/active-league';
+import Link from 'next/link';
 
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -65,6 +69,8 @@ interface Tournament extends EntryLimitTournament {
 
 
 interface RegistrationMember {
+  slotIndex?: number;
+  slotLabel?: string;
   user: {
     id: string;
     fullName: string;
@@ -127,6 +133,12 @@ interface MyRegistrationResponse {
 interface RegistrationsResponse {
   data: {
     registrations: Registration[];
+  };
+}
+
+interface EntriesResponse {
+  data: {
+    entries: Registration[];
   };
 }
 
@@ -282,6 +294,13 @@ export default function TournamentRegistrationPage() {
       [],
     );
 
+  const [entries, setEntries] = useState<Registration[]>([]);
+  const [teamJoinMode, setTeamJoinMode] = useState<'INDIVIDUAL' | 'ROSTER'>('INDIVIDUAL');
+  const [squadTeamName, setSquadTeamName] = useState('');
+  const [chosenSlotIndex, setChosenSlotIndex] = useState<number | null>(null);
+  const [teamRosterSlots, setTeamRosterSlots] = useState<Record<number, string>>({});
+  const [entriesRefreshKey, setEntriesRefreshKey] = useState(0);
+
   const [registrationSaved, setRegistrationSaved] = useState(false);
 
   const [
@@ -380,6 +399,19 @@ export default function TournamentRegistrationPage() {
           .registrations,
       );
     }
+    if (nextTournament.teamSize > 1) {
+      const entriesResponse = await authenticatedRequest<EntriesResponse>(
+        `/tournaments/${tournamentId}/entries`,
+        { signal },
+      ).catch(() => null);
+      if (signal?.aborted) return;
+      if (entriesResponse) {
+        setEntries(entriesResponse.data.entries);
+        setEntriesRefreshKey((current) => current + 1);
+      }
+    } else {
+      setEntries([]);
+    }
     if (!signal?.aborted) setRegistrationScope(tournamentId);
   }
 
@@ -436,6 +468,120 @@ export default function TournamentRegistrationPage() {
       ],
     );
 
+  const formingSquads = useMemo(() => {
+    if (!tournament || tournament.teamSize <= 1) return [];
+    return entries
+      .filter(
+        (entry) =>
+          ['PENDING', 'APPROVED'].includes(entry.status) &&
+          Boolean(entry.entryName?.trim()) &&
+          entry.members.length < tournament.teamSize,
+      )
+      .sort((a, b) => b.members.length - a.members.length);
+  }, [entries, tournament]);
+
+  const joinableTeamNames = useMemo(
+    () =>
+      new Set(
+        formingSquads
+          .map((entry) => normalizeTeamName(entry.entryName ?? ''))
+          .filter(Boolean),
+      ),
+    [formingSquads],
+  );
+
+  const matchedFormingSquad = useMemo(() => {
+    const key = normalizeTeamName(squadTeamName);
+    if (!key) return null;
+    return formingSquads.find((entry) => normalizeTeamName(entry.entryName ?? '') === key) ?? null;
+  }, [formingSquads, squadTeamName]);
+
+  const matchedTakenSlots = useMemo(() => {
+    if (!matchedFormingSquad) return new Set<number>();
+    return new Set(
+      matchedFormingSquad.members.map((member, index) => member.slotIndex ?? index),
+    );
+  }, [matchedFormingSquad]);
+
+  const resolvedSlotIndex = useMemo(() => {
+    const size = tournament?.teamSize ?? 0;
+    if (size <= 1) return 0;
+    if (
+      chosenSlotIndex !== null &&
+      chosenSlotIndex >= 0 &&
+      chosenSlotIndex < size &&
+      !matchedTakenSlots.has(chosenSlotIndex)
+    ) {
+      return chosenSlotIndex;
+    }
+    for (let slot = 0; slot < size; slot += 1) {
+      if (!matchedTakenSlots.has(slot)) return slot;
+    }
+    return 0;
+  }, [chosenSlotIndex, matchedTakenSlots, tournament?.teamSize]);
+
+  async function joinSquadEntry(payload: { registrationId?: string; entryName?: string; slotIndex?: number }) {
+    if (!tournament || busy || registrationSaved) return;
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const response = await authenticatedRequest<MutationResponse>(
+        `/tournaments/${tournamentId}/squads/join`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      );
+      setMessage(response.data.message);
+      setRegistrationSaved(true);
+      setSquadTeamName('');
+      setChosenSlotIndex(null);
+      try {
+        const updatedTournament = await refreshTournament();
+        await refreshRegistrationState(updatedTournament);
+      } catch {
+        setMessage('Squad entry saved. Refreshing your squad details...');
+        initialLoad.retry();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to join squad.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function leaveMySquad() {
+    if (!tournament || !myRegistration || busy) return;
+    const confirmed = await confirmAction({
+      title: 'Leave this squad?',
+      description: `You will be removed from “${myRegistration.entryName || 'this squad'}” so you can join or create another team while registration is open.`,
+      confirmLabel: 'Leave Squad',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const response = await authenticatedRequest<MutationResponse>(
+        `/tournaments/${tournamentId}/squads/leave`,
+        { method: 'POST' },
+      );
+      setRegistrationSaved(false);
+      setSquadTeamName('');
+      setChosenSlotIndex(null);
+      setEditingMyRegistration(false);
+      setMessage(response.data.message);
+      const updatedTournament = await refreshTournament();
+      await refreshRegistrationState(updatedTournament);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to leave squad.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   async function submitRegistration(
     event:
@@ -476,7 +622,13 @@ export default function TournamentRegistrationPage() {
 
     const codes = (tournament.mode === 'DUO'
       ? [user?.player?.playerCode ?? '', playerCodes]
-      : playerCodes.split(/[\n,]+/))
+      : tournament.mode === 'TEAM'
+        ? Array.from({ length: tournament.teamSize }, (_, index) =>
+            index === 0
+              ? (teamRosterSlots[0] ?? user?.player?.playerCode ?? '')
+              : (teamRosterSlots[index] ?? ''),
+          )
+        : playerCodes.split(/[\n,]+/))
       .map(code => code.trim().toUpperCase())
       .filter(Boolean);
 
@@ -554,12 +706,16 @@ export default function TournamentRegistrationPage() {
     setError('');
     setMessage('');
     const playerCodes = editPlayerCodes.split(/[\n,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
+    const currentCodes = myRegistration.members.map((member) => member.user.player?.playerCode ?? '').filter(Boolean);
+    const rosterChanged =
+      playerCodes.length !== currentCodes.length ||
+      playerCodes.some((code, index) => code !== currentCodes[index]);
     try {
       const response = await authenticatedRequest<MutationResponse>(`/tournaments/${tournamentId}/entries/${myRegistration.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           entryName: editEntryName.trim(),
-          ...(tournament.teamSize > 1 && canEditMyRoster ? { playerCodes } : {}),
+          ...(tournament.teamSize > 1 && canEditMyRoster && rosterChanged ? { playerCodes } : {}),
         }),
       });
       setMessage(response.data.message);
@@ -723,7 +879,9 @@ export default function TournamentRegistrationPage() {
     tournament.teamSize ===
     1;
   const isDuo = tournament.mode === 'DUO';
+  const isTeam = tournament.mode === 'TEAM';
   const captainCode = user.player?.playerCode;
+  const hasInGameName = Boolean(user.player?.identity?.inGameName);
 
   const hasActiveRegistration =
     myRegistration?.status ===
@@ -1128,32 +1286,25 @@ export default function TournamentRegistrationPage() {
                             </p>
                           </div>
 
-                          {registration
-                            .members.length >
-                          1 ? (
-                            <p className="mt-3 text-xs text-slate-500">
-                              Roster:{' '}
-                              {
-                                registration
-                                  .members
-                                  .map(
-                                    (
-                                      member,
-                                    ) =>
-                                      member
-                                        .user
-                                        .player
-                                        ?.identity
-                                        ?.inGameName ||
-                                      member
-                                        .user
-                                        .fullName,
-                                  )
-                                  .join(
-                                    ', ',
-                                  )
-                              }
-                            </p>
+                          {tournament.teamSize > 1 ? (
+                            <div className="mt-3 space-y-2">
+                              <p className="text-xs font-semibold text-slate-400">
+                                Squad: {registration.members.length} / {tournament.teamSize} players
+                                {registration.members.length > 0
+                                  ? ` · ${registration.members
+                                      .map(
+                                        (member, idx) =>
+                                          `${member.slotLabel ?? squadSlotLabel(member.slotIndex ?? idx, tournament.mode)}: ${member.user.player?.identity?.inGameName || member.user.fullName}`,
+                                      )
+                                      .join(' · ')}`
+                                  : ' · Waiting for players'}
+                              </p>
+                              {registration.status === 'PENDING' && registration.members.length < tournament.teamSize ? (
+                                <p className="text-xs text-amber-300">
+                                  Forming squad ({registration.members.length}/{tournament.teamSize}) — approval unlocks once all {tournament.teamSize} players join.
+                                </p>
+                              ) : null}
+                            </div>
                           ) : null}
                         </div>
 
@@ -1164,8 +1315,8 @@ export default function TournamentRegistrationPage() {
                             <button
                               type="button"
                               disabled={
-                                reviewBusy !==
-                                null
+                                reviewBusy !== null ||
+                                (tournament.teamSize > 1 && registration.members.length < tournament.teamSize)
                               }
                               onClick={() =>
                                 void reviewRegistration(
@@ -1218,25 +1369,25 @@ export default function TournamentRegistrationPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
-                  {isDuo ? 'Your Duo' : 'Your Registration'}
+                  {isDuo ? 'Your Duo' : isTeam ? 'Your Squad' : 'Your Registration'}
                 </p>
 
                 <h2 className="mt-2 text-xl font-black">
-                  {
-                    myRegistration.status ===
-                    'PENDING'
-                      ? 'Waiting for Admin Approval'
-                      : myRegistration.status ===
-                          'APPROVED'
-                        ? 'You Are In'
+                  {myRegistration.status === 'PENDING' && tournament.teamSize > 1 && myRegistration.members.length < tournament.teamSize
+                    ? `Forming Squad (${myRegistration.members.length} / ${tournament.teamSize} Players)`
+                    : myRegistration.status ===
+                      'PENDING'
+                        ? 'Waiting for Admin Approval'
                         : myRegistration.status ===
-                            'REJECTED'
-                          ? 'Registration Rejected'
-                          : 'Registration Status'
-                  }
+                            'APPROVED'
+                          ? 'You Are In'
+                          : myRegistration.status ===
+                              'REJECTED'
+                            ? 'Registration Rejected'
+                            : 'Registration Status'}
                 </h2>
 
-                {isDuo ? (
+                {tournament.teamSize > 1 ? (
                   <p className="theme-text mt-2 text-base font-bold [overflow-wrap:anywhere]">{myRegistration.entryName || 'Club assignment pending'}</p>
                 ) : <p className="mt-2 text-sm leading-6 text-slate-500">
                   Game Name:{' '}
@@ -1270,18 +1421,41 @@ export default function TournamentRegistrationPage() {
               />
             </div>
 
-            {isDuo && myRegistration.members.length > 0 ? (
-              <ul aria-label="Duo roster" className="mt-4 grid gap-2 sm:grid-cols-2">
-                {myRegistration.members.map(({ user: member }) => (
-                  <li key={member.id} className="rounded-xl border border-white/10 p-3 [overflow-wrap:anywhere]">
-                    <strong className="theme-text block text-sm">{member.player?.identity?.inGameName || member.fullName}</strong>
-                    <span className="theme-muted text-xs">
-                      {member.id === myRegistration.registeredBy?.id ? 'Captain' : 'Partner'}{member.id === user.id ? ' · You' : ''}
-                      {member.player?.playerCode ? ` · ${member.player.playerCode}` : ''}
-                    </span>
-                  </li>
-                ))}
+            {tournament.teamSize > 1 && myRegistration.members.length > 0 ? (
+              <ul aria-label={isDuo ? 'Duo roster' : 'Squad roster'} className="mt-4 grid gap-2 sm:grid-cols-2">
+                {Array.from({ length: tournament.teamSize }, (_, slot) => {
+                  const memberEntry = myRegistration.members.find(
+                    (member, idx) => (member.slotIndex ?? idx) === slot,
+                  );
+                  const roleTitle = memberEntry?.slotLabel ?? squadSlotLabel(slot, tournament.mode);
+                  if (!memberEntry) {
+                    return (
+                      <li key={`open-slot-${slot}`} className="rounded-xl border border-dashed border-white/10 p-3 text-xs text-slate-500">
+                        <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">{roleTitle}</span>
+                        <span className="mt-1 block">Open · Waiting for teammate to join “{myRegistration.entryName || 'this squad'}”</span>
+                      </li>
+                    );
+                  }
+                  const member = memberEntry.user;
+                  return (
+                    <li key={member.id} className="rounded-xl border border-white/10 p-3 [overflow-wrap:anywhere]">
+                      <span className="block text-[10px] font-black uppercase tracking-wider text-sky-400">
+                        {roleTitle}{member.id === user.id ? ' · You' : ''}
+                      </span>
+                      <strong className="theme-text mt-0.5 block text-sm">{member.player?.identity?.inGameName || member.fullName}</strong>
+                      {member.player?.playerCode ? (
+                        <span className="theme-muted font-mono text-xs">{member.player.playerCode}</span>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
+            ) : null}
+
+            {myRegistration.status === 'PENDING' && tournament.teamSize > 1 && myRegistration.members.length < tournament.teamSize ? (
+              <div className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-sky-200">
+                Waiting for {tournament.teamSize - myRegistration.members.length} more player(s). Ask each teammate to log into their own FC ARENA account, open this Tournament&apos;s Registration page, and join <strong className="font-black">“{myRegistration.entryName}”</strong>.
+              </div>
             ) : null}
 
             {myRegistration.status ===
@@ -1295,23 +1469,32 @@ export default function TournamentRegistrationPage() {
               <div className="mt-5 space-y-4 rounded-2xl border border-sky-400/20 bg-sky-400/[0.04] p-4">
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300">Edit Your Team</p>
                 <FootballTeamPicker tournamentId={tournamentId} excludeEntryId={myRegistration.id} value={editEntryName} onChange={setEditEntryName} disabled={editBusy} />
-                {tournament.teamSize > 1 && canEditMyRoster ? (
+                {tournament.teamSize > 1 && canEditMyRoster && myRegistration.members.length === tournament.teamSize ? (
                   <label className="grid gap-2">
                     <span className="text-xs font-black uppercase tracking-wider text-slate-500">FC ARENA Player IDs</span>
                     <textarea value={editPlayerCodes} onChange={(event) => setEditPlayerCodes(event.target.value)} rows={Math.max(3, tournament.teamSize)} placeholder="One Player ID per line" className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono outline-none focus:border-sky-400/50" />
                   </label>
                 ) : null}
-                {!canEditMyRoster ? <p className="text-xs leading-5 text-slate-400">You can update the team name. Player changes are locked once fixtures are generated.</p> : null}
+                {!canEditMyRoster ? <p className="text-xs leading-5 text-slate-400">You can update the team name. Player changes are locked once fixtures are generated.</p> : myRegistration.members.length < tournament.teamSize ? <p className="text-xs leading-5 text-slate-400">You can rename this squad while teammates join. Full roster edits are available once all {tournament.teamSize} players are in.</p> : null}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={editBusy} onClick={() => void saveMyRegistration()} className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019] disabled:opacity-40">{editBusy ? 'Saving...' : 'Save Team Changes'}</button>
                   <button type="button" disabled={editBusy} onClick={() => setEditingMyRegistration(false)} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-400 disabled:opacity-40">Cancel</button>
                 </div>
               </div>
-            ) : canEditMyRegistration ? (
-              <button type="button" onClick={beginEditMyRegistration} className="mt-5 rounded-xl border border-sky-400/25 px-4 py-3 text-sm font-black text-sky-300">Edit Your Team</button>
-            ) : editLockReason ? (
-              <p className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-4 text-sm leading-6 text-amber-300">{editLockReason}</p>
-            ) : null}
+            ) : (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {canEditMyRegistration ? (
+                  <button type="button" onClick={beginEditMyRegistration} className="rounded-xl border border-sky-400/25 px-4 py-3 text-sm font-black text-sky-300">Edit Your Team</button>
+                ) : editLockReason ? (
+                  <p className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-4 text-sm leading-6 text-amber-300">{editLockReason}</p>
+                ) : null}
+                {myRegistration.status === 'PENDING' && registrationOpen && tournament.teamSize > 1 ? (
+                  <button type="button" disabled={busy} onClick={() => void leaveMySquad()} className="rounded-xl border border-red-400/25 bg-red-400/[0.05] px-4 py-3 text-sm font-black text-red-300 disabled:opacity-40">
+                    {busy ? 'Leaving...' : 'Leave Squad'}
+                  </button>
+                ) : null}
+              </div>
+            )}
 
             {myRegistration.status !==
             'REJECTED' ? (
@@ -1350,8 +1533,7 @@ export default function TournamentRegistrationPage() {
               </div>
             ) : null}
 
-            {myRegistration.status ===
-            'PENDING' ? (
+            {myRegistration.status === 'PENDING' && !(tournament.teamSize > 1 && myRegistration.members.length < tournament.teamSize) ? (
               <p className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-4 text-sm leading-6 text-amber-300">
                 Your application is with the Tournament admin. You cannot submit a duplicate registration while this one is pending.
               </p>
@@ -1374,7 +1556,7 @@ export default function TournamentRegistrationPage() {
             </p>
 
             <h2 className="mt-2 text-xl font-black">
-              {isDuo ? 'Register your Duo' : tournament.canManageParticipants
+              {isDuo ? 'Register your Duo' : isTeam ? 'Join or Form a Squad' : tournament.canManageParticipants
                 ? 'Join as Player'
                 : 'Join Tournament'}
             </h2>
@@ -1386,11 +1568,245 @@ export default function TournamentRegistrationPage() {
                   : 'Your FC ARENA Player ID is linked automatically. Enter your Game Name and Team Name, then submit for admin approval.'
                 : isDuo
                   ? 'Submit once as captain. Choose your club or team, then enter your partner’s FC ARENA Player ID from this league. Both accounts will see the entry.'
-                  : 'Submit the complete roster for this team entry. Every Player ID must already belong to this League.'}
+                  : `Each player can log in individually and join the same team name to fill all ${tournament.teamSize} spots, or one captain can submit all ${tournament.teamSize} Player IDs together.`}
             </p>
 
             {isDuo && !captainCode ? <p className="fc-notice mt-4" data-tone="error">Create your FC ARENA Player profile before registering.</p> : null}
 
+            {isTeam ? (
+              <div className="mt-5 space-y-5">
+                <div role="tablist" aria-label="Team registration method" className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={teamJoinMode === 'INDIVIDUAL'}
+                    onClick={() => { setTeamJoinMode('INDIVIDUAL'); setError(''); }}
+                    className={`min-h-11 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${
+                      teamJoinMode === 'INDIVIDUAL'
+                        ? 'border-sky-400/60 bg-sky-400/10 text-sky-300'
+                        : 'border-white/10 text-slate-400 hover:border-white/20'
+                    }`}
+                  >
+                    <span className="block">Join Individually (Team Name)</span>
+                    <span className="mt-1 block text-xs font-normal opacity-80">Each player logs in and joins the same team</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={teamJoinMode === 'ROSTER'}
+                    onClick={() => { setTeamJoinMode('ROSTER'); setError(''); }}
+                    className={`min-h-11 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${
+                      teamJoinMode === 'ROSTER'
+                        ? 'border-sky-400/60 bg-sky-400/10 text-sky-300'
+                        : 'border-white/10 text-slate-400 hover:border-white/20'
+                    }`}
+                  >
+                    <span className="block">Submit Full Roster (Captain)</span>
+                    <span className="mt-1 block text-xs font-normal opacity-80">Enter all {tournament.teamSize} Player IDs together</span>
+                  </button>
+                </div>
+
+                {teamJoinMode === 'INDIVIDUAL' ? (
+                  <div className="space-y-5">
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 text-sm">
+                      <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Your Player Identity</p>
+                      <p className="mt-1 font-bold">
+                        {user.player?.identity?.inGameName || user.fullName}
+                        <span className="ml-2 font-mono text-xs text-sky-300">{captainCode || 'Player profile required'}</span>
+                      </p>
+                      {!captainCode || !hasInGameName ? (
+                        <p className="mt-2 text-xs text-amber-300">
+                          Save your In-Game Name in your{' '}
+                          <Link href="/profile" className="font-bold underline">FC ARENA profile</Link>{' '}
+                          before joining a squad.
+                        </p>
+                      ) : null}
+                    </div>
+
+                    {formingSquads.length > 0 ? (
+                      <div className="space-y-3">
+                        <div>
+                          <p className="text-xs font-black uppercase tracking-wider text-sky-400">Open Squads Forming ({formingSquads.length})</p>
+                          <p className="theme-muted mt-1 text-xs">Pick an open role (Captain, Player 1, Player 2, Player 3) in a squad to join directly.</p>
+                        </div>
+                        <ul className="grid gap-3" aria-label="Open squads">
+                          {formingSquads.map((squad) => {
+                            const spotsLeft = Math.max(0, tournament.teamSize - squad.members.length);
+                            const slotEntries = Array.from({ length: tournament.teamSize }, (_, slot) => {
+                              const found = squad.members.find((member, idx) => (member.slotIndex ?? idx) === slot);
+                              return {
+                                slot,
+                                roleLabel: found?.slotLabel ?? squadSlotLabel(slot, tournament.mode),
+                                member: found ?? null,
+                              };
+                            });
+                            return (
+                              <li key={squad.id} className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <strong className="text-base font-black">{squad.entryName}</strong>
+                                  <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
+                                    {squad.members.length} / {tournament.teamSize} filled · {spotsLeft} spot{spotsLeft === 1 ? '' : 's'} left
+                                  </span>
+                                </div>
+                                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                  {slotEntries.map(({ slot, roleLabel, member }) => (
+                                    <div key={slot} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-xs">
+                                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{roleLabel}</p>
+                                      {member ? (
+                                        <p className="mt-1 truncate font-bold text-slate-200">
+                                          {member.user.player?.identity?.inGameName || member.user.fullName}
+                                        </p>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={busy || !captainCode || !hasInGameName}
+                                          onClick={() => void joinSquadEntry({ registrationId: squad.id, entryName: squad.entryName ?? undefined, slotIndex: slot })}
+                                          className="mt-1.5 min-h-9 w-full rounded-lg bg-sky-400 px-2.5 py-1.5 text-xs font-black text-[#031019] disabled:opacity-40"
+                                        >
+                                          {busy ? 'Joining...' : `Join as ${roleLabel}`}
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void joinSquadEntry({ entryName: squadTeamName.trim(), slotIndex: resolvedSlotIndex });
+                      }}
+                      className="grid gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4"
+                    >
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-wider text-slate-400">
+                          {formingSquads.length > 0 ? 'Or Start / Join by Team Name' : 'Start or Join Squad by Team Name'}
+                        </p>
+                        <p className="theme-muted mt-1 text-xs">
+                          Choose your club or enter the exact team name, then pick your squad role (Captain vs Captain, Player 1 vs Player 1).
+                        </p>
+                      </div>
+                      <FootballTeamPicker
+                        tournamentId={tournamentId}
+                        value={squadTeamName}
+                        onChange={setSquadTeamName}
+                        joinableTeamNames={joinableTeamNames}
+                        refreshKey={entriesRefreshKey}
+                        disabled={busy}
+                      />
+                      <div className="space-y-2">
+                        <span className="block text-xs font-black uppercase tracking-wider text-slate-500">Your Squad Role</span>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Squad role">
+                          {Array.from({ length: tournament.teamSize }, (_, slot) => {
+                            const taken = matchedTakenSlots.has(slot);
+                            const selected = resolvedSlotIndex === slot;
+                            const roleName = squadSlotLabel(slot, tournament.mode);
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                role="radio"
+                                aria-checked={selected}
+                                disabled={busy || taken}
+                                onClick={() => setChosenSlotIndex(slot)}
+                                className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-black transition ${
+                                  taken
+                                    ? 'border-white/5 bg-white/[0.02] text-slate-600 line-through opacity-50'
+                                    : selected
+                                      ? 'border-sky-400 bg-sky-400/15 text-sky-300'
+                                      : 'border-white/10 text-slate-300 hover:border-white/25'
+                                }`}
+                              >
+                                {roleName}{taken ? ' · Taken' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {matchedFormingSquad ? (
+                        <p className="rounded-xl border border-sky-400/25 bg-sky-400/[0.06] p-3 text-xs leading-5 text-sky-200">
+                          “{matchedFormingSquad.entryName}” already has {matchedFormingSquad.members.length} of {tournament.teamSize} players
+                          {matchedFormingSquad.members.length > 0
+                            ? ` (${matchedFormingSquad.members.map((member, idx) => `${member.slotLabel ?? squadSlotLabel(member.slotIndex ?? idx, tournament.mode)}: ${member.user.player?.identity?.inGameName || member.user.fullName}`).join(', ')})`
+                            : ''}
+                          . Submitting will add you as <strong className="font-black">{squadSlotLabel(resolvedSlotIndex, tournament.mode)}</strong> ({tournament.teamSize - matchedFormingSquad.members.length} spot(s) left).
+                        </p>
+                      ) : null}
+                      {error ? <p role="alert" className="fc-notice" data-tone="error">{error}</p> : null}
+                      <button
+                        disabled={busy || !captainCode || !hasInGameName || !squadTeamName.trim()}
+                        className="rounded-xl bg-sky-400 px-5 py-3 font-black text-[#031019] disabled:opacity-40"
+                      >
+                        {busy
+                          ? 'Joining...'
+                          : matchedFormingSquad
+                            ? `Join “${matchedFormingSquad.entryName}” as ${squadSlotLabel(resolvedSlotIndex, tournament.mode)} (${matchedFormingSquad.members.length + 1}/${tournament.teamSize})`
+                            : `Create Squad as ${squadSlotLabel(resolvedSlotIndex, tournament.mode)} (1/${tournament.teamSize})`}
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={submitRegistration}
+                    className="grid gap-4"
+                  >
+                    <FootballTeamPicker tournamentId={tournamentId} disabled={busy} />
+                    <div className="space-y-3">
+                      <p className="text-xs font-black uppercase tracking-wider text-slate-500">
+                        Squad Roles — FC ARENA Player IDs ({tournament.teamSize} required)
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {Array.from({ length: tournament.teamSize }, (_, index) => {
+                          const roleLabel = squadSlotLabel(index, tournament.mode);
+                          const value = index === 0
+                            ? (teamRosterSlots[0] ?? captainCode ?? '')
+                            : (teamRosterSlots[index] ?? '');
+                          return (
+                            <label key={index} className="grid gap-1 text-xs font-black uppercase tracking-wider text-slate-400">
+                              <span>{roleLabel}</span>
+                              <input
+                                value={value}
+                                onChange={(event) =>
+                                  setTeamRosterSlots((current) => ({
+                                    ...current,
+                                    [index]: event.target.value,
+                                  }))
+                                }
+                                required
+                                autoComplete="off"
+                                autoCapitalize="characters"
+                                spellCheck={false}
+                                placeholder="FCA-P-000000"
+                                className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-sm font-bold text-white outline-none focus:border-sky-400/50"
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] leading-5 text-slate-500">
+                        Matches pair Captain vs Captain, Player 1 vs Player 1, and each matching role 1v1.
+                      </p>
+                    </div>
+                    {error ? <p role="alert" className="fc-notice" data-tone="error">{error}</p> : null}
+                    <button
+                      disabled={busy}
+                      className="rounded-xl bg-sky-400 px-5 py-3 font-black text-[#031019] disabled:opacity-40"
+                    >
+                      {busy
+                        ? 'Submitting...'
+                        : tournament.registrationMode === 'APPROVAL'
+                          ? 'Submit for Admin Approval'
+                          : 'Join Tournament'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
             <form
               onSubmit={
                 submitRegistration
@@ -1518,6 +1934,7 @@ export default function TournamentRegistrationPage() {
                     : 'Join Tournament'}
               </button>
             </form>
+            )}
           </FcPanel>
         ) : null}
 

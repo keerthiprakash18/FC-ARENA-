@@ -28,6 +28,7 @@ import { EnableLeaguePlayoffsDto } from './dto/enable-league-playoffs.dto.js';
 import { SetupTournamentGroupsDto } from './dto/setup-tournament-groups.dto.js';
 import { AssignTournamentGroupDto } from './dto/assign-tournament-group.dto.js';
 import { RegisterTournamentDto } from './dto/register-tournament.dto.js';
+import { JoinSquadDto } from './dto/join-squad.dto.js';
 import { ScheduleFixtureDto } from './dto/schedule-fixture.dto.js';
 import { UpdateSchedulingSettingsDto } from './dto/update-scheduling-settings.dto.js';
 import { UpdateTournamentSetupDto } from './dto/update-tournament-setup.dto.js';
@@ -425,6 +426,30 @@ export class TournamentsController {
       request.user.sub,
       tournamentId,
       dto,
+    );
+  }
+
+  @Post('tournaments/:tournamentId/squads/join')
+  joinSquad(
+    @Req() request: AuthenticatedRequest,
+    @Param('tournamentId') tournamentId: string,
+    @Body() dto: JoinSquadDto,
+  ) {
+    return this.tournamentsService.joinSquad(
+      request.user.sub,
+      tournamentId,
+      dto,
+    );
+  }
+
+  @Post('tournaments/:tournamentId/squads/leave')
+  leaveSquad(
+    @Req() request: AuthenticatedRequest,
+    @Param('tournamentId') tournamentId: string,
+  ) {
+    return this.tournamentsService.leaveSquad(
+      request.user.sub,
+      tournamentId,
     );
   }
 

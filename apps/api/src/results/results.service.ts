@@ -32,6 +32,7 @@ import type { SaveDuoGameDto } from './dto/save-duo-game.dto.js';
 import { uclWinner, mirrorUclReturnLeg, assertUclReturnLegReady } from './ucl-ties.js';
 import { rankUclEntries } from '../tournaments/ucl-ranking.js';
 import { loadGroupFairPlay, rankBestThirdGroups, usesBestThirdPlayoffs } from '../tournaments/best-third-playoffs.js';
+import { orderSquadMembers, squadSlotLabel } from '../tournaments/team-slots.js';
 
 type Outcome = 'W' | 'D' | 'L';
 
@@ -394,11 +395,15 @@ export class ResultsService {
     const canVerify = await this.authorization.canVerifyResult(userId, matchId);
     const progress = await this.prisma.$transactionWithRetry(async tx => {
       const match = await tx.match.findUnique({ where: { id: matchId }, include: { tournament: true, fixture: { include: {
-        homeRegistration: { include: { members: true } }, awayRegistration: { include: { members: true } },
+        homeRegistration: { include: { members: { orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }] } } },
+        awayRegistration: { include: { members: { orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }] } } },
       } } } });
       if (!match) throw this.matchNotFound();
       const saved = readDuoProgress(match.duoGameProgress);
-      const home = match.fixture.homeRegistration?.members ?? [], away = match.fixture.awayRegistration?.members ?? [];
+      const homeReg = match.fixture.homeRegistration;
+      const awayReg = match.fixture.awayRegistration;
+      const home = homeReg ? orderSquadMembers(homeReg.members, homeReg.createdAt, homeReg.registeredByUserId, match.tournament.teamSize) : [];
+      const away = awayReg ? orderSquadMembers(awayReg.members, awayReg.createdAt, awayReg.registeredByUserId, match.tournament.teamSize) : [];
       if (!canVerify && ![...home, ...away].some(member => member.userId === userId)) throw new ForbiddenException('Only participants or an authorized result administrator may save these games.');
       if (match.confirmedResultSubmissionId || !['UNSCHEDULED', 'SCHEDULED', 'LIVE'].includes(match.status)) throw this.resultAlreadyRecorded();
       if (await tx.resultSubmission.findFirst({ where: { matchId, status: 'PENDING_VERIFICATION' } })) throw this.resultAlreadyPending();
@@ -431,9 +436,11 @@ export class ResultsService {
               homeRegistration: {
                 include: {
                   members: {
+                    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
                     select: {
                       userId:
                         true,
+                      createdAt: true,
                       user: { select: { id: true, fullName: true, player: { select: { identity: { select: { inGameName: true } } } } } },
                     },
                   },
@@ -443,9 +450,11 @@ export class ResultsService {
               awayRegistration: {
                 include: {
                   members: {
+                    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
                     select: {
                       userId:
                         true,
+                      createdAt: true,
                       user: { select: { id: true, fullName: true, player: { select: { identity: { select: { inGameName: true } } } } } },
                     },
                   },
@@ -466,18 +475,39 @@ export class ResultsService {
     );
 
     const savedProgress = match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? readDuoProgress(match.duoGameProgress) : null;
-    const expectedGames = aggregateGameCount(match.tournament, match.fixture.homeRegistration?.members.length);
-    const duoLineup = savedProgress ? duoFixturePlan(savedProgress, match.fixture.homeRegistration?.members ?? [],
-      match.fixture.awayRegistration?.members ?? [], expectedGames,
+    const homeReg = match.fixture.homeRegistration;
+    const awayReg = match.fixture.awayRegistration;
+    const orderedHomeMembers = homeReg
+      ? orderSquadMembers(homeReg.members, homeReg.createdAt, homeReg.registeredByUserId, match.tournament.teamSize)
+      : [];
+    const orderedAwayMembers = awayReg
+      ? orderSquadMembers(awayReg.members, awayReg.createdAt, awayReg.registeredByUserId, match.tournament.teamSize)
+      : [];
+    const expectedGames = aggregateGameCount(match.tournament, orderedHomeMembers.length);
+    const duoLineup = savedProgress ? duoFixturePlan(savedProgress, orderedHomeMembers,
+      orderedAwayMembers, expectedGames,
       await this.duoAliases(this.prisma, match.fixture, savedProgress.games)) : null;
     const lineupUsers = duoLineup ? await this.prisma.user.findMany({
       where: { id: { in: [...new Set([...duoLineup.home, ...duoLineup.away].map(member => member.userId)
         .concat(duoLineup.pairings.flatMap(pair => [pair.homePlayerId, pair.awayPlayerId])))] } },
       select: { id: true, fullName: true, player: { select: { identity: { select: { inGameName: true } } } } },
     }) : [];
-    const lineupLabels = (members: { userId: string }[]) => members.map(member => {
+    const slotByHomeId = new Map(orderedHomeMembers.map((member, index) => [member.userId, index]));
+    const slotByAwayId = new Map(orderedAwayMembers.map((member, index) => [member.userId, index]));
+    const lineupLabels = (members: { userId: string }[], side?: 'home' | 'away') => members.map((member, index) => {
       const user = lineupUsers.find(user => user.id === member.userId);
-      return { id: member.userId, fullName: user?.fullName ?? 'Player', inGameName: user?.player?.identity?.inGameName ?? null };
+      const resolvedSlot = side === 'home'
+        ? (slotByHomeId.get(member.userId) ?? index)
+        : side === 'away'
+          ? (slotByAwayId.get(member.userId) ?? index)
+          : index;
+      return {
+        id: member.userId,
+        fullName: user?.fullName ?? 'Player',
+        inGameName: user?.player?.identity?.inGameName ?? null,
+        slotIndex: resolvedSlot,
+        roleLabel: squadSlotLabel(resolvedSlot, match.tournament.mode),
+      };
     });
 
     const participantUserIds =
@@ -601,12 +631,19 @@ export class ResultsService {
         duoContext: match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? {
           gameCount: expectedGames,
           penaltiesAllowed: match.tournament.competitionFormat === 'UCL_CUP' && match.fixture.phase === 'PLAYOFF' && !(match.fixture.roundName.startsWith('UCL ') && match.fixture.matchday === 1),
-          home: match.fixture.homeRegistration ? { id: match.fixture.homeRegistration.id, members: lineupLabels(duoLineup!.home) } : null,
-          away: match.fixture.awayRegistration ? { id: match.fixture.awayRegistration.id, members: lineupLabels(duoLineup!.away) } : null,
-          pairings: duoLineup!.pairings.map(pair => ({
-            player: lineupLabels([{ userId: pair.homePlayerId }])[0],
-            opponent: lineupLabels([{ userId: pair.awayPlayerId }])[0],
-          })),
+          home: match.fixture.homeRegistration ? { id: match.fixture.homeRegistration.id, members: lineupLabels(duoLineup!.home, 'home') } : null,
+          away: match.fixture.awayRegistration ? { id: match.fixture.awayRegistration.id, members: lineupLabels(duoLineup!.away, 'away') } : null,
+          pairings: duoLineup!.pairings.map((pair, index) => {
+            const player = lineupLabels([{ userId: pair.homePlayerId }], 'home')[0]!;
+            const opponent = lineupLabels([{ userId: pair.awayPlayerId }], 'away')[0]!;
+            const roleIndex = player.slotIndex ?? index;
+            return {
+              player,
+              opponent,
+              slotIndex: roleIndex,
+              roleLabel: squadSlotLabel(roleIndex, match.tournament.mode),
+            };
+          }),
           progress: duoProgressSummary(savedProgress!, expectedGames),
         } : null,
       },

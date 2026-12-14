@@ -23,10 +23,12 @@ interface Props {
   onChange?: (value: string) => void;
   required?: boolean;
   disabled?: boolean;
+  joinableTeamNames?: ReadonlySet<string>;
+  refreshKey?: number;
 }
 
 /** Keeps the ordinary name field and existing registration payload compatible. */
-export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'entryName', label = 'Team Name', value, defaultValue = '', onChange, required = true, disabled = false }: Props) {
+export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'entryName', label = 'Team Name', value, defaultValue = '', onChange, required = true, disabled = false, joinableTeamNames, refreshKey }: Props) {
   const generated = useId(), inputId = id ?? `football-team-${generated}`, panelId = `${inputId}-choices`;
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -39,8 +41,14 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
   const [limit, setLimit] = useState(40);
   const [draft, setDraft] = useState(defaultValue);
   const choices = useTeamChoices(tournamentId, open);
+  const { refresh: refreshChoices } = choices;
   const chosen = useMemo(() => chosenTeamNames(choices.entries, excludeEntryId), [choices.entries, excludeEntryId]);
-  const duplicate = chosen.has(normalizeTeamName(value ?? draft));
+  const normalizedDraft = normalizeTeamName(value ?? draft);
+  const isJoinable = Boolean(normalizedDraft && joinableTeamNames?.has(normalizedDraft));
+  const duplicate = chosen.has(normalizedDraft) && !isJoinable;
+  useEffect(() => {
+    if (refreshKey) void refreshChoices();
+  }, [refreshKey, refreshChoices]);
   useEffect(() => { input.current?.setCustomValidity(duplicate ? 'This team is already chosen in this tournament. Choose another team.' : ''); }, [duplicate]);
   useEffect(() => {
     const form = input.current?.form;
@@ -59,7 +67,8 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
 
   const results = catalog ? footballTeamOptions(catalog, kind, league, query) : [];
   function select(name: string) {
-    if (disabled || !choices.ready || chosen.has(normalizeTeamName(name))) return;
+    const normalized = normalizeTeamName(name);
+    if (disabled || !choices.ready || (chosen.has(normalized) && !joinableTeamNames?.has(normalized))) return;
     if (value === undefined && input.current) input.current.value = name;
     setDraft(name);
     onChange?.(name);
@@ -106,11 +115,16 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
         </label>
         <p role="status" className="text-xs text-slate-400">{results.length} {kind === 'CLUB' ? 'clubs' : 'national teams'} found</p>
         <ul aria-label="Football team results" className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
-          {results.slice(0, limit).map(team => <li key={team.id} className="min-w-0"><button type="button" onClick={() => select(team.name)} disabled={!choices.ready || chosen.has(normalizeTeamName(team.name))}
-            className="h-full min-h-11 w-full break-words rounded-lg border border-white/10 p-3 text-left hover:border-sky-400/50 focus-visible:outline-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60">
-            <span className="block text-sm font-semibold">{team.name}</span><span className="mt-1 block text-xs text-slate-500">{team.group}</span>
-            {chosen.has(normalizeTeamName(team.name)) ? <span className="mt-2 block text-xs font-bold text-amber-300">Already chosen</span> : null}
-          </button></li>)}
+          {results.slice(0, limit).map(team => {
+            const normalized = normalizeTeamName(team.name);
+            const taken = chosen.has(normalized);
+            const canJoin = taken && Boolean(joinableTeamNames?.has(normalized));
+            return <li key={team.id} className="min-w-0"><button type="button" onClick={() => select(team.name)} disabled={!choices.ready || (taken && !canJoin)}
+              className="h-full min-h-11 w-full break-words rounded-lg border border-white/10 p-3 text-left hover:border-sky-400/50 focus-visible:outline-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60">
+              <span className="block text-sm font-semibold">{team.name}</span><span className="mt-1 block text-xs text-slate-500">{team.group}</span>
+              {canJoin ? <span className="mt-2 block text-xs font-bold text-sky-300">Open squad · click to join</span> : taken ? <span className="mt-2 block text-xs font-bold text-amber-300">Already chosen</span> : null}
+            </button></li>;
+          })}
         </ul>
         {!results.length ? <p className="text-sm text-slate-400">No teams match this search. Try another league or enter a custom name above.</p> : null}
         {results.length > limit ? <button type="button" onClick={() => setLimit(current => current + 40)} className="min-h-11 text-sm text-sky-300 underline">Show more teams</button> : null}

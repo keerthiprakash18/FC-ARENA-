@@ -3,6 +3,7 @@ import { CompactTeamCard } from '@/components/tournaments/compact-team-card';
 import { ReplaceTournamentPlayer } from '@/components/tournaments/replace-tournament-player';
 import { TeamListExport } from '@/components/tournaments/team-list-export';
 import { FootballTeamPicker } from '@/components/tournaments/football-team-picker';
+import { squadSlotLabel } from '@/lib/team-slots';
 import { useRouteLeague } from '@/lib/active-league';
 import { normalizeTeamName } from '@/lib/entry-name';
 
@@ -47,6 +48,8 @@ import {
 
 
 interface EntryMember {
+  slotIndex?: number;
+  slotLabel?: string;
   user: {
     id: string;
     fullName: string;
@@ -913,7 +916,12 @@ export default function TournamentTeamsPage() {
                     <>
                       <div className="space-y-2 border-t border-white/10 pt-3">
                         <p className="text-xs font-semibold text-slate-500">Registered players</p>
-                        {entry.members.length ? entry.members.map(member => <Link key={member.user.id} href={`/discover/players/${member.user.id}`} className="block rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold break-words">
+                        {entry.members.length ? entry.members.map((member, index) => <Link key={member.user.id} href={`/discover/players/${member.user.id}`} className="block rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold break-words">
+                          {tournament.mode === 'TEAM' || tournament.mode === 'DUO' ? (
+                            <span className="mb-0.5 block text-[10px] font-black uppercase tracking-wider text-sky-400">
+                              {member.slotLabel ?? squadSlotLabel(member.slotIndex ?? index, tournament.mode)}
+                            </span>
+                          ) : null}
                           {member.user.player?.identity?.inGameName || member.user.fullName}<span className="mt-1 block text-xs font-normal text-slate-500">{member.user.player?.playerCode || 'FC Arena player'}</span>
                         </Link>) : <p className="text-xs text-slate-500">No linked players recorded.</p>}
                       </div>

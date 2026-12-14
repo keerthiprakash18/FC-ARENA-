@@ -5,6 +5,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import type { PublishStudioDto, TournamentDrawDto } from './dto/tournament-studio.dto.js';
 import { normalizeEntryName } from './entry-name.js';
+import { memberSlotTimestamp } from './team-slots.js';
 import { assertBalancedGroupCounts } from './group-balance.js';
 import { TournamentFixturePreviewService } from './tournament-fixture-preview.service.js';
 import { TournamentWizardFinalizeService } from './tournament-wizard-finalize.service.js';
@@ -286,9 +287,15 @@ export class TournamentStudioService {
     const created = [];
     for (const [index, squad] of squads.entries()) {
       const name = names[index] ?? null;
-      const members = squad.map(playerId => playerMap.get(playerId)!);
       const captainId = dto.captainId ?? squad[0]!;
-      const roster = squad.map(userId => ({ tournamentId: tournament.id, userId }));
+      const orderedSquad = dto.captainId ? [captainId, ...squad.filter(id => id !== captainId)] : squad;
+      const members = orderedSquad.map(playerId => playerMap.get(playerId)!);
+      const baseTime = entry?.createdAt ?? new Date();
+      const roster = orderedSquad.map((userId, slotIndex) => ({
+        tournamentId: tournament.id,
+        userId,
+        createdAt: memberSlotTimestamp(baseTime, slotIndex),
+      }));
       if (entry) await tx.tournamentRegistrationMember.deleteMany({ where: { registrationId: entry.id } });
       const record = entry
         ? await tx.tournamentRegistration.update({

@@ -72,7 +72,10 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
 function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
   const [expectedVersion] = useState(detail.management?.version);
   const available = detail.fixtures.filter(fixture => !fixture.assigned && fixture.status !== 'CANCELLED');
-  const [fixtures, setFixtures] = useState<string[]>(() => available.filter(f => f.published !== false).map(f => f.id));
+  const published = available.filter(f => f.published !== false);
+  const minRound = published.length ? Math.min(...published.map(f => f.roundNumber ?? 1)) : 1;
+  const nextBatch = published.filter(f => (f.roundNumber ?? 1) === minRound);
+  const [fixtures, setFixtures] = useState<string[]>(() => nextBatch.map(f => f.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -87,6 +90,10 @@ function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: Fan
   return <FcPanel className={styles.panel}>
     <div className={styles.row}><h2 className={styles.sectionTitle}>Attach fixtures to {round.name}</h2><button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div>
     <p className={styles.sectionCopy}>Once official fixtures are drawn and published, attach them here so points reconcile automatically for this round.</p>
+    {published.length > nextBatch.length && <div className={styles.actions} style={{ marginTop: 12 }}>
+      <button type="button" disabled={busy} className={styles.secondary} onClick={() => setFixtures(nextBatch.map(f => f.id))}>Next matchday only ({nextBatch.length})</button>
+      <button type="button" disabled={busy} className={styles.secondary} onClick={() => setFixtures(published.map(f => f.id))}>Select all published ({published.length})</button>
+    </div>}
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 18, gap: 14 }}>
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 10 }}>
         {available.length === 0 ? <p className={styles.notice}>No unassigned fixtures exist in the official tournament yet. Generate and publish fixtures in the tournament first.</p> : available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.published === false ? 'Unpublished' : fixture.status.replaceAll('_', ' ')}</small></span></label>)}

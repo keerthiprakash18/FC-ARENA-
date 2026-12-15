@@ -826,4 +826,72 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     await expect(service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: future.toISOString() }))
       .rejects.toThrow(/Finalized rounds cannot be reopened/i);
   });
+
+  it('auto-attaches the earliest active matchday fixtures and scores live points for pre-fixture LOCKED rounds', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2026-12-15T15:00:00Z');
+    const round = {
+      id: 'r1', number: 1, name: 'Matchweek 1', status: 'LOCKED', squadSize: 2,
+      deadlineAt: new Date(now.getTime() - 3600_000), lockedAt: now, finalizedAt: null, lastScoredAt: null,
+      sourceHash: null, revision: 1,
+      fixtures: [] as Array<Record<string, unknown>>,
+      valuations: [{ assetId: 'asset-a', memberIds: ['a1'] }, { assetId: 'asset-b', memberIds: ['b1'] }],
+    };
+    const squad = {
+      id: 'sq1', roundId: 'r1', picks: [{ assetId: 'a1', name: 'A1', price: 12 }, { assetId: 'b1', name: 'B1', price: 12 }],
+      captainAssetId: 'a1', viceCaptainAssetId: 'b1', lockedAt: now, transferPenaltyPoints: 0, points: 0, breakdown: [],
+    };
+    const contest = {
+      id: 'contest-pre', tournamentId: 'tournament', name: 'Pre-fixture Fantasy', status: 'OPEN',
+      budget: 100, squadSize: 2, freeTransfers: 2, transferPenalty: 4, updatedAt: now,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, maxPlayersPerClub: 2 },
+      tournament: { mode: 'SOLO', competitionFormat: 'LEAGUE_ROUND_ROBIN', legType: 'SINGLE_LEG', league: { name: 'League' } },
+      assets: [
+        { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', registration: { members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }] } },
+        { id: 'asset-b', registrationId: 'reg-b', name: 'Club B', registration: { members: [{ userId: 'b1', user: { fullName: 'B1', player: null } }] } },
+      ],
+      rounds: [round],
+      entries: [{ id: 'e1', managerUserId: 'mgr1', name: 'Dream XI', squads: [squad] }],
+    };
+    const md1Completed = {
+      id: 'fx-md1', roundNumber: 1, roundName: 'Matchday 1', sequence: 1, publishedAt: now, status: 'COMPLETED',
+      homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+      match: {
+        id: 'm1', status: 'COMPLETED', confirmedResultSubmissionId: 'res1', disputes: [], duoGameProgress: null,
+        confirmedResult: {
+          id: 'res1', status: 'CONFIRMED', homeScore: 3, awayScore: 0, duoGames: null,
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'reg-a', userIds: ['a1'] }, away: { registrationId: 'reg-b', userIds: ['b1'] } } }],
+        },
+      },
+    };
+    const md2Future = {
+      id: 'fx-md2', roundNumber: 2, roundName: 'Matchday 2', sequence: 2, publishedAt: now, status: 'UNSCHEDULED',
+      homeRegistrationId: 'reg-b', awayRegistrationId: 'reg-a', match: null,
+    };
+    const prisma: Record<string, any> = {
+      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest) },
+      fixture: { findMany: vi.fn().mockResolvedValue([md1Completed, md2Future]) },
+      fantasyRoundFixture: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const service = new FantasyService(prisma as unknown as PrismaService, {} as AuthorizationService);
+    await service.resultsChanged('tournament');
+
+    expect(prisma.fantasyRoundFixture.createMany).toHaveBeenCalledWith({
+      data: [{ contestId: 'contest-pre', roundId: 'r1', fixtureId: 'fx-md1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b' }],
+      skipDuplicates: true,
+    });
+    expect(round.fixtures).toHaveLength(1);
+    expect(prisma.fantasySquad.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'sq1' },
+      data: expect.objectContaining({ points: expect.any(Number) }),
+    }));
+    const updatedPoints = prisma.fantasySquad.update.mock.calls[0][0].data.points as number;
+    expect(updatedPoints).toBeGreaterThan(0);
+  });
 });

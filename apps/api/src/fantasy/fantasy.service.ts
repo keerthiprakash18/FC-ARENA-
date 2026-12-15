@@ -594,11 +594,72 @@ export class FantasyService {
     const contest = await this.prisma.fantasyContest.findUnique({ where: { tournamentId }, select: { id: true } });
     if (contest) await this.reconcile(contest.id);
   }
+  private async autoAttachPreFixtureRound(tx: Prisma.TransactionClient, contest: Contest, round: Round) {
+    if (round.status !== 'LOCKED' || round.fixtures.length) return;
+    if (resolveFantasyRules(contest.rules).allowPreFixtureRounds !== true) return;
+    const fixtureDelegate = (tx as unknown as { fixture?: { findMany?: typeof tx.fixture.findMany } }).fixture;
+    const joinDelegate = (tx as unknown as { fantasyRoundFixture?: { createMany?: typeof tx.fantasyRoundFixture.createMany } }).fantasyRoundFixture;
+    if (typeof fixtureDelegate?.findMany !== 'function' || typeof joinDelegate?.createMany !== 'function') return;
+    const occupied = new Set(contest.rounds.flatMap(item => item.fixtures.map(f => f.fixtureId)));
+    const candidates = await fixtureDelegate.findMany({
+      where: {
+        tournamentId: contest.tournamentId,
+        publishedAt: { not: null },
+        status: { not: 'CANCELLED' },
+        homeRegistrationId: { not: null },
+        awayRegistrationId: { not: null },
+      },
+      include: fixtureInclude,
+      orderBy: [{ roundNumber: 'asc' }, { sequence: 'asc' }],
+      take: 500,
+    });
+    const unassigned = candidates.filter(f => !occupied.has(f.id) && f.homeRegistrationId && f.awayRegistrationId && f.homeRegistrationId !== f.awayRegistrationId);
+    if (!unassigned.length) return;
+    const firstRoundNum = unassigned[0].roundNumber ?? null;
+    const batch = firstRoundNum === null ? unassigned : unassigned.filter(f => f.roundNumber === firstRoundNum);
+    const seenPairs = new Set<string>();
+    const uniqueBatch = batch.filter(f => {
+      const key = fixturePairKey(f, contest.tournament.competitionFormat, contest.tournament.legType);
+      if (seenPairs.has(key)) return false;
+      seenPairs.add(key);
+      return true;
+    });
+    const playStarted = uniqueBatch.some(f => ['LIVE', 'COMPLETED'].includes(f.status) ||
+      ['LIVE', 'COMPLETED'].includes(f.match?.status ?? '') ||
+      Boolean(f.match?.confirmedResultSubmissionId) ||
+      readDuoProgress(f.match?.duoGameProgress).games.length > 0);
+    if (!playStarted) return;
+    await joinDelegate.createMany({
+      data: uniqueBatch.map(f => ({
+        contestId: contest.id,
+        roundId: round.id,
+        fixtureId: f.id,
+        homeRegistrationId: f.homeRegistrationId,
+        awayRegistrationId: f.awayRegistrationId,
+      })),
+      skipDuplicates: true,
+    });
+    round.fixtures.push(...uniqueBatch.map(f => ({
+      contestId: contest.id,
+      roundId: round.id,
+      fixtureId: f.id,
+      homeRegistrationId: f.homeRegistrationId,
+      awayRegistrationId: f.awayRegistrationId,
+      fixture: f,
+    } as Round['fixtures'][number])));
+    await this.log(tx, contest, 'ROUND_FIXTURES_AUTO_ATTACHED', null, {
+      roundId: round.id,
+      roundNumber: firstRoundNum,
+      attachedCount: uniqueBatch.length,
+      fixtureIds: uniqueBatch.map(f => f.id),
+    });
+  }
   private async reconcile(id: string) {
     await this.locked(id, async (tx, contest, now) => {
       if (contest.status === 'DRAFT' || contest.status === 'CANCELLED') return;
       for (const round of contest.rounds) {
         if (round.status === 'OPEN' && round.deadlineAt <= now) await this.lockRound(tx, contest, round, now, null);
+        if (round.status === 'LOCKED' && !round.fixtures.length) await this.autoAttachPreFixtureRound(tx, contest, round);
         if (['LOCKED', 'FINALIZED'].includes(round.status)) await this.recalculate(tx, contest, round, now);
       }
     });

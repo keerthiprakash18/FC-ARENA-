@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { fantasyDate, fantasyRead, type FantasyContestDetail } from '@/components/fantasy/fantasy-api';
@@ -25,6 +25,23 @@ export default function FantasyContestPage() {
     const result = await fantasyRead<FantasyContestDetail>(`/contests/${encodeURIComponent(contestId)}`, signal);
     if (!signal.aborted) setDetail(result);
   }, `fantasy-contest:${contestId}`);
+  const reloadRef = useRef(load.reload);
+  useEffect(() => { reloadRef.current = load.reload; }, [load.reload]);
+  const liveContest = detail?.contest.status === 'OPEN' || detail?.contest.status === 'PAUSED';
+  useEffect(() => {
+    if (!liveContest) return;
+    const poll = () => {
+      if (document.visibilityState === 'visible') void reloadRef.current();
+    };
+    const timer = setInterval(poll, 10_000);
+    document.addEventListener('visibilitychange', poll);
+    window.addEventListener('focus', poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener('focus', poll);
+    };
+  }, [contestId, liveContest]);
   if (load.error) return <FcErrorState message={load.error} onRetry={load.retry} />;
   if (!detail || detail.contest.id !== contestId) return <FcLoadingScreen embedded label="Opening the contest…" />;
   const round = detail.rounds.find(item => item.id === roundId) ?? detail.rounds.find(item => item.id === detail.editableRoundId) ?? detail.contest.currentRound ?? detail.rounds.at(-1) ?? null;
@@ -43,7 +60,7 @@ export default function FantasyContestPage() {
     {detail.contest.status === 'PAUSED' && <p className={styles.notice}>This contest is paused. Squad changes are unavailable until the organiser resumes it.</p>}
     {closed && <p className={styles.notice}>{detail.contest.status === 'CANCELLED' ? 'This contest was cancelled.' : 'This contest is complete.'} Selections are closed. Saved squads, points and round history remain available.</p>}
     {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title={closed ? 'No published rounds' : 'The opening round is being prepared'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here.'} icon="calendar" />)}
-    {tab === 'points' && <FantasyPoints detail={detail} round={round} />}
+    {tab === 'points' && <FantasyPoints detail={detail} round={round} onRefresh={load.reload} />}
     {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={round?.id ?? null} />}
     {tab === 'help' && <FantasyHelp rules={detail.rules} />}
     {tab === 'rounds' && <div className={styles.stack}>

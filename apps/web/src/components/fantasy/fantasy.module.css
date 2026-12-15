@@ -76,7 +76,7 @@
 .dreamBottomBar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--theme-surface); border: 1px solid var(--theme-border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); }
 .dreamBottomBar > * { flex: 1; }
 .pitchHeading { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px 10px 0 0; background: #0d3a20; color: #ecfdf5; font-size: .66rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; border: 1px solid rgba(255, 255, 255, 0.14); border-bottom: 0; }
-.formationSelect { background: rgba(0, 0, 0, 0.35); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 6px; padding: 3px 8px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; cursor: pointer; }
+.formationSelect { min-height: 26px; background: rgba(0, 0, 0, 0.35); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 6px; padding: 3px 8px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; cursor: pointer; }
 .formationSelect option { background: #0d3a20; color: #ffffff; }
 .marketPickRight { display: flex; align-items: center; gap: 12px; }
 .dreamPickBtn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #16a34a; background: var(--theme-surface); color: #16a34a; cursor: pointer; flex-shrink: 0; transition: transform 120ms ease, background 150ms ease, color 150ms ease; }
@@ -100,7 +100,7 @@
 .formationRow { position: relative; z-index: 1; display: grid; gap: 6px; justify-items: center; }
 .formationLabel { display: inline-flex; align-items: center; gap: 6px; font-size: .6rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #f8fafc; background: rgba(0, 0, 0, 0.36); padding: 2px 8px; border-radius: 999px; }
 .formationStep { display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0; }
-.formationStep button { min-width: 0; min-height: 0; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.38); background: rgba(255, 255, 255, 0.14); color: #ffffff; font-size: .68rem; font-weight: 800; line-height: 1; display: inline-grid; place-items: center; cursor: pointer; }
+.formationStep button { min-width: 24px; min-height: 24px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.38); background: rgba(255, 255, 255, 0.14); color: #ffffff; font-size: .74rem; font-weight: 800; line-height: 1; display: inline-grid; place-items: center; cursor: pointer; }
 .formationStep button:disabled { opacity: 0.32; cursor: default; }
 .formationStep b { min-width: 10px; text-align: center; font-size: .64rem; color: #4ade80; }
 .formationSlots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
@@ -258,19 +258,17 @@
   .budget strong { font-size: .88rem; }
   .budgetTrack { margin-bottom: 10px; height: 5px; }
   .pitchHeading { padding: 4px 8px; font-size: .55rem; letter-spacing: .04em; }
-  .formationSelect { padding: 2px 6px; font-size: .62rem; }
-  .formationStep button { width: 15px; height: 15px; font-size: .62rem; }
+  .formationSelect { min-height: 24px; padding: 2px 6px; font-size: .62rem; }
   .toolbar { grid-template-columns: 1fr; }
   .metrics { gap: 10px; }
   .metric { padding-inline-start: 10px; }
-  .pitch { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px 4px; padding: 7px 4px; }
-  .pitch[data-formation="true"] { grid-template-columns: 1fr; gap: 5px; padding: 6px 4px; }
+  .pitch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 4px; padding: 6px 4px; }
+  .pitch[data-formation="true"] { grid-template-columns: 1fr; gap: 4px; padding: 6px 4px; }
   .formationRow { gap: 2px; }
   .formationLabel { font-size: .54rem; padding: 1px 6px; gap: 4px; }
-  .formationStep button { width: 13px; height: 13px; font-size: .58rem; }
-  .formationStep b { font-size: .58rem; }
+  .formationStep b { min-width: 12px; font-size: .6rem; }
   .formationSlots { gap: 4px; }
-  .formationSlots > .pick { flex: 0 1 74px; }
+  .formationSlots > .pick { flex: 0 1 78px; }
   .pick { gap: 2px; }
   .pickFace { min-height: 0; max-width: 100%; padding: 4px 3px; gap: 1px; border-radius: 8px 8px 10px 10px; }
   .pickFace :global(.theme-crest) { width: 22px; height: 22px; font-size: .58rem; }
@@ -280,7 +278,7 @@
   .pickPrice { font-size: .56rem; line-height: 1.1; }
   .pickFixture { display: none; }
   .armbands { flex-wrap: nowrap; gap: 2px; }
-  .armbands button { min-width: 19px; min-height: 22px; height: 22px; padding: 0 3px; font-size: .54rem; border-radius: 5px; white-space: nowrap; }
+  .armbands button { min-width: 24px; min-height: 24px; height: 24px; padding: 0 3px; font-size: .54rem; border-radius: 5px; white-space: nowrap; }
   .marketRow { gap: 8px; }
   .table td,.table th { padding-inline: 12px; }
   .statGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }

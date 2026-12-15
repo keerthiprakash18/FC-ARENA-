@@ -4,7 +4,7 @@ import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CommunityExceptionFilter } from '../arena/community-exception.filter.js';
 import { FantasyService } from './fantasy.service.js';
-import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
+import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 
 type AuthRequest = Request & { user: AccessTokenPayload };
 @Controller('fantasy')
@@ -34,6 +34,8 @@ export class FantasyController {
   @Post('contests/:id/rounds/:roundId/fixtures') attachFixtures(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: AttachFantasyRoundFixturesDto) { return this.fantasy.attachRoundFixtures(request.user.sub, id, roundId, dto); }
   @Post('contests/:id/enable-players') enablePlayers(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.enablePlayersMode(request.user.sub, id); }
+  @Post('contests/:id/refresh-players') refreshPlayers(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.refreshPlayers(request.user.sub, id); }
+  @Put('contests/:id/player-positions') playerPositions(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateFantasyPlayerPositionsDto) { return this.fantasy.updatePlayerPositions(request.user.sub, id, dto); }
   @Post('contests/:id/actions') action(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: FantasyContestActionDto) { return this.fantasy.contestAction(request.user.sub, id, dto); }
   @Post('contests/:id/rounds/:roundId/actions') roundAction(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,

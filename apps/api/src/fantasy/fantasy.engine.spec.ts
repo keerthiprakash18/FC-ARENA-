@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalFantasyFixtures, fixtureAssetPoints, performancePoints, scoreSquad, validateSelection, valueAsset, type ScoringFixture } from './fantasy.engine.js';
+import { assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, performancePoints, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -94,5 +94,40 @@ describe('virtual market and selection integrity', () => {
     expect(() => validateSelection(['a', 'a'], 'a', 'b', 2, 100, market, 'outsider')).toThrow(/different/);
     expect(() => validateSelection(['a', 'b'], 'a', 'a', 2, 100, market, 'outsider')).toThrow(/captain/);
     expect(validateSelection(['a', 'b'], 'a', 'b', 2, 36, market, 'outsider')).toBe(36);
+  });
+
+  it('prices star, rookie, and struggling players across tiers and enforces 7-player formation rules', () => {
+    const star = valuePlayer(Array.from({ length: 30 }, () => ({ scored: 4, conceded: 1 })));
+    const rookie = valuePlayer([]);
+    const cold = valuePlayer(Array.from({ length: 24 }, () => ({ scored: 0, conceded: 4 })));
+    expect(star.price).toBeGreaterThanOrEqual(22);
+    expect(rookie).toMatchObject({ price: 12, rating: 52, provisional: true });
+    expect(cold.price).toBeLessThanOrEqual(9);
+    expect(star.price - cold.price).toBeGreaterThanOrEqual(13);
+
+    const clubRoles = assignClubPositions([
+      { userId: 'u1', price: 24, stats: star.stats },
+      { userId: 'u2', price: 18, stats: valuePlayer(Array.from({ length: 20 }, () => ({ scored: 2, conceded: 1 }))).stats },
+      { userId: 'u3', price: 14, stats: valuePlayer(Array.from({ length: 20 }, () => ({ scored: 1, conceded: 1 }))).stats },
+      { userId: 'u4', price: 12, stats: valuePlayer(Array.from({ length: 20 }, () => ({ scored: 0, conceded: 0 }))).stats },
+    ]);
+    expect([...new Set(clubRoles.values())].sort()).toEqual(['DEF', 'FWD', 'GK', 'MID']);
+    expect(clubRoles.get('u1')).toBe('FWD');
+    expect(clubRoles.get('u4')).toBe('GK');
+
+    const form7 = squadFormation(7);
+    expect(form7.GK).toEqual({ min: 1, max: 1 });
+    const pool = [
+      { id: 'gk1', price: 14, available: true, memberIds: ['gk1'], position: 'GK' as const },
+      { id: 'def1', price: 12, available: true, memberIds: ['def1'], position: 'DEF' as const },
+      { id: 'def2', price: 12, available: true, memberIds: ['def2'], position: 'DEF' as const },
+      { id: 'mid1', price: 16, available: true, memberIds: ['mid1'], position: 'MID' as const },
+      { id: 'mid2', price: 16, available: true, memberIds: ['mid2'], position: 'MID' as const },
+      { id: 'fwd1', price: 24, available: true, memberIds: ['fwd1'], position: 'FWD' as const },
+      { id: 'fwd2', price: 18, available: true, memberIds: ['fwd2'], position: 'FWD' as const },
+      { id: 'fwd3', price: 15, available: true, memberIds: ['fwd3'], position: 'FWD' as const },
+    ];
+    expect(() => validateSelection(['def1', 'def2', 'mid1', 'mid2', 'fwd1', 'fwd2', 'fwd3'], 'fwd1', 'mid1', 7, 150, pool, 'mgr', form7)).toThrow(/Select at least 1 GK/);
+    expect(validateSelection(['gk1', 'def1', 'def2', 'mid1', 'mid2', 'fwd1', 'fwd2'], 'fwd1', 'mid1', 7, 120, pool, 'mgr', form7)).toBe(112);
   });
 });

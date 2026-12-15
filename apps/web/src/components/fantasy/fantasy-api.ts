@@ -5,11 +5,15 @@ export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELL
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
+export type FantasyPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
+export type FantasyFormation = Record<FantasyPosition, { min: number; max: number }>;
 export interface FantasyRules {
   version: 'arena-v1'; completed: number; win: number; draw: number; goal: number;
   cleanSheet: number; scoringBonus: number; concededPenalty: number; captainMultiplier: number;
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
   selectionMode?: FantasySelectionMode;
+  enforcePositions?: boolean;
+  playerPositions?: Record<string, FantasyPosition>;
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
 }
@@ -20,6 +24,7 @@ export interface FantasyTransferWindow {
 }
 export interface FantasyMarketAsset {
   id: string; registrationId: string; name: string; imageUrl: string | null;
+  position?: FantasyPosition;
   clubName?: string | null; clubLogoUrl?: string | null;
   memberNames: string[]; price: number; previousPrice: number | null; rating: number;
   provisional: boolean; available: boolean; selectable: boolean; unavailableReason: string | null;
@@ -61,6 +66,7 @@ export interface FantasyContestDetail {
   myEntry: { id: string; name: string; totalPoints: number; squads: FantasySquadView[] } | null;
   permissions: { canManage: boolean; canJoin: boolean; joinBlockedReason: string | null };
   transferWindow?: FantasyTransferWindow;
+  formation?: FantasyFormation | null;
   fixtures: FantasyFixtureView[]; scoringNotice: string;
 }
 export interface FantasyLeaderboard {

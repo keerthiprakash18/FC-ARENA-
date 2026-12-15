@@ -7,7 +7,7 @@ import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyDraftSettings } from './fantasy-settings';
-import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyRoundView } from './fantasy-api';
+import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyPosition, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
@@ -111,6 +111,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [audit, setAudit] = useState<AuditEvent[] | null>(null);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const [roleDraft, setRoleDraft] = useState<Record<string, FantasyPosition>>({});
   const editing = settings || edit !== null || attach !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
@@ -125,12 +126,36 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     setBusy(true); setError(''); setSuccess('');
     try {
       await fantasyWrite(`/contests/${detail.contest.id}/enable-players`, {}, 'POST');
-      setSuccess('Switched to Individual Player Picks across all clubs.');
+      setSuccess('Switched to Individual Player Picks with career-priced market & football roles.');
       await refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to switch selection mode.'); }
     finally { setBusy(false); }
   }
-  const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && detail.contest.managerCount === 0 && !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
+  async function refreshPlayerPrices() {
+    if (busy) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const res = await fantasyWrite<{ playerCount: number }>(`/contests/${detail.contest.id}/refresh-players`, {}, 'POST');
+      setSuccess(`Refreshed prices & GK/DEF/MID/FWD roles for ${res.playerCount} players from career match stats.`);
+      await refresh();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to refresh player prices.'); }
+    finally { setBusy(false); }
+  }
+  async function savePlayerRoles() {
+    const entries = Object.entries(roleDraft);
+    if (busy || !entries.length) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      await fantasyWrite(`/contests/${detail.contest.id}/player-positions`, { assignments: entries.map(([userId, position]) => ({ userId, position })) }, 'PUT');
+      setRoleDraft({});
+      setSuccess(`Updated ${entries.length} player position role(s).`);
+      await refresh();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save player roles.'); }
+    finally { setBusy(false); }
+  }
+  const noLockedRounds = !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
+  const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && detail.contest.managerCount === 0 && noLockedRounds;
+  const canRefreshPlayers = detail.rules.selectionMode === 'PLAYERS' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && noLockedRounds;
   async function perform() {
     if (!action || busy) return;
     setBusy(true); setError('');
@@ -155,7 +180,16 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Close this Fantasy contest permanently. Managers’ saved squads, points and audit history are retained. Official tournament matches and results are unchanged.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}
         {detail.management?.canEditSettings && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setSettings(true); setEdit(null); }}>Edit draft settings</button>}
         {canSwitchPlayers && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => void switchToPlayerPicks()}>Switch to Player Picks</button>}
+        {canRefreshPlayers && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => void refreshPlayerPrices()}>Refresh prices &amp; roles</button>}
         <button type="button" className={styles.textButton} disabled={busy || editing} onClick={() => void refresh()}>Refresh controls</button></div>
+      {canRefreshPlayers && detail.market.length > 0 && <details className={styles.details} style={{ marginTop: 14 }}><summary>Customize player roles (GK / DEF / MID / FWD)</summary>
+        <p>Roles are assigned from verified clean sheets, defense, win rate, and goals per game. Override any player below before rounds lock.</p>
+        <div className={styles.toolbar}>{detail.market.map(p => <label key={p.id} className={styles.field}><span>{p.name}{p.clubName ? ` · ${p.clubName}` : ''} ({p.price}M)</span>
+          <select value={roleDraft[p.id] ?? p.position ?? 'MID'} onChange={e => setRoleDraft(prev => ({ ...prev, [p.id]: e.target.value as FantasyPosition }))}>
+            <option value="GK">GK · Goalkeeper</option><option value="DEF">DEF · Defender</option><option value="MID">MID · Midfielder (CM/AM)</option><option value="FWD">FWD · Forward</option>
+          </select></label>)}</div>
+        {Object.keys(roleDraft).length > 0 && <button type="button" className={styles.button} disabled={busy} onClick={() => void savePlayerRoles()}>Save {Object.keys(roleDraft).length} role change(s)</button>}
+      </details>}
     </FcPanel>
     {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.contest.id} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}

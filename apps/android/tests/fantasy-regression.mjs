@@ -570,6 +570,36 @@ try {
     await healthy(motion, 'standard motion');
     console.log('PASS standard motion: finite 220ms guide/180ms pick feedback, available controls, no continuous animation');
   } finally { await motion.context.close(); }
+
+  const normalPlayersDetail = initialDetail();
+  normalPlayersDetail.rules = { ...normalPlayersDetail.rules, selectionMode: 'PLAYERS', enforcePositions: false, maxPlayersPerClub: 2 };
+  normalPlayersDetail.contest.mode = 'TEAM';
+  normalPlayersDetail.rounds[0].squadSize = 5;
+  normalPlayersDetail.formation = null;
+  normalPlayersDetail.maxPlayersPerClub = 2;
+  normalPlayersDetail.market = [
+    { id: id(601), registrationId: id(701), name: 'Vini', imageUrl: null, clubName: 'Real Madrid', clubLogoUrl: null, memberNames: ['Vini'], price: 20, previousPrice: 19, rating: 88, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WWWWW', matches: 10, winRate: 80, goalsPerMatch: 2.1, concededPerMatch: 0.7, cleanSheetRate: 40, selectionPercentage: null, points: 0, upcomingOpponent: 'Barcelona' },
+    { id: id(602), registrationId: id(701), name: 'Jude', imageUrl: null, clubName: 'Real Madrid', clubLogoUrl: null, memberNames: ['Jude'], price: 18, previousPrice: 18, rating: 85, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WDWWW', matches: 10, winRate: 70, goalsPerMatch: 1.7, concededPerMatch: 0.8, cleanSheetRate: 30, selectionPercentage: null, points: 0, upcomingOpponent: 'Barcelona' },
+    { id: id(603), registrationId: id(701), name: 'Kylian', imageUrl: null, clubName: 'Real Madrid', clubLogoUrl: null, memberNames: ['Kylian'], price: 22, previousPrice: 21, rating: 90, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WWWWW', matches: 10, winRate: 85, goalsPerMatch: 2.4, concededPerMatch: 0.7, cleanSheetRate: 40, selectionPercentage: null, points: 0, upcomingOpponent: 'Barcelona' },
+    { id: id(604), registrationId: id(702), name: 'Lamine', imageUrl: null, clubName: 'Barcelona', clubLogoUrl: null, memberNames: ['Lamine'], price: 19, previousPrice: 18, rating: 86, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WWWDW', matches: 10, winRate: 75, goalsPerMatch: 1.8, concededPerMatch: 0.9, cleanSheetRate: 30, selectionPercentage: null, points: 0, upcomingOpponent: 'Real Madrid' },
+    { id: id(605), registrationId: id(703), name: 'Saka', imageUrl: null, clubName: 'Arsenal', clubLogoUrl: null, memberNames: ['Saka'], price: 16, previousPrice: 16, rating: 82, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WDWDW', matches: 8, winRate: 63, goalsPerMatch: 1.5, concededPerMatch: 1.0, cleanSheetRate: 25, selectionPercentage: null, points: 0, upcomingOpponent: 'Liverpool' },
+    { id: id(606), registrationId: id(704), name: 'Salah', imageUrl: null, clubName: 'Liverpool', clubLogoUrl: null, memberNames: ['Salah'], price: 17, previousPrice: 16, rating: 84, provisional: false, available: true, selectable: true, unavailableReason: null, form: 'WWWWL', matches: 9, winRate: 72, goalsPerMatch: 1.9, concededPerMatch: 1.0, cleanSheetRate: 22, selectionPercentage: null, points: 0, upcomingOpponent: 'Arsenal' },
+  ];
+  const playersMode = await fixture(browser, { width: 390, detail: normalPlayersDetail });
+  try {
+    await playersMode.page.goto(`${origin}/fantasy/${contestId}`);
+    await playersMode.page.getByText('Max 2 per club', { exact: true }).waitFor();
+    assert.equal(await playersMode.page.getByRole('group', { name: 'Filter by position', exact: true }).count(), 0, 'Normal Players mode hides GK/DEF/MID/FWD position tabs.');
+    assert.equal(await playersMode.page.locator('[aria-label="Your fantasy selections"][data-compact="true"]').count(), 1, 'Normal Players mode uses compact symmetric 3-column pitch.');
+    await playersMode.page.getByRole('button', { name: 'Select Vini', exact: true }).click();
+    await playersMode.page.getByRole('button', { name: 'Select Jude', exact: true }).click();
+    assert.equal(await playersMode.page.getByRole('button', { name: 'Select Kylian', exact: true }).isDisabled(), true, '3rd player from same club is disabled at maxPlayersPerClub=2.');
+    await playersMode.page.getByText('Max 2 from Real Madrid', { exact: true }).waitFor();
+    await healthy(playersMode, 'normal players club cap 390');
+    await axe(playersMode.page, 'normal players club cap 390');
+    console.log('PASS Normal Players Option 1: no GK/DEF/MID/FWD split, compact 3-col pitch, max 2 per club enforced cleanly');
+  } finally { await playersMode.context.close(); }
+
   const disabled = await fixture(browser, { state: { enabled: false } });
   try { await disabled.page.goto(`${origin}/fantasy`); await disabled.page.getByRole('heading', { name: 'Arena Fantasy is not available yet', exact: true }).waitFor(); assert.equal(await disabled.page.getByRole('button', { name: 'How to play', exact: true }).count(), 0); assert.equal(disabled.mutations.length, 0); await healthy(disabled, 'feature flag off'); } finally { await disabled.context.close(); }
   console.log('PASS feature flag off: clear unavailable state, no guide or writes');

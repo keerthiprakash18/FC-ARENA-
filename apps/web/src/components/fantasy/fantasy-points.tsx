@@ -159,7 +159,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
                   })}
                 </div>
               ) : (
-                <div className={styles.pitch} aria-label={`${inspectData.managerName} selections`}>
+                <div className={styles.pitch} data-compact={inspectData.selectionMode === 'PLAYERS' ? 'true' : undefined} aria-label={`${inspectData.managerName} selections`}>
                   {inspectData.squad.picks.map(p => renderInspectPick(p, inspectData.squad!.captainAssetId, inspectData.squad!.viceCaptainAssetId))}
                 </div>
               )}

@@ -9,14 +9,14 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
   const [expectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(detail.contest.name), [budget, setBudget] = useState(detail.contest.budget);
   const [size, setSize] = useState(detail.contest.squadSize), [free, setFree] = useState(detail.freeTransfers);
-  const [penalty, setPenalty] = useState(detail.transferPenalty), [cadence, setCadence] = useState<FantasyTransferCadence>(detail.rules.transferCadence ?? 'WEEKLY'), [selectionMode, setSelectionMode] = useState<FantasySelectionMode>(detail.rules.selectionMode ?? 'REGISTRATIONS'), [allowAdmins, setAllowAdmins] = useState(detail.rules.allowAdminParticipation === true), [allowLateJoin, setAllowLateJoin] = useState(detail.rules.allowLateJoin === true), [allowPreFixture, setAllowPreFixture] = useState(detail.rules.allowPreFixtureRounds === true), [reason, setReason] = useState('');
+  const [penalty, setPenalty] = useState(detail.transferPenalty), [cadence, setCadence] = useState<FantasyTransferCadence>(detail.rules.transferCadence ?? 'WEEKLY'), [selectionMode, setSelectionMode] = useState<FantasySelectionMode>(detail.rules.selectionMode ?? 'REGISTRATIONS'), [maxPlayersPerClub, setMaxPlayersPerClub] = useState(detail.rules.maxPlayersPerClub ?? 2), [allowAdmins, setAllowAdmins] = useState(detail.rules.allowAdminParticipation === true), [allowLateJoin, setAllowLateJoin] = useState(detail.rules.allowLateJoin === true), [allowPreFixture, setAllowPreFixture] = useState(detail.rules.allowPreFixtureRounds === true), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !detail.management?.canEditSettings) return;
     setBusy(true); setError('');
     try {
       await fantasyWrite(`/contests/${detail.contest.id}`, { name: name.trim(), budget, squadSize: size, freeTransfers: free,
-        transferPenalty: penalty, selectionMode, transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds: allowPreFixture, reason: reason.trim(), expectedVersion }, 'PATCH');
+        transferPenalty: penalty, selectionMode, ...(selectionMode === 'PLAYERS' ? { maxPlayersPerClub } : {}), transferCadence: cadence, allowAdminParticipation: allowAdmins, allowLateJoin, allowPreFixtureRounds: allowPreFixture, reason: reason.trim(), expectedVersion }, 'PATCH');
       await onChanged(); onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save contest settings.'); }
     finally { setBusy(false); }
@@ -31,6 +31,7 @@ export function FantasyDraftSettings({ detail, onChanged, onClose }: { detail: F
           <label className={styles.field}><span>Virtual budget · M</span><input required type="number" min={20} max={1000} value={budget} onChange={event => setBudget(Number(event.target.value))} /></label>
           <label className={styles.field}><span>Default squad size</span><input required type="number" min={2} max={15} value={size} onChange={event => setSize(Number(event.target.value))} /></label>
           <label className={styles.field}><span>Pick mode</span><select value={selectionMode} onChange={event => setSelectionMode(event.target.value as FantasySelectionMode)}><option value="PLAYERS">Individual players (Dream11 style)</option><option value="REGISTRATIONS">Whole clubs / entries</option></select></label>
+          {selectionMode === 'PLAYERS' && <label className={styles.field}><span>Max players per club (0 = unlimited)</span><input type="number" min={0} max={10} value={maxPlayersPerClub} onChange={event => setMaxPlayersPerClub(Math.max(0, Math.min(10, Number(event.target.value) || 0)))} /></label>}
           <label className={styles.field}><span>Team change window</span><select value={cadence} onChange={event => setCadence(event.target.value as FantasyTransferCadence)}><option value="WEEKLY">Weekly once (7-day lock)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option></select></label>
           <label className={styles.field}><span>Free transfers per window</span><input required type="number" min={0} max={15} value={free} onChange={event => setFree(Number(event.target.value))} /></label>
           <label className={styles.field}><span>Extra transfer deduction · points</span><input required type="number" min={0} max={20} value={penalty} onChange={event => setPenalty(Number(event.target.value))} /></label>

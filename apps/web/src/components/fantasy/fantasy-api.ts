@@ -13,6 +13,7 @@ export interface FantasyRules {
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
   selectionMode?: FantasySelectionMode;
   enforcePositions?: boolean;
+  maxPlayersPerClub?: number;
   playerPositions?: Record<string, FantasyPosition>;
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
@@ -67,6 +68,7 @@ export interface FantasyContestDetail {
   permissions: { canManage: boolean; canJoin: boolean; joinBlockedReason: string | null };
   transferWindow?: FantasyTransferWindow;
   formation?: FantasyFormation | null;
+  maxPlayersPerClub?: number | null;
   fixtures: FantasyFixtureView[]; scoringNotice: string;
 }
 export interface FantasyLeaderboard {

@@ -682,19 +682,71 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
       allowAdminParticipation: false,
       allowLateJoin: true,
       allowPreFixtureRounds: true,
+      maxPlayersPerClub: 3,
+      enforcePositions: false,
       transferCadence: 'EVERY_ROUND',
     });
     expect(liveUpdated.data.rules).toMatchObject({
       allowAdminParticipation: false,
       allowLateJoin: true,
       allowPreFixtureRounds: true,
+      maxPlayersPerClub: 3,
+      enforcePositions: false,
       transferCadence: 'EVERY_ROUND',
     });
 
     contest.rounds[0].status = 'LOCKED';
     await expect(service.enablePlayersMode('admin-1', 'contest-existing')).rejects.toThrow(/locked/i);
     await expect(service.updateLiveRules('admin-1', 'contest-existing', { transferCadence: 'WEEKLY' })).rejects.toThrow(/Transfer cadence stays frozen/i);
+    await expect(service.updateLiveRules('admin-1', 'contest-existing', { maxPlayersPerClub: 2 })).rejects.toThrow(/Club selection limit stays frozen/i);
     const partialLive = await service.updateLiveRules('admin-1', 'contest-existing', { allowLateJoin: false });
     expect(partialLive.data.rules.allowLateJoin).toBe(false);
+  });
+
+  it('defaults PLAYERS mode to Normal Players (no GK/DEF/MID/FWD split) and enforces maxPlayersPerClub across clubs', async () => {
+    const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const now = new Date();
+    const clubMembers = (ids: string[]) => ids.map(uid => ({ userId: uid, user: { id: uid, fullName: uid.toUpperCase(), player: null } }));
+    const assets = [
+      { id: 'c1', registrationId: 'r1', name: 'Club One', initialMemberIds: ['u1', 'u2', 'u3'], registration: { id: 'r1', status: 'APPROVED', teamName: 'Club One', members: clubMembers(['u1', 'u2', 'u3']) } },
+      { id: 'c2', registrationId: 'r2', name: 'Club Two', initialMemberIds: ['u4', 'u5', 'u6'], registration: { id: 'r2', status: 'APPROVED', teamName: 'Club Two', members: clubMembers(['u4', 'u5', 'u6']) } },
+      { id: 'c3', registrationId: 'r3', name: 'Club Three', initialMemberIds: ['u7', 'u8', 'u9'], registration: { id: 'r3', status: 'APPROVED', teamName: 'Club Three', members: clubMembers(['u7', 'u8', 'u9']) } },
+    ];
+    const draftRound = { id: 'r1', number: 1, status: 'DRAFT', deadlineAt: new Date(now.getTime() + 86_400_000), squadSize: 5, revision: 0, lastScoredAt: null, sourceHash: null, fixtures: [], valuations: [] as Array<Record<string, unknown>> };
+    const contest = {
+      id: 'contest-normal', tournamentId: 'tournament', status: 'OPEN', budget: 100, freeTransfers: 2, transferPenalty: 4,
+      rules: { selectionMode: 'PLAYERS', allowPreFixtureRounds: true, allowAdminParticipation: true },
+      tournament: { status: 'REGISTRATION_OPEN', mode: 'TEAM', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 3 },
+      assets, rounds: [draftRound], entries: [],
+    };
+    const prisma: Record<string, unknown> = {
+      tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }), findMany: vi.fn().mockResolvedValue([]) },
+      fixture: { findMany: vi.fn().mockResolvedValue([]) },
+      fantasyValuation: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      initializeAssets(): Promise<void>; load(): Promise<unknown>;
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ picks: Array<{ assetId: string }> }>;
+    };
+    vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
+    await internal.openRound(prisma, contest, draftRound, now, 'admin');
+    const createdVals = await Promise.all((prisma.fantasyValuation as { create: ReturnType<typeof vi.fn> }).create.mock.results.map(r => r.value as Promise<Record<string, unknown>>));
+    draftRound.status = 'OPEN';
+    draftRound.valuations = createdVals;
+    // Picking 3 from Club One is blocked when maxPlayersPerClub=2 is feasible
+    await expect(internal.prepareSquad(prisma, contest, 'manager',
+      { roundId: 'r1', name: 'Stacked XI', assetIds: ['u1', 'u2', 'u3', 'u4', 'u7'], captainAssetId: 'u1', viceCaptainAssetId: 'u4', expectedRevision: 0 }, now))
+      .rejects.toThrow(/Select at most 2 players from Club One/);
+    // Picking <= 2 per club succeeds without positional restrictions
+    const saved = await internal.prepareSquad(prisma, contest, 'manager',
+      { roundId: 'r1', name: 'Normal XI', assetIds: ['u1', 'u2', 'u4', 'u5', 'u7'], captainAssetId: 'u1', viceCaptainAssetId: 'u4', expectedRevision: 0 }, now);
+    expect(saved.picks.map(p => p.assetId)).toEqual(['u1', 'u2', 'u4', 'u5', 'u7']);
   });
 });

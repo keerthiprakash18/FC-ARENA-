@@ -13,6 +13,7 @@ export interface FantasyRules {
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
   selectionMode?: FantasySelectionMode;
   enforcePositions?: boolean;
+  maxPlayersPerClub?: number;
   playerPositions?: Record<string, FantasyPosition>;
 }
 export interface FantasyTransferWindow {
@@ -65,6 +66,7 @@ export interface FantasyContestDetail {
   permissions: { canManage: boolean; canJoin: boolean; joinBlockedReason: string | null };
   transferWindow?: FantasyTransferWindow;
   formation?: FantasyFormation | null;
+  maxPlayersPerClub?: number | null;
   fixtures: FantasyFixtureView[]; scoringNotice: string;
 }
 export interface FantasyLeaderboard {

@@ -18,10 +18,11 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
   const cadence = stored.transferCadence === 'EVERY_5_ROUNDS' || stored.transferCadence === 'EVERY_ROUND' ? stored.transferCadence : 'WEEKLY';
   const selectionMode = stored.selectionMode === 'PLAYERS' ? 'PLAYERS' : 'REGISTRATIONS';
   const rawPositions = record(stored.playerPositions);
-  const playerPositions: Record<string, FantasyPosition> = {};
+  const posMap = new Map<string, FantasyPosition>();
   for (const [uid, pos] of Object.entries(rawPositions)) {
-    if (pos === 'GK' || pos === 'DEF' || pos === 'MID' || pos === 'FWD') playerPositions[uid] = pos;
+    if (uid !== '__proto__' && uid !== 'constructor' && uid !== 'prototype' && (pos === 'GK' || pos === 'DEF' || pos === 'MID' || pos === 'FWD')) posMap.set(uid, pos);
   }
+  const playerPositions = Object.fromEntries(posMap) as Record<string, FantasyPosition>;
   return { ...FANTASY_RULES, ...stored, version: 'arena-v1', transferCadence: cadence,
     transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
     transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,

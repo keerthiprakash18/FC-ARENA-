@@ -907,8 +907,10 @@ export class FantasyService {
       if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('Cannot change player roles after a contest closes.');
       if (contest.rounds.some(round => ['LOCKED', 'FINALIZED'].includes(round.status))) throw new ConflictException('Player roles stay frozen once a round has locked or finalized.');
       const current = resolveFantasyRules(contest.rules);
-      const nextMap: Record<string, FantasyPosition> = { ...current.playerPositions };
-      for (const item of dto.assignments) nextMap[item.userId] = item.position;
+      const allowedUsers = new Set(contest.assets.flatMap(asset => asset.registration.members.map(member => member.userId)));
+      const nextEntries = new Map<string, FantasyPosition>(Object.entries(current.playerPositions ?? {}));
+      for (const item of dto.assignments) if (allowedUsers.has(item.userId)) nextEntries.set(item.userId, item.position);
+      const nextMap = Object.fromEntries(nextEntries) as Record<string, FantasyPosition>;
       const nextRules: FantasyRules = { ...current, selectionMode: 'PLAYERS', enforcePositions: true, playerPositions: nextMap };
       await tx.fantasyContest.update({ where: { id }, data: { rules: json(nextRules) } });
       contest.rules = json(nextRules) as never;

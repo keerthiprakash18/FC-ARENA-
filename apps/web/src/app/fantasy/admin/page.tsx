@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPageHeader, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { fantasyRead, fantasyWrite, type FantasyConfig, type FantasySelectionMode, type FantasyTransferCadence } from '@/components/fantasy/fantasy-api';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
@@ -30,6 +31,7 @@ export default function FantasyAdminPage() {
   const [allowPreFixtureRounds, setAllowPreFixtureRounds] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const initialized = useRef(false);
   useEffect(() => {
     if (!config || initialized.current) return;
@@ -50,6 +52,16 @@ export default function FantasyAdminPage() {
       router.push(`/fantasy/${result.contestId}#admin`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to create this fantasy contest.'); setBusy(false); }
   }
+  async function forceDeleteContest() {
+    if (!deleteTarget || busy) return;
+    setBusy(true); setError('');
+    try {
+      await fantasyWrite(`/contests/${deleteTarget.id}/force-delete`, {}, 'POST');
+      setDeleteTarget(null);
+      await load.reload();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to delete this contest.'); }
+    finally { setBusy(false); }
+  }
   if (load.error) return <FcErrorState message={load.error} onRetry={load.retry} />;
   if (!config) return <FcLoadingScreen embedded label="Loading your Fantasy control room…" />;
   return <div className={styles.stack}>
@@ -57,7 +69,11 @@ export default function FantasyAdminPage() {
     <FcPageHeader eyebrow="Authorised organisers" title="Fantasy Admin Centre" subtitle="Manage your contests, prepare rounds and keep every manager informed." action={<button type="button" disabled={busy} className={styles.secondary} onClick={() => void load.reload()}>Refresh contest list</button>} />
     {load.refreshError && <p role="status" className={styles.notice}>{load.refreshError}</p>}
     {selectedExisting && <p className={styles.notice}>This tournament already has a Fantasy contest. <Link className={styles.textButton} href={`/fantasy/${selectedExisting.id}#admin`}>Manage {selectedExisting.name} →</Link></p>}
-    {existing.length > 0 && <section className={styles.stack} aria-label="Your managed contests"><div><p className={styles.kicker}>Your control room</p><h2 className={styles.sectionTitle}>Manage existing contests</h2><p className={styles.sectionCopy}>Edit draft settings, prepare rounds, cancel a contest or remove an unused one.</p></div><div className={styles.grid}>{existing.map(contest => <FcPanel className={styles.panel} key={contest.id}><div className={styles.row}><p className={styles.kicker}>{contest.tournamentName}</p><FcStatusBadge label={contest.status} /></div><h3 className={styles.sectionTitle} style={{ marginTop: 12 }}>{contest.name}</h3><Link href={`/fantasy/${contest.id}#admin`} className={styles.secondary} style={{ marginTop: 20 }}>Manage contest →</Link></FcPanel>)}</div></section>}
+    {existing.length > 0 && <section className={styles.stack} aria-label="Your managed contests"><div><p className={styles.kicker}>Your control room</p><h2 className={styles.sectionTitle}>Manage existing contests</h2><p className={styles.sectionCopy}>Edit draft settings, prepare rounds, cancel a contest or delete any contest instantly.</p></div><div className={styles.grid}>{existing.map(contest => <FcPanel className={styles.panel} key={contest.id}><div className={styles.row}><p className={styles.kicker}>{contest.tournamentName}</p><FcStatusBadge label={contest.status} /></div><h3 className={styles.sectionTitle} style={{ marginTop: 12 }}>{contest.name}</h3><div className={styles.actions} style={{ marginTop: 16 }}><Link href={`/fantasy/${contest.id}#admin`} className={styles.secondary}>Manage contest →</Link><button type="button" className={styles.danger} disabled={busy} onClick={() => { setError(''); setDeleteTarget({ id: contest.id, name: contest.name }); }}>Delete</button></div></FcPanel>)}</div></section>}
+    <FcDialog open={!!deleteTarget} title="Delete fantasy contest?" description={deleteTarget ? `Permanently delete "${deleteTarget.name}", its rounds, squads, and market data? Official tournament fixtures and results stay intact.` : ''}
+      confirmLabel={busy ? 'Deleting…' : 'Delete contest'} busy={busy} onCancel={() => setDeleteTarget(null)} onConfirm={() => void forceDeleteContest()} className={styles.guide} destructive>
+      {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}
+    </FcDialog>
     {tournaments.length === 0 ? <FcEmptyState title="No new tournament available" description="Each tournament has one Fantasy contest. Manage an existing contest above, or create one when another eligible tournament is available." actionLabel="View fantasy contests" actionHref="/fantasy" icon="shield" /> : <FcPanel className={styles.panel}>
       <h2 className={styles.sectionTitle}>Create a tournament contest</h2><p className={styles.sectionCopy}>The contest starts as a draft. Review official participants and prices, then configure an opening round. Rules {config.rules.version} and settings freeze when the contest opens.</p>
       <form className={styles.stack} onSubmit={event => void create(event)} style={{ marginTop: 24, gap: 20 }}>

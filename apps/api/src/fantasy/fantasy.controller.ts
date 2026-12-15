@@ -27,6 +27,7 @@ export class FantasyController {
     @Body() dto: UpdateFantasyContestDto) { return this.fantasy.updateContest(request.user.sub, id, dto); }
   @Delete('contests/:id') remove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteContest(request.user.sub, id, dto); }
+  @Post('contests/:id/force-delete') forceRemove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.forceDeleteContest(request.user.sub, id); }
   @Delete('contests/:id/rounds/:roundId') removeRound(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteRound(request.user.sub, id, roundId, dto); }
   @Patch('contests/:id/rounds/:roundId') update(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,

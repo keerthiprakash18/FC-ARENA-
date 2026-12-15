@@ -11,11 +11,11 @@ import styles from './fantasy.module.css';
 
 const POSITIONS: readonly FantasyPosition[] = ['GK', 'DEF', 'MID', 'FWD'];
 
-export function FantasyPoints({ detail, round }: { detail: FantasyContestDetail; round: FantasyRoundView | null }) {
+export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyContestDetail; round: FantasyRoundView | null; onRefresh?: () => Promise<unknown> }) {
   const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
   const fixtures = detail.fixtures.filter(fixture => round?.fixtureIds.includes(fixture.id));
   return <div className={styles.stack}>
-    <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>{round?.name ?? 'Points & matches'}</p><h2 className={styles.sectionTitle}>Performance, verified.</h2></div><FcStatusBadge label={round?.status ?? 'Awaiting round'} tone={round?.status === 'FINALIZED' ? 'emerald' : 'slate'} /></div>
+    <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>{round?.name ?? 'Points & matches'}</p><h2 className={styles.sectionTitle}>Performance, verified.</h2></div><div className={styles.actions}><span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span><FcStatusBadge label={round?.status ?? 'Awaiting round'} tone={round?.status === 'FINALIZED' ? 'emerald' : 'slate'} />{onRefresh && <button type="button" className={styles.textButton} onClick={() => void onRefresh()}>Refresh</button>}</div></div>
       <p className={styles.sectionCopy}>{detail.scoringNotice}</p>
       <dl className={styles.metrics} style={{ marginTop: 22 }}><div className={styles.metric}><dt>Round points</dt><dd>{squad ? fantasyPoints(squad.points) : '—'}</dd></div><div className={styles.metric}><dt>Tournament total</dt><dd>{detail.myEntry ? fantasyPoints(detail.myEntry.totalPoints) : '—'}</dd></div><div className={styles.metric}><dt>Transfer deduction</dt><dd>{squad?.transferPenalty ? `−${fantasyPoints(squad.transferPenalty)}` : '0'}</dd></div></dl>
       <p className={styles.finePrint}>Last calculated: {round?.lastScoredAt ? fantasyDate(round.lastScoredAt) : 'Awaiting verified results'}. {round?.status === 'FINALIZED' ? 'Round finalized.' : 'Standings may change after verified corrections.'}</p>
@@ -50,10 +50,15 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
   const reloadRef = useRef(load.reload);
   useEffect(() => { reloadRef.current = load.reload; }, [load.reload]);
   useEffect(() => {
-    const timer = setInterval(() => {
+    const poll = () => {
       if (document.visibilityState === 'visible') void reloadRef.current();
-    }, 20_000);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(poll, 10_000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, [contestId, roundId]);
 
   async function openTeam(entryId: string, preferredRoundId?: string | null) {

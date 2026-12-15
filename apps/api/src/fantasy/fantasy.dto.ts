@@ -13,6 +13,7 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
   @IsOptional() @IsIn(['PLAYERS', 'REGISTRATIONS']) selectionMode?: 'PLAYERS' | 'REGISTRATIONS';
   @IsOptional() @IsBoolean() enforcePositions?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(10) maxPlayersPerClub?: number;
 }
 
 export class PlayerPositionAssignmentDto {
@@ -31,6 +32,7 @@ export class UpdateFantasyLiveRulesDto {
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
   @IsOptional() @IsBoolean() enforcePositions?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(10) maxPlayersPerClub?: number;
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;

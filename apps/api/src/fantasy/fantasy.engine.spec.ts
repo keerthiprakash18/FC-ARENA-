@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, performancePoints, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
+import { assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -131,5 +131,32 @@ describe('virtual market and selection integrity', () => {
     expect(validateSelection(['gk1', 'def1', 'def2', 'mid1', 'mid2', 'fwd1', 'fwd2'], 'fwd1', 'mid1', 7, 120, pool, 'mgr', form7)).toBe(112);
     // Custom manager 7-player attacking formation (1 GK, 2 DEF, 1 MID, 3 FWD = 1-2-1-3)
     expect(validateSelection(['gk1', 'def1', 'def2', 'mid1', 'fwd1', 'fwd2', 'fwd3'], 'fwd1', 'mid1', 7, 150, pool, 'mgr', form7)).toBe(111);
+  });
+
+  it('defaults PLAYERS mode to Normal Players (enforcePositions=false) with Dream11-style max-per-club limit', () => {
+    const defaultRules = resolveFantasyRules({ selectionMode: 'PLAYERS' });
+    expect(defaultRules.enforcePositions).toBe(false);
+    expect(defaultRules.maxPlayersPerClub).toBe(2);
+    expect(resolveFantasyRules({ selectionMode: 'PLAYERS', enforcePositions: true, maxPlayersPerClub: 3 })).toMatchObject({
+      enforcePositions: true, maxPlayersPerClub: 3,
+    });
+
+    const clubPool = [
+      { id: 'a1', price: 12, available: true, memberIds: ['a1'], registrationId: 'club-a', clubName: 'Real Madrid' },
+      { id: 'a2', price: 14, available: true, memberIds: ['a2'], registrationId: 'club-a', clubName: 'Real Madrid' },
+      { id: 'a3', price: 16, available: true, memberIds: ['a3'], registrationId: 'club-a', clubName: 'Real Madrid' },
+      { id: 'b1', price: 15, available: true, memberIds: ['b1'], registrationId: 'club-b', clubName: 'Barcelona' },
+      { id: 'b2', price: 18, available: true, memberIds: ['b2'], registrationId: 'club-b', clubName: 'Barcelona' },
+      { id: 'c1', price: 13, available: true, memberIds: ['c1'], registrationId: 'club-c', clubName: 'Arsenal' },
+      { id: 'd1', price: 17, available: true, memberIds: ['d1'], registrationId: 'club-d', clubName: 'Liverpool' },
+    ];
+    expect(minClubCapCost(clubPool, 5, 2)).toBe(71);
+    // Blocks 3 picks from Real Madrid when maxPerClub = 2
+    expect(() => validateSelection(['a1', 'a2', 'a3', 'b1', 'c1'], 'b1', 'a1', 5, 100, clubPool, 'mgr', undefined, 2))
+      .toThrow(/Select at most 2 players from Real Madrid/);
+    // Allows <= 2 players per club without needing GK/DEF/MID/FWD buckets
+    expect(validateSelection(['a1', 'a2', 'b1', 'c1', 'd1'], 'b1', 'a1', 5, 100, clubPool, 'mgr', undefined, 2)).toBe(71);
+    // Relaxes cleanly if fewer clubs than ceil(squadSize / maxPerClub) exist
+    expect(minClubCapCost(clubPool.slice(0, 5), 5, 2)).toBeNull();
   });
 });

@@ -81,6 +81,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const unavailable = selected.some(asset => !asset.selectable);
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
   const formation = isPlayersMode ? (detail.formation ?? null) : null;
+  const maxPerClub = isPlayersMode ? (detail.maxPlayersPerClub ?? null) : null;
   const [customCounts, setCustomCounts] = useState<Record<FantasyPosition, number>>(() => {
     if (!formation) return { GK: 0, DEF: 0, MID: 0, FWD: 0 };
     const counts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
@@ -93,7 +94,12 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     return okInitial ? counts : buildDefaultCounts(round.squadSize, formation);
   });
   const roleCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
-  for (const asset of selected) if (asset.position) roleCounts[asset.position]++;
+  const clubCounts = new Map<string, number>();
+  for (const asset of selected) {
+    if (asset.position) roleCounts[asset.position]++;
+    clubCounts.set(asset.registrationId, (clubCounts.get(asset.registrationId) ?? 0) + 1);
+  }
+  const clubCapValid = !maxPerClub || [...clubCounts.values()].every(count => count <= maxPerClub);
   const targetCounts: Record<FantasyPosition, number> = (() => {
     if (!formation) return { GK: 0, DEF: 0, MID: 0, FWD: 0 };
     const totalCustom = customCounts.GK + customCounts.DEF + customCounts.MID + customCounts.FWD;
@@ -104,7 +110,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const formationKey = formation ? `${targetCounts.GK}-${targetCounts.DEF}-${targetCounts.MID}-${targetCounts.FWD}` : '';
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
   const valid = eligible && !locked && (!windowLocked || windowInfo?.emergencyOnly || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
-    positionValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
+    positionValid && clubCapValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
   const selectionLabel = isPlayersMode ? 'player' : detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
   const input: SquadInput = { roundId: round.id, name: name.trim(), assetIds: ids, captainAssetId: captain, viceCaptainAssetId: vice, expectedRevision: current?.revision ?? 0 };
   const changed = !!current && (name.trim() !== detail.myEntry?.name || captain !== current.captainAssetId || vice !== current.viceCaptainAssetId || ids.join(',') !== current.assetIds.join(','));
@@ -122,6 +128,8 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     if (ids.includes(asset.id)) { setIds(ids.filter(id => id !== asset.id)); if (captain === asset.id) setCaptain(''); if (vice === asset.id) setVice(''); }
     else if (formation && asset.position && roleCounts[asset.position] >= formation[asset.position].max) {
       setError(`You can pick at most ${formation[asset.position].max} ${asset.position} player${formation[asset.position].max === 1 ? '' : 's'}.`);
+    } else if (maxPerClub && (clubCounts.get(asset.registrationId) ?? 0) >= maxPerClub) {
+      setError(`Max ${maxPerClub} player${maxPerClub === 1 ? '' : 's'} from ${asset.clubName ?? 'this club'}.`);
     } else if (ids.length < round.squadSize && asset.selectable && spent + asset.price <= detail.contest.budget) {
       if (formation && asset.position && roleCounts[asset.position] >= targetCounts[asset.position]) {
         const donor = [...POSITIONS]
@@ -215,7 +223,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     const pickPrice = locked ? pick?.price ?? asset.price : asset.price;
     return <div className={styles.pick} key={idxKey} data-captain={captain === asset.id} data-vice={vice === asset.id}>
       <div className={styles.pickFace}>
-        <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : asset.position ?? selectionLabel}</span>
+        <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : formation && asset.position ? asset.position : selectionLabel}</span>
         <FcCrest name={pickName} imageUrl={asset.imageUrl ?? asset.clubLogoUrl} />
         <span className={styles.pickName}>{pickName}</span>
         <span className={styles.pickPrice}>{pickPrice}M</span>
@@ -243,6 +251,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         const met = c === target && c >= req.min && c <= req.max;
         return <span key={pos} className={styles.roleQuota} data-met={met}>{pos} {c}/{target}</span>;
       })}</div>}
+      {!formation && maxPerClub && <div className={styles.roleQuotas} aria-label="Club selection limit"><span className={styles.roleQuota} data-met={clubCapValid}>Max {maxPerClub} per club</span></div>}
     </section>}
     <div className={styles.workspace}>
     <div className={styles.squadColumn} id="dream-pitch-stage">
@@ -289,7 +298,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
             </div>
           </div>;
         })}</div>
-        : <div className={styles.pitch} aria-label="Your fantasy selections">{Array.from({ length: round.squadSize }, (_, index) => {
+        : <div className={styles.pitch} data-compact={isPlayersMode ? 'true' : undefined} aria-label="Your fantasy selections">{Array.from({ length: round.squadSize }, (_, index) => {
           const id = visibleIds[index]; const asset = selected.find(item => item.id === id);
           if (asset) return pickRoleCard(asset, id);
           const pick = current?.picks.find(item => item.assetId === id);
@@ -307,6 +316,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           <ul className={styles.checklist}>
             <li data-done={ids.length === round.squadSize}><FcIcon name={ids.length === round.squadSize ? 'check' : 'team'} size={16} />{round.squadSize} picks within {detail.contest.budget}M</li>
             {formation && <li data-done={positionValid}><FcIcon name={positionValid ? 'check' : 'team'} size={16} />Formation roles (min {formation.GK.min} GK, {formation.DEF.min} DEF, {formation.MID.min} MID, {formation.FWD.min} FWD)</li>}
+            {!formation && maxPerClub && <li data-done={clubCapValid}><FcIcon name={clubCapValid ? 'check' : 'team'} size={16} />At most {maxPerClub} player{maxPerClub === 1 ? '' : 's'} per club</li>}
             <li data-done={!!captain && !!vice && captain !== vice}><FcIcon name={captain && vice && captain !== vice ? 'check' : 'award'} size={16} />Captain and a different vice-captain</li>
             <li data-done={name.trim().length >= 3}><FcIcon name={name.trim().length >= 3 ? 'check' : 'document'} size={16} />Squad name · at least 3 characters</li>
           </ul>
@@ -321,7 +331,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       </FcPanel>
     </div>
     <div className={styles.marketCol}>
-      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !windowInfo?.emergencyOnly)} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} />
+      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !windowInfo?.emergencyOnly)} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} clubCounts={clubCounts} maxPerClub={maxPerClub} />
       {!locked && eligible && <div className={styles.dreamBottomBar}>
         <a href="#dream-pitch-stage" className={styles.secondary}>Preview pitch</a>
         <a href="#dream-pitch-stage" className={styles.button} aria-disabled={visibleIds.length < round.squadSize}>{visibleIds.length < round.squadSize ? `Pick ${round.squadSize - visibleIds.length} more` : 'Next (C / VC) →'}</a>

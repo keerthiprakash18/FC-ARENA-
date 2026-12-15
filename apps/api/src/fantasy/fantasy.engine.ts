@@ -10,7 +10,7 @@ export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', 
   normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE',
   transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
   allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false,
-  selectionMode: 'REGISTRATIONS', enforcePositions: true });
+  selectionMode: 'REGISTRATIONS', enforcePositions: false, maxPlayersPerClub: 2 });
 
 /** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
 export function resolveFantasyRules(raw: unknown): FantasyRules {
@@ -23,6 +23,11 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
     if (uid !== '__proto__' && uid !== 'constructor' && uid !== 'prototype' && (pos === 'GK' || pos === 'DEF' || pos === 'MID' || pos === 'FWD')) posMap.set(uid, pos);
   }
   const playerPositions = Object.fromEntries(posMap) as Record<string, FantasyPosition>;
+  const maxPlayersPerClub = selectionMode === 'PLAYERS'
+    ? (typeof stored.maxPlayersPerClub === 'number' && Number.isInteger(stored.maxPlayersPerClub) && stored.maxPlayersPerClub >= 0 && stored.maxPlayersPerClub <= 10
+      ? stored.maxPlayersPerClub
+      : 2)
+    : 0;
   return { ...FANTASY_RULES, ...stored, version: 'arena-v1', transferCadence: cadence,
     transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
     transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,
@@ -30,7 +35,8 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
     allowLateJoin: stored.allowLateJoin === true,
     allowPreFixtureRounds: stored.allowPreFixtureRounds === true,
     selectionMode,
-    enforcePositions: selectionMode === 'PLAYERS' ? stored.enforcePositions !== false : false,
+    enforcePositions: selectionMode === 'PLAYERS' ? stored.enforcePositions === true : false,
+    maxPlayersPerClub,
     ...(Object.keys(playerPositions).length ? { playerPositions } : {}) };
 }
 export const record = (value: unknown): Record<string, unknown> =>
@@ -258,13 +264,40 @@ export function minFormationCost(
   return chosen.size === size ? total : null;
 }
 
+export function minClubCapCost(
+  assets: Array<{ price: number; available: boolean; registrationId?: string }>,
+  size: number,
+  maxPerClub: number,
+): number | null {
+  const usable = assets.filter(a => a.available).sort((a, b) => a.price - b.price);
+  if (usable.length < size) return null;
+  if (maxPerClub <= 0) return usable.slice(0, size).reduce((sum, a) => sum + a.price, 0);
+  const counts = new Map<string, number>();
+  let picked = 0;
+  let total = 0;
+  for (const item of usable) {
+    if (picked >= size) break;
+    if (!item.registrationId) {
+      picked++; total += item.price;
+      continue;
+    }
+    const count = counts.get(item.registrationId) ?? 0;
+    if (count >= maxPerClub) continue;
+    counts.set(item.registrationId, count + 1);
+    picked++;
+    total += item.price;
+  }
+  return picked === size ? total : null;
+}
+
 export function validateSelection(assetIds: string[], captain: string, vice: string, size: number,
-  budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition }>,
-  manager: string, formation?: FantasyFormation) {
+  budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId?: string; clubName?: string | null }>,
+  manager: string, formation?: FantasyFormation, maxPerClub?: number) {
   if (assetIds.length !== size || new Set(assetIds).size !== size) throw new BadRequestException(`Choose exactly ${size} different selections.`);
   if (captain === vice || !assetIds.includes(captain) || !assetIds.includes(vice)) throw new BadRequestException('Choose different captain and vice-captain selections from your squad.');
   let cost = 0;
   const roleCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  const clubCounts = new Map<string, { count: number; name: string }>();
   let allTyped = true;
   for (const id of assetIds) {
     const asset = assets.find(item => item.id === id);
@@ -273,6 +306,15 @@ export function validateSelection(assetIds: string[], captain: string, vice: str
     cost += asset.price;
     if (asset.position) roleCounts[asset.position]++;
     else allTyped = false;
+    if (maxPerClub && maxPerClub > 0 && asset.registrationId) {
+      const prev = clubCounts.get(asset.registrationId);
+      const nextCount = (prev?.count ?? 0) + 1;
+      const clubLabel = asset.clubName?.trim() || prev?.name || 'this club';
+      clubCounts.set(asset.registrationId, { count: nextCount, name: clubLabel });
+      if (nextCount > maxPerClub) {
+        throw new BadRequestException(`Select at most ${maxPerClub} player${maxPerClub === 1 ? '' : 's'} from ${clubLabel}.`);
+      }
+    }
   }
   if (formation && allTyped) {
     for (const pos of FANTASY_POSITIONS) {

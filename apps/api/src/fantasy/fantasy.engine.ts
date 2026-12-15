@@ -2,27 +2,36 @@ import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { parseDuoGames } from '../results/duo-aggregate.js';
 import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from '../tournaments/fixture-deduplication.js';
-import type { FantasyRules, FantasyScoreLine } from './fantasy.contract.js';
+import type { FantasyFormation, FantasyPosition, FantasyRules, FantasyScoreLine } from './fantasy.contract.js';
 
+export const FANTASY_POSITIONS: readonly FantasyPosition[] = ['GK', 'DEF', 'MID', 'FWD'];
 export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', completed: 2, win: 5, draw: 2,
   goal: 3, cleanSheet: 4, scoringBonus: 3, concededPenalty: -2, captainMultiplier: 2,
   normalization: 'AVERAGE_PER_FIXTURE', duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE',
   transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
   allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false,
-  selectionMode: 'REGISTRATIONS' });
+  selectionMode: 'REGISTRATIONS', enforcePositions: true });
 
 /** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
 export function resolveFantasyRules(raw: unknown): FantasyRules {
   const stored = record(raw);
   const cadence = stored.transferCadence === 'EVERY_5_ROUNDS' || stored.transferCadence === 'EVERY_ROUND' ? stored.transferCadence : 'WEEKLY';
   const selectionMode = stored.selectionMode === 'PLAYERS' ? 'PLAYERS' : 'REGISTRATIONS';
+  const rawPositions = record(stored.playerPositions);
+  const posMap = new Map<string, FantasyPosition>();
+  for (const [uid, pos] of Object.entries(rawPositions)) {
+    if (uid !== '__proto__' && uid !== 'constructor' && uid !== 'prototype' && (pos === 'GK' || pos === 'DEF' || pos === 'MID' || pos === 'FWD')) posMap.set(uid, pos);
+  }
+  const playerPositions = Object.fromEntries(posMap) as Record<string, FantasyPosition>;
   return { ...FANTASY_RULES, ...stored, version: 'arena-v1', transferCadence: cadence,
     transferIntervalDays: Number(stored.transferIntervalDays ?? 7) || 7,
     transferIntervalRounds: Number(stored.transferIntervalRounds ?? 5) || 5,
     allowAdminParticipation: stored.allowAdminParticipation === true,
     allowLateJoin: stored.allowLateJoin === true,
     allowPreFixtureRounds: stored.allowPreFixtureRounds === true,
-    selectionMode };
+    selectionMode,
+    enforcePositions: selectionMode === 'PLAYERS' ? stored.enforcePositions !== false : false,
+    ...(Object.keys(playerPositions).length ? { playerPositions } : {}) };
 }
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -42,6 +51,7 @@ export interface ScoringFixture {
 export interface AssetRound { id: string; registrationId: string; name: string; memberIds: string[]; playerUserId?: string }
 export interface PlayerValuationSnapshot {
   userId: string; price: number; rating: number; provisional: boolean; available: boolean;
+  position?: FantasyPosition;
   stats: ReturnType<typeof valueAsset>['stats'];
 }
 export const playerSnapshotsFrom = (value: unknown): PlayerValuationSnapshot[] => {
@@ -155,16 +165,120 @@ export function valueAsset(history: HistoryGame[], previousPrice?: number) {
     form: games.slice(-5).map(game => game.scored > game.conceded ? 'W' : game.scored === game.conceded ? 'D' : 'L').join('') } };
 }
 
+/** Calibrate individual player market pricing across a wide 6M–28M range from verified career performance. */
+export function valuePlayer(history: HistoryGame[], previousPrice?: number) {
+  const base = valueAsset(history, undefined);
+  const n = base.stats.matches;
+  const games = history.slice(-30);
+  const recent = games.slice(-5);
+  const winRate = n ? games.filter(g => g.scored > g.conceded).length / n : 0.45;
+  const recentScore = n ? recent.reduce((sum, g) => sum + (g.scored > g.conceded ? 1 : g.scored === g.conceded ? 0.5 : 0), 0) / recent.length : 0.45;
+  const attack = base.stats.goalsPerMatch === null ? 0.38 : Math.min(base.stats.goalsPerMatch / 3.5, 1);
+  const defense = base.stats.concededPerMatch === null ? 0.42 : 1 - Math.min(base.stats.concededPerMatch / 3.5, 1);
+  const clean = base.stats.cleanSheetRate === null ? 0.2 : base.stats.cleanSheetRate / 100;
+  const composite = 0.34 * winRate + 0.22 * recentScore + 0.22 * attack + 0.14 * defense + 0.08 * clean;
+  const raw = n ? 35 + 63 * composite : 52;
+  const rating = Math.round(52 + (raw - 52) * n / (n + 4));
+  const target = Math.max(6, Math.min(28, Math.round(6 + (rating - 35) * 22 / 58)));
+  const price = previousPrice === undefined ? target : Math.max(previousPrice - 3, Math.min(previousPrice + 3, target));
+  return { price, rating, provisional: n < 5, stats: base.stats };
+}
+
+export function assignClubPositions<T extends { userId: string; price: number; stats: ReturnType<typeof valueAsset>['stats'] }>(
+  players: T[], overrides?: Record<string, FantasyPosition>,
+): Map<string, FantasyPosition> {
+  const out = new Map<string, FantasyPosition>();
+  const remaining: T[] = [];
+  for (const player of players) {
+    const manual = overrides?.[player.userId];
+    if (manual) out.set(player.userId, manual);
+    else remaining.push(player);
+  }
+  if (!remaining.length) return out;
+  const slotCycle: FantasyPosition[] = remaining.length === 1 ? ['FWD']
+    : remaining.length === 2 ? ['FWD', 'MID']
+    : remaining.length === 3 ? ['FWD', 'GK', 'MID']
+    : ['FWD', 'GK', 'MID', 'DEF'];
+  const neededRoles: FantasyPosition[] = remaining.map((_, idx) => slotCycle[idx % slotCycle.length]);
+  // Pick strongest attackers as FWD, playmakers as MID, defensively sound as DEF, clean-sheet anchors as GK
+  const pool = [...remaining];
+  const pickBest = (scorer: (p: T) => number): T => {
+    pool.sort((a, b) => scorer(b) - scorer(a) || b.price - a.price || a.userId.localeCompare(b.userId));
+    return pool.shift()!;
+  };
+  for (const role of neededRoles) {
+    let chosen: T;
+    if (role === 'FWD') chosen = pickBest(p => (p.stats.goalsPerMatch ?? 0) * 3 + (p.stats.winRate ?? 40) / 50);
+    else if (role === 'MID') chosen = pickBest(p => (p.stats.winRate ?? 45) / 25 + (p.stats.goalsPerMatch ?? 0) * 1.5 - (p.stats.concededPerMatch ?? 2));
+    else if (role === 'GK') chosen = pickBest(p => (p.stats.cleanSheetRate ?? 15) / 15 - (p.stats.concededPerMatch ?? 2.2) * 2);
+    else chosen = pickBest(p => -(p.stats.concededPerMatch ?? 2.0) + (p.stats.cleanSheetRate ?? 10) / 30);
+    out.set(chosen.userId, role);
+  }
+  return out;
+}
+
+export function squadFormation(size: number): FantasyFormation {
+  if (size < 4) return { GK: { min: 0, max: size }, DEF: { min: 0, max: size }, MID: { min: 0, max: size }, FWD: { min: 0, max: size } };
+  if (size === 4) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 2 }, MID: { min: 1, max: 2 }, FWD: { min: 1, max: 2 } };
+  if (size === 5) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 2 }, MID: { min: 1, max: 3 }, FWD: { min: 1, max: 2 } };
+  if (size === 6) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 3 }, MID: { min: 2, max: 3 }, FWD: { min: 1, max: 2 } };
+  if (size === 7) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 3 }, MID: { min: 2, max: 4 }, FWD: { min: 1, max: 3 } };
+  if (size <= 9) return { GK: { min: 1, max: 1 }, DEF: { min: 2, max: 4 }, MID: { min: 2, max: 4 }, FWD: { min: 1, max: 3 } };
+  if (size <= 11) return { GK: { min: 1, max: 2 }, DEF: { min: 3, max: 5 }, MID: { min: 3, max: 5 }, FWD: { min: 1, max: 4 } };
+  return { GK: { min: 1, max: 2 }, DEF: { min: 3, max: 6 }, MID: { min: 3, max: 6 }, FWD: { min: 2, max: 5 } };
+}
+
+export function minFormationCost(
+  assets: Array<{ price: number; available: boolean; position?: FantasyPosition }>,
+  size: number,
+  formation: FantasyFormation,
+): number | null {
+  const usable = assets.filter(a => a.available && a.position).sort((a, b) => a.price - b.price);
+  if (usable.length < size) return null;
+  const counts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  const chosen = new Set<number>();
+  let total = 0;
+  for (const pos of FANTASY_POSITIONS) {
+    let need = formation[pos].min;
+    for (let i = 0; i < usable.length && need > 0; i++) {
+      if (!chosen.has(i) && usable[i].position === pos) {
+        chosen.add(i); total += usable[i].price; counts[pos]++; need--;
+      }
+    }
+    if (need > 0) return null;
+  }
+  for (let i = 0; i < usable.length && chosen.size < size; i++) {
+    if (chosen.has(i)) continue;
+    const pos = usable[i].position!;
+    if (counts[pos] < formation[pos].max) {
+      chosen.add(i); total += usable[i].price; counts[pos]++;
+    }
+  }
+  return chosen.size === size ? total : null;
+}
+
 export function validateSelection(assetIds: string[], captain: string, vice: string, size: number,
-  budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[] }>, manager: string) {
+  budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition }>,
+  manager: string, formation?: FantasyFormation) {
   if (assetIds.length !== size || new Set(assetIds).size !== size) throw new BadRequestException(`Choose exactly ${size} different selections.`);
   if (captain === vice || !assetIds.includes(captain) || !assetIds.includes(vice)) throw new BadRequestException('Choose different captain and vice-captain selections from your squad.');
   let cost = 0;
+  const roleCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  let allTyped = true;
   for (const id of assetIds) {
     const asset = assets.find(item => item.id === id);
     if (!asset?.available) throw new BadRequestException('One or more selections are unavailable for this round.');
     if (asset.memberIds.includes(manager)) throw new BadRequestException('You cannot select yourself or your own partnership/team.');
     cost += asset.price;
+    if (asset.position) roleCounts[asset.position]++;
+    else allTyped = false;
+  }
+  if (formation && allTyped) {
+    for (const pos of FANTASY_POSITIONS) {
+      const rule = formation[pos];
+      if (roleCounts[pos] < rule.min) throw new BadRequestException(`Select at least ${rule.min} ${pos} player${rule.min === 1 ? '' : 's'} for your squad.`);
+      if (roleCounts[pos] > rule.max) throw new BadRequestException(`You can select at most ${rule.max} ${pos} player${rule.max === 1 ? '' : 's'} for your squad.`);
+    }
   }
   if (cost > budget) throw new BadRequestException('This squad exceeds the virtual budget.');
   return cost;

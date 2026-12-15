@@ -1,4 +1,5 @@
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class CreateFantasyContestDto {
   @IsOptional() @IsString() @MinLength(3) @MaxLength(120) name?: string;
@@ -11,6 +12,17 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
   @IsOptional() @IsIn(['PLAYERS', 'REGISTRATIONS']) selectionMode?: 'PLAYERS' | 'REGISTRATIONS';
+  @IsOptional() @IsBoolean() enforcePositions?: boolean;
+}
+
+export class PlayerPositionAssignmentDto {
+  @IsUUID('4') userId!: string;
+  @IsIn(['GK', 'DEF', 'MID', 'FWD']) position!: 'GK' | 'DEF' | 'MID' | 'FWD';
+}
+
+export class UpdateFantasyPlayerPositionsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => PlayerPositionAssignmentDto)
+  assignments!: PlayerPositionAssignmentDto[];
 }
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;

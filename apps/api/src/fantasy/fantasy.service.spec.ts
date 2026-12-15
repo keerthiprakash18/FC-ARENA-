@@ -457,4 +457,81 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const lockedExcludedBoard = await service.leaderboard('manager', 'contest');
     expect(lockedExcludedBoard.data.rows).toHaveLength(0);
   });
+
+  it('prices cross-mode SOLO/DUO career stats into tiered PLAYERS market and blocks invalid formation', async () => {
+    const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const now = new Date();
+    const clubMembers = (ids: string[]) => ids.map(uid => ({ userId: uid, user: { id: uid, fullName: uid.toUpperCase(), player: null } }));
+    const assets = [
+      { id: 'club-a', registrationId: 'reg-a', name: 'Club A', initialMemberIds: ['p1', 'p2', 'p3', 'p4'],
+        registration: { id: 'reg-a', status: 'APPROVED', teamName: 'Club A', members: clubMembers(['p1', 'p2', 'p3', 'p4']) } },
+      { id: 'club-b', registrationId: 'reg-b', name: 'Club B', initialMemberIds: ['p5', 'p6', 'p7', 'p8'],
+        registration: { id: 'reg-b', status: 'APPROVED', teamName: 'Club B', members: clubMembers(['p5', 'p6', 'p7', 'p8']) } },
+    ];
+    const draftRound = { id: 'r1', number: 1, status: 'DRAFT', deadlineAt: new Date(now.getTime() + 86_400_000), squadSize: 7, revision: 0, lastScoredAt: null, sourceHash: null, fixtures: [], valuations: [] as Array<Record<string, unknown>> };
+    const contest = {
+      id: 'contest', tournamentId: 'tournament', status: 'OPEN', budget: 140, freeTransfers: 2, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS' as const, enforcePositions: true, allowPreFixtureRounds: true, allowAdminParticipation: true },
+      tournament: { status: 'REGISTRATION_OPEN', mode: 'TEAM', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 4 },
+      assets, rounds: [draftRound], entries: [],
+    };
+    const prisma: Record<string, unknown> = {
+      tournament: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'league' }),
+        findMany: vi.fn().mockResolvedValue([{ id: 'solo-t', mode: 'SOLO', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' }]),
+      },
+      fixture: {
+        findMany: vi.fn().mockResolvedValue(
+          Array.from({ length: 12 }, (_, idx) => ({
+            id: `f-${idx}`, tournamentId: 'solo-t', sequence: idx + 1, status: 'COMPLETED', updatedAt: new Date(now.getTime() - (20 - idx) * 86_400_000),
+            homeRegistrationId: 'h-reg', awayRegistrationId: 'a-reg',
+            match: { id: `m-${idx}`, status: 'COMPLETED', confirmedResultSubmissionId: `r-${idx}`, disputes: [],
+              confirmedResult: { id: `r-${idx}`, status: 'CONFIRMED', reviewedAt: new Date(now.getTime() - (20 - idx) * 86_400_000), homeScore: 4, awayScore: 0, duoGames: null,
+                statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'h-reg', userIds: ['p1'] }, away: { registrationId: 'a-reg', userIds: ['p8'] } } }] } },
+          })),
+        ),
+      },
+      fantasyValuation: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      initializeAssets(): Promise<void>; load(): Promise<unknown>;
+      openRound(tx: unknown, contest: unknown, round: unknown, now: Date, actor: string): Promise<void>;
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<unknown>;
+    };
+    vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
+    await internal.openRound(prisma, contest, draftRound, now, 'admin');
+    // Fixture query omitted tournament.mode & leagueId restriction for cross-mode PLAYERS pricing
+    const findManyArg = (prisma.fixture as { findMany: ReturnType<typeof vi.fn> }).findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
+    expect(findManyArg.where.tournament).toBeUndefined();
+    const createdVals = await Promise.all((prisma.fantasyValuation as { create: ReturnType<typeof vi.fn> }).create.mock.results.map(r => r.value as Promise<Record<string, unknown>>));
+    const p1Snap = ((createdVals[0].stats as { players: Array<{ userId: string; price: number; position: string }> }).players).find(p => p.userId === 'p1')!;
+    const p8Snap = ((createdVals[1].stats as { players: Array<{ userId: string; price: number; position: string }> }).players).find(p => p.userId === 'p8')!;
+    expect(p1Snap.price).toBeGreaterThan(p8Snap.price + 5);
+    expect(p1Snap.position).toBe('FWD');
+    // Reject a 7-player pick missing a GK (even with 3 clubs / 12 players where 7 non-GKs exist)
+    const threeAssets = [
+      ...assets,
+      { id: 'club-c', registrationId: 'reg-c', name: 'Club C', initialMemberIds: ['p9', 'p10', 'p11', 'p12'],
+        registration: { id: 'reg-c', status: 'APPROVED', teamName: 'Club C', members: clubMembers(['p9', 'p10', 'p11', 'p12']) } },
+    ];
+    vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets: threeAssets });
+    contest.assets = threeAssets;
+    draftRound.status = 'DRAFT';
+    draftRound.valuations = [];
+    await internal.openRound(prisma, contest, draftRound, now, 'admin');
+    const createdVals3 = await Promise.all((prisma.fantasyValuation as { create: ReturnType<typeof vi.fn> }).create.mock.results.slice(-3).map(r => r.value as Promise<Record<string, unknown>>));
+    draftRound.status = 'OPEN';
+    draftRound.valuations = createdVals3;
+    const allSnaps3 = createdVals3.flatMap(v => (v.stats as { players: Array<{ userId: string; position: string }> }).players);
+    const sevenNonGk = allSnaps3.filter(p => p.position !== 'GK').slice(0, 7).map(p => p.userId);
+    await expect(internal.prepareSquad(prisma, contest, 'manager',
+      { roundId: 'r1', name: 'No GK VII', assetIds: sevenNonGk, captainAssetId: sevenNonGk[0], viceCaptainAssetId: sevenNonGk[1], expectedRevision: 0 }, now))
+      .rejects.toThrow(/Select at least 1 GK/);
+  });
 });

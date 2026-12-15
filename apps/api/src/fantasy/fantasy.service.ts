@@ -1203,10 +1203,24 @@ export class FantasyService {
     if (contestRules.allowLateJoin !== true && !entry && contest.rounds.some(item => ['LOCKED', 'FINALIZED'].includes(item.status))) throw new ConflictException('New managers must join before the first round deadline.');
     const current = entry?.squads.find(item => item.roundId === round.id);
     const previous = entry?.squads.find(item => contest.rounds.find(prior => prior.id === item.roundId)?.number === round.number - 1);
-    if (round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') || item.fixture.match?.confirmedResultSubmissionId ||
+    const hasStartedFixture = round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') || item.fixture.match?.confirmedResultSubmissionId ||
       (item.fixture.scheduledAt && item.fixture.scheduledAt <= now) ||
       readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0) ||
-      await tx.resultSubmission.count({ where: { match: { fixtureId: { in: round.fixtures.map(item => item.fixtureId) } } } })) throw new ConflictException('A round fixture has started or received a result; selections cannot change.');
+      await tx.resultSubmission.count({ where: { match: { fixtureId: { in: round.fixtures.map(item => item.fixtureId) } } } }) > 0;
+    const auditDelegate = (tx as unknown as { auditLog?: { findMany?: typeof tx.auditLog.findMany } }).auditLog;
+    const extensionLogs = hasStartedFixture && typeof auditDelegate?.findMany === 'function'
+      ? await auditDelegate.findMany({
+          where: { action: 'FANTASY_ROUND_DEADLINE_EXTENDED', targetType: 'FantasyContest', targetId: contest.id },
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+          select: { metadata: true },
+        })
+      : [];
+    const extendedDeadlineAllowed = extensionLogs.some(item => {
+      const meta = record(item.metadata);
+      return meta.roundId === round.id && typeof meta.deadlineAt === 'string' && new Date(meta.deadlineAt).getTime() === round.deadlineAt.getTime();
+    });
+    if (hasStartedFixture && !extendedDeadlineAllowed) throw new ConflictException('A round fixture has started or received a result; selections cannot change.');
     const selectionNameById = new Map<string, string>();
     const selection: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId?: string; clubName?: string | null }> = contestRules.selectionMode === 'PLAYERS'
       ? round.valuations.flatMap(value => {

@@ -896,4 +896,67 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const updatedPoints = prisma.fantasySquad.update.mock.calls[0][0].data.points as number;
     expect(updatedPoints).toBeGreaterThan(0);
   });
+
+  it('allows saving squads on an organizer-extended OPEN round even with live or completed fixtures, while blocking unextended started rounds', async () => {
+    const now = new Date('2026-12-15T18:00:00Z');
+    const extendedDeadline = new Date('2026-12-16T12:00:00Z');
+    const clubMembers = (ids: string[]) => ids.map(uid => ({ userId: uid, user: { id: uid, fullName: uid.toUpperCase(), player: null } }));
+    const assets = [
+      { id: 'c1', registrationId: 'r1', name: 'Club One', initialMemberIds: ['u1', 'u2'], registration: { id: 'r1', status: 'APPROVED', teamName: 'Club One', members: clubMembers(['u1', 'u2']) } },
+      { id: 'c2', registrationId: 'r2', name: 'Club Two', initialMemberIds: ['u3', 'u4'], registration: { id: 'r2', status: 'APPROVED', teamName: 'Club Two', members: clubMembers(['u3', 'u4']) } },
+    ];
+    const openRound = {
+      id: 'r1',
+      number: 1,
+      status: 'OPEN',
+      deadlineAt: extendedDeadline,
+      squadSize: 2,
+      revision: 1,
+      lastScoredAt: null,
+      sourceHash: null,
+      fixtures: [{ fixtureId: 'fx1', fixture: { id: 'fx1', status: 'LIVE', scheduledAt: new Date(now.getTime() - 3600_000), match: { status: 'LIVE', confirmedResultSubmissionId: null, duoGameProgress: null } } }],
+      valuations: [
+        { assetId: 'c1', price: 10, available: true, memberIds: ['u1', 'u2'], stats: { players: [{ userId: 'u1', price: 10, available: true }, { userId: 'u2', price: 10, available: true }] } },
+        { assetId: 'c2', price: 10, available: true, memberIds: ['u3', 'u4'], stats: { players: [{ userId: 'u3', price: 10, available: true }, { userId: 'u4', price: 10, available: true }] } },
+      ],
+    };
+    const contest = {
+      id: 'contest-started-ext',
+      tournamentId: 'tournament',
+      status: 'OPEN',
+      budget: 100,
+      freeTransfers: 2,
+      transferPenalty: 4,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', enforcePositions: false, maxPlayersPerClub: 2, allowAdminParticipation: true },
+      tournament: { status: 'ACTIVE', mode: 'TEAM', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 2 },
+      assets,
+      rounds: [openRound],
+      entries: [],
+    };
+    const findManyAudit = vi.fn().mockResolvedValue([]);
+    const prisma: Record<string, unknown> = {
+      resultSubmission: { count: vi.fn().mockResolvedValue(1) },
+      auditLog: { findMany: findManyAudit },
+    };
+    const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(false) };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ picks: Array<{ assetId: string }> }>;
+    };
+    const dto = { roundId: 'r1', name: 'Chikkomfc', assetIds: ['u1', 'u3'], captainAssetId: 'u1', viceCaptainAssetId: 'u3', expectedRevision: 0 };
+
+    // Without an active ROUND_DEADLINE_EXTENDED audit log matching the deadline, saving stays blocked
+    await expect(internal.prepareSquad(prisma, contest, 'manager', dto, now))
+      .rejects.toThrow(/A round fixture has started or received a result; selections cannot change/i);
+
+    // Mismatched deadline or round in audit history also remains blocked
+    findManyAudit.mockResolvedValueOnce([{ metadata: { roundId: 'r1', deadlineAt: new Date(extendedDeadline.getTime() - 60_000).toISOString() } }]);
+    await expect(internal.prepareSquad(prisma, contest, 'manager', dto, now))
+      .rejects.toThrow(/A round fixture has started or received a result; selections cannot change/i);
+
+    // Matching active deadline extension unlocks squad selection until the extended deadline
+    findManyAudit.mockResolvedValueOnce([{ metadata: { roundId: 'r1', deadlineAt: extendedDeadline.toISOString() } }]);
+    const allowed = await internal.prepareSquad(prisma, contest, 'manager', dto, now);
+    expect(allowed.picks.map(p => p.assetId)).toEqual(['u1', 'u3']);
+  });
 });

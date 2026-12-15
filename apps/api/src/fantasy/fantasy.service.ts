@@ -7,7 +7,7 @@ import { readDuoProgress } from '../results/duo-progress.js';
 import { parseDuoGames } from '../results/duo-aggregate.js';
 import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
 import type { FantasyContestDetail, FantasyContestCard, FantasyEntrySquadPick, FantasyEntrySquadView, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
-import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
+import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, hash, minClubCapCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type PlayerValuationSnapshot } from './fantasy.engine.js';
 
 const person = { id: true, fullName: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } as const;
@@ -780,6 +780,53 @@ export class FantasyService {
         ...(dto.fixtureIds ? { fixtures: { create: fixtureIds.map(fixtureId => ({ fixtureId })) } } : {}) } });
       await this.log(tx, contest, 'ROUND_UPDATED', userId, { roundId, name: dto.name, deadlineAt: dto.deadlineAt, fixtureIds: dto.fixtureIds, squadSize: dto.squadSize });
       return ok({ roundId });
+    });
+  }
+  async extendRoundDeadline(userId: string, id: string, roundId: string, dto: ExtendFantasyRoundDeadlineDto) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest, now) => {
+      this.assertManagementVersion(contest, dto.expectedVersion);
+      const round = contest.rounds.find(item => item.id === roundId);
+      if (!round) throw new NotFoundException('Fantasy round could not be found.');
+      if (['COMPLETED', 'CANCELLED'].includes(contest.status)) {
+        throw new ConflictException('Closed contests cannot extend round deadlines.');
+      }
+      if (!['OPEN', 'LOCKED'].includes(round.status)) {
+        throw new ConflictException(round.status === 'DRAFT' ? 'Use Edit draft to change draft round deadlines.' : 'Finalized rounds cannot be reopened.');
+      }
+      if (contest.rounds.some(item => item.number > round.number && item.status !== 'DRAFT')) {
+        throw new ConflictException('Cannot reopen an earlier round after a later round has opened.');
+      }
+      const deadline = new Date(dto.deadlineAt);
+      if (!Number.isFinite(deadline.getTime()) || deadline <= now) {
+        throw new BadRequestException('The new selection deadline must be in the future.');
+      }
+      if (contest.rounds.some(item => (item.number < round.number && item.deadlineAt >= deadline) || (item.number > round.number && item.deadlineAt <= deadline))) {
+        throw new BadRequestException('Round deadlines must follow their tournament order.');
+      }
+      const fixtureIds = round.fixtures.map(item => item.fixtureId);
+      if (round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') ||
+        Boolean(item.fixture.match?.confirmedResultSubmissionId) || readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0) ||
+        (fixtureIds.length && await tx.resultSubmission.count({ where: { match: { fixtureId: { in: fixtureIds } } } }) > 0)) {
+        throw new ConflictException('Cannot extend or reopen a round once one of its official fixtures has started or received a result.');
+      }
+      const previousStatus = round.status;
+      const previousDeadlineAt = round.deadlineAt;
+      if (previousStatus === 'LOCKED') {
+        await tx.fantasySquad.updateMany({ where: { roundId }, data: { lockedAt: null } });
+      }
+      await tx.fantasyRound.update({
+        where: { id: roundId },
+        data: { status: 'OPEN', deadlineAt: deadline, lockedAt: null },
+      });
+      await this.log(tx, contest, 'ROUND_DEADLINE_EXTENDED', userId, {
+        roundId,
+        previousStatus,
+        previousDeadlineAt,
+        deadlineAt: deadline,
+        reopened: previousStatus === 'LOCKED',
+      });
+      return ok({ roundId, status: 'OPEN' as const, deadlineAt: deadline.toISOString(), reopened: previousStatus === 'LOCKED' });
     });
   }
   private async openRound(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string) {

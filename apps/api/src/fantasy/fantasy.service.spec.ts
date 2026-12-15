@@ -749,4 +749,81 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
       { roundId: 'r1', name: 'Normal XI', assetIds: ['u1', 'u2', 'u4', 'u5', 'u7'], captainAssetId: 'u1', viceCaptainAssetId: 'u4', expectedRevision: 0 }, now);
     expect(saved.picks.map(p => p.assetId)).toEqual(['u1', 'u2', 'u4', 'u5', 'u7']);
   });
+
+  it('reopens a LOCKED round and extends its deadline safely before any fixture starts, and blocks once started or finalized', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2026-12-15T12:00:00Z');
+    const future = new Date('2026-12-16T18:00:00Z');
+    const contest = {
+      id: 'contest-ext',
+      tournamentId: 'tournament',
+      name: 'Extendable League',
+      status: 'OPEN',
+      budget: 100,
+      squadSize: 5,
+      freeTransfers: 2,
+      transferPenalty: 4,
+      updatedAt: now,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', enforcePositions: false, maxPlayersPerClub: 2 },
+      tournament: { mode: 'TEAM', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', league: { name: 'League' } },
+      assets: [],
+      rounds: [
+        {
+          id: 'r1', number: 1, name: 'Matchweek 1', status: 'LOCKED', squadSize: 5,
+          deadlineAt: new Date(now.getTime() - 3600_000), lockedAt: now, finalizedAt: null, lastScoredAt: null, revision: 1,
+          fixtures: [{ fixtureId: 'fx1', fixture: { id: 'fx1', status: 'SCHEDULED', match: null } }],
+          valuations: [],
+        },
+      ],
+      entries: [],
+    };
+    const prisma: Record<string, any> = {
+      fantasyContest: {
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: 'tournament' }),
+        findUnique: vi.fn().mockResolvedValue(contest),
+      },
+      fantasyRound: {
+        update: vi.fn().mockImplementation(async ({ data }: { data: { status: string; deadlineAt: Date; lockedAt: Date | null } }) => {
+          contest.rounds[0].status = data.status;
+          contest.rounds[0].deadlineAt = data.deadlineAt;
+          contest.rounds[0].lockedAt = data.lockedAt as unknown as Date;
+          return contest.rounds[0];
+        }),
+      },
+      fantasySquad: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const authorization = {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+
+    // Reject past deadline
+    await expect(service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: new Date(now.getTime() - 60_000).toISOString() }))
+      .rejects.toThrow(/future/i);
+
+    // Reopen LOCKED round -> OPEN, clear lockedAt on round and squads
+    const res = await service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: future.toISOString() });
+    expect(res.data).toEqual({ roundId: 'r1', status: 'OPEN', deadlineAt: future.toISOString(), reopened: true });
+    expect(prisma.fantasySquad.updateMany).toHaveBeenCalledWith({ where: { roundId: 'r1' }, data: { lockedAt: null } });
+    expect(prisma.fantasyRound.update).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      data: { status: 'OPEN', deadlineAt: future, lockedAt: null },
+    });
+
+    // Reject if a fixture in the round has started or completed
+    contest.rounds[0].fixtures[0].fixture.status = 'LIVE';
+    await expect(service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: new Date(future.getTime() + 3600_000).toISOString() }))
+      .rejects.toThrow(/started or received a result/i);
+
+    // Reject FINALIZED rounds
+    contest.rounds[0].fixtures[0].fixture.status = 'SCHEDULED';
+    contest.rounds[0].status = 'FINALIZED';
+    await expect(service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: future.toISOString() }))
+      .rejects.toThrow(/Finalized rounds cannot be reopened/i);
+  });
 });

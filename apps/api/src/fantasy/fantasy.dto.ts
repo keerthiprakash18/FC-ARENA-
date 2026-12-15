@@ -52,6 +52,10 @@ export class UpdateFantasyRoundDto {
   @IsOptional() @IsArray() @ArrayMinSize(0) @ArrayMaxSize(500) @ArrayUnique() @IsUUID('4', { each: true }) fixtureIds?: string[];
   @IsOptional() @IsInt() @Min(2) @Max(15) squadSize?: number;
 }
+export class ExtendFantasyRoundDeadlineDto {
+  @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
+  @IsISO8601({ strict: true }) deadlineAt!: string;
+}
 export class SaveFantasySquadDto {
   @IsUUID() roundId!: string;
   @IsString() @MinLength(2) @MaxLength(60) name!: string;

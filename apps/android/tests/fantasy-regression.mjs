@@ -111,6 +111,14 @@ async function fixture(browser, options = {}) {
         state.detail.fixtures[0].assigned = true;
         return reply(route, headers, { roundId });
       }
+      if (request.method() === 'PATCH' && path.endsWith(`/rounds/${roundId}/deadline`)) {
+        const wasLocked = state.detail.rounds[0].status === 'LOCKED';
+        state.detail.rounds[0].status = 'OPEN';
+        state.detail.rounds[0].lockedAt = null;
+        state.detail.rounds[0].deadlineAt = body.deadlineAt;
+        state.audit.unshift({ id: id(700 + state.audit.length), action: 'FANTASY_ROUND_DEADLINE_EXTENDED', actorName: 'Synthetic Admin', createdAt: new Date().toISOString(), metadata: { reopened: wasLocked, deadlineAt: body.deadlineAt } });
+        return reply(route, headers, { roundId, status: 'OPEN', deadlineAt: body.deadlineAt, reopened: wasLocked });
+      }
       if (request.method() === 'PATCH' && path.endsWith(`/rounds/${roundId}`)) {
         Object.assign(state.detail.rounds[0], body); state.detail.rounds[0].revision++;
         return reply(route, headers, { roundId });
@@ -391,7 +399,16 @@ try {
     assert(await admin.page.getByRole('button', { name: 'Lock round', exact: true }).isDisabled(), 'Published deadline prevents an early lock.');
     admin.state.detail.rounds[0].deadlineAt = new Date(Date.now() - 60_000).toISOString();
     await admin.page.reload(); await admin.page.getByRole('heading', { name: 'Fantasy control room', exact: true }).waitFor();
-    await action('Lock round'); await action('Recalculate points'); await action('Finalize round');
+    await action('Lock round');
+    await admin.page.getByRole('button', { name: 'Reopen & extend deadline', exact: true }).click();
+    await admin.page.getByRole('button', { name: '+6 hours', exact: true }).click();
+    await admin.page.getByRole('button', { name: 'Reopen & save deadline', exact: true }).click();
+    await admin.page.getByRole('status').filter({ hasText: 'reopened and deadline extended' }).waitFor();
+    assert(await admin.page.getByRole('button', { name: 'Lock round', exact: true }).isDisabled(), 'Reopened round returns to OPEN with future deadline.');
+    admin.state.detail.rounds[0].deadlineAt = new Date(Date.now() - 60_000).toISOString();
+    await admin.page.reload(); await admin.page.getByRole('heading', { name: 'Fantasy control room', exact: true }).waitFor();
+    await action('Lock round');
+    await action('Recalculate points'); await action('Finalize round');
     await action('Recalculate points'); await action('Complete contest'); await action('Recalculate points');
     assert.equal(admin.state.detail.contest.status, 'COMPLETED');
     assert.equal(admin.state.detail.rounds[0].status, 'FINALIZED');

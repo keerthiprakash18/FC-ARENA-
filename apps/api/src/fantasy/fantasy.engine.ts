@@ -219,13 +219,14 @@ export function assignClubPositions<T extends { userId: string; price: number; s
 
 export function squadFormation(size: number): FantasyFormation {
   if (size < 4) return { GK: { min: 0, max: size }, DEF: { min: 0, max: size }, MID: { min: 0, max: size }, FWD: { min: 0, max: size } };
-  if (size === 4) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 2 }, MID: { min: 1, max: 2 }, FWD: { min: 1, max: 2 } };
-  if (size === 5) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 2 }, MID: { min: 1, max: 3 }, FWD: { min: 1, max: 2 } };
-  if (size === 6) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 3 }, MID: { min: 2, max: 3 }, FWD: { min: 1, max: 2 } };
-  if (size === 7) return { GK: { min: 1, max: 1 }, DEF: { min: 1, max: 3 }, MID: { min: 2, max: 4 }, FWD: { min: 1, max: 3 } };
-  if (size <= 9) return { GK: { min: 1, max: 1 }, DEF: { min: 2, max: 4 }, MID: { min: 2, max: 4 }, FWD: { min: 1, max: 3 } };
-  if (size <= 11) return { GK: { min: 1, max: 2 }, DEF: { min: 3, max: 5 }, MID: { min: 3, max: 5 }, FWD: { min: 1, max: 4 } };
-  return { GK: { min: 1, max: 2 }, DEF: { min: 3, max: 6 }, MID: { min: 3, max: 6 }, FWD: { min: 2, max: 5 } };
+  const gkMax = size >= 10 ? 2 : 1;
+  const outfieldMax = Math.max(1, size - 3);
+  return {
+    GK: { min: 1, max: gkMax },
+    DEF: { min: 1, max: outfieldMax },
+    MID: { min: 1, max: outfieldMax },
+    FWD: { min: 1, max: outfieldMax },
+  };
 }
 
 export function minFormationCost(

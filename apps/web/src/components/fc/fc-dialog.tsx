@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { FcActionButton } from './fc-action-button';
 
 export interface FcDialogOptions {
@@ -46,7 +47,7 @@ export function FcDialog({
 
   if (!open) return null;
 
-  return (
+  const dialog = (
     <dialog
       ref={dialogRef}
       aria-modal="true"
@@ -74,6 +75,8 @@ export function FcDialog({
       </form>
     </dialog>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
 export interface FcDialogField {

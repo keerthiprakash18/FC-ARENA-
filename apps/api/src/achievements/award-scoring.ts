@@ -10,6 +10,7 @@ export interface AwardMetricRow {
   cleanSheets: number;
   bigMatchPoints: number;
   longestWinStreak: number;
+  fantasyPoints?: number;
 }
 
 export interface RatingWeights {
@@ -19,6 +20,7 @@ export interface RatingWeights {
   goalDifference: number;
   bigMatches: number;
   consistency: number;
+  fantasy?: number;
 }
 
 export interface RatingBreakdown {
@@ -28,6 +30,7 @@ export interface RatingBreakdown {
   goalDifference: number;
   bigMatches: number;
   consistency: number;
+  fantasy?: number;
 }
 
 export interface RatedAwardRow extends AwardMetricRow {
@@ -48,6 +51,16 @@ export const DEFAULT_RATING_WEIGHTS: RatingWeights = {
   goalDifference: 15,
   bigMatches: 15,
   consistency: 5,
+};
+
+export const DEFAULT_BALLON_RATING_WEIGHTS: Required<RatingWeights> = {
+  matchPerformance: 21,
+  attack: 14,
+  defence: 10.5,
+  goalDifference: 10.5,
+  bigMatches: 10.5,
+  consistency: 3.5,
+  fantasy: 30,
 };
 
 function clamp(value: number, minimum = 0, maximum = 1) {
@@ -121,6 +134,11 @@ export function calculatePerformanceRatings(
       ...enriched.map((row) =>
         Math.max(0, row.goalDifferencePerMatch),
       ),
+    );
+  const maxFantasyPoints =
+    Math.max(
+      0,
+      ...enriched.map((row) => Math.max(0, row.fantasyPoints ?? 0)),
     );
 
   const concededRates =
@@ -200,13 +218,19 @@ export function calculatePerformanceRatings(
           0.4 * clamp(1 - lossRate)
         );
 
-      const ratingBreakdown = {
+      const fantasyWeight = weights.fantasy ?? 0;
+      const fantasy =
+        fantasyWeight *
+        ratio(Math.max(0, row.fantasyPoints ?? 0), maxFantasyPoints);
+
+      const ratingBreakdown: RatingBreakdown = {
         matchPerformance: rounded(matchPerformance),
         attack: rounded(attack),
         defence: rounded(defence),
         goalDifference: rounded(goalDifference),
         bigMatches: rounded(bigMatches),
         consistency: rounded(consistency),
+        ...(weights.fantasy !== undefined ? { fantasy: rounded(fantasy) } : {}),
       };
 
       const rating = rounded(

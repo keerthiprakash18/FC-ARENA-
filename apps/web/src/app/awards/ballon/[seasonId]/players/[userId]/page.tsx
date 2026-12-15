@@ -43,6 +43,7 @@ interface Ranking {
   tournamentsPlayed?: number;
   tournamentTitles?: number;
   longestWinStreak?: number;
+  fantasyPoints?: number;
   statistics?: Record<
     string,
     number | string | null
@@ -61,6 +62,7 @@ interface Season {
     goalDifference?: number;
     bigMatches?: number;
     consistency?: number;
+    fantasy?: number;
   } | null;
 }
 
@@ -76,6 +78,8 @@ const breakdownLabels:
       'Big Matches',
     consistency:
       'Consistency',
+    fantasy:
+      'Arena Fantasy',
   };
 
 function stat(
@@ -271,27 +275,31 @@ export default function BallonPlayerPage() {
       matchPerformance:
         season?.scoringConfig
           ?.matchPerformance ??
-        30,
+        21,
       attack:
         season?.scoringConfig
           ?.attack ??
-        20,
+        14,
       defence:
         season?.scoringConfig
           ?.defence ??
-        15,
+        10.5,
       goalDifference:
         season?.scoringConfig
           ?.goalDifference ??
-        15,
+        10.5,
       bigMatches:
         season?.scoringConfig
           ?.bigMatches ??
-        15,
+        10.5,
       consistency:
         season?.scoringConfig
           ?.consistency ??
-        5,
+        3.5,
+      fantasy:
+        season?.scoringConfig
+          ? (season.scoringConfig.fantasy ?? 0)
+          : 30,
     };
 
   return (
@@ -481,6 +489,21 @@ export default function BallonPlayerPage() {
           }
           tone="cyan"
         />
+
+        {breakdownMaximum.fantasy > 0 || ranking.ratingBreakdown.fantasy !== undefined ? (
+          <FcStatCard
+            label="Fantasy Pts"
+            value={
+              Number(
+                stat(
+                  ranking,
+                  'fantasyPoints',
+                ).toFixed(1),
+              )
+            }
+            tone="amber"
+          />
+        ) : null}
       </section>
 
       <details className="overflow-hidden rounded-[24px] border border-amber-400/15 bg-amber-400/[0.035]">
@@ -506,6 +529,9 @@ export default function BallonPlayerPage() {
             ['Goal Difference', breakdownMaximum.goalDifference, 'Positive GD per match'],
             ['Big Matches', breakdownMaximum.bigMatches, 'QF/SF/Final wins + placements'],
             ['Consistency', breakdownMaximum.consistency, 'Win streak + low-loss rate'],
+            ...(breakdownMaximum.fantasy > 0
+              ? [['Arena Fantasy', breakdownMaximum.fantasy, 'Fantasy manager points normalized against contenders']]
+              : []),
           ].map((rule) => (
             <div
               key={String(rule[0])}
@@ -541,7 +567,14 @@ export default function BallonPlayerPage() {
         <div className="space-y-5 p-5">
           {Object.entries(
             breakdownLabels,
-          ).map(
+          )
+            .filter(
+              ([key]) =>
+                key !== 'fantasy' ||
+                breakdownMaximum.fantasy > 0 ||
+                ranking.ratingBreakdown.fantasy !== undefined,
+            )
+            .map(
             (
               [
                 key,

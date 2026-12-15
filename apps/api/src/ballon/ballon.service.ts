@@ -14,6 +14,7 @@ import { RedisCacheService } from '../security/redis-cache.service.js';
 
 import {
   calculatePerformanceRatings,
+  DEFAULT_BALLON_RATING_WEIGHTS,
   DEFAULT_RATING_WEIGHTS,
   type AwardMetricRow,
   type RatingWeights,
@@ -39,6 +40,7 @@ import type {
 
 interface SeasonStats
   extends AwardMetricRow {
+  fantasyPoints: number;
   tournamentsPlayed: number;
   soloTournamentsPlayed: number;
   duoTournamentsPlayed: number;
@@ -910,7 +912,7 @@ export class BallonService {
         seasons:
           seasons.map(
             (season) => ({
-              ...season,
+              ...this.presentSeason(season),
               winner:
                 season.finalWinnerUserId
                   ? {
@@ -994,7 +996,10 @@ export class BallonService {
       return {
         success: true,
         data: {
-          seasons,
+          seasons: seasons.map(
+            (season) =>
+              this.presentSeason(season),
+          ),
         },
         error: null,
       };
@@ -1111,7 +1116,10 @@ export class BallonService {
       success: true,
       data: {
         seasons:
-          manageable,
+          manageable.map(
+            (season) =>
+              this.presentSeason(season),
+          ),
       },
       error: null,
     };
@@ -1146,7 +1154,7 @@ export class BallonService {
     return {
       success: true,
       data: {
-        season,
+        season: this.presentSeason(season),
         rankings,
       },
       error: null,
@@ -1180,7 +1188,7 @@ export class BallonService {
     return {
       success: true,
       data: {
-        season,
+        season: this.presentSeason(season),
         rankings,
       },
       error: null,
@@ -1233,7 +1241,7 @@ export class BallonService {
     return {
       success: true,
       data: {
-        season,
+        season: this.presentSeason(season),
         ...rankings,
       },
       error: null,
@@ -1266,7 +1274,7 @@ export class BallonService {
     return {
       success: true,
       data: {
-        season,
+        season: this.presentSeason(season),
         ranking:
           rankings.rows.find(
             (row: any) =>
@@ -1327,7 +1335,7 @@ export class BallonService {
     return {
       success: true,
       data: {
-        season,
+        season: this.presentSeason(season),
         ranking,
       },
       error: null,
@@ -1575,7 +1583,7 @@ export class BallonService {
         currentBallon:
           season
             ? {
-                season,
+                season: this.presentSeason(season),
                 rankings:
                   currentRankings,
               }
@@ -2140,6 +2148,7 @@ export class BallonService {
             cleanSheets: 0,
             bigMatchPoints: 0,
             longestWinStreak: 0,
+            fantasyPoints: 0,
             tournamentsPlayed: 0,
             soloTournamentsPlayed: 0,
             duoTournamentsPlayed: 0,
@@ -2545,6 +2554,7 @@ export class BallonService {
       placements,
       registrations,
       previousBallonAwards,
+      fantasySquads,
     ] =
       await Promise.all([
         this.prisma.achievement.findMany({
@@ -2619,7 +2629,69 @@ export class BallonService {
             userId: true,
           },
         }),
+
+        this.prisma.fantasySquad?.findMany
+          ? this.prisma.fantasySquad.findMany({
+              where: {
+                lockedAt: {
+                  not: null,
+                },
+                entry: {
+                  managerUserId: {
+                    in: userIds,
+                  },
+                  contest: {
+                    tournamentId: {
+                      in: allowedTournamentIds,
+                    },
+                    status: {
+                      notIn: ['DRAFT', 'CANCELLED'],
+                    },
+                  },
+                },
+                round: {
+                  status: {
+                    in: ['LOCKED', 'FINALIZED'],
+                  },
+                },
+              },
+              select: {
+                points: true,
+                entry: {
+                  select: {
+                    managerUserId: true,
+                  },
+                },
+                round: {
+                  select: {
+                    lockedAt: true,
+                    lastScoredAt: true,
+                    deadlineAt: true,
+                  },
+                },
+              },
+            })
+          : Promise.resolve([]),
       ]);
+
+    for (const squad of fantasySquads) {
+      const candidateDates = [
+        squad.round.lastScoredAt,
+        squad.round.lockedAt,
+        squad.round.deadlineAt,
+      ].filter((dt): dt is Date => dt instanceof Date);
+      const inSeasonWindow = candidateDates.some(
+        (dt) => dt >= season.startAt && dt <= endBoundary,
+      );
+      if (!inSeasonWindow) {
+        continue;
+      }
+      const aggregate = aggregates.get(squad.entry.managerUserId);
+      if (!aggregate) continue;
+      aggregate.fantasyPoints = Number(
+        (aggregate.fantasyPoints + squad.points / 100).toFixed(2),
+      );
+    }
 
     for (
       const placement
@@ -3202,6 +3274,8 @@ export class BallonService {
         row.tournamentTitles,
       longestWinStreak:
         row.longestWinStreak,
+      fantasyPoints:
+        row.fantasyPoints ?? 0,
       firstCompetitiveAt:
         row.firstCompetitiveAt,
     };
@@ -3559,28 +3633,52 @@ export class BallonService {
 
   }
 
+  private presentSeason<T extends { status: string; scoringConfig?: unknown }>(season: T): T {
+    if (season.status === 'LOCKED' || season.status === 'ARCHIVED') {
+      return season;
+    }
+    return {
+      ...season,
+      scoringConfig: this.normalizeScoringConfig(
+        (season.scoringConfig as Record<string, number> | null | undefined) ?? null,
+      ),
+    };
+  }
+
   private normalizeScoringConfig(
     input?:
       Record<
         string,
         number
       > | null,
-  ): RatingWeights {
-    const allowed =
-      [
-        'matchPerformance',
-        'attack',
-        'defence',
-        'goalDifference',
-        'bigMatches',
-        'consistency',
-      ] as const;
+  ): Required<RatingWeights> {
+    if (!input || Object.keys(input).length === 0) {
+      return { ...DEFAULT_BALLON_RATING_WEIGHTS };
+    }
 
-    const merged:
-      RatingWeights = {
-        ...DEFAULT_RATING_WEIGHTS,
-        ...input,
-      };
+    const matchKeys = [
+      'matchPerformance',
+      'attack',
+      'defence',
+      'goalDifference',
+      'bigMatches',
+      'consistency',
+    ] as const;
+
+    const hasFantasy = input.fantasy !== undefined;
+    const allowed = hasFantasy
+      ? ([...matchKeys, 'fantasy'] as const)
+      : matchKeys;
+
+    const merged: RatingWeights = hasFantasy
+      ? {
+          ...DEFAULT_BALLON_RATING_WEIGHTS,
+          ...input,
+        }
+      : {
+          ...DEFAULT_RATING_WEIGHTS,
+          ...input,
+        };
 
     for (
       const key
@@ -3618,7 +3716,7 @@ export class BallonService {
           key,
         ) =>
           sum +
-          merged[key],
+          (merged[key] ?? 0),
         0,
       );
 
@@ -3641,7 +3739,21 @@ export class BallonService {
       });
     }
 
-    return merged;
+    if (hasFantasy) {
+      return merged as Required<RatingWeights>;
+    }
+
+    // Legacy 6-metric configurations are scaled to 70% so Arena Fantasy
+    // consistently contributes 30% of the Ballon d'Or rating.
+    return {
+      matchPerformance: Number((merged.matchPerformance * 0.7).toFixed(2)),
+      attack: Number((merged.attack * 0.7).toFixed(2)),
+      defence: Number((merged.defence * 0.7).toFixed(2)),
+      goalDifference: Number((merged.goalDifference * 0.7).toFixed(2)),
+      bigMatches: Number((merged.bigMatches * 0.7).toFixed(2)),
+      consistency: Number((merged.consistency * 0.7).toFixed(2)),
+      fantasy: 30,
+    };
   }
 
   private normalizeTournamentRequirements(

@@ -113,6 +113,23 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [now, setNow] = useState(() => Date.now());
   const [roleDraft, setRoleDraft] = useState<Record<string, FantasyPosition>>({});
   const [confirmForceDelete, setConfirmForceDelete] = useState(false);
+  const [confirmSwitchPlayers, setConfirmSwitchPlayers] = useState(false);
+  const [liveRules, setLiveRules] = useState(() => ({
+    allowAdminParticipation: detail.rules.allowAdminParticipation === true,
+    allowLateJoin: detail.rules.allowLateJoin === true,
+    allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
+    transferCadence: detail.rules.transferCadence,
+    enforcePositions: detail.rules.enforcePositions !== false,
+  }));
+  useEffect(() => {
+    setLiveRules({
+      allowAdminParticipation: detail.rules.allowAdminParticipation === true,
+      allowLateJoin: detail.rules.allowLateJoin === true,
+      allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
+      transferCadence: detail.rules.transferCadence,
+      enforcePositions: detail.rules.enforcePositions !== false,
+    });
+  }, [detail.contest.id, detail.rules.allowAdminParticipation, detail.rules.allowLateJoin, detail.rules.allowPreFixtureRounds, detail.rules.transferCadence, detail.rules.enforcePositions]);
   const editing = settings || edit !== null || attach !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
@@ -126,10 +143,31 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     if (busy) return;
     setBusy(true); setError(''); setSuccess('');
     try {
-      await fantasyWrite(`/contests/${detail.contest.id}/enable-players`, {}, 'POST');
-      setSuccess('Switched to Individual Player Picks with career-priced market & football roles.');
+      const res = await fantasyWrite<{ resetEntries?: number }>(`/contests/${detail.contest.id}/enable-players`, {}, 'POST');
+      setConfirmSwitchPlayers(false);
+      setSuccess(res.resetEntries
+        ? `Switched to Individual Player Picks and cleared ${res.resetEntries} unlocked club squad(s) so managers can pick GK/DEF/MID/FWD lineups.`
+        : 'Switched to Individual Player Picks with career-priced market & football roles.');
       await refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to switch selection mode.'); }
+    finally { setBusy(false); }
+  }
+  async function saveLiveRules() {
+    if (busy) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      await fantasyWrite(`/contests/${detail.contest.id}/live-rules`, {
+        allowAdminParticipation: liveRules.allowAdminParticipation,
+        allowLateJoin: liveRules.allowLateJoin,
+        allowPreFixtureRounds: liveRules.allowPreFixtureRounds,
+        ...(noLockedRounds ? {
+          transferCadence: liveRules.transferCadence,
+          ...(detail.rules.selectionMode === 'PLAYERS' ? { enforcePositions: liveRules.enforcePositions } : {}),
+        } : {}),
+      }, 'POST');
+      setSuccess('Live contest rules updated.');
+      await refresh();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to update live contest rules.'); }
     finally { setBusy(false); }
   }
   async function refreshPlayerPrices() {
@@ -165,7 +203,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     finally { setBusy(false); }
   }
   const noLockedRounds = !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
-  const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && detail.contest.managerCount === 0 && noLockedRounds;
+  const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && noLockedRounds;
   const canRefreshPlayers = detail.rules.selectionMode === 'PLAYERS' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && noLockedRounds;
   async function perform() {
     if (!action || busy) return;
@@ -190,9 +228,26 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       <div className={styles.actions}>{contestActions.map(value => <button key={value} type="button" disabled={editing || busy || (!!detail.management?.publishBlockedReason && ['OPEN', 'RESUME'].includes(value))} className={value === 'OPEN' || value === 'RESUME' ? styles.button : styles.secondary} onClick={() => request({ title: actionTitles[value], path: `/contests/${detail.contest.id}/actions`, action: value,
         description: value === 'OPEN' ? 'Publish this contest with its current budget, squad limits, market and scoring version. Confirm there is a feasible squad and a prepared round.' : value === 'COMPLETE' ? 'Finalize the contest after all rounds and corrections have been reviewed. The server will verify completion requirements.' : value === 'CANCEL' ? 'Close this Fantasy contest permanently. Managers’ saved squads, points and audit history are retained. Official tournament matches and results are unchanged.' : 'Apply this contest status change. Selections are only editable when both the contest and its round are open.' })}>{actionTitles[value]}</button>)}
         {detail.management?.canEditSettings && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setSettings(true); setEdit(null); }}>Edit draft settings</button>}
-        {canSwitchPlayers && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => void switchToPlayerPicks()}>Switch to Player Picks</button>}
+        {canSwitchPlayers && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => { setError(''); if (detail.contest.managerCount > 0) setConfirmSwitchPlayers(true); else void switchToPlayerPicks(); }}>Switch to Player Picks</button>}
         {canRefreshPlayers && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => void refreshPlayerPrices()}>Refresh prices &amp; roles</button>}
         <button type="button" className={styles.textButton} disabled={busy || editing} onClick={() => void refresh()}>Refresh controls</button></div>
+      {!detail.management?.canEditSettings && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <details className={styles.details} style={{ marginTop: 14 }}><summary>Live contest rules (apply updates to this open contest)</summary>
+        <p>Enable new participation options on an already-created contest without recreating it. Changes log to the audit trail.</p>
+        <div className={styles.stack} style={{ gap: 10, marginTop: 10 }}>
+          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowAdminParticipation} onChange={e => setLiveRules(prev => ({ ...prev, allowAdminParticipation: e.target.checked }))} /><span><strong>Allow admins &amp; officials to play</strong><small>Let organisers and match officials build squads in this contest.</small></span></label>
+          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowLateJoin} onChange={e => setLiveRules(prev => ({ ...prev, allowLateJoin: e.target.checked }))} /><span><strong>Allow joining after kickoff</strong><small>Let new managers join later rounds if they missed Round 1.</small></span></label>
+          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow pre-fixture rounds</strong><small>Prepare and open rounds before fixtures are drawn and attach fixtures later.</small></span></label>
+          {noLockedRounds && <div className={styles.toolbar}>
+            <label className={styles.field}><span>Team change cadence</span>
+              <select value={liveRules.transferCadence} onChange={e => setLiveRules(prev => ({ ...prev, transferCadence: e.target.value as typeof prev.transferCadence }))}>
+                <option value="WEEKLY">Weekly (7 days)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option>
+              </select>
+            </label>
+            {detail.rules.selectionMode === 'PLAYERS' && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD formation</strong><small>Require balanced Dream11-style roles per squad.</small></span></label>}
+          </div>}
+          <div><button type="button" className={styles.button} disabled={busy} onClick={() => void saveLiveRules()}>{busy ? 'Saving rules…' : 'Save live rules'}</button></div>
+        </div>
+      </details>}
       {canRefreshPlayers && detail.market.length > 0 && <details className={styles.details} style={{ marginTop: 14 }}><summary>Customize player roles (GK / DEF / MID / FWD)</summary>
         <p>Roles are assigned from verified clean sheets, defense, win rate, and goals per game. Override any player below before rounds lock.</p>
         <div className={styles.toolbar}>{detail.market.map(p => <label key={p.id} className={styles.field}><span>{p.name}{p.clubName ? ` · ${p.clubName}` : ''} ({p.price}M)</span>
@@ -244,6 +299,11 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
           path: `/contests/${detail.contest.id}`, confirmationName: detail.contest.name, description: 'Permanently delete this empty Fantasy contest, its draft rounds and market snapshots. An audit record remains. You can then create a new contest for the same tournament. Official tournament matches and results are unchanged.' })}>Delete empty contest</button>
       </div>
     </FcPanel>}
+    <FcDialog open={confirmSwitchPlayers} title="Switch this contest to Player Picks?"
+      description={`No round has locked yet, so you can upgrade this contest from Club Picks to Individual Player Picks (GK/DEF/MID/FWD). ${detail.contest.managerCount} manager squad(s) currently saved in unlocked rounds will be cleared so everyone can pick players fresh.`}
+      confirmLabel={busy ? 'Switching…' : 'Upgrade & clear unlocked picks'} busy={busy} onCancel={() => setConfirmSwitchPlayers(false)} onConfirm={() => void switchToPlayerPicks()} className={styles.guide}>
+      {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}
+    </FcDialog>
     <FcDialog open={confirmForceDelete} title="Delete contest now?" description={`Permanently delete "${detail.contest.name}", all its fantasy rounds, squads, and market snapshots? No typing needed. Official tournament matches and results remain untouched.`}
       confirmLabel={busy ? 'Deleting…' : 'Confirm delete contest'} busy={busy} onCancel={() => setConfirmForceDelete(false)} onConfirm={() => void forceDeleteNow()} className={styles.guide} destructive>
       {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}

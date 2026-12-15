@@ -1035,7 +1035,7 @@ export default function FixturesPage() {
                               </Link>
 
                                 <div className="premium-fixture-sides mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-                                  <FixtureTeamButton entry={fixture.home} name={home} side="HOME" reverse />
+                                  <FixtureTeamButton entry={fixture.home} name={home} fixtureId={fixture.id} side="HOME" reverse />
 
                                   <span className="rounded-lg border border-sky-400/15 bg-sky-400/[0.05] px-3 py-2 text-[10px] font-black text-sky-300">
                                      {fixture.match?.confirmedResult
@@ -1045,7 +1045,7 @@ export default function FixturesPage() {
                                          : "VS"}
                                   </span>
 
-                                  <FixtureTeamButton entry={fixture.away} name={away} side="AWAY" />
+                                  <FixtureTeamButton entry={fixture.away} name={away} fixtureId={fixture.id} side="AWAY" />
                                 </div>
 
                               <div className="mt-5 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-end sm:justify-between">

@@ -178,6 +178,18 @@ describe('BallonService rules', () => {
         DUO: 0,
         TEAM: 0,
       });
+
+      expect(
+        response.data.season.scoringConfig,
+      ).toEqual({
+        matchPerformance: 21,
+        attack: 14,
+        defence: 10.5,
+        goalDifference: 10.5,
+        bigMatches: 10.5,
+        consistency: 3.5,
+        fantasy: 30,
+      });
     },
   );
 

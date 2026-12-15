@@ -1,12 +1,13 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import { readDuoProgress } from '../results/duo-progress.js';
 import { parseDuoGames } from '../results/duo-aggregate.js';
 import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
-import type { FantasyContestDetail, FantasyContestCard, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
-import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
+import type { FantasyContestDetail, FantasyContestCard, FantasyEntrySquadPick, FantasyEntrySquadView, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
+import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, hash, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type PlayerValuationSnapshot } from './fantasy.engine.js';
 
 const person = { id: true, fullName: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } as const;
@@ -27,7 +28,14 @@ const nameOf = (user: { fullName: string; player?: { identity?: { inGameName: st
 
 @Injectable()
 export class FantasyService {
-  constructor(private readonly prisma: PrismaService, private readonly authorization: AuthorizationService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authorization: AuthorizationService,
+    @Optional() private readonly cache?: RedisCacheService,
+  ) {}
+  private invalidateBallonCache() {
+    void this.cache?.delByPrefix('ballon:v1:').catch(() => {});
+  }
   private enabled() { return process.env.FANTASY_ENABLED === 'true'; }
   private requireEnabled() { if (!this.enabled()) throw new NotFoundException('Arena Fantasy is not available yet.'); }
   private tournamentPlayable(contest: Pick<Contest, 'tournament' | 'rules'>) {
@@ -231,6 +239,7 @@ export class FantasyService {
       const blocked = this.deleteBlockedReason(contest, now); if (blocked) throw new ConflictException(blocked);
       await this.log(tx, contest, 'CONTEST_DELETED', userId, { name: contest.name, previousStatus: contest.status, rounds: contest.rounds.length, reason: dto.reason.trim() });
       await tx.fantasyContest.delete({ where: { id } });
+      this.invalidateBallonCache();
       return ok({ contestId: id, tournamentId: contest.tournamentId, deleted: true });
     });
   }
@@ -241,6 +250,7 @@ export class FantasyService {
         name: contest.name, previousStatus: contest.status, entries: contest.entries.length, rounds: contest.rounds.length,
       });
       await tx.fantasyContest.delete({ where: { id } });
+      this.invalidateBallonCache();
       return ok({ contestId: id, tournamentId: contest.tournamentId, deleted: true });
     });
   }
@@ -456,6 +466,90 @@ export class FantasyService {
     return ok(data);
   }
 
+  async entrySquad(userId: string, id: string, entryId: string, roundId?: string) {
+    await this.access(userId, id); await this.reconcile(id);
+    const contest = await this.load(this.prisma, id);
+    if (contest.status === 'DRAFT') throw new NotFoundException('Fantasy contest is not open yet.');
+    const entry = contest.entries.find(item => item.id === entryId);
+    if (!entry) throw new NotFoundException('Fantasy manager entry could not be found.');
+    const publishedRounds = contest.rounds.filter(item => item.status !== 'DRAFT');
+    if (!publishedRounds.length) throw new NotFoundException('No published Fantasy rounds yet.');
+    const requestedRound = roundId ? publishedRounds.find(item => item.id === roundId) : undefined;
+    if (roundId && !requestedRound) throw new NotFoundException('Fantasy round could not be found.');
+    const isMe = entry.managerUserId === userId;
+    const defaultRound = [...publishedRounds].reverse().find(r =>
+      ['LOCKED', 'FINALIZED'].includes(r.status) && entry.squads.some(sq => sq.roundId === r.id && Boolean(sq.lockedAt)))
+      ?? [...publishedRounds].reverse().find(r => ['LOCKED', 'FINALIZED'].includes(r.status))
+      ?? publishedRounds[publishedRounds.length - 1];
+    const round = requestedRound ?? defaultRound;
+    const rules = resolveFantasyRules(contest.rules);
+    const selectionMode = rules.selectionMode ?? 'REGISTRATIONS';
+    const formation = selectionMode === 'PLAYERS' && rules.enforcePositions !== false ? squadFormation(round.squadSize) : null;
+    const hiddenUntilLock = !isMe && round.status === 'OPEN';
+    const totalPoints = entry.squads
+      .filter(sq => {
+        const sqRound = contest.rounds.find(r => r.id === sq.roundId);
+        return Boolean(sq.lockedAt || (isMe && sqRound?.status === 'OPEN'));
+      })
+      .reduce((sum, sq) => sum + sq.points, 0) / 100;
+    const roundsSummary = publishedRounds.map(r => ({
+      id: r.id, number: r.number, name: r.name, status: r.status,
+      hasSquad: entry.squads.some(sq => sq.roundId === r.id && (Boolean(sq.lockedAt) || (isMe && r.status === 'OPEN'))),
+    }));
+    const rawSquad = hiddenUntilLock
+      ? undefined
+      : entry.squads.find(sq => sq.roundId === round.id && (Boolean(sq.lockedAt) || isMe));
+    let squadPayload: FantasyEntrySquadView['squad'] = null;
+    if (rawSquad) {
+      const breakdown = (rawSquad.breakdown as unknown as FantasySquadView['breakdown']) ?? [];
+      const breakdownPoints = new Map(breakdown.map(line => [line.assetId, line.points]));
+      const rawPicks = picksFrom(rawSquad.picks);
+      const picks: FantasyEntrySquadPick[] = rawPicks.map(pick => {
+        if (selectionMode === 'PLAYERS') {
+          const asset = contest.assets.find(a => a.registration.members.some(m => m.userId === pick.assetId));
+          const member = asset?.registration.members.find(m => m.userId === pick.assetId);
+          const valuation = asset ? round.valuations.find(v => v.assetId === asset.id) : undefined;
+          const snapshots = playerSnapshotsFrom(valuation?.stats ?? asset?.stats);
+          const snap = snapshots.find(s => s.userId === pick.assetId);
+          const posMap = asset ? assignClubPositions(asset.registration.members.map(m => {
+            const sn = snapshots.find(item => item.userId === m.userId);
+            const fallback = valuePlayer([]);
+            return { userId: m.userId, price: sn?.price ?? fallback.price, stats: (sn?.stats ?? fallback.stats) as ReturnType<typeof valueAsset>['stats'] };
+          }), rules.playerPositions) : null;
+          const position: FantasyPosition = rules.playerPositions?.[pick.assetId] ?? snap?.position ?? posMap?.get(pick.assetId) ?? 'MID';
+          return {
+            assetId: pick.assetId, name: pick.name, price: pick.price, position,
+            imageUrl: member?.user.player?.profileImageUrl ?? null,
+            clubName: asset?.name ?? null,
+            clubLogoUrl: asset?.registration.entryLogoUrl ?? null,
+            points: breakdownPoints.get(pick.assetId) ?? 0,
+          };
+        }
+        const asset = contest.assets.find(a => a.id === pick.assetId);
+        return {
+          assetId: pick.assetId, name: pick.name, price: pick.price,
+          imageUrl: asset?.registration.entryLogoUrl ?? (asset?.registration.members.length === 1 ? asset.registration.members[0].user.player?.profileImageUrl ?? null : null),
+          clubName: asset?.name ?? null,
+          clubLogoUrl: asset?.registration.entryLogoUrl ?? null,
+          points: breakdownPoints.get(pick.assetId) ?? 0,
+        };
+      });
+      squadPayload = {
+        id: rawSquad.id, roundId: rawSquad.roundId, name: entry.name,
+        assetIds: rawPicks.map(p => p.assetId), captainAssetId: rawSquad.captainAssetId,
+        viceCaptainAssetId: rawSquad.viceCaptainAssetId, picks, budgetUsed: rawSquad.budgetUsed,
+        transferPenalty: rawSquad.transferPenaltyPoints / 100, points: rawSquad.points / 100, breakdown,
+      };
+    }
+    const data: FantasyEntrySquadView = {
+      contestId: contest.id, entryId: entry.id, managerName: nameOf(entry.manager),
+      managerImageUrl: entry.manager.player?.profileImageUrl ?? null,
+      squadName: entry.name, totalPoints, roundId: round.id, roundName: round.name, roundStatus: round.status,
+      hiddenUntilLock, selectionMode, formation, rounds: roundsSummary, squad: squadPayload,
+    };
+    return ok(data);
+  }
+
   private scoringData(contest: Contest, round: Round) {
     const canonical = canonicalFantasyFixtures(round.fixtures.map(item => item.fixture), contest.tournament.competitionFormat, contest.tournament.legType)
       .filter(fixture => { const snapshot = round.fixtures.find(item => item.fixtureId === fixture.id)!;
@@ -533,6 +627,7 @@ export class FantasyService {
     await tx.fantasyRound.update({ where: { id: round.id }, data: { sourceHash: source, revision, lastScoredAt: now } });
     await this.log(tx, contest, 'SCORES_RECALCULATED', actor, { roundId: round.id, revision, previousHash: round.sourceHash, sourceHash: source, verifiedResults: scoring.canonical.length, finalized: round.status === 'FINALIZED', previouslyFinalized: wasFinalized });
     round.sourceHash = source; round.revision = revision;
+    this.invalidateBallonCache();
   }
 
   private async history(tx: Prisma.TransactionClient, contest: Contest) {
@@ -797,6 +892,7 @@ export class FantasyService {
       } else throw new ConflictException('This contest action is not available in its current state.');
       await tx.fantasyContest.update({ where: { id }, data: { status: next } });
       await this.log(tx, contest, `CONTEST_${dto.action}`, userId, { before: contest.status, after: next, reason: dto.reason ?? null });
+      if (next === 'CANCELLED' || next === 'COMPLETED') this.invalidateBallonCache();
       return ok({ contestId: id });
     });
   }
@@ -870,14 +966,15 @@ export class FantasyService {
     const fresh = await this.load(tx, contest.id);
     const histories = await this.history(tx, fresh);
     for (const asset of fresh.assets) {
+      const available = asset.registration.status === 'APPROVED';
       const memberIds = asset.registration.members.map(m => m.userId);
-      const snapshots = this.buildPlayerSnapshots(memberIds, histories, [], rules.playerPositions, asset.registration.status === 'APPROVED');
+      const snapshots = this.buildPlayerSnapshots(memberIds, histories, [], rules.playerPositions, available);
       await tx.fantasyAsset.update({ where: { id: asset.id }, data: { stats: json({ ...record(asset.stats), players: snapshots }) } });
       for (const round of fresh.rounds.filter(r => r.status === 'OPEN')) {
         const val = round.valuations.find(v => v.assetId === asset.id);
         if (val) await tx.fantasyValuation.update({ where: { id: val.id }, data: {
-          available: asset.registration.status === 'APPROVED',
-          stats: json({ ...record(val.stats), players: snapshots.map(s => ({ ...s, available: val.available })) }),
+          available,
+          stats: json({ ...record(val.stats), players: snapshots.map(s => ({ ...s, available })) }),
         } });
       }
     }
@@ -887,14 +984,42 @@ export class FantasyService {
   async enablePlayersMode(userId: string, id: string) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest) => {
-      if (contest.entries.length) throw new ConflictException('Cannot switch selection mode after managers have already joined.');
+      if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('Cannot switch selection mode after a contest closes.');
       if (contest.rounds.some(round => ['LOCKED', 'FINALIZED'].includes(round.status))) throw new ConflictException('Cannot switch selection mode after a round has locked or finalized.');
+      const resetEntries = contest.entries.length;
+      if (resetEntries) await tx.fantasyEntry.deleteMany({ where: { contestId: id } });
       const nextRules: FantasyRules = { ...resolveFantasyRules(contest.rules), selectionMode: 'PLAYERS', enforcePositions: true, allowAdminParticipation: true, allowLateJoin: true, allowPreFixtureRounds: true };
       await tx.fantasyContest.update({ where: { id }, data: { rules: json(nextRules) } });
       contest.rules = json(nextRules) as never;
       const playerCount = await this.syncPlayersForOpenAndDraft(tx, contest, nextRules);
-      await this.log(tx, contest, 'PLAYERS_MODE_ENABLED', userId, { rules: nextRules, playerCount });
-      return ok({ contestId: id, selectionMode: 'PLAYERS', playerCount });
+      await this.log(tx, contest, 'PLAYERS_MODE_ENABLED', userId, { rules: nextRules, playerCount, resetEntries });
+      return ok({ contestId: id, selectionMode: 'PLAYERS', playerCount, resetEntries });
+    });
+  }
+
+  async updateLiveRules(userId: string, id: string, dto: UpdateFantasyLiveRulesDto) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest) => {
+      if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('Cannot change contest rules after a contest closes.');
+      const hasLockedRound = contest.rounds.some(round => ['LOCKED', 'FINALIZED'].includes(round.status));
+      const current = resolveFantasyRules(contest.rules);
+      if (dto.transferCadence !== undefined && dto.transferCadence !== current.transferCadence && hasLockedRound) {
+        throw new ConflictException('Transfer cadence stays frozen once a round has locked or finalized.');
+      }
+      if (dto.enforcePositions !== undefined && dto.enforcePositions !== current.enforcePositions && hasLockedRound) {
+        throw new ConflictException('Formation rules stay frozen once a round has locked or finalized.');
+      }
+      const nextRules: FantasyRules = {
+        ...current,
+        ...(dto.transferCadence !== undefined ? { transferCadence: dto.transferCadence } : {}),
+        ...(dto.allowAdminParticipation !== undefined ? { allowAdminParticipation: dto.allowAdminParticipation } : {}),
+        ...(dto.allowLateJoin !== undefined ? { allowLateJoin: dto.allowLateJoin } : {}),
+        ...(dto.allowPreFixtureRounds !== undefined ? { allowPreFixtureRounds: dto.allowPreFixtureRounds } : {}),
+        ...(dto.enforcePositions !== undefined ? { enforcePositions: current.selectionMode === 'PLAYERS' ? dto.enforcePositions : false } : {}),
+      };
+      await tx.fantasyContest.update({ where: { id }, data: { rules: json(nextRules) } });
+      await this.log(tx, contest, 'LIVE_RULES_UPDATED', userId, { before: current, after: nextRules });
+      return ok({ contestId: id, rules: nextRules });
     });
   }
 

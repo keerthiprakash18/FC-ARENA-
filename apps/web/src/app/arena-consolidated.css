@@ -5556,3 +5556,9 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
 }
 
 /* ---- END SOURCE signature-club-experience.css ---- */
+
+.theme-dialog {
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  text-align: left;
+}

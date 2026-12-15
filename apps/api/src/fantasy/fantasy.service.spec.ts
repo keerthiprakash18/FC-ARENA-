@@ -534,4 +534,31 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
       { roundId: 'r1', name: 'No GK VII', assetIds: sevenNonGk, captainAssetId: sevenNonGk[0], viceCaptainAssetId: sevenNonGk[1], expectedRevision: 0 }, now))
       .rejects.toThrow(/Select at least 1 GK/);
   });
+
+  it('force-deletes any contest unconditionally regardless of joined entries, locked rounds, or confirmation strings', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date();
+    const contest = {
+      id: 'contest-del', tournamentId: 'tournament', name: 'Locked Contest With Entries', status: 'OPEN',
+      rounds: [{ id: 'r1', status: 'FINALIZED' }],
+      entries: [{ id: 'e1', managerUserId: 'mgr' }],
+    };
+    const prisma: Record<string, unknown> = {
+      fantasyContest: {
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: 'tournament' }),
+        findUnique: vi.fn().mockResolvedValue(contest),
+        findUniqueOrThrow: vi.fn().mockResolvedValue(contest),
+        delete: vi.fn().mockResolvedValue(contest),
+      },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined) };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    const res = await service.forceDeleteContest('owner', 'contest-del');
+    expect(authorization.assertCanManageTournamentPermission).toHaveBeenCalledWith('owner', 'tournament', 'MANAGE_SETTINGS');
+    expect((prisma.fantasyContest as { delete: ReturnType<typeof vi.fn> }).delete).toHaveBeenCalledWith({ where: { id: 'contest-del' } });
+    expect(res.data).toEqual({ contestId: 'contest-del', tournamentId: 'tournament', deleted: true });
+  });
 });

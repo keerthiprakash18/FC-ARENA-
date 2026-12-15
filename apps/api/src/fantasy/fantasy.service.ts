@@ -234,6 +234,16 @@ export class FantasyService {
       return ok({ contestId: id, tournamentId: contest.tournamentId, deleted: true });
     });
   }
+  async forceDeleteContest(userId: string, id: string) {
+    await this.access(userId, id, true);
+    return this.locked(id, async (tx, contest) => {
+      await this.log(tx, contest, 'CONTEST_FORCE_DELETED', userId, {
+        name: contest.name, previousStatus: contest.status, entries: contest.entries.length, rounds: contest.rounds.length,
+      });
+      await tx.fantasyContest.delete({ where: { id } });
+      return ok({ contestId: id, tournamentId: contest.tournamentId, deleted: true });
+    });
+  }
   async deleteRound(userId: string, id: string, roundId: string, dto: DeleteFantasyDto) {
     await this.access(userId, id, true);
     return this.locked(id, async (tx, contest) => {

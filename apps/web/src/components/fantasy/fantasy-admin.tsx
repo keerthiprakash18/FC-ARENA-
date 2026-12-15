@@ -112,6 +112,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [roleDraft, setRoleDraft] = useState<Record<string, FantasyPosition>>({});
+  const [confirmForceDelete, setConfirmForceDelete] = useState(false);
   const editing = settings || edit !== null || attach !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
@@ -151,6 +152,16 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       setSuccess(`Updated ${entries.length} player position role(s).`);
       await refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save player roles.'); }
+    finally { setBusy(false); }
+  }
+  async function forceDeleteNow() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      await fantasyWrite(`/contests/${detail.contest.id}/force-delete`, {}, 'POST');
+      setConfirmForceDelete(false);
+      router.replace('/fantasy/admin');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to delete this contest.'); }
     finally { setBusy(false); }
   }
   const noLockedRounds = !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
@@ -225,11 +236,18 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     </FcPanel>
     {detail.management && <FcPanel className={`${styles.panel} ${styles.maintenance}`}>
       <p className={styles.kicker}>Contest maintenance</p><h2 className={styles.sectionTitle}>Remove an empty contest</h2>
-      <p className={styles.sectionCopy}>Use this for a mistaken or unused contest. Joined managers and locked-round history are protected. The official tournament and its results stay intact.</p>
+      <p className={styles.sectionCopy}>Use Delete contest now to remove this contest immediately at any time (even if squads or rounds exist). The official tournament and its results stay intact.</p>
       {detail.management.deleteBlockedReason && <p id="fantasy-delete-blocked" className={styles.notice} style={{ marginTop: 16 }}>{detail.management.deleteBlockedReason}</p>}
-      <button type="button" className={styles.danger} disabled={!detail.management.canDelete || busy || editing} aria-describedby={detail.management.deleteBlockedReason ? 'fantasy-delete-blocked' : undefined} style={{ marginTop: 16 }} onClick={() => request({ title: 'Delete empty contest', action: 'DELETE', method: 'DELETE', leaveContest: true,
-        path: `/contests/${detail.contest.id}`, confirmationName: detail.contest.name, description: 'Permanently delete this empty Fantasy contest, its draft rounds and market snapshots. An audit record remains. You can then create a new contest for the same tournament. Official tournament matches and results are unchanged.' })}>Delete empty contest</button>
+      <div className={styles.actions} style={{ marginTop: 16 }}>
+        <button type="button" className={styles.danger} disabled={busy || editing} onClick={() => { setError(''); setConfirmForceDelete(true); }}>Delete contest now</button>
+        <button type="button" className={styles.danger} disabled={!detail.management.canDelete || busy || editing} aria-describedby={detail.management.deleteBlockedReason ? 'fantasy-delete-blocked' : undefined} onClick={() => request({ title: 'Delete empty contest', action: 'DELETE', method: 'DELETE', leaveContest: true,
+          path: `/contests/${detail.contest.id}`, confirmationName: detail.contest.name, description: 'Permanently delete this empty Fantasy contest, its draft rounds and market snapshots. An audit record remains. You can then create a new contest for the same tournament. Official tournament matches and results are unchanged.' })}>Delete empty contest</button>
+      </div>
     </FcPanel>}
+    <FcDialog open={confirmForceDelete} title="Delete contest now?" description={`Permanently delete "${detail.contest.name}", all its fantasy rounds, squads, and market snapshots? No typing needed. Official tournament matches and results remain untouched.`}
+      confirmLabel={busy ? 'Deleting…' : 'Confirm delete contest'} busy={busy} onCancel={() => setConfirmForceDelete(false)} onConfirm={() => void forceDeleteNow()} className={styles.guide} destructive>
+      {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}
+    </FcDialog>
     <FcDialog open={!!action} title={action?.title ?? 'Confirm action'} description={action?.description ?? ''} confirmLabel={action?.title} confirmDisabled={reason.trim().length < 8 || (!!action?.confirmationName && confirmation.trim() !== action.confirmationName)} busy={busy} onCancel={() => setAction(null)} onConfirm={() => void perform()} className={styles.guide} destructive={['DELETE', 'CANCEL', 'COMPLETE', 'LOCK', 'FINALIZE'].includes(action?.action ?? '')}>
       {action?.confirmationName && <label className={styles.field} style={{ marginTop: 20 }}><span>Type the exact name: {action.confirmationName}</span><input autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} maxLength={120} /></label>}
       <label className={styles.field} style={{ marginTop: 20 }}><span>Reason for the audit trail</span><textarea required minLength={8} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Explain why this action is being taken" /></label>

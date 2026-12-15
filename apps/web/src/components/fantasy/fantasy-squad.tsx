@@ -7,11 +7,49 @@ import { FcDialog } from '@/components/fc/fc-dialog';
 import { FantasyMarket } from './fantasy-market';
 import { FantasyManagerCard } from './fantasy-manager-card';
 import { useFantasy } from './fantasy-boundary';
-import { cadenceLabel, fantasyCountdown, fantasyDate, fantasyPoints, fantasyWrite, type FantasyContestDetail, type FantasyMarketAsset, type FantasyPosition, type FantasyRoundView, type FantasySquadView, type SquadInput } from './fantasy-api';
+import { cadenceLabel, fantasyCountdown, fantasyDate, fantasyPoints, fantasyWrite, type FantasyContestDetail, type FantasyFormation, type FantasyMarketAsset, type FantasyPosition, type FantasyRoundView, type FantasySquadView, type SquadInput } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 const POSITIONS: readonly FantasyPosition[] = ['GK', 'DEF', 'MID', 'FWD'];
 const POSITION_TITLES: Record<FantasyPosition, string> = { GK: 'Goalkeeper (GK)', DEF: 'Defenders (DEF)', MID: 'Midfielders (MID)', FWD: 'Forwards (FWD)' };
+
+function buildDefaultCounts(size: number, formation: FantasyFormation): Record<FantasyPosition, number> {
+  const counts: Record<FantasyPosition, number> = {
+    GK: Math.min(formation.GK.min, size),
+    DEF: Math.min(formation.DEF.min, size),
+    MID: Math.min(formation.MID.min, size),
+    FWD: Math.min(formation.FWD.min, size),
+  };
+  let remaining = size - (counts.GK + counts.DEF + counts.MID + counts.FWD);
+  const order: FantasyPosition[] = ['DEF', 'MID', 'FWD', 'GK'];
+  let guard = 0;
+  while (remaining > 0 && guard < 40) {
+    const pos = order[guard % order.length];
+    guard++;
+    if (counts[pos] < formation[pos].max) {
+      counts[pos]++;
+      remaining--;
+    }
+  }
+  return counts;
+}
+
+function buildFormationPresets(size: number, formation: FantasyFormation) {
+  const out: Array<{ key: string; label: string; counts: Record<FantasyPosition, number>; spread: number }> = [];
+  for (let gk = formation.GK.min; gk <= formation.GK.max; gk++) {
+    for (let def = formation.DEF.min; def <= formation.DEF.max; def++) {
+      for (let mid = formation.MID.min; mid <= formation.MID.max; mid++) {
+        const fwd = size - gk - def - mid;
+        if (fwd >= formation.FWD.min && fwd <= formation.FWD.max) {
+          const counts = { GK: gk, DEF: def, MID: mid, FWD: fwd };
+          const spread = Math.max(def, mid, fwd) - Math.min(def, mid, fwd);
+          out.push({ key: `${gk}-${def}-${mid}-${fwd}`, label: `${gk}-${def}-${mid}-${fwd}`, counts, spread });
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => a.spread - b.spread || b.counts.DEF - a.counts.DEF || b.counts.MID - a.counts.MID);
+}
 
 interface SquadPreview { budgetUsed: number; transfersUsed: number; freeTransfersRemaining: number; transferPenalty: number; outgoingAssetIds: string[]; incomingAssetIds: string[] }
 export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContestDetail; round: FantasyRoundView; onSaved: () => Promise<unknown> }) {
@@ -43,8 +81,27 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const unavailable = selected.some(asset => !asset.selectable);
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
   const formation = isPlayersMode ? (detail.formation ?? null) : null;
+  const [customCounts, setCustomCounts] = useState<Record<FantasyPosition, number>>(() => {
+    if (!formation) return { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+    const counts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+    for (const id of (initial?.assetIds.slice(0, round.squadSize) ?? [])) {
+      const pos = detail.market.find(a => a.id === id)?.position;
+      if (pos) counts[pos]++;
+    }
+    const sum = counts.GK + counts.DEF + counts.MID + counts.FWD;
+    const okInitial = sum === round.squadSize && POSITIONS.every(p => counts[p] >= formation[p].min && counts[p] <= formation[p].max);
+    return okInitial ? counts : buildDefaultCounts(round.squadSize, formation);
+  });
   const roleCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
   for (const asset of selected) if (asset.position) roleCounts[asset.position]++;
+  const targetCounts: Record<FantasyPosition, number> = (() => {
+    if (!formation) return { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+    const totalCustom = customCounts.GK + customCounts.DEF + customCounts.MID + customCounts.FWD;
+    const validCustom = totalCustom === round.squadSize && POSITIONS.every(p => customCounts[p] >= formation[p].min && customCounts[p] <= formation[p].max);
+    return validCustom ? customCounts : buildDefaultCounts(round.squadSize, formation);
+  })();
+  const presets = formation ? buildFormationPresets(round.squadSize, formation) : [];
+  const formationKey = formation ? `${targetCounts.GK}-${targetCounts.DEF}-${targetCounts.MID}-${targetCounts.FWD}` : '';
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
   const valid = eligible && !locked && (!windowLocked || windowInfo?.emergencyOnly || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
     positionValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
@@ -65,7 +122,66 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     if (ids.includes(asset.id)) { setIds(ids.filter(id => id !== asset.id)); if (captain === asset.id) setCaptain(''); if (vice === asset.id) setVice(''); }
     else if (formation && asset.position && roleCounts[asset.position] >= formation[asset.position].max) {
       setError(`You can pick at most ${formation[asset.position].max} ${asset.position} player${formation[asset.position].max === 1 ? '' : 's'}.`);
-    } else if (ids.length < round.squadSize && asset.selectable && spent + asset.price <= detail.contest.budget) setIds([...ids, asset.id]);
+    } else if (ids.length < round.squadSize && asset.selectable && spent + asset.price <= detail.contest.budget) {
+      if (formation && asset.position && roleCounts[asset.position] >= targetCounts[asset.position]) {
+        const donor = [...POSITIONS]
+          .filter(p => p !== asset.position && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]))
+          .sort((a, b) => (targetCounts[b] - Math.max(formation[b].min, roleCounts[b])) - (targetCounts[a] - Math.max(formation[a].min, roleCounts[a])))[0];
+        if (!donor) {
+          setError(`Your current formation has room for ${targetCounts[asset.position]} ${asset.position}. Remove a pick from another line or adjust formation.`);
+          return;
+        }
+        setCustomCounts({ ...targetCounts, [asset.position]: targetCounts[asset.position] + 1, [donor]: targetCounts[donor] - 1 });
+      }
+      setIds([...ids, asset.id]);
+    }
+  }
+  function applyPreset(key: string) {
+    const preset = presets.find(p => p.key === key);
+    if (!preset || locked || !formation) return;
+    setError(''); setSaved(''); setPreview(null);
+    setCustomCounts(preset.counts);
+    const trimmed: string[] = [];
+    const keptPerRole: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+    const orderedIds = [...ids].sort((a, b) => {
+      const aRank = a === captain ? 0 : a === vice ? 1 : 2;
+      const bRank = b === captain ? 0 : b === vice ? 1 : 2;
+      return aRank - bRank;
+    });
+    for (const id of orderedIds) {
+      const pos = detail.market.find(a => a.id === id)?.position;
+      if (!pos || keptPerRole[pos] < preset.counts[pos]) {
+        if (pos) keptPerRole[pos]++;
+        trimmed.push(id);
+      }
+    }
+    if (trimmed.length !== ids.length) {
+      setIds(trimmed);
+      if (!trimmed.includes(captain)) setCaptain('');
+      if (!trimmed.includes(vice)) setVice('');
+    }
+  }
+  function adjustFormationSlot(pos: FantasyPosition, delta: 1 | -1) {
+    if (!formation || locked || !eligible) return;
+    setError(''); setSaved(''); setPreview(null);
+    if (delta === 1) {
+      if (targetCounts[pos] >= formation[pos].max) return;
+      const donor = [...POSITIONS]
+        .filter(p => p !== pos && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]))
+        .sort((a, b) => (targetCounts[b] - Math.max(formation[b].min, roleCounts[b])) - (targetCounts[a] - Math.max(formation[a].min, roleCounts[a])))[0];
+      if (!donor) {
+        setError(`Remove an existing pick from another line before adding another ${pos} slot.`);
+        return;
+      }
+      setCustomCounts({ ...targetCounts, [pos]: targetCounts[pos] + 1, [donor]: targetCounts[donor] - 1 });
+      return;
+    }
+    if (targetCounts[pos] <= Math.max(formation[pos].min, roleCounts[pos])) return;
+    const recipient = [...POSITIONS]
+      .filter(p => p !== pos && targetCounts[p] < formation[p].max)
+      .sort((a, b) => (a === 'GK' ? 1 : 0) - (b === 'GK' ? 1 : 0) || targetCounts[a] - targetCounts[b])[0];
+    if (!recipient) return;
+    setCustomCounts({ ...targetCounts, [pos]: targetCounts[pos] - 1, [recipient]: targetCounts[recipient] + 1 });
   }
   function setArmband(id: string, role: 'captain' | 'vice') {
     if (windowLocked && !windowInfo?.emergencyOnly) {
@@ -99,7 +215,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     const pickPrice = locked ? pick?.price ?? asset.price : asset.price;
     return <div className={styles.pick} key={idxKey} data-captain={captain === asset.id} data-vice={vice === asset.id}>
       <div className={styles.pickFace}>
-        <span className={styles.pickRole}>{captain === asset.id ? 'CAPTAIN · 2×' : vice === asset.id ? 'VICE-CAPTAIN' : asset.position ?? selectionLabel}</span>
+        <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : asset.position ?? selectionLabel}</span>
         <FcCrest name={pickName} imageUrl={asset.imageUrl ?? asset.clubLogoUrl} />
         <span className={styles.pickName}>{pickName}</span>
         <span className={styles.pickPrice}>{pickPrice}M</span>
@@ -123,9 +239,9 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       <div className={styles.row}><div><span className={styles.dreamBarKicker}>BUILD YOUR TEAM</span><strong>{visibleIds.length} / {round.squadSize} Picks</strong></div><div className={styles.dreamCredits}><span>Credits Left</span><strong>{detail.contest.budget - spent}M</strong></div></div>
       <div className={styles.dreamSegments} aria-hidden="true">{Array.from({ length: round.squadSize }, (_, idx) => <span key={idx} data-filled={idx < visibleIds.length} />)}</div>
       {formation && <div className={styles.roleQuotas} aria-label="Position requirements">{POSITIONS.map(pos => {
-        const c = roleCounts[pos]; const req = formation[pos];
-        const met = c >= req.min && c <= req.max;
-        return <span key={pos} className={styles.roleQuota} data-met={met}>{pos} {c}/{req.min === req.max ? req.min : `${req.min}–${req.max}`}</span>;
+        const c = roleCounts[pos]; const target = targetCounts[pos]; const req = formation[pos];
+        const met = c === target && c >= req.min && c <= req.max;
+        return <span key={pos} className={styles.roleQuota} data-met={met}>{pos} {c}/{target}</span>;
       })}</div>}
     </section>}
     <div className={styles.workspace}>
@@ -138,23 +254,38 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       {(eligible || detail.myEntry) && <FantasyManagerCard managerName={user.player?.identity?.inGameName || user.fullName} imageUrl={user.player?.profileImageUrl}
         squadName={name.trim()} roundName={round.name} status={locked ? current ? 'Locked' : 'No squad saved' : current ? changed ? 'Unsaved changes' : 'Saved' : 'Draft'}
         points={current?.points ?? null} totalPoints={detail.myEntry?.totalPoints ?? null} captainName={selectionName(captain)} viceCaptainName={selectionName(vice)} />}
-      <FcPanel className={styles.panel}>
-        <div className={styles.row}><h2 className={styles.sectionTitle}>{current ? 'My squad' : locked ? 'No saved squad for this round' : previous ? 'Prepare next round' : 'Build your first squad'}</h2><span className={styles.muted}>{visibleIds.length} / {round.squadSize} picks</span></div>
+      <FcPanel className={`${styles.panel} ${styles.pitchPanel}`}>
+        <div className={styles.row}><h2 className={styles.sectionTitle}>{current ? 'My squad' : locked ? 'No saved squad for this round' : previous ? 'Prepare next round' : 'Build your first squad'}</h2><div className={styles.actions}><span className={styles.muted}>{visibleIds.length} / {round.squadSize} picks</span><a href="#leaderboard" className={styles.textButton}>Other teams →</a></div></div>
         {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Pick ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'} below, then tap C (2×) & VC on your pitch cards.`}</p>}
         <div className={styles.budget}><span>Virtual budget remaining</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
         <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, spent / detail.contest.budget)})` }} /></div>
-        <div className={styles.pitchHeading}><span>{formation ? 'FORMATION PITCH · GK · DEF · MID · FWD' : 'STARTING SQUAD · PITCH VIEW'}</span><span>C = 2× · VC = Cover</span></div>
-        {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map((pos, pIdx) => {
+        <div className={styles.pitchHeading}>
+          <span>{formation ? `FORMATION · ${formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
+          {formation && !locked && eligible && presets.length > 1 ? (
+            <select aria-label="Custom formation" className={styles.formationSelect} value={formationKey} onChange={e => applyPreset(e.target.value)}>
+              {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+          ) : <span>C = 2× · VC = Cover</span>}
+        </div>
+        {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map(pos => {
           const pickedHere = selected.filter(asset => (asset.position ?? 'MID') === pos);
-          const minNeeded = Math.max(0, formation[pos].min - pickedHere.length);
-          const totalMandatoryMissing = POSITIONS.reduce((s, r) => s + Math.max(0, formation[r].min - roleCounts[r]), 0);
-          const remainingFlex = pIdx === 2 ? Math.max(0, round.squadSize - selected.length - totalMandatoryMissing) : 0;
+          const slotCount = targetCounts[pos];
+          const emptyCount = locked && current ? 0 : Math.max(0, slotCount - pickedHere.length);
+          const canDec = !locked && eligible && slotCount > Math.max(formation[pos].min, roleCounts[pos]);
+          const canInc = !locked && eligible && slotCount < formation[pos].max && POSITIONS.some(p => p !== pos && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]));
+          const adjustable = !locked && eligible && formation[pos].max > formation[pos].min;
           return <div className={styles.formationRow} key={pos}>
-            <span className={styles.formationLabel}>{POSITION_TITLES[pos]}</span>
+            <div className={styles.formationLabel}>
+              <span>{POSITION_TITLES[pos]}</span>
+              {adjustable && <span className={styles.formationStep}>
+                <button type="button" aria-label={`Decrease ${pos} slots`} disabled={!canDec} onClick={() => adjustFormationSlot(pos, -1)}>−</button>
+                <b>{slotCount}</b>
+                <button type="button" aria-label={`Increase ${pos} slots`} disabled={!canInc} onClick={() => adjustFormationSlot(pos, 1)}>+</button>
+              </span>}
+            </div>
             <div className={styles.formationSlots}>
               {pickedHere.map(asset => pickRoleCard(asset, asset.id))}
-              {Array.from({ length: minNeeded }, (_, i) => emptyRoleSlot(`Add ${pos}`, pos, `empty-${pos}-${i}`))}
-              {Array.from({ length: remainingFlex }, (_, i) => emptyRoleSlot('Flex pick', 'ALL', `empty-flex-${i}`))}
+              {Array.from({ length: emptyCount }, (_, i) => emptyRoleSlot(`Add ${pos}`, pos, `empty-${pos}-${i}`))}
             </div>
           </div>;
         })}</div>

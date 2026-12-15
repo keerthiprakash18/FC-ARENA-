@@ -257,9 +257,12 @@
   text-align: center;
 }
 
-.matchupStage :global(button),
-.matchupStage :global(span),
-.matchupStage :global(p) {
+.matchupStage > :global(button),
+.matchupStage > :global(div),
+.matchupStage > :global(button) :global(span),
+.matchupStage > :global(div) :global(span),
+.matchupStage > :global(button) :global(p),
+.matchupStage > :global(div) :global(p) {
   color: #f8fafc;
 }
 

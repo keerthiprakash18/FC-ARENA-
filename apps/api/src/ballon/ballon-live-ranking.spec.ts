@@ -33,6 +33,7 @@ function setup() {
       findFirst: vi.fn().mockResolvedValue(null),
     },
     ballonFinalRanking: { findMany: vi.fn().mockResolvedValue([]) },
+    fantasySquad: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const service = new BallonService(prisma as any);
   const read = async () => (await service.getRankings('viewer', 'season', 'all')).data;
@@ -266,6 +267,87 @@ describe('Ballon live ranking calculation', () => {
     expect(prisma.ballonRankingSnapshot.findUnique).not.toHaveBeenCalled();
     expect(prisma.ballonRankingSnapshot.upsert).not.toHaveBeenCalled();
     expect(prisma.ballonRankingSnapshot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('syncs in-window Fantasy points at 30% weight and keeps 70% on-pitch metrics', async () => {
+    const { season, matches, prisma, read } = setup();
+    season.minimumMatches = 3;
+    season.maximumMatches = 5;
+    matches.push(fixture(3, 9, 0));
+
+    prisma.fantasySquad.findMany.mockResolvedValue([
+      {
+        points: 12000, // 120.00 Fantasy pts
+        entry: { managerUserId: 'away-player' },
+        round: {
+          lockedAt: new Date('2026-10-10T12:00:00Z'),
+          lastScoredAt: new Date('2026-10-10T14:00:00Z'),
+          deadlineAt: new Date('2026-10-10T11:00:00Z'),
+        },
+      },
+      {
+        points: 6000, // 60.00 Fantasy pts
+        entry: { managerUserId: 'home-player' },
+        round: {
+          lockedAt: new Date('2026-10-12T12:00:00Z'),
+          lastScoredAt: new Date('2026-10-12T14:00:00Z'),
+          deadlineAt: new Date('2026-10-12T11:00:00Z'),
+        },
+      },
+      {
+        points: 99900, // Out of season window: must be ignored
+        entry: { managerUserId: 'home-player' },
+        round: {
+          lockedAt: new Date('2026-11-15T12:00:00Z'),
+          lastScoredAt: null,
+          deadlineAt: new Date('2026-11-15T11:00:00Z'),
+        },
+      },
+    ]);
+
+    const response = await read();
+    expect(response.season.scoringConfig).toEqual({
+      matchPerformance: 21,
+      attack: 14,
+      defence: 10.5,
+      goalDifference: 10.5,
+      bigMatches: 10.5,
+      consistency: 3.5,
+      fantasy: 30,
+    });
+
+    const home = response.rows.find((row: any) => row.userId === 'home-player');
+    const away = response.rows.find((row: any) => row.userId === 'away-player');
+
+    expect(away.fantasyPoints).toBe(120);
+    expect(home.fantasyPoints).toBe(60);
+    expect(away.ratingBreakdown.fantasy).toBe(30);
+    expect(home.ratingBreakdown.fantasy).toBe(15);
+    expect(home.ratingBreakdown.matchPerformance + home.ratingBreakdown.attack + home.ratingBreakdown.defence + home.ratingBreakdown.goalDifference + home.ratingBreakdown.bigMatches + home.ratingBreakdown.consistency).toBeLessThanOrEqual(70);
+  });
+
+  it('includes already-created Fantasy rounds locked before season start if scored inside the Ballon window', async () => {
+    const { season, matches, prisma, read } = setup();
+    season.minimumMatches = 3;
+    season.maximumMatches = 5;
+    matches.push(fixture(3, 9, 0));
+
+    prisma.fantasySquad.findMany.mockResolvedValue([
+      {
+        points: 8000, // 80.00 Fantasy pts
+        entry: { managerUserId: 'away-player' },
+        round: {
+          lockedAt: new Date('2026-09-25T12:00:00Z'), // before season.startAt (2026-10-01)
+          lastScoredAt: new Date('2026-10-10T12:00:00Z'), // scored inside [2026-10-01, 2026-10-31]
+          deadlineAt: new Date('2026-09-25T11:00:00Z'),
+        },
+      },
+    ]);
+
+    const response = await read();
+    const away = response.rows.find((row: any) => row.userId === 'away-player');
+    expect(away.fantasyPoints).toBe(80);
+    expect(away.ratingBreakdown.fantasy).toBe(30);
   });
 
 });

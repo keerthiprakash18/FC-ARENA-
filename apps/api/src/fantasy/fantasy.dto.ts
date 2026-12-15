@@ -24,6 +24,14 @@ export class UpdateFantasyPlayerPositionsDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => PlayerPositionAssignmentDto)
   assignments!: PlayerPositionAssignmentDto[];
 }
+
+export class UpdateFantasyLiveRulesDto {
+  @IsOptional() @IsIn(['WEEKLY', 'EVERY_5_ROUNDS', 'EVERY_ROUND']) transferCadence?: 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
+  @IsOptional() @IsBoolean() allowAdminParticipation?: boolean;
+  @IsOptional() @IsBoolean() allowLateJoin?: boolean;
+  @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
+  @IsOptional() @IsBoolean() enforcePositions?: boolean;
+}
 export class CreateFantasyRoundDto {
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedVersion?: string;
   @IsString() @MinLength(2) @MaxLength(80) name!: string;

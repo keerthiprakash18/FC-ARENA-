@@ -4,7 +4,7 @@ import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CommunityExceptionFilter } from '../arena/community-exception.filter.js';
 import { FantasyService } from './fantasy.service.js';
-import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
+import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 
 type AuthRequest = Request & { user: AccessTokenPayload };
 @Controller('fantasy')
@@ -18,6 +18,10 @@ export class FantasyController {
   @Get('contests/:id') detail(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.detail(request.user.sub, id); }
   @Get('contests/:id/leaderboard') leaderboard(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Query('roundId', new ParseUUIDPipe({ optional: true })) roundId?: string) { return this.fantasy.leaderboard(request.user.sub, id, roundId); }
+  @Get('contests/:id/entries/:entryId/squad') entrySquad(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('entryId', new ParseUUIDPipe()) entryId: string, @Query('roundId', new ParseUUIDPipe({ optional: true })) roundId?: string) {
+    return this.fantasy.entrySquad(request.user.sub, id, entryId, roundId);
+  }
   @Post('contests/:id/squad/preview') preview(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: SaveFantasySquadDto) { return this.fantasy.previewSquad(request.user.sub, id, dto); }
   @Put('contests/:id/squad') squad(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: SaveFantasySquadDto) { return this.fantasy.saveSquad(request.user.sub, id, dto); }
   @Post('tournaments/:tournamentId/contest') create(@Req() request: AuthRequest, @Param('tournamentId', new ParseUUIDPipe()) tournamentId: string,
@@ -35,6 +39,7 @@ export class FantasyController {
   @Post('contests/:id/rounds/:roundId/fixtures') attachFixtures(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: AttachFantasyRoundFixturesDto) { return this.fantasy.attachRoundFixtures(request.user.sub, id, roundId, dto); }
   @Post('contests/:id/enable-players') enablePlayers(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.enablePlayersMode(request.user.sub, id); }
+  @Post('contests/:id/live-rules') liveRules(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateFantasyLiveRulesDto) { return this.fantasy.updateLiveRules(request.user.sub, id, dto); }
   @Post('contests/:id/refresh-players') refreshPlayers(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.refreshPlayers(request.user.sub, id); }
   @Put('contests/:id/player-positions') playerPositions(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateFantasyPlayerPositionsDto) { return this.fantasy.updatePlayerPositions(request.user.sub, id, dto); }
   @Post('contests/:id/actions') action(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,

@@ -79,7 +79,7 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
           {fixtureId && (
             contacts[member.id] ? (
               <a href={contacts[member.id] + '?text=' + encodeURIComponent('Hi! I am your FC ARENA opponent. Can we coordinate our match?')}
-                className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition-colors hover:bg-emerald-400/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                className="theme-tone-success mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-success)]"
                 aria-label={'Open WhatsApp chat with ' + (member.inGameName || member.fullName)}
                 rel="noreferrer"
               >

@@ -45,6 +45,7 @@ interface Season {
     goalDifference?: number;
     bigMatches?: number;
     consistency?: number;
+    fantasy?: number;
   } | null;
 }
 
@@ -73,6 +74,7 @@ interface RankingRow {
   goalsAgainst?: number;
   goalDifference?: number;
   cleanSheets?: number;
+  fantasyPoints?: number;
   soloTournamentsPlayed?: number;
   duoTournamentsPlayed?: number;
   teamTournamentsPlayed?: number;
@@ -86,6 +88,7 @@ interface RankingRow {
     goalsAgainst?: number;
     goalDifference?: number;
     cleanSheets?: number;
+    fantasyPoints?: number;
     soloTournamentsPlayed?: number;
     duoTournamentsPlayed?: number;
     teamTournamentsPlayed?: number;
@@ -102,7 +105,8 @@ function metric(
     | 'goalsFor'
     | 'goalsAgainst'
     | 'goalDifference'
-    | 'cleanSheets',
+    | 'cleanSheets'
+    | 'fantasyPoints',
 ) {
   const direct =
     row[key];
@@ -347,27 +351,31 @@ export default function BallonRankingsPage() {
     matchPerformance:
       season?.scoringConfig
         ?.matchPerformance ??
-      30,
+      21,
     attack:
       season?.scoringConfig
         ?.attack ??
-      20,
+      14,
     defence:
       season?.scoringConfig
         ?.defence ??
-      15,
+      10.5,
     goalDifference:
       season?.scoringConfig
         ?.goalDifference ??
-      15,
+      10.5,
     bigMatches:
       season?.scoringConfig
         ?.bigMatches ??
-      15,
+      10.5,
     consistency:
       season?.scoringConfig
         ?.consistency ??
-      5,
+      3.5,
+    fantasy:
+      season?.scoringConfig
+        ? (season.scoringConfig.fantasy ?? 0)
+        : 30,
   };
 
   const live =
@@ -481,7 +489,7 @@ export default function BallonRankingsPage() {
           </label>
         </div>
         {tournamentView ? (
-          <p className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.06] p-3 text-xs leading-5 text-sky-200">
+          <p className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.06] p-3 text-xs leading-5 text-sky-300">
             {selectedTournament?.name ?? 'Selected tournament'} · Informational table only.
             {finalSeason ? ' The season award is a locked historical snapshot; this tournament drill-down is recalculated from currently verified results.' : ''}
           </p>
@@ -541,6 +549,13 @@ export default function BallonRankingsPage() {
                 value: scoring.consistency,
                 detail: '60% longest win streak (up to 5) + 40% low-loss rate.',
               },
+              ...(scoring.fantasy > 0
+                ? [{
+                    label: 'Arena Fantasy',
+                    value: scoring.fantasy,
+                    detail: '30% weight synced from verified Fantasy manager points in this season, normalized against the top contender.',
+                  }]
+                : []),
             ].map((rule) => (
               <div
                 key={rule.label}
@@ -678,7 +693,7 @@ export default function BallonRankingsPage() {
                        ) : null}
 
                        <span className="mt-1 block text-[9px] font-bold text-slate-600">
-                         {row.soloTournamentsPlayed ?? row.statistics?.soloTournamentsPlayed ?? 0} SOLO · {row.duoTournamentsPlayed ?? row.statistics?.duoTournamentsPlayed ?? 0} DUO · {row.teamTournamentsPlayed ?? row.statistics?.teamTournamentsPlayed ?? 0} TEAM
+                         {row.soloTournamentsPlayed ?? row.statistics?.soloTournamentsPlayed ?? 0} SOLO · {row.duoTournamentsPlayed ?? row.statistics?.duoTournamentsPlayed ?? 0} DUO · {row.teamTournamentsPlayed ?? row.statistics?.teamTournamentsPlayed ?? 0} TEAM{scoring.fantasy > 0 ? ` · ${metric(row, 'fantasyPoints')} Fantasy pts` : ''}
                        </span>
                     </span>
                   </span>

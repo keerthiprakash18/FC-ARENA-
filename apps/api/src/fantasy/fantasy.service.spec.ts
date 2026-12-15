@@ -561,4 +561,140 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     expect((prisma.fantasyContest as { delete: ReturnType<typeof vi.fn> }).delete).toHaveBeenCalledWith({ where: { id: 'contest-del' } });
     expect(res.data).toEqual({ contestId: 'contest-del', tournamentId: 'tournament', deleted: true });
   });
+
+  it('keeps other managers squads private before round lock and exposes locked squads after lock', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date();
+    const contest = {
+      id: 'contest-view', tournamentId: 'tournament', status: 'OPEN',
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', enforcePositions: true, playerPositions: { p1: 'FWD', p2: 'GK' } },
+      tournament: { mode: 'TEAM', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', league: { name: 'League' } },
+      assets: [{
+        id: 'asset-1', registrationId: 'reg-1', name: 'Barcelona', stats: {},
+        registration: {
+          id: 'reg-1', entryLogoUrl: null,
+          members: [
+            { userId: 'p1', user: { id: 'p1', fullName: 'Messi', player: { profileImageUrl: null, identity: { inGameName: 'Leo' } } } },
+            { userId: 'p2', user: { id: 'p2', fullName: 'Ter Stegen', player: { profileImageUrl: null, identity: { inGameName: 'MATS' } } } },
+          ],
+        },
+      }],
+      rounds: [
+        { id: 'r-locked', number: 1, name: 'Round 1', status: 'LOCKED', squadSize: 2, deadlineAt: new Date(now.getTime() - 3600_000), lockedAt: now, lastScoredAt: now, fixtures: [], valuations: [] },
+        { id: 'r-open', number: 2, name: 'Round 2', status: 'OPEN', squadSize: 2, deadlineAt: new Date(now.getTime() + 3600_000), lockedAt: null, lastScoredAt: null, fixtures: [], valuations: [] },
+      ],
+      entries: [{
+        id: 'entry-opp', managerUserId: 'opponent', name: 'Opp XI',
+        manager: { id: 'opponent', fullName: 'Opponent', player: { profileImageUrl: null, identity: { inGameName: 'OppIGN' } } },
+        squads: [
+          { id: 'sq-1', roundId: 'r-locked', picks: [{ assetId: 'p1', name: 'Leo', price: 25 }, { assetId: 'p2', name: 'MATS', price: 15 }], captainAssetId: 'p1', viceCaptainAssetId: 'p2', budgetUsed: 40, transferPenaltyPoints: 0, points: 2400, lockedAt: now, breakdown: [{ assetId: 'p1', name: 'Leo', basePoints: 10, multiplier: 2, points: 20, appearances: 1, fixtures: [] }, { assetId: 'p2', name: 'MATS', basePoints: 4, multiplier: 1, points: 4, appearances: 1, fixtures: [] }] },
+          { id: 'sq-2', roundId: 'r-open', picks: [{ assetId: 'p1', name: 'Leo', price: 25 }], captainAssetId: 'p1', viceCaptainAssetId: 'p2', budgetUsed: 25, transferPenaltyPoints: 0, points: 0, lockedAt: null, breakdown: [] },
+        ],
+        transfers: [],
+      }],
+    };
+    const prisma: Record<string, unknown> = {
+      fantasyContest: {
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: 'tournament' }),
+        findUnique: vi.fn().mockResolvedValue(contest),
+      },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const authorization = {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    vi.spyOn(service as unknown as { reconcile(id: string): Promise<void> }, 'reconcile').mockResolvedValue(undefined);
+
+    const openRes = await service.entrySquad('viewer', 'contest-view', 'entry-opp', 'r-open');
+    expect(openRes.data.hiddenUntilLock).toBe(true);
+    expect(openRes.data.squad).toBeNull();
+
+    const lockedRes = await service.entrySquad('viewer', 'contest-view', 'entry-opp', 'r-locked');
+    expect(lockedRes.data.hiddenUntilLock).toBe(false);
+    expect(lockedRes.data.managerName).toBe('OppIGN');
+    expect(lockedRes.data.squad?.points).toBe(24);
+    expect(lockedRes.data.squad?.picks).toEqual([
+      expect.objectContaining({ assetId: 'p1', name: 'Leo', position: 'FWD', clubName: 'Barcelona', points: 20 }),
+      expect.objectContaining({ assetId: 'p2', name: 'MATS', position: 'GK', clubName: 'Barcelona', points: 4 }),
+    ]);
+  });
+
+  it('upgrades an already-created OPEN contest to Player Picks and updates live rules safely', async () => {
+    process.env.FANTASY_ENABLED = 'true';
+    const now = new Date('2026-09-10T12:00:00Z');
+    const contest = {
+      id: 'contest-existing',
+      tournamentId: 'tournament',
+      name: 'Existing League Fantasy',
+      status: 'OPEN',
+      budget: 100,
+      squadSize: 7,
+      freeTransfers: 1,
+      transferPenalty: 4,
+      updatedAt: now,
+      rules: { ...FANTASY_RULES, selectionMode: 'REGISTRATIONS', allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false },
+      tournament: { mode: 'TEAM', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', league: { name: 'League' } },
+      assets: [{
+        id: 'asset-1', registrationId: 'reg-1', name: 'Barcelona', stats: {},
+        registration: {
+          id: 'reg-1', status: 'APPROVED', entryLogoUrl: null,
+          members: [{ userId: 'p1', user: { id: 'p1', fullName: 'Messi', player: { profileImageUrl: null, identity: { inGameName: 'Leo' } } } }],
+        },
+      }],
+      rounds: [
+        { id: 'r-open', number: 1, name: 'Round 1', status: 'OPEN', squadSize: 7, deadlineAt: new Date(now.getTime() + 3600_000), lockedAt: null, lastScoredAt: null, fixtures: [], valuations: [{ id: 'val-1', assetId: 'asset-1', available: true, stats: {} }] },
+      ],
+      entries: [{ id: 'entry-1', managerUserId: 'm1', name: 'Old Club Squad', squads: [], transfers: [] }],
+    };
+    const prisma: Record<string, any> = {
+      fantasyContest: {
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: 'tournament' }),
+        findUnique: vi.fn().mockResolvedValue(contest),
+        update: vi.fn().mockImplementation(async ({ data }: { data: { rules?: unknown } }) => {
+          if (data.rules !== undefined) contest.rules = data.rules as typeof contest.rules;
+          return contest;
+        }),
+      },
+      fantasyEntry: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}), upsert: vi.fn().mockResolvedValue({}) },
+      fantasyValuation: { update: vi.fn().mockResolvedValue({}) },
+      tournamentRegistration: { findMany: vi.fn().mockResolvedValue([contest.assets[0].registration]) },
+      fixture: { findMany: vi.fn().mockResolvedValue([]) },
+      tournament: { findMany: vi.fn().mockResolvedValue([]) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const authorization = {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+
+    const switched = await service.enablePlayersMode('admin-1', 'contest-existing');
+    expect(switched.data).toMatchObject({ contestId: 'contest-existing', selectionMode: 'PLAYERS', playerCount: 1, resetEntries: 1 });
+    expect(prisma.fantasyEntry.deleteMany).toHaveBeenCalledWith({ where: { contestId: 'contest-existing' } });
+
+    const liveUpdated = await service.updateLiveRules('admin-1', 'contest-existing', {
+      allowAdminParticipation: false,
+      allowLateJoin: true,
+      allowPreFixtureRounds: true,
+      transferCadence: 'EVERY_ROUND',
+    });
+    expect(liveUpdated.data.rules).toMatchObject({
+      allowAdminParticipation: false,
+      allowLateJoin: true,
+      allowPreFixtureRounds: true,
+      transferCadence: 'EVERY_ROUND',
+    });
+
+    contest.rounds[0].status = 'LOCKED';
+    await expect(service.enablePlayersMode('admin-1', 'contest-existing')).rejects.toThrow(/locked/i);
+    await expect(service.updateLiveRules('admin-1', 'contest-existing', { transferCadence: 'WEEKLY' })).rejects.toThrow(/Transfer cadence stays frozen/i);
+    const partialLive = await service.updateLiveRules('admin-1', 'contest-existing', { allowLateJoin: false });
+    expect(partialLive.data.rules.allowLateJoin).toBe(false);
+  });
 });

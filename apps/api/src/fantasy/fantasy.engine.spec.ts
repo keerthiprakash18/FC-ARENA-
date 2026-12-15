@@ -129,5 +129,7 @@ describe('virtual market and selection integrity', () => {
     ];
     expect(() => validateSelection(['def1', 'def2', 'mid1', 'mid2', 'fwd1', 'fwd2', 'fwd3'], 'fwd1', 'mid1', 7, 150, pool, 'mgr', form7)).toThrow(/Select at least 1 GK/);
     expect(validateSelection(['gk1', 'def1', 'def2', 'mid1', 'mid2', 'fwd1', 'fwd2'], 'fwd1', 'mid1', 7, 120, pool, 'mgr', form7)).toBe(112);
+    // Custom manager 7-player attacking formation (1 GK, 2 DEF, 1 MID, 3 FWD = 1-2-1-3)
+    expect(validateSelection(['gk1', 'def1', 'def2', 'mid1', 'fwd1', 'fwd2', 'fwd3'], 'fwd1', 'mid1', 7, 150, pool, 'mgr', form7)).toBe(111);
   });
 });

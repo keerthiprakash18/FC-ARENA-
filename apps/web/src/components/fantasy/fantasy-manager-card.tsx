@@ -18,11 +18,12 @@ export function FantasyManagerCard({ managerName, imageUrl, squadName, roundName
   </section>;
 }
 
-export function FantasyLeadingManagers({ rows }: { rows: FantasyLeaderboard['rows'] }) {
+export function FantasyLeadingManagers({ rows, onViewTeam }: { rows: FantasyLeaderboard['rows']; onViewTeam?: (entryId: string) => void }) {
   const podium = rows.slice(0, 3);
   return <section className={styles.managerGrid} aria-label="Leading fantasy managers">{podium.map((row, index) => <article key={row.entryId} className={styles.standingCard} data-me={row.isMe} data-rank={row.rank} style={{ animationDelay: `${index * 60}ms` }}>
     <div className={styles.row}><span className={styles.rankMedal} data-rank={row.rank}>{row.rank === 1 ? '#1 Leader' : `Rank ${row.rank}`}</span>{row.isMe && <strong className={styles.standingYou}>You</strong>}</div>
     <div className={styles.standingIdentity}><FcCrest name={row.managerName} size="md" /><div><h3>{row.managerName}</h3><p>{row.squadName}</p></div></div>
     <dl className={styles.standingScore}><div><dt>Verified points</dt><dd>{fantasyPoints(row.points)}</dd></div><div><dt>Deduction</dt><dd>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</dd></div></dl>
+    {onViewTeam && <button type="button" className={styles.viewTeamBtn} onClick={() => onViewTeam(row.entryId)}>View team</button>}
   </article>)}</section>;
 }

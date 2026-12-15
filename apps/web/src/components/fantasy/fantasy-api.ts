@@ -74,6 +74,21 @@ export interface FantasyLeaderboard {
   rows: Array<{ rank: number; entryId: string; managerName: string; squadName: string; points: number;
     transferPenalty: number; isMe: boolean }>;
 }
+export interface FantasyEntrySquadPick {
+  assetId: string; name: string; price: number; position?: FantasyPosition;
+  imageUrl?: string | null; clubName?: string | null; clubLogoUrl?: string | null; points?: number;
+}
+export interface FantasyEntrySquadView {
+  contestId: string; entryId: string; managerName: string; managerImageUrl: string | null;
+  squadName: string; totalPoints: number; roundId: string; roundName: string; roundStatus: RoundStatus;
+  hiddenUntilLock: boolean; selectionMode: FantasySelectionMode; formation: FantasyFormation | null;
+  rounds: Array<{ id: string; number: number; name: string; status: RoundStatus; hasSquad: boolean }>;
+  squad: {
+    id: string; roundId: string; name: string; assetIds: string[]; captainAssetId: string;
+    viceCaptainAssetId: string; picks: FantasyEntrySquadPick[]; budgetUsed: number;
+    transferPenalty: number; points: number; breakdown: FantasyScoreLine[];
+  } | null;
+}
 export interface FantasyManagerProfile {
   entries: Array<{ entryId: string; contestId: string; contestName: string; tournamentName: string;
     name: string; points: number; status: ContestStatus }>;

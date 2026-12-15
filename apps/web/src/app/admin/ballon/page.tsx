@@ -892,7 +892,7 @@ export default function AdminBallonPage() {
         </div>
 
         <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-xs leading-6 text-slate-500">
-          Default rating: Match Performance 30 · Attack 20 · Defence 15 · Goal Difference 15 · Big Matches 15 · Consistency 5. These weights are server-validated and become immutable after Start.
+          Default rating: Match Performance 21 · Attack 14 · Defence 10.5 · Goal Difference 10.5 · Big Matches 10.5 · Consistency 3.5 (70% on-pitch) + Arena Fantasy 30 (30% Fantasy points). These weights are server-validated and become immutable after Start.
         </div>
 
         <button

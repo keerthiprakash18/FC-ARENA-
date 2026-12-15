@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
+import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
+import { FcDialog } from '@/components/fc/fc-dialog';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyLeadingManagers } from './fantasy-manager-card';
-import { fantasyDate, fantasyPoints, fantasyRead, type FantasyContestDetail, type FantasyLeaderboard, type FantasyRoundView } from './fantasy-api';
+import { fantasyDate, fantasyPoints, fantasyRead, type FantasyContestDetail, type FantasyEntrySquadPick, type FantasyEntrySquadView, type FantasyLeaderboard, type FantasyPosition, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
+
+const POSITIONS: readonly FantasyPosition[] = ['GK', 'DEF', 'MID', 'FWD'];
 
 export function FantasyPoints({ detail, round }: { detail: FantasyContestDetail; round: FantasyRoundView | null }) {
   const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
@@ -34,6 +37,11 @@ export function FantasyPoints({ detail, round }: { detail: FantasyContestDetail;
 export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId: string; rounds: FantasyRoundView[]; selectedRoundId: string | null }) {
   const [scope, setScope] = useState('tournament');
   const [board, setBoard] = useState<FantasyLeaderboard | null>(null);
+  const [inspectEntryId, setInspectEntryId] = useState<string | null>(null);
+  const [inspectRoundId, setInspectRoundId] = useState<string | null>(null);
+  const [inspectData, setInspectData] = useState<FantasyEntrySquadView | null>(null);
+  const [inspectLoading, setInspectLoading] = useState(false);
+  const [inspectError, setInspectError] = useState('');
   const roundId = scope === 'round' ? selectedRoundId : null;
   const load = useRecoverableLoad(async signal => {
     const result = await fantasyRead<FantasyLeaderboard>(`/contests/${contestId}/leaderboard${roundId ? `?roundId=${encodeURIComponent(roundId)}` : ''}`, signal);
@@ -47,6 +55,38 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     }, 20_000);
     return () => clearInterval(timer);
   }, [contestId, roundId]);
+
+  async function openTeam(entryId: string, preferredRoundId?: string | null) {
+    setInspectEntryId(entryId);
+    setInspectRoundId(preferredRoundId ?? null);
+    setInspectData(null);
+    setInspectError('');
+    setInspectLoading(true);
+    try {
+      const qs = preferredRoundId ? `?roundId=${encodeURIComponent(preferredRoundId)}` : '';
+      const result = await fantasyRead<FantasyEntrySquadView>(`/contests/${encodeURIComponent(contestId)}/entries/${encodeURIComponent(entryId)}/squad${qs}`);
+      setInspectData(result);
+      setInspectRoundId(result.roundId);
+    } catch (err) {
+      setInspectError(err instanceof Error ? err.message : 'Unable to load this manager’s team.');
+    } finally {
+      setInspectLoading(false);
+    }
+  }
+
+  function renderInspectPick(pick: FantasyEntrySquadPick, captainId: string, viceId: string) {
+    const isC = captainId === pick.assetId;
+    const isVC = viceId === pick.assetId;
+    return <div className={styles.pick} key={pick.assetId} data-captain={isC} data-vice={isVC}>
+      <div className={styles.pickFace}>
+        <span className={styles.pickRole}>{isC ? 'C · 2×' : isVC ? 'VC' : pick.position ?? 'Pick'}</span>
+        <FcCrest name={pick.name} imageUrl={pick.imageUrl ?? pick.clubLogoUrl} />
+        <span className={styles.pickName}>{pick.name}</span>
+        <span className={styles.pickPrice}>{pick.points !== undefined ? `${fantasyPoints(pick.points)} pts` : `${pick.price}M`}</span>
+      </div>
+    </div>;
+  }
+
   const ready = board && board.roundId === roundId;
   const me = ready ? board.rows.find(row => row.isMe) : undefined;
   const leaderPoints = ready && board.rows.length ? board.rows[0].points : 0;
@@ -55,9 +95,78 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     <p className={styles.sectionCopy}>Live verified points, including transfer deductions. Joined squads appear immediately once saved; tied managers share rank.</p>
     {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description={rounds.some(r => r.status === 'OPEN') ? 'Save your first squad in the open round to appear live on the table. Verified results then earn points.' : 'Eligible saved squads appear once joined. Verified performances then earn points.'} icon="leaderboard" /></div> : <>
       {me && <div className={styles.myRankStrip}><div><span className={styles.kicker}>Your current standing</span><p><strong>#{me.rank}</strong> · {me.squadName}</p></div><div className={styles.myRankPoints}><strong>{fantasyPoints(me.points)} pts</strong><span>{me.rank === 1 ? 'Leading the table' : `${fantasyPoints(Math.max(0, leaderPoints - me.points))} pts behind #1`}</span></div></div>}
-      <FantasyLeadingManagers rows={board.rows} />
-      <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map((row, idx) => <tr key={row.entryId} data-me={row.isMe} className={styles.boardRow} style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}><td className={styles.rank}><span className={styles.rankChip} data-rank={row.rank <= 3 ? row.rank : undefined}>{row.rank}</span></td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
+      <FantasyLeadingManagers rows={board.rows} onViewTeam={entryId => void openTeam(entryId, roundId)} />
+      <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Team</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map((row, idx) => <tr key={row.entryId} data-me={row.isMe} className={styles.boardRow} style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}><td className={styles.rank}><span className={styles.rankChip} data-rank={row.rank <= 3 ? row.rank : undefined}>{row.rank}</span></td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td><button type="button" className={styles.viewTeamBtn} onClick={() => void openTeam(row.entryId, roundId)} aria-label={`View ${row.managerName} team`}>View</button></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
       <p className={styles.finePrint}>Top 200 managers · Updated {board.updatedAt ? fantasyDate(board.updatedAt) : 'when verified points are calculated'}.</p>
     </>}
+    <FcDialog
+      open={!!inspectEntryId}
+      title={inspectData ? `${inspectData.managerName} — ${inspectData.squadName}` : 'Manager team'}
+      description={inspectData ? `${inspectData.roundName} · Total ${fantasyPoints(inspectData.totalPoints)} pts` : 'Loading manager squad…'}
+      confirmLabel="Close"
+      hideCancel
+      onConfirm={() => { setInspectEntryId(null); setInspectData(null); }}
+      onCancel={() => { setInspectEntryId(null); setInspectData(null); }}
+      className={styles.teamModal}
+    >
+      <div className={styles.stack} style={{ marginTop: 12, gap: 10 }}>
+        {inspectLoading && <p className={styles.muted}>Loading team…</p>}
+        {inspectError && <p role="alert" className={styles.notice} data-tone="error">{inspectError}</p>}
+        {inspectData && <>
+          {inspectData.rounds.length > 1 && (
+            <label className={styles.field}>
+              <span>Round</span>
+              <select
+                value={inspectRoundId ?? inspectData.roundId}
+                onChange={event => inspectEntryId && void openTeam(inspectEntryId, event.target.value)}
+              >
+                {inspectData.rounds.map(r => (
+                  <option key={r.id} value={r.id}>{r.name} · {r.status.toLowerCase()}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {inspectData.hiddenUntilLock ? (
+            <p className={styles.notice}>
+              Selections stay private until {inspectData.roundName} locks at the deadline. Choose a locked round above if available.
+            </p>
+          ) : !inspectData.squad ? (
+            <p className={styles.notice}>No saved squad for {inspectData.roundName}.</p>
+          ) : (
+            <>
+              <dl className={styles.metrics}>
+                <div className={styles.metric}><dt>Round pts</dt><dd>{fantasyPoints(inspectData.squad.points)}</dd></div>
+                <div className={styles.metric}><dt>Value</dt><dd>{inspectData.squad.budgetUsed}M</dd></div>
+                <div className={styles.metric}><dt>Penalty</dt><dd>{inspectData.squad.transferPenalty ? `−${fantasyPoints(inspectData.squad.transferPenalty)}` : '0'}</dd></div>
+              </dl>
+              <div className={styles.pitchHeading}>
+                <span>{inspectData.formation ? 'FORMATION PITCH' : 'SQUAD PITCH'}</span>
+                <span>C = 2× · VC = Cover</span>
+              </div>
+              {inspectData.formation ? (
+                <div className={styles.pitch} data-formation="true" aria-label={`${inspectData.managerName} selections`}>
+                  {POSITIONS.map(pos => {
+                    const picksHere = inspectData.squad!.picks.filter(p => (p.position ?? 'MID') === pos);
+                    if (!picksHere.length) return null;
+                    return (
+                      <div className={styles.formationRow} key={pos}>
+                        <span className={styles.formationLabel}>{pos}</span>
+                        <div className={styles.formationSlots}>
+                          {picksHere.map(p => renderInspectPick(p, inspectData.squad!.captainAssetId, inspectData.squad!.viceCaptainAssetId))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={styles.pitch} aria-label={`${inspectData.managerName} selections`}>
+                  {inspectData.squad.picks.map(p => renderInspectPick(p, inspectData.squad!.captainAssetId, inspectData.squad!.viceCaptainAssetId))}
+                </div>
+              )}
+            </>
+          )}
+        </>}
+      </div>
+    </FcDialog>
   </FcPanel>;
 }

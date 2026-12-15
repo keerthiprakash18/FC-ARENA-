@@ -699,8 +699,9 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     await expect(service.enablePlayersMode('admin-1', 'contest-existing')).rejects.toThrow(/locked/i);
     await expect(service.updateLiveRules('admin-1', 'contest-existing', { transferCadence: 'WEEKLY' })).rejects.toThrow(/Transfer cadence stays frozen/i);
     await expect(service.updateLiveRules('admin-1', 'contest-existing', { maxPlayersPerClub: 2 })).rejects.toThrow(/Club selection limit stays frozen/i);
-    const partialLive = await service.updateLiveRules('admin-1', 'contest-existing', { allowLateJoin: false });
+    const partialLive = await service.updateLiveRules('admin-1', 'contest-existing', { allowLateJoin: false, enforcePositions: false });
     expect(partialLive.data.rules.allowLateJoin).toBe(false);
+    expect(partialLive.data.rules.enforcePositions).toBe(false);
   });
 
   it('defaults PLAYERS mode to Normal Players (no GK/DEF/MID/FWD split) and enforces maxPlayersPerClub across clubs', async () => {
@@ -812,13 +813,14 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     expect(prisma.fantasySquad.updateMany).toHaveBeenCalledWith({ where: { roundId: 'r1' }, data: { lockedAt: null } });
     expect(prisma.fantasyRound.update).toHaveBeenCalledWith({
       where: { id: 'r1' },
-      data: { status: 'OPEN', deadlineAt: future, lockedAt: null },
+      data: { status: 'OPEN', deadlineAt: future, lockedAt: null, sourceHash: null },
     });
 
-    // Reject if a fixture in the round has started or completed
+    // Still allows organizer to reopen/extend a LOCKED round if a fixture has started (so current round can be extended)
+    contest.rounds[0].status = 'LOCKED';
     contest.rounds[0].fixtures[0].fixture.status = 'LIVE';
-    await expect(service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: new Date(future.getTime() + 3600_000).toISOString() }))
-      .rejects.toThrow(/started or received a result/i);
+    const liveReopen = await service.extendRoundDeadline('admin-1', 'contest-ext', 'r1', { deadlineAt: new Date(future.getTime() + 3600_000).toISOString() });
+    expect(liveReopen.data).toMatchObject({ roundId: 'r1', status: 'OPEN', reopened: true });
 
     // Reject FINALIZED rounds
     contest.rounds[0].fixtures[0].fixture.status = 'SCHEDULED';

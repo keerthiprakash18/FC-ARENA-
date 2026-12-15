@@ -110,6 +110,7 @@ function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: Fan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const wasLocked = round.status === 'LOCKED';
+  const hasStartedFixture = detail.fixtures.some(f => round.fixtureIds.includes(f.id) && ['LIVE', 'COMPLETED'].includes(f.status));
   function setOffsetHours(hours: number) {
     setError('');
     setDeadline(localDateTime(new Date(Date.now() + hours * 3600_000).toISOString()));
@@ -133,9 +134,10 @@ function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: Fan
     </div>
     <p className={styles.sectionCopy}>
       {wasLocked
-        ? 'Reopen this locked round back to OPEN with a new future deadline so managers can edit or save squads again. Allowed only before any round fixture starts or submits a result.'
+        ? 'Reopen this locked round back to OPEN with a new future deadline so managers can edit or join until the extended time.'
         : 'Push this round’s selection deadline forward. Saved squads stay intact until the new lock time.'}
     </p>
+    {hasStartedFixture && <p className={styles.notice} style={{ marginTop: 12 }}>Heads up: one or more fixtures in this round are already live or completed. Any new or updated picks will recalculate when the round locks again.</p>}
     <div className={styles.actions} style={{ marginTop: 14 }}>
       <button type="button" disabled={busy} className={styles.secondary} onClick={() => setOffsetHours(2)}>+2 hours</button>
       <button type="button" disabled={busy} className={styles.secondary} onClick={() => setOffsetHours(6)}>+6 hours</button>
@@ -221,9 +223,10 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         allowAdminParticipation: liveRules.allowAdminParticipation,
         allowLateJoin: liveRules.allowLateJoin,
         allowPreFixtureRounds: liveRules.allowPreFixtureRounds,
+        ...(detail.rules.selectionMode === 'PLAYERS' && (noLockedRounds || !liveRules.enforcePositions) ? { enforcePositions: liveRules.enforcePositions } : {}),
         ...(noLockedRounds ? {
           transferCadence: liveRules.transferCadence,
-          ...(detail.rules.selectionMode === 'PLAYERS' ? { enforcePositions: liveRules.enforcePositions, maxPlayersPerClub: liveRules.maxPlayersPerClub } : {}),
+          ...(detail.rules.selectionMode === 'PLAYERS' ? { maxPlayersPerClub: liveRules.maxPlayersPerClub } : {}),
         } : {}),
       }, 'POST');
       setSuccess('Live contest rules updated.');
@@ -298,18 +301,16 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowAdminParticipation} onChange={e => setLiveRules(prev => ({ ...prev, allowAdminParticipation: e.target.checked }))} /><span><strong>Allow admins &amp; officials to play</strong><small>Let organisers and match officials build squads in this contest.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowLateJoin} onChange={e => setLiveRules(prev => ({ ...prev, allowLateJoin: e.target.checked }))} /><span><strong>Allow joining after kickoff</strong><small>Let new managers join later rounds if they missed Round 1.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow pre-fixture rounds</strong><small>Prepare and open rounds before fixtures are drawn and attach fixtures later.</small></span></label>
+          {detail.rules.selectionMode === 'PLAYERS' && (noLockedRounds || detail.rules.enforcePositions === true || !liveRules.enforcePositions) && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} disabled={!noLockedRounds && !liveRules.enforcePositions && detail.rules.enforcePositions !== true} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{noLockedRounds ? 'Optional: split players into GK/DEF/MID/FWD buckets instead of Normal Players.' : 'Uncheck to switch this contest to Normal Players immediately; reopen a locked round below to adjust club cap or prices.'}</small></span></label>}
           {noLockedRounds && <div className={styles.toolbar}>
             <label className={styles.field}><span>Team change cadence</span>
               <select value={liveRules.transferCadence} onChange={e => setLiveRules(prev => ({ ...prev, transferCadence: e.target.value as typeof prev.transferCadence }))}>
                 <option value="WEEKLY">Weekly (7 days)</option><option value="EVERY_5_ROUNDS">Every 5 rounds</option><option value="EVERY_ROUND">Every round</option>
               </select>
             </label>
-            {detail.rules.selectionMode === 'PLAYERS' && <>
-              <label className={styles.field}><span>Max players per club (0 = unlimited)</span>
-                <input type="number" min={0} max={10} value={liveRules.maxPlayersPerClub} onChange={e => setLiveRules(prev => ({ ...prev, maxPlayersPerClub: Math.max(0, Math.min(10, Number(e.target.value) || 0)) }))} />
-              </label>
-              <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>Optional: split players into GK/DEF/MID/FWD buckets instead of Normal Players.</small></span></label>
-            </>}
+            {detail.rules.selectionMode === 'PLAYERS' && <label className={styles.field}><span>Max players per club (0 = unlimited)</span>
+              <input type="number" min={0} max={10} value={liveRules.maxPlayersPerClub} onChange={e => setLiveRules(prev => ({ ...prev, maxPlayersPerClub: Math.max(0, Math.min(10, Number(e.target.value) || 0)) }))} />
+            </label>}
           </div>}
           <div><button type="button" className={styles.button} disabled={busy} onClick={() => void saveLiveRules()}>{busy ? 'Saving rules…' : 'Save live rules'}</button></div>
         </div>
@@ -340,13 +341,12 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         else if (round.status === 'FINALIZED') actions = ['RECALCULATE'];
       } else if (detail.contest.status === 'COMPLETED' && ['LOCKED', 'FINALIZED'].includes(round.status)) actions = ['RECALCULATE'];
       const beforeDeadline = new Date(round.deadlineAt).getTime() > now;
-      const hasStartedFixture = detail.fixtures.some(f => round.fixtureIds.includes(f.id) && ['LIVE', 'COMPLETED'].includes(f.status));
       const hasLaterOpenedRound = detail.rounds.some(later => later.number > round.number && later.status !== 'DRAFT');
-      const canExtend = activeContest && ['OPEN', 'LOCKED'].includes(round.status) && !hasStartedFixture && !hasLaterOpenedRound;
+      const canExtend = activeContest && ['OPEN', 'LOCKED'].includes(round.status) && !hasLaterOpenedRound;
       const titles: Record<string, string> = { OPEN: 'Open selections', LOCK: 'Lock round', RECALCULATE: 'Recalculate points', FINALIZE: 'Finalize round' };
       return <FcPanel key={round.id} className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Round {round.number}</p><h3 className={styles.sectionTitle}>{round.name}</h3></div><FcStatusBadge label={round.status} /></div>
         <p className={styles.sectionCopy}>Deadline {fantasyDate(round.deadlineAt)} · {round.squadSize} selections · {round.fixtureCount} fixtures</p>
-        <p className={styles.finePrint}>{round.lastScoredAt ? `Calculated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Schedule, deadline and size can be edited while this round is a draft.' : round.status === 'LOCKED' && canExtend ? 'Round locked. You can still reopen and extend the deadline before fixtures start.' : 'Deadline, eligible fixtures and market snapshots are frozen.'}</p>
+        <p className={styles.finePrint}>{round.lastScoredAt ? `Calculated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Schedule, deadline and size can be edited while this round is a draft.' : round.status === 'LOCKED' && canExtend ? 'Round locked. Click Reopen & extend deadline below to unlock selections until a new time.' : 'Deadline, eligible fixtures and market snapshots are frozen.'}</p>
         {round.status === 'OPEN' && beforeDeadline && activeContest && <p id={`lock-deadline-${round.id}`} className={styles.finePrint}>Lock becomes available after the published selection deadline.</p>}
         <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}
           {['OPEN', 'LOCKED'].includes(round.status) && round.fixtureCount === 0 && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setAttach(round)}>Attach fixtures</button>}

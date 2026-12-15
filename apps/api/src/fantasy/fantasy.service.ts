@@ -865,20 +865,16 @@ export class FantasyService {
       if (contest.rounds.some(item => (item.number < round.number && item.deadlineAt >= deadline) || (item.number > round.number && item.deadlineAt <= deadline))) {
         throw new BadRequestException('Round deadlines must follow their tournament order.');
       }
-      const fixtureIds = round.fixtures.map(item => item.fixtureId);
-      if (round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') ||
-        Boolean(item.fixture.match?.confirmedResultSubmissionId) || readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0) ||
-        (fixtureIds.length && await tx.resultSubmission.count({ where: { match: { fixtureId: { in: fixtureIds } } } }) > 0)) {
-        throw new ConflictException('Cannot extend or reopen a round once one of its official fixtures has started or received a result.');
-      }
       const previousStatus = round.status;
       const previousDeadlineAt = round.deadlineAt;
+      const hadStartedFixtures = round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') ||
+        Boolean(item.fixture.match?.confirmedResultSubmissionId) || readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0);
       if (previousStatus === 'LOCKED') {
         await tx.fantasySquad.updateMany({ where: { roundId }, data: { lockedAt: null } });
       }
       await tx.fantasyRound.update({
         where: { id: roundId },
-        data: { status: 'OPEN', deadlineAt: deadline, lockedAt: null },
+        data: { status: 'OPEN', deadlineAt: deadline, lockedAt: null, sourceHash: null },
       });
       await this.log(tx, contest, 'ROUND_DEADLINE_EXTENDED', userId, {
         roundId,
@@ -886,6 +882,7 @@ export class FantasyService {
         previousDeadlineAt,
         deadlineAt: deadline,
         reopened: previousStatus === 'LOCKED',
+        hadStartedFixtures,
       });
       return ok({ roundId, status: 'OPEN' as const, deadlineAt: deadline.toISOString(), reopened: previousStatus === 'LOCKED' });
     });
@@ -1142,7 +1139,7 @@ export class FantasyService {
       if (dto.transferCadence !== undefined && dto.transferCadence !== current.transferCadence && hasLockedRound) {
         throw new ConflictException('Transfer cadence stays frozen once a round has locked or finalized.');
       }
-      if (dto.enforcePositions !== undefined && dto.enforcePositions !== current.enforcePositions && hasLockedRound) {
+      if (dto.enforcePositions === true && current.enforcePositions !== true && hasLockedRound) {
         throw new ConflictException('Formation rules stay frozen once a round has locked or finalized.');
       }
       if (dto.maxPlayersPerClub !== undefined && dto.maxPlayersPerClub !== current.maxPlayersPerClub && hasLockedRound) {

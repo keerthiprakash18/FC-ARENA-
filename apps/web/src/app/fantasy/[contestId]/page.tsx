@@ -44,7 +44,9 @@ export default function FantasyContestPage() {
   }, [contestId, liveContest]);
   if (load.error) return <FcErrorState message={load.error} onRetry={load.retry} />;
   if (!detail || detail.contest.id !== contestId) return <FcLoadingScreen embedded label="Opening the contest…" />;
+  const scoredOrLockedRound = [...detail.rounds].reverse().find(item => ['LOCKED', 'FINALIZED'].includes(item.status) || item.lastScoredAt !== null) ?? null;
   const round = detail.rounds.find(item => item.id === roundId) ?? detail.rounds.find(item => item.id === detail.editableRoundId) ?? detail.contest.currentRound ?? detail.rounds.at(-1) ?? null;
+  const statsRound = detail.rounds.find(item => item.id === roundId) ?? scoredOrLockedRound ?? round;
   const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
   const closed = ['COMPLETED', 'CANCELLED'].includes(detail.contest.status);
   return <div className={styles.stack}>
@@ -52,7 +54,7 @@ export default function FantasyContestPage() {
     <FcPageHeader eyebrow={`${detail.contest.mode} FANTASY · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={detail.contest.tournamentName}
       action={<div className={styles.actions}><FcStatusBadge label={detail.contest.status} tone={detail.contest.status === 'OPEN' ? 'emerald' : detail.contest.status === 'PAUSED' ? 'amber' : 'slate'} /><Link href={`/tournaments/${detail.contest.tournamentId}`} className={styles.secondary}>Official tournament →</Link></div>} />
     <div className={styles.row}><p className={styles.muted}>{detail.contest.managerCount} managers · {detail.contest.budget}M virtual budget · Free to play</p>
-      {detail.rounds.length > 0 && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={round?.id ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.status.toLowerCase()}</option>)}</select></label>}
+      {detail.rounds.length > 0 && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={(tab === 'points' || tab === 'leaderboard' ? statsRound?.id : round?.id) ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.status.toLowerCase()}</option>)}</select></label>}
     </div>
     <nav className={styles.tabs} aria-label="Contest views">{tabs.filter(value => value !== 'admin' || detail.permissions.canManage).map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{labels[value]}</a>)}</nav>
     {load.refreshError && <p className={styles.notice} role="status">{load.refreshError} <button type="button" className={styles.textButton} onClick={() => void load.reload()}>Retry refresh</button></p>}
@@ -60,8 +62,8 @@ export default function FantasyContestPage() {
     {detail.contest.status === 'PAUSED' && <p className={styles.notice}>This contest is paused. Squad changes are unavailable until the organiser resumes it.</p>}
     {closed && <p className={styles.notice}>{detail.contest.status === 'CANCELLED' ? 'This contest was cancelled.' : 'This contest is complete.'} Selections are closed. Saved squads, points and round history remain available.</p>}
     {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title={closed ? 'No published rounds' : 'The opening round is being prepared'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here.'} icon="calendar" />)}
-    {tab === 'points' && <FantasyPoints detail={detail} round={round} onRefresh={load.reload} />}
-    {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={round?.id ?? null} />}
+    {tab === 'points' && <FantasyPoints detail={detail} round={statsRound} onRefresh={load.reload} />}
+    {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={statsRound?.id ?? null} fixtures={detail.fixtures} />}
     {tab === 'help' && <FantasyHelp rules={detail.rules} />}
     {tab === 'rounds' && <div className={styles.stack}>
       <div><h2 className={styles.sectionTitle}>Every stage has its round.</h2><p className={styles.sectionCopy}>Rounds follow this tournament’s fixtures. Squad limits can change as the field narrows; always check before the next deadline.</p></div>

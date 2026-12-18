@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
+import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -158,5 +158,36 @@ describe('virtual market and selection integrity', () => {
     expect(validateSelection(['a1', 'a2', 'b1', 'c1', 'd1'], 'b1', 'a1', 5, 100, clubPool, 'mgr', undefined, 2)).toBe(71);
     // Relaxes cleanly if fewer clubs than ceil(squadSize / maxPerClub) exist
     expect(minClubCapCost(clubPool.slice(0, 5), 5, 2)).toBeNull();
+  });
+
+  it('scores live DUO/TEAM sub-games from duoGameProgress and avoids double-counting once confirmed', () => {
+    const assets = [
+      { id: 'p1', registrationId: 'club-a', name: 'P1', memberIds: ['p1', 'p2'], playerUserId: 'p1' },
+      { id: 'p2', registrationId: 'club-a', name: 'P2', memberIds: ['p1', 'p2'], playerUserId: 'p2' },
+      { id: 'p3', registrationId: 'club-b', name: 'P3', memberIds: ['p3', 'p4'], playerUserId: 'p3' },
+    ];
+    const picks = [
+      { assetId: 'p1', name: 'P1', price: 15 },
+      { assetId: 'p3', name: 'P3', price: 15 },
+    ];
+    const liveOpportunities = [
+      { id: 'fx-live', status: 'LIVE', sequence: 1, homeRegistrationId: 'club-a', awayRegistrationId: 'club-b', match: null },
+    ];
+    const liveFixtures = [
+      {
+        id: 'fx-live',
+        status: 'LIVE',
+        homeRegistrationId: 'club-a',
+        awayRegistrationId: 'club-b',
+        games: [{ homePlayerId: 'p1', awayPlayerId: 'p3', homeGoals: 4, awayGoals: 0 }],
+      },
+    ];
+    const liveScore = scoreSquad(picks, 'p1', 'p3', assets, liveOpportunities, [], 'TEAM', 0, FANTASY_RULES, liveFixtures);
+    // P1 won 4-0: 2 (comp) + 5 (win) + 12 (4 goals) + 4 (CS) + 3 (3+ goals) = 26, captain 2x = 52
+    // P3 lost 0-4: 2 (comp) - 2 (3+ conceded) = 0
+    expect(liveScore.points).toBe(5200);
+    expect(liveScore.breakdown[0]).toMatchObject({ assetId: 'p1', points: 52, appearances: 1 });
+    expect(liveScore.breakdown[0].fixtures[0].resultId).toBe('live:fx-live');
+    expect(liveScore.breakdown[1]).toMatchObject({ assetId: 'p3', points: 0, appearances: 1 });
   });
 });

@@ -116,6 +116,9 @@
 .pickPrice { color: var(--theme-matchday-muted); font-size: .68rem; }
 .pickFixture { font-size: .6rem; color: var(--theme-text-secondary); background: var(--theme-elevated); padding: 1px 6px; border-radius: 999px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pickFace { display: grid; justify-items: center; align-content: start; gap: 4px; width: 100%; max-width: 120px; min-height: 108px; padding: 8px 6px 10px; border: 1px solid var(--theme-border); border-radius: 12px 12px 18px 18px; background: var(--theme-surface); color: var(--theme-text); box-shadow: 0 6px 14px rgb(0 0 0 / 16%); transition: border-color 160ms ease, transform 180ms ease, box-shadow 180ms ease; }
+.pickFaceBtn { cursor: pointer; font: inherit; text-align: center; }
+.pick[data-focused="true"] .pickFace { border-color: var(--theme-primary); box-shadow: 0 0 0 2px var(--theme-primary), 0 8px 20px color-mix(in srgb, var(--theme-primary) 26%, transparent); }
+.pickPoints { color: var(--fantasy-success); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .pick:hover .pickFace { transform: translateY(-2px); }
 .pickRole { font-size: .6rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--theme-text-secondary); }
 .pick[data-captain="true"] .pickRole { color: var(--theme-primary); }
@@ -138,7 +141,15 @@
 .managerArmbands span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .managerArmbands b { min-width: 48px; padding: 4px 6px; border-radius: 5px; background: var(--theme-matchday-accent); color: var(--theme-on-matchday-accent); font-size: .65rem; text-align: center; }
 .myRankStrip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 18px; padding: 14px 18px; border-radius: 14px; background: var(--theme-primary-soft); border: 1px solid color-mix(in srgb, var(--theme-primary) 28%, var(--theme-border)); animation: podiumRise 240ms ease-out both; }
+.myRankStripBtn { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; width: 100%; margin-top: 18px; padding: 14px 18px; border-radius: 14px; background: var(--theme-primary-soft); border: 1px solid color-mix(in srgb, var(--theme-primary) 28%, var(--theme-border)); text-align: start; color: inherit; cursor: pointer; animation: podiumRise 240ms ease-out both; }
+.myRankStripBtn p { margin-top: 4px; font-size: .95rem; font-weight: 650; }
 .myRankStrip p { margin-top: 4px; font-size: .95rem; font-weight: 650; }
+.managerRowBtn { display: grid; gap: 3px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.managerRowBtn:hover strong { color: var(--theme-primary); }
+.squadBreakdown { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--theme-border); }
+.breakdownRow { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--theme-border); background: var(--theme-elevated); }
+.breakdownRow[data-focused="true"] { border-color: var(--theme-primary); background: var(--theme-primary-soft); }
+.breakdownPts { display: grid; justify-items: end; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .myRankPoints { text-align: end; }
 .myRankPoints strong { display: block; font-size: 1.15rem; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--theme-primary); }
 .myRankPoints span { font-size: .72rem; color: var(--theme-text-secondary); }

@@ -68,6 +68,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<SquadPreview | null>(null);
   const [posFilter, setPosFilter] = useState<'ALL' | FantasyPosition>('ALL');
+  const [focusAssetId, setFocusAssetId] = useState<string | null>(null);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const locked = round.status !== 'OPEN' || detail.contest.status !== 'OPEN' || new Date(round.deadlineAt).getTime() <= now || current?.locked === true;
   const eligible = detail.permissions.canJoin;
@@ -80,6 +81,8 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + asset.price, 0);
   const unavailable = selected.some(asset => !asset.selectable);
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
+  const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
+  const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));
   const formation = isPlayersMode ? (detail.formation ?? null) : null;
   const maxPerClub = isPlayersMode ? (detail.maxPlayersPerClub ?? null) : null;
   const [customCounts, setCustomCounts] = useState<Record<FantasyPosition, number>>(() => {
@@ -219,16 +222,25 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   }
   function pickRoleCard(asset: FantasyMarketAsset, idxKey: string) {
     const pick = current?.picks.find(item => item.assetId === asset.id);
+    const line = lineByAsset.get(asset.id);
     const pickName = locked ? pick?.name ?? asset.name : asset.name;
     const pickPrice = locked ? pick?.price ?? asset.price : asset.price;
-    return <div className={styles.pick} key={idxKey} data-captain={captain === asset.id} data-vice={vice === asset.id}>
-      <div className={styles.pickFace}>
-        <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : formation && asset.position ? asset.position : selectionLabel}</span>
-        <FcCrest name={pickName} imageUrl={asset.imageUrl ?? asset.clubLogoUrl} />
-        <span className={styles.pickName}>{pickName}</span>
-        <span className={styles.pickPrice}>{pickPrice}M</span>
-        {asset.clubName && <span className={styles.pickFixture}>{asset.clubName}</span>}
-      </div>
+    const hasScore = Boolean(line && (scoredCardsAvailable || line.appearances > 0 || line.points !== 0));
+    const face = <>
+      <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : formation && asset.position ? asset.position : selectionLabel}</span>
+      <FcCrest name={pickName} imageUrl={asset.imageUrl ?? asset.clubLogoUrl} />
+      <span className={styles.pickName}>{pickName}</span>
+      <span className={hasScore ? styles.pickPoints : styles.pickPrice}>{hasScore ? `${fantasyPoints(line!.points)} pts` : `${pickPrice}M`}</span>
+      {asset.clubName && <span className={styles.pickFixture}>{asset.clubName}</span>}
+    </>;
+    return <div className={styles.pick} key={idxKey} data-captain={captain === asset.id} data-vice={vice === asset.id} data-focused={focusAssetId === asset.id}>
+      {line ? (
+        <button type="button" className={`${styles.pickFace} ${styles.pickFaceBtn}`} onClick={() => setFocusAssetId(prev => prev === asset.id ? null : asset.id)} aria-pressed={focusAssetId === asset.id}>
+          {face}
+        </button>
+      ) : (
+        <div className={styles.pickFace}>{face}</div>
+      )}
       <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
     </div>;
   }
@@ -323,7 +335,26 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           <button type="button" disabled={!valid || busy} className={styles.button} onClick={() => void review()}>{busy ? 'Reviewing…' : current ? 'Review changes' : 'Review & save squad'}<FcIcon name="chevronRight" size={18} /></button>
           <p className={styles.finePrint}>{current ? `${current.freeTransfersRemaining} free transfers remaining.` : previous ? `${detail.freeTransfers} free transfers for this round.` : 'Your first squad is free.'} Additional transfers cost {detail.transferPenalty} points each. Review the exact deduction before saving.</p>
         </div>}
-        {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Your saved selections are fixed for this round. Follow verified results in Points & matches.</p>}
+        {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Selections are locked for this round. Tap any player card or view their points below.</p>}
+        {current && current.breakdown.length > 0 && <div className={styles.squadBreakdown} id="squad-breakdown">
+          <div className={styles.row}><strong>Player points · {round.name}</strong><span className={styles.muted}>{fantasyPoints(current.points)} pts total</span></div>
+          {[...current.breakdown].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)).map(line => (
+            <div key={line.assetId} className={styles.breakdownRow} data-focused={focusAssetId === line.assetId}>
+              <div>
+                <strong>{line.name}{line.assetId === captain ? ' · C 2×' : line.assetId === vice ? ' · VC' : ''}</strong>
+                <p className={styles.finePrint}>
+                  {line.fixtures.length
+                    ? line.fixtures.map(fx => `${detail.fixtures.find(item => item.id === fx.fixtureId)?.name ?? 'Match'}: ${fx.explanation}`).join(' | ')
+                    : `${line.appearances} appearances · Awaiting match score`}
+                </p>
+              </div>
+              <div className={styles.breakdownPts}>
+                <strong>{fantasyPoints(line.points)} pts</strong>
+                {line.multiplier > 1 && <span className={styles.finePrint}>{fantasyPoints(line.basePoints)} × {line.multiplier}</span>}
+              </div>
+            </div>
+          ))}
+        </div>}
         {!eligible && <p className={styles.notice} style={{ marginTop: 16 }}>{detail.permissions.joinBlockedReason ?? 'You cannot join this contest at the moment.'}</p>}
         {unavailable && !locked && <p className={styles.notice} style={{ marginTop: 16 }}>Replace unavailable entries before saving this round.</p>}
         {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 16 }}>{error}</p>}

@@ -871,7 +871,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
       homeRegistrationId: 'reg-b', awayRegistrationId: 'reg-a', match: null,
     };
     const prisma: Record<string, any> = {
-      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest) },
+      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest), findFirst: vi.fn().mockResolvedValue(contest) },
       fixture: { findMany: vi.fn().mockResolvedValue([md1Completed, md2Future]) },
       fantasyRoundFixture: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
       fantasySquad: { update: vi.fn().mockResolvedValue({}) },
@@ -1018,7 +1018,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const updatedSquads: Array<{ id: string; points: number }> = [];
     const createdRounds: Array<{ id: string; number: number; name: string; status: string }> = [];
     const prisma: Record<string, any> = {
-      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest) },
+      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest), findFirst: vi.fn().mockResolvedValue(contest) },
       tournamentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
       tournament: { findMany: vi.fn().mockResolvedValue([]) },
       user: { findMany: vi.fn().mockResolvedValue([]) },
@@ -1058,5 +1058,132 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     // Both Round 1 completed AND Round 2 live duoGameProgress squads carried over and scored
     expect(updatedSquads.some(s => s.id === 'sq1' && s.points > 0)).toBe(true);
     expect(updatedSquads.some(s => s.id === 'sq2' && s.points > 0)).toBe(true);
+  });
+
+  it('backfills missing prior-round managers into existing rounds despite position/club shifts, preserves prior roles, and returns cumulative pick totalPoints in entrySquad', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2026-12-18T17:00:00Z');
+    const applyEvent = {
+      type: 'APPLY',
+      payload: { home: { registrationId: 'reg-a', userIds: ['a1', 'a2'] }, away: { registrationId: 'reg-b', userIds: ['b1', 'b2'] } },
+    };
+    const md1Completed = {
+      id: 'fx-md1', roundNumber: 1, roundName: 'Matchday 1', sequence: 1, publishedAt: now, scheduledAt: null, status: 'COMPLETED',
+      homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+      match: {
+        id: 'm1', status: 'COMPLETED', confirmedResultSubmissionId: 'res1', disputes: [], resultSubmissions: [], duoGameProgress: null,
+        confirmedResult: { id: 'res1', status: 'CONFIRMED', homeScore: 2, awayScore: 0, duoGames: [{ homePlayerId: 'a1', awayPlayerId: 'b1', homeGoals: 2, awayGoals: 0 }, { homePlayerId: 'a2', awayPlayerId: 'b2', homeGoals: 1, awayGoals: 0 }], statEvents: [applyEvent] },
+      },
+    };
+    const md2Live = {
+      id: 'fx-md2', roundNumber: 2, roundName: 'Matchday 2', sequence: 2, publishedAt: now, scheduledAt: null, status: 'LIVE',
+      homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+      match: {
+        id: 'm2', status: 'LIVE', confirmedResultSubmissionId: null, disputes: [], resultSubmissions: [],
+        duoGameProgress: { revision: 1, games: [{ homePlayerId: 'a1', awayPlayerId: 'b1', homeGoals: 3, awayGoals: 0, version: 1 }] },
+        confirmedResult: null,
+      },
+    };
+    const r1 = {
+      id: 'r1', number: 1, name: 'Matchweek 1', status: 'FINALIZED', squadSize: 2,
+      deadlineAt: new Date(now.getTime() - 2 * 86_400_000), lockedAt: new Date(now.getTime() - 2 * 86_400_000), finalizedAt: new Date(now.getTime() - 86_400_000), lastScoredAt: now,
+      sourceHash: null, revision: 1,
+      fixtures: [{ contestId: 'c1', roundId: 'r1', fixtureId: 'fx-md1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: md1Completed }],
+      valuations: [
+        { assetId: 'asset-a', price: 18, available: true, memberIds: ['a1', 'a2'], playerSnapshots: [{ id: 'a1', userId: 'a1', name: 'A1', registrationId: 'reg-a', clubName: 'Club A', position: 'GK', price: 18, available: true }, { id: 'a2', userId: 'a2', name: 'A2', registrationId: 'reg-a', clubName: 'Club A', position: 'FWD', price: 18, available: true }] },
+        { assetId: 'asset-b', price: 18, available: true, memberIds: ['b1', 'b2'], playerSnapshots: [{ id: 'b1', userId: 'b1', name: 'B1', registrationId: 'reg-b', clubName: 'Club B', position: 'DEF', price: 18, available: true }, { id: 'b2', userId: 'b2', name: 'B2', registrationId: 'reg-b', clubName: 'Club B', position: 'MID', price: 18, available: true }] },
+      ],
+    };
+    const r2 = {
+      id: 'r2', number: 2, name: 'Matchday 2', status: 'LOCKED', squadSize: 2,
+      deadlineAt: new Date(now.getTime() - 3_600_000), lockedAt: new Date(now.getTime() - 3_600_000), finalizedAt: null, lastScoredAt: now,
+      sourceHash: null, revision: 1,
+      fixtures: [{ contestId: 'c1', roundId: 'r2', fixtureId: 'fx-md2', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: md2Live }],
+      valuations: [
+        { assetId: 'asset-a', price: 18, available: true, memberIds: ['a1', 'a2'], playerSnapshots: [{ id: 'a1', userId: 'a1', name: 'A1', registrationId: 'reg-a', clubName: 'Club A', position: 'FWD', price: 18, available: true }, { id: 'a2', userId: 'a2', name: 'A2', registrationId: 'reg-a', clubName: 'Club A', position: 'GK', price: 18, available: true }] },
+        { assetId: 'asset-b', price: 18, available: true, memberIds: ['b1', 'b2'], playerSnapshots: [{ id: 'b1', userId: 'b1', name: 'B1', registrationId: 'reg-b', clubName: 'Club B', position: 'MID', price: 18, available: true }, { id: 'b2', userId: 'b2', name: 'B2', registrationId: 'reg-b', clubName: 'Club B', position: 'DEF', price: 18, available: true }] },
+      ],
+    };
+    // Dropped manager picked 2 from same club (a1 + a2), exceeding maxPlayersPerClub=1, AND shifted positions
+    const droppedR1Squad = {
+      id: 'sq-r1', entryId: 'e-dropped', roundId: 'r1',
+      picks: [{ assetId: 'a1', name: 'A1', price: 20 }, { assetId: 'a2', name: 'A2', price: 20 }],
+      captainAssetId: 'a1', viceCaptainAssetId: 'a2', budgetUsed: 40,
+      lockedAt: r1.lockedAt, transferPenaltyPoints: 0, points: 4200,
+      breakdown: [{ assetId: 'a1', name: 'A1', basePoints: 16, multiplier: 2, points: 32, appearances: 1, fixtures: [] }, { assetId: 'a2', name: 'A2', basePoints: 10, multiplier: 1, points: 10, appearances: 1, fixtures: [] }],
+    };
+    const contest = {
+      id: 'c1', tournamentId: 'tournament', name: 'Carryover Test', status: 'OPEN',
+      budget: 30, squadSize: 2, freeTransfers: 1, transferPenalty: 4, updatedAt: now,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', enforcePositions: true, allowPreFixtureRounds: true, allowAdminParticipation: true, maxPlayersPerClub: 1 },
+      tournament: { status: 'ACTIVE', mode: 'DUO', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 2, createdByUserId: 'admin-1' },
+      assets: [
+        { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', initialMemberIds: ['a1', 'a2'], registration: { id: 'reg-a', status: 'APPROVED', entryName: 'Club A', members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }, { userId: 'a2', user: { fullName: 'A2', player: null } }] } },
+        { id: 'asset-b', registrationId: 'reg-b', name: 'Club B', initialMemberIds: ['b1', 'b2'], registration: { id: 'reg-b', status: 'APPROVED', entryName: 'Club B', members: [{ userId: 'b1', user: { fullName: 'B1', player: null } }, { userId: 'b2', user: { fullName: 'B2', player: null } }] } },
+      ],
+      rounds: [r1, r2],
+      entries: [{ id: 'e-dropped', managerUserId: 'mgr-dropped', name: 'PEP TEAM', manager: { fullName: 'Lucifer KP', player: null }, squads: [droppedR1Squad] as Array<Record<string, unknown>>, transfers: [] }],
+    };
+    const createdSquads: Array<Record<string, unknown>> = [];
+    const prisma: Record<string, any> = {
+      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest), findFirst: vi.fn().mockResolvedValue(contest) },
+      tournamentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
+      tournament: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findMany: vi.fn().mockResolvedValue([]) },
+      fixture: { findMany: vi.fn().mockResolvedValue([md1Completed, md2Live]) },
+      fantasyRound: { update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({ id: where.id, ...data })) },
+      fantasySquad: {
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const sq = { id: 'sq-r2', transferPenaltyPoints: 0, points: 0, ...data };
+          createdSquads.push(sq);
+          return sq;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const target = contest.entries[0].squads.find(s => s.id === where.id);
+          if (target) Object.assign(target, data);
+          return { id: where.id, ...data };
+        }),
+      },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const service = new FantasyService(prisma as unknown as PrismaService, { isSuperAdmin: vi.fn().mockResolvedValue(false), hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn().mockResolvedValue(false) } as unknown as AuthorizationService);
+    const internal = service as unknown as {
+      autoAdvancePreFixtureRounds(tx: unknown, contestArg: unknown, nowArg: Date): Promise<void>;
+      buildPlayerSnapshots(
+        memberIds: string[],
+        histories: unknown,
+        previous?: Array<{ userId: string; price: number; position?: string }>,
+        overrides?: Record<string, string>,
+        available?: boolean,
+      ): Array<{ userId: string; position?: string }>;
+      reconcile(contestId: string, actor: string): Promise<unknown>;
+    };
+    vi.spyOn(internal, 'reconcile').mockImplementation(async () => contest);
+
+    // 1. Backfill must restore the missing Round 2 squad even when Round 2 already exists and maxPlayersPerClub/positions changed
+    await internal.autoAdvancePreFixtureRounds(prisma, contest, now);
+    expect(createdSquads.length).toBe(1);
+    expect(createdSquads[0].roundId).toBe('r2');
+    expect((contest.entries[0].squads[1] as { points: number }).points).toBeGreaterThan(0);
+
+    // 2. Snapshot role stability: previous round role is preserved unless manually overridden
+    const snapshots = internal.buildPlayerSnapshots(
+      ['a1', 'a2'],
+      new Map(),
+      [{ userId: 'a1', price: 18, position: 'GK' }, { userId: 'a2', price: 18, position: 'DEF' }],
+      undefined,
+      true,
+    );
+    expect(snapshots.find(s => s.userId === 'a1')?.position).toBe('GK');
+    expect(snapshots.find(s => s.userId === 'a2')?.position).toBe('DEF');
+
+    // 3. entrySquad computes cumulative totalPoints across R1 + R2 per pick
+    const inspected = await service.entrySquad('other-viewer', 'c1', 'e-dropped', 'r2');
+    const a1Pick = inspected.data.squad?.picks.find(p => p.assetId === 'a1');
+    expect(a1Pick?.points).toBeGreaterThan(0);
+    expect(a1Pick?.totalPoints).toBe(32 + (a1Pick?.points ?? 0));
   });
 });

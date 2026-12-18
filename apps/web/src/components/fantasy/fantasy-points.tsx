@@ -43,6 +43,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState('');
   const [focusPickId, setFocusPickId] = useState<string | null>(null);
+  const [inspectTotalsMode, setInspectTotalsMode] = useState(true);
   const roundId = scope === 'round' ? selectedRoundId : null;
   const load = useRecoverableLoad(async signal => {
     const result = await fantasyRead<FantasyLeaderboard>(`/contests/${contestId}/leaderboard${roundId ? `?roundId=${encodeURIComponent(roundId)}` : ''}`, signal);
@@ -62,9 +63,10 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
     };
   }, [contestId, roundId]);
 
-  async function openTeam(entryId: string, preferredRoundId?: string | null) {
+  async function openTeam(entryId: string, preferredRoundId?: string | null, explicitRoundChange = false) {
     setInspectEntryId(entryId);
     setInspectRoundId(preferredRoundId ?? null);
+    if (!explicitRoundChange) setInspectTotalsMode(scope === 'tournament');
     setInspectData(null);
     setInspectError('');
     setFocusPickId(null);
@@ -84,12 +86,21 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   function renderInspectPick(pick: FantasyEntrySquadPick, captainId: string, viceId: string) {
     const isC = captainId === pick.assetId;
     const isVC = viceId === pick.assetId;
+    const multiRound = (inspectData?.rounds.length ?? 0) > 1;
+    const useTotal = inspectTotalsMode && multiRound && pick.totalPoints !== undefined;
+    const shownPts = useTotal ? pick.totalPoints : pick.points;
+    const subLabel = useTotal && pick.points !== undefined
+      ? `${fantasyPoints(pick.points)} rd · ${pick.price}M`
+      : multiRound && pick.totalPoints !== undefined
+        ? `${fantasyPoints(pick.totalPoints)} total · ${pick.price}M`
+        : `${pick.price}M`;
     return <div className={styles.pick} key={pick.assetId} data-captain={isC} data-vice={isVC} data-focused={focusPickId === pick.assetId}>
       <button type="button" className={`${styles.pickFace} ${styles.pickFaceBtn}`} onClick={() => setFocusPickId(prev => prev === pick.assetId ? null : pick.assetId)} aria-pressed={focusPickId === pick.assetId}>
         <span className={styles.pickRole}>{isC ? 'C · 2×' : isVC ? 'VC' : pick.position ?? 'Pick'}</span>
         <FcCrest name={pick.name} imageUrl={pick.imageUrl ?? pick.clubLogoUrl} />
         <span className={styles.pickName}>{pick.name}</span>
-        <span className={pick.points !== undefined ? styles.pickPoints : styles.pickPrice}>{pick.points !== undefined ? `${fantasyPoints(pick.points)} pts` : `${pick.price}M`}</span>
+        <span className={shownPts !== undefined ? styles.pickPoints : styles.pickPrice}>{shownPts !== undefined ? `${fantasyPoints(shownPts)} pts` : `${pick.price}M`}</span>
+        <span className={styles.pickPrice}>{subLabel}</span>
         {pick.clubName && <span className={styles.pickFixture}>{pick.clubName}</span>}
       </button>
     </div>;
@@ -122,17 +133,26 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
         {inspectError && <p role="alert" className={styles.notice} data-tone="error">{inspectError}</p>}
         {inspectData && <>
           {inspectData.rounds.length > 1 && (
-            <label className={styles.field}>
-              <span>Round</span>
-              <select
-                value={inspectRoundId ?? inspectData.roundId}
-                onChange={event => inspectEntryId && void openTeam(inspectEntryId, event.target.value)}
-              >
-                {inspectData.rounds.map(r => (
-                  <option key={r.id} value={r.id}>{r.name} · {r.status.toLowerCase()}</option>
-                ))}
-              </select>
-            </label>
+            <div className={styles.row} style={{ alignItems: 'end' }}>
+              <label className={styles.field} style={{ flex: '1 1 180px' }}>
+                <span>Round</span>
+                <select
+                  value={inspectRoundId ?? inspectData.roundId}
+                  onChange={event => {
+                    setInspectTotalsMode(false);
+                    if (inspectEntryId) void openTeam(inspectEntryId, event.target.value, true);
+                  }}
+                >
+                  {inspectData.rounds.map(r => (
+                    <option key={r.id} value={r.id}>{r.name} · {r.status.toLowerCase()}</option>
+                  ))}
+                </select>
+              </label>
+              <div className={styles.tabs} aria-label="Player points display mode">
+                <button type="button" aria-pressed={inspectTotalsMode} onClick={() => setInspectTotalsMode(true)}>All rounds</button>
+                <button type="button" aria-pressed={!inspectTotalsMode} onClick={() => setInspectTotalsMode(false)}>This round</button>
+              </div>
+            </div>
           )}
           {inspectData.hiddenUntilLock ? (
             <p className={styles.notice}>
@@ -143,9 +163,9 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
           ) : (
             <>
               <dl className={styles.metrics}>
+                <div className={styles.metric}><dt>Total pts</dt><dd>{fantasyPoints(inspectData.totalPoints)}</dd></div>
                 <div className={styles.metric}><dt>Round pts</dt><dd>{fantasyPoints(inspectData.squad.points)}</dd></div>
-                <div className={styles.metric}><dt>Value</dt><dd>{inspectData.squad.budgetUsed}M</dd></div>
-                <div className={styles.metric}><dt>Penalty</dt><dd>{inspectData.squad.transferPenalty ? `−${fantasyPoints(inspectData.squad.transferPenalty)}` : '0'}</dd></div>
+                <div className={styles.metric}><dt>Value{inspectData.squad.transferPenalty ? ' / Pen' : ''}</dt><dd>{inspectData.squad.budgetUsed}M{inspectData.squad.transferPenalty ? ` · −${fantasyPoints(inspectData.squad.transferPenalty)}` : ''}</dd></div>
               </dl>
               <div className={styles.pitchHeading}>
                 <span>{inspectData.formation ? 'FORMATION PITCH' : 'SQUAD PITCH'}</span>
@@ -172,12 +192,25 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
                 </div>
               )}
               <div className={styles.squadBreakdown}>
-                <div className={styles.row}><strong>Player points breakdown</strong><span className={styles.muted}>{fantasyPoints(inspectData.squad.points)} pts</span></div>
-                {[...inspectData.squad.picks].sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name)).map(pick => {
+                <div className={styles.row}>
+                  <strong>Player points breakdown</strong>
+                  <span className={styles.muted}>
+                    {inspectData.rounds.length > 1
+                      ? `${fantasyPoints(inspectData.squad.points)} rd · ${fantasyPoints(inspectData.totalPoints)} total`
+                      : `${fantasyPoints(inspectData.squad.points)} pts`}
+                  </span>
+                </div>
+                {[...inspectData.squad.picks].sort((a, b) => {
+                  const keyA = inspectTotalsMode && a.totalPoints !== undefined ? a.totalPoints : (a.points ?? 0);
+                  const keyB = inspectTotalsMode && b.totalPoints !== undefined ? b.totalPoints : (b.points ?? 0);
+                  return keyB - keyA || (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name);
+                }).map(pick => {
                   const line = inspectData.squad!.breakdown.find(b => b.assetId === pick.assetId);
                   const isC = inspectData.squad!.captainAssetId === pick.assetId;
                   const isVC = inspectData.squad!.viceCaptainAssetId === pick.assetId;
-                  const pts = line?.points ?? pick.points ?? 0;
+                  const roundPts = line?.points ?? pick.points ?? 0;
+                  const multiRound = inspectData.rounds.length > 1 && pick.totalPoints !== undefined;
+                  const primaryPts = inspectTotalsMode && multiRound ? pick.totalPoints! : roundPts;
                   return (
                     <div key={pick.assetId} className={styles.breakdownRow} data-focused={focusPickId === pick.assetId}>
                       <div>
@@ -185,12 +218,18 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
                         <p className={styles.finePrint}>
                           {line?.fixtures.length
                             ? line.fixtures.map(fx => `${fixtures.find(item => item.id === fx.fixtureId)?.name ?? 'Match'}: ${fx.explanation}`).join(' | ')
-                            : '0 pts · No live or completed appearance yet'}
+                            : `${fantasyPoints(roundPts)} pts this round · ${pick.totalPoints !== undefined ? `${fantasyPoints(pick.totalPoints)} pts tournament total` : 'No live or completed appearance yet'}`}
                         </p>
                       </div>
                       <div className={styles.breakdownPts}>
-                        <strong>{fantasyPoints(pts)} pts</strong>
-                        {line && line.multiplier > 1 && <span className={styles.finePrint}>{fantasyPoints(line.basePoints)} × {line.multiplier}</span>}
+                        <strong>{fantasyPoints(primaryPts)} pts</strong>
+                        {multiRound ? (
+                          <span className={styles.finePrint}>
+                            {inspectTotalsMode ? `${fantasyPoints(roundPts)} ${inspectData.roundName}` : `${fantasyPoints(pick.totalPoints!)} total`}
+                          </span>
+                        ) : line && line.multiplier > 1 ? (
+                          <span className={styles.finePrint}>{fantasyPoints(line.basePoints)} × {line.multiplier}</span>
+                        ) : null}
                       </div>
                     </div>
                   );

@@ -83,6 +83,32 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
   const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
   const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));
+  const roundById = new Map(detail.rounds.map(item => [item.id, item]));
+  const mySquadsOrdered = [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0));
+  const hasRoundScoreData = (squad: FantasySquadView) => squad.breakdown.length > 0 && (squad.locked || roundById.get(squad.roundId)?.status !== 'OPEN' || squad.breakdown.some(line => line.appearances > 0 || line.points !== 0));
+  const activeHistoryAllowed = !locked || !!current;
+  const totalByAsset = new Map<string, number>();
+  const historyByAsset = new Map<string, Array<{ roundId: string; roundName: string; roundNumber: number; line: FantasySquadView['breakdown'][number] }>>();
+  if (activeHistoryAllowed) {
+    for (const squad of mySquadsOrdered) {
+      if (!hasRoundScoreData(squad)) continue;
+      const meta = roundById.get(squad.roundId);
+      for (const line of squad.breakdown) {
+        totalByAsset.set(line.assetId, (totalByAsset.get(line.assetId) ?? 0) + line.points);
+        const list = historyByAsset.get(line.assetId) ?? [];
+        list.push({ roundId: squad.roundId, roundName: meta?.name ?? 'Round', roundNumber: meta?.number ?? 0, line });
+        historyByAsset.set(line.assetId, list);
+      }
+    }
+  }
+  const latestScoredSquad = activeHistoryAllowed ? [...mySquadsOrdered].reverse().find(hasRoundScoreData) : undefined;
+  const breakdownSquad = current && hasRoundScoreData(current) ? current : latestScoredSquad;
+  const breakdownRound = breakdownSquad ? roundById.get(breakdownSquad.roundId) : undefined;
+  const breakdownAssetIds = breakdownSquad
+    ? Array.from(new Set([...(current ? visibleIds : []), ...breakdownSquad.breakdown.map(line => line.assetId)]))
+    : activeHistoryAllowed && totalByAsset.size > 0
+      ? visibleIds.filter(id => totalByAsset.has(id))
+      : [];
   const formation = isPlayersMode ? (detail.formation ?? null) : null;
   const maxPerClub = isPlayersMode ? (detail.maxPlayersPerClub ?? null) : null;
   const [customCounts, setCustomCounts] = useState<Record<FantasyPosition, number>>(() => {
@@ -225,16 +251,31 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     const line = lineByAsset.get(asset.id);
     const pickName = locked ? pick?.name ?? asset.name : asset.name;
     const pickPrice = locked ? pick?.price ?? asset.price : asset.price;
+    const history = activeHistoryAllowed ? (historyByAsset.get(asset.id) ?? []) : [];
+    const totalPts = activeHistoryAllowed ? totalByAsset.get(asset.id) : undefined;
     const hasScore = Boolean(line && (scoredCardsAvailable || line.appearances > 0 || line.points !== 0));
+    const hasTotalScore = totalPts !== undefined && history.length > 0;
     const face = <>
       <span className={styles.pickRole}>{captain === asset.id ? 'C · 2×' : vice === asset.id ? 'VC' : formation && asset.position ? asset.position : selectionLabel}</span>
       <FcCrest name={pickName} imageUrl={asset.imageUrl ?? asset.clubLogoUrl} />
       <span className={styles.pickName}>{pickName}</span>
-      <span className={hasScore ? styles.pickPoints : styles.pickPrice}>{hasScore ? `${fantasyPoints(line!.points)} pts` : `${pickPrice}M`}</span>
+      {hasScore ? (
+        <>
+          <span className={styles.pickPoints}>{fantasyPoints(line!.points)} pts</span>
+          <span className={styles.pickPrice}>{hasTotalScore && history.length > 1 ? `${fantasyPoints(totalPts!)} total · ${pickPrice}M` : `${pickPrice}M`}</span>
+        </>
+      ) : hasTotalScore ? (
+        <>
+          <span className={styles.pickPoints}>{fantasyPoints(totalPts!)} pts</span>
+          <span className={styles.pickPrice}>{pickPrice}M · total</span>
+        </>
+      ) : (
+        <span className={styles.pickPrice}>{pickPrice}M</span>
+      )}
       {asset.clubName && <span className={styles.pickFixture}>{asset.clubName}</span>}
     </>;
     return <div className={styles.pick} key={idxKey} data-captain={captain === asset.id} data-vice={vice === asset.id} data-focused={focusAssetId === asset.id}>
-      {line ? (
+      {line || history.length > 0 ? (
         <button type="button" className={`${styles.pickFace} ${styles.pickFaceBtn}`} onClick={() => setFocusAssetId(prev => prev === asset.id ? null : asset.id)} aria-pressed={focusAssetId === asset.id}>
           {face}
         </button>
@@ -336,21 +377,53 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           <p className={styles.finePrint}>{current ? `${current.freeTransfersRemaining} free transfers remaining.` : previous ? `${detail.freeTransfers} free transfers for this round.` : 'Your first squad is free.'} Additional transfers cost {detail.transferPenalty} points each. Review the exact deduction before saving.</p>
         </div>}
         {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Selections are locked for this round. Tap any player card or view their points below.</p>}
-        {current && current.breakdown.length > 0 && <div className={styles.squadBreakdown} id="squad-breakdown">
-          <div className={styles.row}><strong>Player points · {round.name}</strong><span className={styles.muted}>{fantasyPoints(current.points)} pts total</span></div>
-          {[...current.breakdown].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)).map(line => (
-            <div key={line.assetId} className={styles.breakdownRow} data-focused={focusAssetId === line.assetId}>
+        {activeHistoryAllowed && breakdownAssetIds.length > 0 && <div className={styles.squadBreakdown} id="squad-breakdown">
+          <div className={styles.row}>
+            <strong>
+              {current && breakdownSquad?.id === current.id
+                ? `Player points · ${round.name}`
+                : breakdownRound
+                  ? `Player points · ${breakdownRound.name} & total`
+                  : 'Player points · Total'}
+            </strong>
+            <span className={styles.muted}>
+              {detail.myEntry && mySquadsOrdered.length > 1
+                ? `${fantasyPoints(breakdownSquad?.points ?? 0)} rd · ${fantasyPoints(detail.myEntry.totalPoints)} total`
+                : `${fantasyPoints(breakdownSquad?.points ?? 0)} pts total`}
+            </span>
+          </div>
+          {[...breakdownAssetIds].map(assetId => {
+            const line = breakdownSquad?.breakdown.find(item => item.assetId === assetId);
+            const history = historyByAsset.get(assetId) ?? [];
+            const totalPts = totalByAsset.get(assetId) ?? line?.points ?? 0;
+            const labelName = line?.name ?? selectionName(assetId) ?? 'Player';
+            const shownPts = current && breakdownSquad?.id === current.id ? (line?.points ?? 0) : totalPts;
+            return { assetId, line, history, totalPts, labelName, shownPts };
+          }).sort((a, b) => b.shownPts - a.shownPts || b.totalPts - a.totalPts || a.labelName.localeCompare(b.labelName)).map(item => (
+            <div key={item.assetId} className={styles.breakdownRow} data-focused={focusAssetId === item.assetId}>
               <div>
-                <strong>{line.name}{line.assetId === captain ? ' · C 2×' : line.assetId === vice ? ' · VC' : ''}</strong>
+                <strong>{item.labelName}{item.assetId === captain ? ' · C 2×' : item.assetId === vice ? ' · VC' : ''}</strong>
                 <p className={styles.finePrint}>
-                  {line.fixtures.length
-                    ? line.fixtures.map(fx => `${detail.fixtures.find(item => item.id === fx.fixtureId)?.name ?? 'Match'}: ${fx.explanation}`).join(' | ')
-                    : `${line.appearances} appearances · Awaiting match score`}
+                  {item.line?.fixtures.length
+                    ? item.line.fixtures.map(fx => `${detail.fixtures.find(f => f.id === fx.fixtureId)?.name ?? 'Match'}: ${fx.explanation}`).join(' | ')
+                    : item.history.length
+                      ? item.history.map(h => `${h.roundName}: ${fantasyPoints(h.line.points)} pts`).join(' · ')
+                      : `${item.line?.appearances ?? 0} appearances · Awaiting match score`}
                 </p>
+                {item.history.length > 1 && item.line?.fixtures.length ? (
+                  <p className={styles.finePrint}>{item.history.map(h => `${h.roundName}: ${fantasyPoints(h.line.points)}`).join(' · ')}</p>
+                ) : null}
               </div>
               <div className={styles.breakdownPts}>
-                <strong>{fantasyPoints(line.points)} pts</strong>
-                {line.multiplier > 1 && <span className={styles.finePrint}>{fantasyPoints(line.basePoints)} × {line.multiplier}</span>}
+                <strong>{fantasyPoints(item.shownPts)} pts</strong>
+                {current && breakdownSquad?.id === current.id ? (
+                  <>
+                    {item.line && item.line.multiplier > 1 && <span className={styles.finePrint}>{fantasyPoints(item.line.basePoints)} × {item.line.multiplier}</span>}
+                    {item.history.length > 1 && <span className={styles.finePrint}>{fantasyPoints(item.totalPts)} total</span>}
+                  </>
+                ) : (
+                  item.line && <span className={styles.finePrint}>{fantasyPoints(item.line.points)} {breakdownRound?.name ?? 'last rd'}</span>
+                )}
               </div>
             </div>
           ))}

@@ -78,7 +78,7 @@ export interface FantasyLeaderboard {
 }
 export interface FantasyEntrySquadPick {
   assetId: string; name: string; price: number; position?: FantasyPosition;
-  imageUrl?: string | null; clubName?: string | null; clubLogoUrl?: string | null; points?: number;
+  imageUrl?: string | null; clubName?: string | null; clubLogoUrl?: string | null; points?: number; totalPoints?: number;
 }
 export interface FantasyEntrySquadView {
   contestId: string; entryId: string; managerName: string; managerImageUrl: string | null;

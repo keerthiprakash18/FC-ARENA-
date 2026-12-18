@@ -413,10 +413,11 @@ export class ResultsService {
       const updated = saveDuoGameProgress(match.tournament, home, away, saved, dto, aliases);
       await tx.match.update({ where: { id: matchId }, data: { duoGameProgress: { ...(updated.homePlayerIds ? { homePlayerIds: updated.homePlayerIds } : {}), ...(updated.awayPlayerIds ? { awayPlayerIds: updated.awayPlayerIds } : {}), revision: updated.revision, games: updated.games.map(game => ({ ...game })) }, status: 'LIVE' } });
       await tx.fixture.update({ where: { id: match.fixtureId }, data: { status: 'LIVE' } });
-      return duoProgressSummary(updated, aggregateGameCount(match.tournament, home.length));
+      return { tournamentId: match.tournamentId, summary: duoProgressSummary(updated, aggregateGameCount(match.tournament, home.length)) };
     }, { isolationLevel: 'Serializable' });
-    this.realtime.publish(matchId, 'duo_game_saved', { completedGames: progress.completedGames });
-    return { success: true, data: { message: 'Game saved. Fixture standings update after the complete result is verified.', progress }, error: null };
+    refreshFantasyAfterResult(this.fantasy, progress.tournamentId);
+    this.realtime.publish(matchId, 'duo_game_saved', { completedGames: progress.summary.completedGames });
+    return { success: true, data: { message: 'Game saved. Fixture standings update after the complete result is verified.', progress: progress.summary }, error: null };
   }
 
   async getMatchResults(

@@ -8,11 +8,11 @@ import { parseDuoGames } from '../results/duo-aggregate.js';
 import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
 import type { FantasyContestDetail, FantasyContestCard, FantasyEntrySquadPick, FantasyEntrySquadView, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
 import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
-import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, hash, minClubCapCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type PlayerValuationSnapshot } from './fantasy.engine.js';
+import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, hash, liveFixtureAssetPoints, minClubCapCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type LiveScoringFixture, type PlayerValuationSnapshot } from './fantasy.engine.js';
 
 const person = { id: true, fullName: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } as const;
 const registrationInclude = { members: { include: { user: { select: person } } } } as const;
-const fixtureInclude = { match: { include: { confirmedResult: { include: { statEvents: true } }, disputes: { select: { status: true } } } } } as const;
+const fixtureInclude = { match: { include: { confirmedResult: { include: { statEvents: true } }, disputes: { select: { status: true } }, resultSubmissions: { where: { status: 'PENDING_VERIFICATION' }, select: { id: true } } } } } as const;
 const contestInclude = {
   tournament: { include: { league: { select: { name: true } } } },
   assets: { include: { registration: { include: registrationInclude } } },
@@ -564,6 +564,21 @@ export class FantasyService {
     const canonical = canonicalFantasyFixtures(round.fixtures.map(item => item.fixture), contest.tournament.competitionFormat, contest.tournament.legType)
       .filter(fixture => { const snapshot = round.fixtures.find(item => item.fixtureId === fixture.id)!;
         return fixture.homeRegistrationId === snapshot.homeRegistrationId && fixture.awayRegistrationId === snapshot.awayRegistrationId; });
+    const canonicalIds = new Set(canonical.map(fixture => fixture.id));
+    const live: LiveScoringFixture[] = ['DUO', 'TEAM'].includes(contest.tournament.mode)
+      ? round.fixtures.flatMap(item => {
+          const fx = item.fixture;
+          if (canonicalIds.has(fx.id) || fx.status !== 'LIVE' || fx.match?.status !== 'LIVE' || fx.match?.confirmedResultSubmissionId) return [];
+          if (fx.homeRegistrationId !== item.homeRegistrationId || fx.awayRegistrationId !== item.awayRegistrationId) return [];
+          if (fx.match.disputes.some(dispute => dispute.status === 'OPEN')) return [];
+          if ((fx.match as { resultSubmissions?: unknown[] }).resultSubmissions?.length) return [];
+          try {
+            const progress = readDuoProgress(fx.match.duoGameProgress);
+            if (!progress.games.length) return [];
+            return [{ id: fx.id, status: fx.status, homeRegistrationId: item.homeRegistrationId, awayRegistrationId: item.awayRegistrationId, games: progress.games }];
+          } catch { return []; }
+        })
+      : [];
     const opportunities = round.fixtures.map(item => ({ ...item.fixture,
       homeRegistrationId: item.homeRegistrationId, awayRegistrationId: item.awayRegistrationId }));
     const assets: AssetRound[] = resolveFantasyRules(contest.rules).selectionMode === 'PLAYERS'
@@ -578,13 +593,16 @@ export class FantasyService {
         })
       : contest.assets.map(asset => ({ id: asset.id, registrationId: asset.registrationId, name: asset.name,
           memberIds: round.valuations.find(item => item.assetId === asset.id)?.memberIds ?? [] }));
-    return { canonical, opportunities, assets };
+    return { canonical, live, opportunities, assets };
   }
   private assetPoints(contest: Contest, round: Round, id: string) {
     const scoring = this.scoringData(contest, round); const asset = scoring.assets.find(item => item.id === id);
     if (!asset) return 0;
     const count = scoring.opportunities.filter(fixture => fixture.status !== 'CANCELLED' && (fixture.homeRegistrationId === asset.registrationId || fixture.awayRegistrationId === asset.registrationId)).length;
-    return count ? Math.round(scoring.canonical.reduce((total, fixture) => total + (fixtureAssetPoints(fixture, asset, contest.tournament.mode, contest.rules as unknown as FantasyRules)?.points ?? 0), 0) * 100 / count) / 100 : 0;
+    if (!count) return 0;
+    const verifiedTotal = scoring.canonical.reduce((total, fixture) => total + (fixtureAssetPoints(fixture, asset, contest.tournament.mode, contest.rules as unknown as FantasyRules)?.points ?? 0), 0);
+    const liveTotal = scoring.live.reduce((total, fixture) => total + (liveFixtureAssetPoints(fixture, asset, contest.tournament.mode, contest.rules as unknown as FantasyRules)?.points ?? 0), 0);
+    return Math.round((verifiedTotal + liveTotal) * 100 / count) / 100;
   }
 
   /** Best-effort caller runs this after official result/dispute transaction commits.
@@ -654,20 +672,245 @@ export class FantasyService {
       fixtureIds: uniqueBatch.map(f => f.id),
     });
   }
+  private isFixtureStarted(fixture: Round['fixtures'][number]['fixture']) {
+    let hasLiveGames = false;
+    try { hasLiveGames = readDuoProgress(fixture.match?.duoGameProgress).games.length > 0; } catch { hasLiveGames = false; }
+    return ['LIVE', 'COMPLETED'].includes(fixture.status) ||
+      ['LIVE', 'COMPLETED'].includes(fixture.match?.status ?? '') ||
+      Boolean(fixture.match?.confirmedResultSubmissionId) ||
+      hasLiveGames;
+  }
+  private async hasActiveDeadlineExtension(tx: Prisma.TransactionClient, contestId: string, round: Round) {
+    const auditDelegate = (tx as unknown as { auditLog?: { findMany?: typeof tx.auditLog.findMany } }).auditLog;
+    if (typeof auditDelegate?.findMany !== 'function') return false;
+    const extensionLogs = await auditDelegate.findMany({
+      where: { action: 'FANTASY_ROUND_DEADLINE_EXTENDED', targetType: 'FantasyContest', targetId: contestId },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      select: { metadata: true },
+    });
+    return extensionLogs.some(item => {
+      const meta = record(item.metadata);
+      return meta.roundId === round.id && typeof meta.deadlineAt === 'string' && new Date(meta.deadlineAt).getTime() === round.deadlineAt.getTime();
+    });
+  }
+  private async carryoverRoundSquads(
+    tx: Prisma.TransactionClient,
+    contest: Contest,
+    round: { id: string; number: number; squadSize: number },
+    previousRound: Round | undefined,
+    selection: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId?: string; clubName?: string | null }>,
+    playerSelectionPool: Array<{ id: string; price: number; available: boolean; registrationId: string }>,
+    rules: FantasyRules,
+    now: Date,
+    actor: string | null,
+    lockCarriedSquads = false,
+  ) {
+    if (!previousRound) return;
+    const administrators = await this.administratorManagers(tx, contest);
+    const excludedCarryovers: Array<{ entryId: string; managerUserId: string }> = [];
+    const createdSquads: Array<{ entryId: string; squad: Squad }> = [];
+    for (const entry of contest.entries) {
+      const previousSquad = entry.squads.find(item => item.roundId === previousRound.id);
+      if (!previousSquad) continue;
+      if (administrators.has(entry.managerUserId)) {
+        excludedCarryovers.push({ entryId: entry.id, managerUserId: entry.managerUserId });
+        continue;
+      }
+      const previousPicks = picksFrom(previousSquad.picks);
+      const carryFormation = rules.selectionMode === 'PLAYERS' && rules.enforcePositions === true ? squadFormation(round.squadSize) : undefined;
+      const carryCap = rules.selectionMode === 'PLAYERS' ? (rules.maxPlayersPerClub ?? 2) : 0;
+      const useCarryCap = carryCap > 0 && minClubCapCost(playerSelectionPool, round.squadSize, carryCap) !== null ? carryCap : undefined;
+      // Preserve loyal carried-over squads even if a picked player's price appreciated above budget.
+      try { validateSelection(previousPicks.map(pick => pick.assetId), previousSquad.captainAssetId, previousSquad.viceCaptainAssetId, round.squadSize, Number.MAX_SAFE_INTEGER, selection, entry.managerUserId, carryFormation, useCarryCap); }
+      catch { continue; }
+      const picks = previousPicks.map(pick => ({ ...pick, price: selection.find(value => value.id === pick.assetId)!.price }));
+      const squad = await tx.fantasySquad.create({ data: { entryId: entry.id, roundId: round.id, picks: json(picks), captainAssetId: previousSquad.captainAssetId,
+        viceCaptainAssetId: previousSquad.viceCaptainAssetId, budgetUsed: picks.reduce((sum, pick) => sum + pick.price, 0), breakdown: [],
+        ...(lockCarriedSquads ? { lockedAt: now } : {}) } });
+      createdSquads.push({ entryId: entry.id, squad: squad as unknown as Squad });
+    }
+    for (const item of createdSquads) {
+      const entry = contest.entries.find(e => e.id === item.entryId);
+      if (entry && item.squad) entry.squads.push(item.squad);
+    }
+    if (excludedCarryovers.length) await this.log(tx, contest, 'MANAGERS_EXCLUDED', actor, {
+      roundId: round.id, checkpoint: 'CARRYOVER', reason: 'Result administration privileges', entries: excludedCarryovers,
+    });
+  }
+  private async autoAdvancePreFixtureRounds(tx: Prisma.TransactionClient, contest: Contest, now: Date) {
+    if (contest.status !== 'OPEN' || !contest.rounds.length) return;
+    if (resolveFantasyRules(contest.rules).allowPreFixtureRounds !== true) return;
+    const roundCreate = (tx as unknown as { fantasyRound?: { create?: typeof tx.fantasyRound.create } }).fantasyRound?.create;
+    const roundUpdate = (tx as unknown as { fantasyRound?: { update?: typeof tx.fantasyRound.update } }).fantasyRound?.update;
+    const fixtureFindMany = (tx as unknown as { fixture?: { findMany?: typeof tx.fixture.findMany } }).fixture?.findMany;
+    const joinCreateMany = (tx as unknown as { fantasyRoundFixture?: { createMany?: typeof tx.fantasyRoundFixture.createMany } }).fantasyRoundFixture?.createMany;
+    const valCreate = (tx as unknown as { fantasyValuation?: { create?: typeof tx.fantasyValuation.create } }).fantasyValuation?.create;
+    const squadCreate = (tx as unknown as { fantasySquad?: { create?: typeof tx.fantasySquad.create } }).fantasySquad?.create;
+    if (typeof roundCreate !== 'function' || typeof roundUpdate !== 'function' || typeof fixtureFindMany !== 'function' || typeof joinCreateMany !== 'function' || typeof valCreate !== 'function' || typeof squadCreate !== 'function') return;
+    const occupied = new Set(contest.rounds.flatMap(item => item.fixtures.map(f => f.fixtureId)));
+    const candidates = await tx.fixture.findMany({
+      where: {
+        tournamentId: contest.tournamentId,
+        publishedAt: { not: null },
+        status: { not: 'CANCELLED' },
+        homeRegistrationId: { not: null },
+        awayRegistrationId: { not: null },
+      },
+      include: fixtureInclude,
+      orderBy: [{ roundNumber: 'asc' }, { sequence: 'asc' }],
+      take: 1000,
+    });
+    const unassigned = candidates.filter(f => !occupied.has(f.id) && f.homeRegistrationId && f.awayRegistrationId && f.homeRegistrationId !== f.awayRegistrationId);
+    if (!unassigned.length) return;
+    const grouped = new Map<number, typeof unassigned>();
+    for (const f of unassigned) {
+      const key = f.roundNumber ?? 1;
+      const list = grouped.get(key) ?? [];
+      list.push(f);
+      grouped.set(key, list);
+    }
+    const batches = [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(([roundNumber, batch]) => {
+      const seenPairs = new Set<string>();
+      const uniqueBatch = batch.filter(f => {
+        const key = fixturePairKey(f, contest.tournament.competitionFormat, contest.tournament.legType);
+        if (seenPairs.has(key)) return false;
+        seenPairs.add(key);
+        return true;
+      });
+      return { roundNumber, uniqueBatch, playStarted: uniqueBatch.some(f => this.isFixtureStarted(f as unknown as Round['fixtures'][number]['fixture'])) };
+    });
+    const startedBatches = batches.filter(item => item.playStarted);
+    const futureBatches = batches.filter(item => !item.playStarted);
+    const createAutoRound = async (
+      roundNumber: number,
+      uniqueBatch: typeof unassigned,
+      histories: Map<string, HistoryGame[]>,
+      rules: FantasyRules,
+      locked: boolean,
+    ) => {
+      const nextNumber = Math.max(0, ...contest.rounds.map(r => r.number)) + 1;
+      const futureSchedule = uniqueBatch.map(f => f.scheduledAt).filter((d): d is Date => Boolean(d && d > now)).sort((a, b) => a.getTime() - b.getTime())[0];
+      const deadlineAt = locked ? now : (futureSchedule ?? new Date(now.getTime() + 7 * 86_400_000));
+      const baseName = uniqueBatch[0].roundName?.trim() || `Matchday ${roundNumber}`;
+      const existingNames = new Set(contest.rounds.map(r => r.name));
+      const name = existingNames.has(baseName) ? `Matchweek ${nextNumber}` : baseName;
+      const created = await tx.fantasyRound.create({
+        data: {
+          contestId: contest.id,
+          number: nextNumber,
+          name,
+          deadlineAt,
+          squadSize: contest.squadSize,
+          status: locked ? 'LOCKED' : 'OPEN',
+          openedAt: now,
+          ...(locked ? { lockedAt: now } : {}),
+        },
+      });
+      const values: Round['valuations'] = [];
+      const playerSelectionPool: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId: string; clubName: string }> = [];
+      for (const asset of contest.assets) {
+        const memberIds = asset.registration.members.map(member => member.userId);
+        const validRoster = contest.tournament.mode === 'SOLO' ? memberIds.length === 1 : contest.tournament.mode === 'DUO' ? memberIds.length === 2 : memberIds.length === contest.tournament.teamSize;
+        const available = asset.registration.status === 'APPROVED' && validRoster;
+        const previous = [...contest.rounds].reverse().find(item => item.number < nextNumber && item.valuations.some(value => value.assetId === asset.id));
+        const valuation = valueAsset(histories.get([...memberIds].sort((a, b) => a.localeCompare(b)).join(',')) ?? [], previous?.valuations.find(value => value.assetId === asset.id)?.price);
+        const prevPlayers = playerSnapshotsFrom(previous?.valuations.find(value => value.assetId === asset.id)?.stats);
+        const playerSnapshots = rules.selectionMode === 'PLAYERS'
+          ? this.buildPlayerSnapshots(memberIds, histories, prevPlayers, rules.playerPositions, available)
+          : [];
+        for (const snap of playerSnapshots) {
+          playerSelectionPool.push({ id: snap.userId, price: snap.price, available, memberIds: [snap.userId], position: snap.position, registrationId: asset.registrationId, clubName: asset.name });
+        }
+        const rowStats = rules.selectionMode === 'PLAYERS' ? { ...valuation.stats, players: playerSnapshots } : valuation.stats;
+        const row = await tx.fantasyValuation.create({ data: { roundId: created.id, assetId: asset.id, memberIds, available, price: valuation.price, rating: valuation.rating, stats: json(rowStats) } });
+        values.push(row as unknown as Round['valuations'][number]);
+      }
+      await tx.fantasyRoundFixture.createMany({
+        data: uniqueBatch.map(f => ({ contestId: contest.id, roundId: created.id, fixtureId: f.id, homeRegistrationId: f.homeRegistrationId, awayRegistrationId: f.awayRegistrationId })),
+        skipDuplicates: true,
+      });
+      const selection = rules.selectionMode === 'PLAYERS'
+        ? playerSelectionPool
+        : values.map(value => ({ id: value.assetId, price: value.price, available: value.available,
+            memberIds: [...value.memberIds, ...(contest.assets.find(asset => asset.id === value.assetId)?.initialMemberIds ?? [])] }));
+      const roundObj: Round = {
+        ...created,
+        valuations: values,
+        fixtures: uniqueBatch.map(f => ({
+          contestId: contest.id, roundId: created.id, fixtureId: f.id, homeRegistrationId: f.homeRegistrationId, awayRegistrationId: f.awayRegistrationId, fixture: f,
+        } as unknown as Round['fixtures'][number])),
+      } as unknown as Round;
+      const latestWithSquads = [...contest.rounds].reverse().find(r => contest.entries.some(e => e.squads.some(s => s.roundId === r.id)));
+      contest.rounds.push(roundObj);
+      await this.carryoverRoundSquads(tx, contest, roundObj, latestWithSquads, selection, playerSelectionPool, rules, now, null, locked);
+      return roundObj;
+    };
+    let historiesCache: Map<string, HistoryGame[]> | null = null;
+    const getHistories = async () => {
+      if (!historiesCache) {
+        await this.initializeAssets(tx, contest);
+        historiesCache = await this.history(tx, contest);
+      }
+      return historiesCache;
+    };
+    const rules = resolveFantasyRules(contest.rules);
+    if (startedBatches.length && !contest.rounds.some(r => r.status === 'OPEN' && !r.fixtures.length)) {
+      for (const round of contest.rounds) {
+        if (round.status === 'LOCKED' && round.fixtures.length) {
+          const scoring = this.scoringData(contest, round);
+          const canonicalIds = new Set(scoring.canonical.map(fx => fx.id));
+          const unresolved = round.fixtures.some(item => item.fixture.status !== 'CANCELLED' && !canonicalIds.has(item.fixtureId));
+          if (!unresolved) {
+            await this.recalculate(tx, contest, round, now, null);
+            await tx.fantasyRound.update({ where: { id: round.id }, data: { status: 'FINALIZED', finalizedAt: now } });
+            round.status = 'FINALIZED';
+            round.finalizedAt = now;
+          }
+        }
+      }
+      const histories = await getHistories();
+      for (let i = 0; i < startedBatches.length; i++) {
+        const batch = startedBatches[i];
+        const created = await createAutoRound(batch.roundNumber, batch.uniqueBatch, histories, rules, true);
+        await this.recalculate(tx, contest, created, now, null);
+        const scoring = this.scoringData(contest, created);
+        const canonicalIds = new Set(scoring.canonical.map(fx => fx.id));
+        const unresolved = created.fixtures.some(item => item.fixture.status !== 'CANCELLED' && !canonicalIds.has(item.fixtureId));
+        if (!unresolved && (i < startedBatches.length - 1 || futureBatches.length > 0)) {
+          await tx.fantasyRound.update({ where: { id: created.id }, data: { status: 'FINALIZED', finalizedAt: now } });
+          created.status = 'FINALIZED';
+          created.finalizedAt = now;
+        }
+      }
+      await this.log(tx, contest, 'ROUND_AUTO_PROGRESSED', null, { createdRounds: startedBatches.length });
+    }
+    if (!contest.rounds.some(r => r.status === 'OPEN' || r.status === 'DRAFT') && futureBatches.length && contest.rounds.some(r => r.fixtures.length > 0)) {
+      const histories = await getHistories();
+      const nextFuture = futureBatches[0];
+      await createAutoRound(nextFuture.roundNumber, nextFuture.uniqueBatch, histories, rules, false);
+    }
+  }
   private async reconcile(id: string) {
     await this.locked(id, async (tx, contest, now) => {
       if (contest.status === 'DRAFT' || contest.status === 'CANCELLED') return;
+      const allowPre = resolveFantasyRules(contest.rules).allowPreFixtureRounds === true;
       for (const round of contest.rounds) {
-        if (round.status === 'OPEN' && round.deadlineAt <= now) await this.lockRound(tx, contest, round, now, null);
+        const startedOpen = allowPre && round.status === 'OPEN' && round.fixtures.some(item => this.isFixtureStarted(item.fixture)) && !(await this.hasActiveDeadlineExtension(tx, contest.id, round));
+        if (round.status === 'OPEN' && (round.deadlineAt <= now || startedOpen)) await this.lockRound(tx, contest, round, now, null);
         if (round.status === 'LOCKED' && !round.fixtures.length) await this.autoAttachPreFixtureRound(tx, contest, round);
-        if (['LOCKED', 'FINALIZED'].includes(round.status)) await this.recalculate(tx, contest, round, now);
+        if (['LOCKED', 'FINALIZED'].includes(round.status) || (round.status === 'OPEN' && round.fixtures.length > 0)) {
+          await this.recalculate(tx, contest, round, now);
+        }
       }
+      await this.autoAdvancePreFixtureRounds(tx, contest, now);
     });
   }
   private async recalculate(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string | null = null) {
     const scoring = this.scoringData(contest, round);
     const source = hash({ rules: contest.rules, opportunities: scoring.opportunities.map(fixture => [fixture.id, fixture.status === 'CANCELLED', fixture.homeRegistrationId, fixture.awayRegistrationId]),
       results: scoring.canonical.map(fixture => [fixture.id, fixture.match!.confirmedResult]),
+      live: scoring.live.map(fixture => [fixture.id, fixture.games]),
       rosters: scoring.assets.map(asset => [asset.id, asset.memberIds]) });
     const wasFinalized = round.status === 'FINALIZED';
     const canonicalIds = new Set(scoring.canonical.map(fixture => fixture.id));
@@ -683,14 +926,23 @@ export class FantasyService {
       await this.log(tx, contest, 'FINALIZATION_REOPENED', actor, { roundId: round.id,
         reason: 'Official source is disputed, reversed or no longer a verified completed result.', completedContestPaused: completed });
     }
-    if (source === round.sourceHash) return;
+    const isOpenRound = round.status === 'OPEN';
+    const openHasLiveOrScored = isOpenRound && (scoring.canonical.length > 0 || scoring.live.length > 0);
+    if (isOpenRound && !openHasLiveOrScored) return;
+    const administrators = isOpenRound ? await this.administratorManagers(tx, contest) : new Set<string>();
+    const eligibleOpenSquadNeedsScore = isOpenRound && contest.entries.some(entry =>
+      !administrators.has(entry.managerUserId) && entry.squads.some(sq => sq.roundId === round.id && (!Array.isArray(sq.breakdown) || (sq.breakdown as unknown[]).length === 0)));
+    if (source === round.sourceHash && !eligibleOpenSquadNeedsScore) return;
     const revision = round.revision + 1;
-    for (const entry of contest.entries) for (const squad of entry.squads.filter(item => item.roundId === round.id && item.lockedAt)) {
+    for (const entry of contest.entries) for (const squad of entry.squads.filter(item => item.roundId === round.id && (item.lockedAt || (isOpenRound && !administrators.has(entry.managerUserId))))) {
+      const previousPoints = squad.points;
       const points = scoreSquad(picksFrom(squad.picks), squad.captainAssetId, squad.viceCaptainAssetId, scoring.assets, scoring.opportunities,
-        scoring.canonical, contest.tournament.mode, squad.transferPenaltyPoints, contest.rules as unknown as FantasyRules);
+        scoring.canonical, contest.tournament.mode, squad.transferPenaltyPoints, contest.rules as unknown as FantasyRules, scoring.live);
       await tx.fantasySquad.update({ where: { id: squad.id }, data: { points: points.points, breakdown: json(points.breakdown) } });
+      squad.points = points.points;
+      squad.breakdown = json(points.breakdown) as never;
       // Existing notification enum; no new push subsystem or monetary rewards.
-      if (points.points !== squad.points) await tx.notification.upsert({ where: { dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}` },
+      if (!isOpenRound && points.points !== previousPoints) await tx.notification.upsert({ where: { dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}` },
         create: { userId: entry.managerUserId, type: 'STATISTICS_UPDATED', title: 'Arena Fantasy points updated',
           message: `${round.name}: ${(points.points / 100).toFixed(2)} points after official result reconciliation.`, href: `/fantasy/${contest.id}`,
           entityType: 'FantasyRound', entityId: round.id, dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}`, eventAt: now }, update: {} });
@@ -952,32 +1204,11 @@ export class FantasyService {
     // A valid unchanged prior squad carries forward; reduced-size knockout rounds
     // and invalid/over-budget carryovers need a manager selection before deadline.
     const previousRound = contest.rounds.find(item => item.number === round.number - 1);
-    const administrators = previousRound ? await this.administratorManagers(tx, contest) : new Set<string>();
-    const excludedCarryovers: Array<{ entryId: string; managerUserId: string }> = [];
-    if (previousRound) for (const entry of contest.entries) {
-      const previousSquad = entry.squads.find(item => item.roundId === previousRound.id);
-      if (!previousSquad) continue;
-      if (administrators.has(entry.managerUserId)) {
-        excludedCarryovers.push({ entryId: entry.id, managerUserId: entry.managerUserId });
-        continue;
-      }
-      const previousPicks = picksFrom(previousSquad.picks);
-      const selection = rules.selectionMode === 'PLAYERS'
-        ? playerSelectionPool
-        : values.map(value => ({ id: value.assetId, price: value.price, available: value.available,
-            memberIds: [...value.memberIds, ...(contest.assets.find(asset => asset.id === value.assetId)?.initialMemberIds ?? [])] }));
-      const carryFormation = rules.selectionMode === 'PLAYERS' && rules.enforcePositions === true ? squadFormation(round.squadSize) : undefined;
-      const carryCap = rules.selectionMode === 'PLAYERS' ? (rules.maxPlayersPerClub ?? 2) : 0;
-      const useCarryCap = carryCap > 0 && minClubCapCost(playerSelectionPool, round.squadSize, carryCap) !== null ? carryCap : undefined;
-      try { validateSelection(previousPicks.map(pick => pick.assetId), previousSquad.captainAssetId, previousSquad.viceCaptainAssetId, round.squadSize, contest.budget, selection, entry.managerUserId, carryFormation, useCarryCap); }
-      catch { continue; }
-      const picks = previousPicks.map(pick => ({ ...pick, price: selection.find(value => value.id === pick.assetId)!.price }));
-      await tx.fantasySquad.create({ data: { entryId: entry.id, roundId: round.id, picks: json(picks), captainAssetId: previousSquad.captainAssetId,
-        viceCaptainAssetId: previousSquad.viceCaptainAssetId, budgetUsed: picks.reduce((sum, pick) => sum + pick.price, 0), breakdown: [] } });
-    }
-    if (excludedCarryovers.length) await this.log(tx, contest, 'MANAGERS_EXCLUDED', actor, {
-      roundId: round.id, checkpoint: 'CARRYOVER', reason: 'Result administration privileges', entries: excludedCarryovers,
-    });
+    const selection = rules.selectionMode === 'PLAYERS'
+      ? playerSelectionPool
+      : values.map(value => ({ id: value.assetId, price: value.price, available: value.available,
+          memberIds: [...value.memberIds, ...(contest.assets.find(asset => asset.id === value.assetId)?.initialMemberIds ?? [])] }));
+    await this.carryoverRoundSquads(tx, contest, round, previousRound, selection, playerSelectionPool, rules, now, actor, false);
   }
   private async lockRound(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string | null) {
     if (round.status !== 'OPEN') return;
@@ -1203,23 +1434,9 @@ export class FantasyService {
     if (contestRules.allowLateJoin !== true && !entry && contest.rounds.some(item => ['LOCKED', 'FINALIZED'].includes(item.status))) throw new ConflictException('New managers must join before the first round deadline.');
     const current = entry?.squads.find(item => item.roundId === round.id);
     const previous = entry?.squads.find(item => contest.rounds.find(prior => prior.id === item.roundId)?.number === round.number - 1);
-    const hasStartedFixture = round.fixtures.some(item => ['LIVE', 'COMPLETED'].includes(item.fixture.status) || ['LIVE', 'COMPLETED'].includes(item.fixture.match?.status ?? '') || item.fixture.match?.confirmedResultSubmissionId ||
-      (item.fixture.scheduledAt && item.fixture.scheduledAt <= now) ||
-      readDuoProgress(item.fixture.match?.duoGameProgress).games.length > 0) ||
+    const hasStartedFixture = round.fixtures.some(item => this.isFixtureStarted(item.fixture) || (item.fixture.scheduledAt && item.fixture.scheduledAt <= now)) ||
       await tx.resultSubmission.count({ where: { match: { fixtureId: { in: round.fixtures.map(item => item.fixtureId) } } } }) > 0;
-    const auditDelegate = (tx as unknown as { auditLog?: { findMany?: typeof tx.auditLog.findMany } }).auditLog;
-    const extensionLogs = hasStartedFixture && typeof auditDelegate?.findMany === 'function'
-      ? await auditDelegate.findMany({
-          where: { action: 'FANTASY_ROUND_DEADLINE_EXTENDED', targetType: 'FantasyContest', targetId: contest.id },
-          orderBy: { createdAt: 'desc' },
-          take: 25,
-          select: { metadata: true },
-        })
-      : [];
-    const extendedDeadlineAllowed = extensionLogs.some(item => {
-      const meta = record(item.metadata);
-      return meta.roundId === round.id && typeof meta.deadlineAt === 'string' && new Date(meta.deadlineAt).getTime() === round.deadlineAt.getTime();
-    });
+    const extendedDeadlineAllowed = hasStartedFixture ? await this.hasActiveDeadlineExtension(tx, contest.id, round) : false;
     if (hasStartedFixture && !extendedDeadlineAllowed) throw new ConflictException('A round fixture has started or received a result; selections cannot change.');
     const selectionNameById = new Map<string, string>();
     const selection: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId?: string; clubName?: string | null }> = contestRules.selectionMode === 'PLAYERS'

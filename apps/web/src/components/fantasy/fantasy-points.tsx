@@ -34,7 +34,7 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
   </div>;
 }
 
-export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId: string; rounds: FantasyRoundView[]; selectedRoundId: string | null }) {
+export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = [] }: { contestId: string; rounds: FantasyRoundView[]; selectedRoundId: string | null; fixtures?: FantasyContestDetail['fixtures'] }) {
   const [scope, setScope] = useState('tournament');
   const [board, setBoard] = useState<FantasyLeaderboard | null>(null);
   const [inspectEntryId, setInspectEntryId] = useState<string | null>(null);
@@ -42,6 +42,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
   const [inspectData, setInspectData] = useState<FantasyEntrySquadView | null>(null);
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState('');
+  const [focusPickId, setFocusPickId] = useState<string | null>(null);
   const roundId = scope === 'round' ? selectedRoundId : null;
   const load = useRecoverableLoad(async signal => {
     const result = await fantasyRead<FantasyLeaderboard>(`/contests/${contestId}/leaderboard${roundId ? `?roundId=${encodeURIComponent(roundId)}` : ''}`, signal);
@@ -66,6 +67,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     setInspectRoundId(preferredRoundId ?? null);
     setInspectData(null);
     setInspectError('');
+    setFocusPickId(null);
     setInspectLoading(true);
     try {
       const qs = preferredRoundId ? `?roundId=${encodeURIComponent(preferredRoundId)}` : '';
@@ -82,13 +84,14 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
   function renderInspectPick(pick: FantasyEntrySquadPick, captainId: string, viceId: string) {
     const isC = captainId === pick.assetId;
     const isVC = viceId === pick.assetId;
-    return <div className={styles.pick} key={pick.assetId} data-captain={isC} data-vice={isVC}>
-      <div className={styles.pickFace}>
+    return <div className={styles.pick} key={pick.assetId} data-captain={isC} data-vice={isVC} data-focused={focusPickId === pick.assetId}>
+      <button type="button" className={`${styles.pickFace} ${styles.pickFaceBtn}`} onClick={() => setFocusPickId(prev => prev === pick.assetId ? null : pick.assetId)} aria-pressed={focusPickId === pick.assetId}>
         <span className={styles.pickRole}>{isC ? 'C · 2×' : isVC ? 'VC' : pick.position ?? 'Pick'}</span>
         <FcCrest name={pick.name} imageUrl={pick.imageUrl ?? pick.clubLogoUrl} />
         <span className={styles.pickName}>{pick.name}</span>
-        <span className={styles.pickPrice}>{pick.points !== undefined ? `${fantasyPoints(pick.points)} pts` : `${pick.price}M`}</span>
-      </div>
+        <span className={pick.points !== undefined ? styles.pickPoints : styles.pickPrice}>{pick.points !== undefined ? `${fantasyPoints(pick.points)} pts` : `${pick.price}M`}</span>
+        {pick.clubName && <span className={styles.pickFixture}>{pick.clubName}</span>}
+      </button>
     </div>;
   }
 
@@ -99,9 +102,9 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
     <div className={styles.actions}><span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span><div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div><button type="button" className={styles.textButton} onClick={() => void load.reload()}>Refresh</button></div></div>
     <p className={styles.sectionCopy}>Live verified points, including transfer deductions. Joined squads appear immediately once saved; tied managers share rank.</p>
     {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description={rounds.some(r => r.status === 'OPEN') ? 'Save your first squad in the open round to appear live on the table. Verified results then earn points.' : 'Eligible saved squads appear once joined. Verified performances then earn points.'} icon="leaderboard" /></div> : <>
-      {me && <div className={styles.myRankStrip}><div><span className={styles.kicker}>Your current standing</span><p><strong>#{me.rank}</strong> · {me.squadName}</p></div><div className={styles.myRankPoints}><strong>{fantasyPoints(me.points)} pts</strong><span>{me.rank === 1 ? 'Leading the table' : `${fantasyPoints(Math.max(0, leaderPoints - me.points))} pts behind #1`}</span></div></div>}
+      {me && <button type="button" className={styles.myRankStripBtn} onClick={() => void openTeam(me.entryId, roundId)}><div><span className={styles.kicker}>Your current standing · Tap to view player points</span><p><strong>#{me.rank}</strong> · {me.squadName}</p></div><div className={styles.myRankPoints}><strong>{fantasyPoints(me.points)} pts</strong><span>{me.rank === 1 ? 'Leading the table' : `${fantasyPoints(Math.max(0, leaderPoints - me.points))} pts behind #1`}</span></div></button>}
       <FantasyLeadingManagers rows={board.rows} onViewTeam={entryId => void openTeam(entryId, roundId)} />
-      <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Team</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map((row, idx) => <tr key={row.entryId} data-me={row.isMe} className={styles.boardRow} style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}><td className={styles.rank}><span className={styles.rankChip} data-rank={row.rank <= 3 ? row.rank : undefined}>{row.rank}</span></td><td><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><p className={styles.finePrint} style={{ marginTop: 3 }}>{row.squadName}</p></td><td><button type="button" className={styles.viewTeamBtn} onClick={() => void openTeam(row.entryId, roundId)} aria-label={`View ${row.managerName} team`}>View</button></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
+      <div className={styles.tableScroll} role="region" aria-label="Fantasy standings table" tabIndex={0} style={{ marginTop: 20 }}><table className={styles.table}><caption className="sr-only">{scope === 'round' ? 'Round' : 'Tournament'} fantasy manager standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Manager / squad</th><th scope="col">Team</th><th scope="col">Deduction</th><th scope="col">Points</th></tr></thead><tbody>{board.rows.map((row, idx) => <tr key={row.entryId} data-me={row.isMe} className={styles.boardRow} style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}><td className={styles.rank}><span className={styles.rankChip} data-rank={row.rank <= 3 ? row.rank : undefined}>{row.rank}</span></td><td><button type="button" className={styles.managerRowBtn} onClick={() => void openTeam(row.entryId, roundId)}><strong>{row.managerName}{row.isMe ? ' · You' : ''}</strong><span className={styles.finePrint}>{row.squadName}</span></button></td><td><button type="button" className={styles.viewTeamBtn} onClick={() => void openTeam(row.entryId, roundId)} aria-label={`View ${row.managerName} team`}>View</button></td><td>{row.transferPenalty ? `−${fantasyPoints(row.transferPenalty)}` : '—'}</td><td><strong>{fantasyPoints(row.points)}</strong></td></tr>)}</tbody></table></div>
       <p className={styles.finePrint}>Top 200 managers · Updated {board.updatedAt ? fantasyDate(board.updatedAt) : 'when verified points are calculated'}.</p>
     </>}
     <FcDialog
@@ -168,6 +171,31 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId }: { contestId
                   {inspectData.squad.picks.map(p => renderInspectPick(p, inspectData.squad!.captainAssetId, inspectData.squad!.viceCaptainAssetId))}
                 </div>
               )}
+              <div className={styles.squadBreakdown}>
+                <div className={styles.row}><strong>Player points breakdown</strong><span className={styles.muted}>{fantasyPoints(inspectData.squad.points)} pts</span></div>
+                {[...inspectData.squad.picks].sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name)).map(pick => {
+                  const line = inspectData.squad!.breakdown.find(b => b.assetId === pick.assetId);
+                  const isC = inspectData.squad!.captainAssetId === pick.assetId;
+                  const isVC = inspectData.squad!.viceCaptainAssetId === pick.assetId;
+                  const pts = line?.points ?? pick.points ?? 0;
+                  return (
+                    <div key={pick.assetId} className={styles.breakdownRow} data-focused={focusPickId === pick.assetId}>
+                      <div>
+                        <strong>{pick.name}{isC ? ' · C 2×' : isVC ? ' · VC' : ''}</strong>
+                        <p className={styles.finePrint}>
+                          {line?.fixtures.length
+                            ? line.fixtures.map(fx => `${fixtures.find(item => item.id === fx.fixtureId)?.name ?? 'Match'}: ${fx.explanation}`).join(' | ')
+                            : '0 pts · No live or completed appearance yet'}
+                        </p>
+                      </div>
+                      <div className={styles.breakdownPts}>
+                        <strong>{fantasyPoints(pts)} pts</strong>
+                        {line && line.multiplier > 1 && <span className={styles.finePrint}>{fantasyPoints(line.basePoints)} × {line.multiplier}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </>}

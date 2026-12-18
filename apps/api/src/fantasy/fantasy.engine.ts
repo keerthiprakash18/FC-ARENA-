@@ -46,11 +46,25 @@ export interface Pick { assetId: string; name: string; price: number }
 export const picksFrom = (value: unknown): Pick[] => Array.isArray(value) ? value.map(record).filter(item =>
   typeof item.assetId === 'string' && typeof item.name === 'string' && typeof item.price === 'number') as unknown as Pick[] : [];
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export interface LiveProgressGame {
+  homePlayerId: string;
+  awayPlayerId: string;
+  homeGoals: number;
+  awayGoals: number;
+}
+export interface LiveScoringFixture {
+  id: string;
+  status: string;
+  homeRegistrationId: string | null;
+  awayRegistrationId: string | null;
+  games: LiveProgressGame[];
+}
 export interface ScoringFixture {
   id: string; status: string; sequence: number; homeRegistrationId: string | null; awayRegistrationId: string | null;
   groupId?: string | null; phase?: string; matchday?: number | null; roundNumber?: number;
-  match: { id: string; status: string; confirmedResultSubmissionId: string | null;
+  match: { id: string; status: string; confirmedResultSubmissionId: string | null; duoGameProgress?: unknown;
     disputes: Array<{ status: string }>;
+    resultSubmissions?: Array<{ id: string }>;
     confirmedResult: { id: string; status: string; homeScore: number; awayScore: number; duoGames: unknown;
       statEvents: Array<{ type: string; payload: unknown }> } | null } | null;
 }
@@ -126,15 +140,59 @@ export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, m
   return { points: performancePoints(scored, conceded, rules), explanation: `${scored}–${conceded}; verified ${asset.playerUserId ? 'player' : mode === 'SOLO' ? 'individual' : 'registration'} result.` };
 }
 
+/** Compute provisional live points from completed 1v1 sub-games in a LIVE DUO/TEAM fixture. */
+export function liveFixtureAssetPoints(
+  fixture: LiveScoringFixture,
+  asset: AssetRound,
+  mode: string,
+  rules = FANTASY_RULES,
+) {
+  if (!['DUO', 'TEAM'].includes(mode) || !fixture.games.length) return null;
+  const home = fixture.homeRegistrationId === asset.registrationId;
+  if (!home && fixture.awayRegistrationId !== asset.registrationId) return null;
+  const modeLabel = mode === 'DUO' ? 'Duo' : 'Team';
+  if (asset.playerUserId) {
+    const myGames = fixture.games.filter(game => (home ? game.homePlayerId : game.awayPlayerId) === asset.playerUserId);
+    if (!myGames.length) return null;
+    const pts = myGames.reduce((total, game) => total + performancePoints(
+      home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, true), 0) / myGames.length;
+    const gFor = myGames.reduce((total, game) => total + (home ? game.homeGoals : game.awayGoals), 0);
+    const gAgainst = myGames.reduce((total, game) => total + (home ? game.awayGoals : game.homeGoals), 0);
+    return {
+      points: pts,
+      explanation: `${gFor}–${gAgainst} across ${myGames.length} live ${modeLabel} game${myGames.length === 1 ? '' : 's'} (live · updating).`,
+    };
+  }
+  const sideGames = fixture.games.filter(game => asset.memberIds.includes(home ? game.homePlayerId : game.awayPlayerId));
+  const used = sideGames.length ? sideGames : fixture.games;
+  const individual = used.reduce((total, game) => total + performancePoints(
+    home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, false), 0) / used.length;
+  const scored = fixture.games.reduce((sum, g) => sum + (home ? g.homeGoals : g.awayGoals), 0);
+  const conceded = fixture.games.reduce((sum, g) => sum + (home ? g.awayGoals : g.homeGoals), 0);
+  const aggregate = scored > conceded ? rules.win : scored === conceded ? rules.draw : 0;
+  return {
+    points: individual + aggregate,
+    explanation: `${used.length} live ${modeLabel} game${used.length === 1 ? '' : 's'} played (${scored}–${conceded} live agg · updating).`,
+  };
+}
+
 export function scoreSquad(picks: Pick[], captain: string, vice: string, assets: AssetRound[], fixtures: ScoringFixture[],
-  scoredFixtures: ScoringFixture[], mode: string, penaltyHundredths: number, rules = FANTASY_RULES) {
+  scoredFixtures: ScoringFixture[], mode: string, penaltyHundredths: number, rules = FANTASY_RULES,
+  liveFixtures: LiveScoringFixture[] = []) {
+  const scoredIds = new Set(scoredFixtures.map(item => item.id));
   const lines: FantasyScoreLine[] = picks.map(pick => {
     const asset = assets.find(item => item.id === pick.assetId);
-    const matches = asset ? scoredFixtures.flatMap(fixture => {
+    const verifiedMatches = asset ? scoredFixtures.flatMap(fixture => {
       const scored = fixtureAssetPoints(fixture, asset, mode, rules);
       return scored ? [{ fixtureId: fixture.id, resultId: fixture.match!.confirmedResult!.id,
         points: Math.round(scored.points * 100) / 100, explanation: scored.explanation }] : [];
     }) : [];
+    const liveMatches = asset ? liveFixtures.filter(fixture => !scoredIds.has(fixture.id)).flatMap(fixture => {
+      const scored = liveFixtureAssetPoints(fixture, asset, mode, rules);
+      return scored ? [{ fixtureId: fixture.id, resultId: `live:${fixture.id}`,
+        points: Math.round(scored.points * 100) / 100, explanation: scored.explanation }] : [];
+    }) : [];
+    const matches = [...verifiedMatches, ...liveMatches];
     // Average over scheduled opportunities, including unsettled/cancelled games
     // as zero until verified. More fixtures never buy more scoring opportunity.
     const opportunities = asset ? fixtures.filter(f => f.status !== 'CANCELLED' && (f.homeRegistrationId === asset.registrationId || f.awayRegistrationId === asset.registrationId)).length : 0;

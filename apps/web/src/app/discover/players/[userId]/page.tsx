@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AwardEmblem, PremiumHero } from '@/components/fc/premium-ui';
+import { AwardEmblem, awardEmblemKind, cleanHonourTitle, PremiumHero } from '@/components/fc/premium-ui';
 import { ShareCard } from '@/components/fc/share-card';
 import { PublicPlayerCard } from '@/components/experience/player-identity-card';
 import {
@@ -501,16 +501,14 @@ export default function PublicPlayerPage() {
                       }
                     >
                       <FcPanel className="premium-honour-row h-full border-amber-400/15 p-4">
-                        <AwardEmblem kind={award.type === 'GOLDEN_BOOT' ? 'boot' : award.type === 'GOLDEN_GLOVE' ? 'glove' : 'ballon'} />
+                        <AwardEmblem kind={awardEmblemKind(award.type)} />
                         <div>
                         <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
                           Seasonal Honour
                         </p>
 
                         <p className="mt-2 font-black">
-                          {
-                            award.title
-                          }
+                          {cleanHonourTitle(award.title)}
                         </p>
 
                         <p className="mt-1 text-xs text-slate-500">
@@ -538,16 +536,14 @@ export default function PublicPlayerPage() {
                       }
                       className="premium-honour-row h-full p-4"
                     >
-                      <AwardEmblem kind={achievement.type === 'GOLDEN_BOOT' ? 'boot' : achievement.type === 'GOLDEN_GLOVE' ? 'glove' : 'ballon'} />
+                      <AwardEmblem kind={awardEmblemKind(achievement.type)} />
                       <div>
                       <p className="text-[10px] font-black uppercase tracking-wider text-sky-400">
                         Tournament Honour
                       </p>
 
                       <p className="mt-2 font-black">
-                        {
-                          achievement.title
-                        }
+                        {cleanHonourTitle(achievement.title)}
                       </p>
 
                       <p className="mt-1 text-xs text-slate-500">

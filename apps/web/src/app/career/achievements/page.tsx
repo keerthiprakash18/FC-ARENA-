@@ -18,6 +18,11 @@ import {
   CareerNavigation,
 } from '@/components/career/career-navigation';
 import {
+  AwardEmblem,
+  awardEmblemKind,
+  cleanHonourTitle,
+} from '@/components/fc/premium-ui';
+import {
   FcEmptyState,
   FcErrorState,
   FcLoadingScreen,
@@ -68,31 +73,6 @@ interface AwardsOverview {
     Record<string, number>;
   mySeasonalAwards:
     SeasonalAward[];
-}
-
-function achievementIcon(
-  type: string,
-) {
-  switch (type) {
-    case 'TOURNAMENT_CHAMPION':
-      return '🏆';
-    case 'TOURNAMENT_RUNNER_UP':
-      return '🥈';
-    case 'GOLDEN_BOOT':
-      return '⚽';
-    case 'GOLDEN_GLOVE':
-      return '🧤';
-    case 'BEST_PLAYER':
-      return '⭐';
-    case 'WINNING_STREAK':
-      return '🔥';
-    case 'FC_ARENA_BALLON':
-      return '👑';
-    case 'RISING_STAR':
-      return '🚀';
-    default:
-      return '🎖';
-  }
 }
 
 function publicName(
@@ -154,42 +134,34 @@ export default function CareerAchievementsPage() {
     [
       'FC_ARENA_BALLON',
       'FC Arena Ballon',
-      '👑',
     ],
     [
       'TOURNAMENT_CHAMPION',
       'Championships',
-      '🏆',
     ],
     [
       'GOLDEN_BOOT',
       'Golden Boot',
-      '⚽',
     ],
     [
       'GOLDEN_GLOVE',
       'Golden Glove',
-      '🧤',
     ],
     [
       'PLAYER_OF_TOURNAMENT',
       'Player of Tournament',
-      '⭐',
     ],
     [
       'RISING_STAR',
       'Rising Star',
-      '🚀',
     ],
     [
       'WINNING_STREAK',
       'Winning Streak',
-      '🔥',
     ],
     [
       'TOURNAMENT_PARTICIPATION',
       'Participation',
-      '🎖',
     ],
   ] as const;
 
@@ -225,28 +197,23 @@ export default function CareerAchievementsPage() {
               [
                 type,
                 label,
-                icon,
               ],
             ) => (
               <FcPanel
                 key={
                   type
                 }
-                className="p-4"
+                className="flex flex-col items-start gap-2.5 p-4"
               >
-                <p className="text-2xl">
-                  {
-                    icon
-                  }
-                </p>
+                <AwardEmblem kind={awardEmblemKind(type)} className="!h-14 !w-12" />
 
-                <p className="mt-3 text-sm font-black">
+                <p className="text-sm font-black">
                   {
                     label
                   }
                 </p>
 
-                <p className="mt-2 text-2xl font-black text-amber-300">
+                <p className="text-2xl font-black text-amber-500 dark:text-amber-300 tabular-nums">
                   {
                     awards
                       .trophyCabinet[
@@ -292,23 +259,17 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-amber-400/15 p-5 transition group-hover:border-amber-400/30">
-                          <p className="text-3xl">
-                            {achievementIcon(
-                              award.type,
-                            )}
-                          </p>
+                        <FcPanel className="h-full border-amber-400/20 p-5 transition group-hover:border-amber-400/45">
+                          <AwardEmblem kind={awardEmblemKind(award.type)} className="!h-16 !w-[54px]" />
 
-                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-amber-600 dark:text-amber-300">
                             {publicName(
                               award.type,
                             )}
                           </p>
 
                           <h2 className="mt-2 text-lg font-black">
-                            {
-                              award.title
-                            }
+                            {cleanHonourTitle(award.title)}
                           </h2>
 
                           {award.description ? (
@@ -354,12 +315,8 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-amber-400/15 p-5 transition group-hover:border-amber-400/30">
-                          <p className="text-3xl">
-                            {achievementIcon(
-                              achievement.type,
-                            )}
-                          </p>
+                        <FcPanel className="h-full border-amber-400/20 p-5 transition group-hover:border-amber-400/45">
+                          <AwardEmblem kind={awardEmblemKind(achievement.type)} className="!h-16 !w-[54px]" />
 
                           <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
                             {publicName(
@@ -368,12 +325,10 @@ export default function CareerAchievementsPage() {
                           </p>
 
                           <h2 className="mt-2 text-lg font-black">
-                            {
-                              achievement.title
-                            }
+                            {cleanHonourTitle(achievement.title)}
                           </h2>
 
-                          <p className="mt-2 text-sm font-black text-sky-300">
+                          <p className="mt-2 text-sm font-black text-[var(--theme-primary)]">
                             {
                               achievement
                                 .tournament

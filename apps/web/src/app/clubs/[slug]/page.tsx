@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcCrest, FcPanel } from '@/components/fc/fc-ui';
-import { authenticatedRequest } from '@/lib/auth-client';
+import { authenticatedRequest, authenticatedUpload } from '@/lib/auth-client';
+import { prepareLogoUpload } from '@/lib/logo-upload';
 
 interface ClubDetails {
-  id: string; slug: string; name: string; description: string | null; ownerUserId: string;
+  id: string; slug: string; name: string; description: string | null; logoUrl: string | null; ownerUserId: string;
   isCaptain: boolean; isMember: boolean; createdAt: string;
   members: Array<{ userId: string; joinedAt: string; user: {
     fullName: string; player: { playerCode: string; profileImageUrl: string | null;
@@ -29,8 +31,10 @@ export default function ClubProfilePage() {
   const [registrationId, setRegistrationId] = useState('');
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
+  const [logoProgress, setLogoProgress] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -73,13 +77,48 @@ export default function ClubProfilePage() {
     finally { setBusy(false); }
   }
 
+  async function uploadClubLogo(file: File) {
+    if (!club || busy) return;
+    if (file.size === 0) { setError('Select a club logo image to upload.'); return; }
+    if (file.size > 15 * 1024 * 1024) { setError('Club logo source file must be 15 MB or smaller.'); return; }
+    setBusy(true); setError(''); setNotice(''); setLogoProgress(0);
+    try {
+      const prepared = await prepareLogoUpload(file, {
+        maxOutputBytes: 4 * 1024 * 1024, maxDimension: 1024, square: true, label: 'Club logo',
+      });
+      const body = new FormData();
+      body.append('logo', prepared);
+      const res = await authenticatedUpload<{ data: { message: string; logoUrl: string } }>(
+        `/clubs/${club.id}/logo`, body, pct => setLogoProgress(pct),
+      );
+      setClub(prev => prev ? { ...prev, logoUrl: res.data.logoUrl } : prev);
+      setNotice(res.data.message || 'Club logo updated.');
+      setLogoProgress(100);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Unable to upload club logo.');
+    } finally { setBusy(false); }
+  }
+
+  async function removeClubLogo() {
+    if (!club || busy) return;
+    if (!(await confirmAction({ title: 'Remove club logo?', description: 'Remove the current club logo? You can upload a new one anytime.', confirmLabel: 'Remove logo', destructive: true }))) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await authenticatedRequest(`/clubs/${club.id}/logo`, { method: 'DELETE' });
+      setClub(prev => prev ? { ...prev, logoUrl: null } : prev);
+      setNotice('Club logo removed.');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Unable to remove club logo.');
+    } finally { setBusy(false); }
+  }
+
   return <SecondaryFeaturePage title={club?.name || "FC ARENA Clubs"} eyebrow="FC ARENA Club" backHref="/clubs" backLabel="Clubs"
     subtitle={"Permanent teams, members and verified history"}>
     {error ? <p role="alert" className="rounded-xl border border-[var(--theme-danger)] p-3 text-sm text-[var(--theme-danger)]">{error}</p> : null}
     {notice ? <p role="status" className="rounded-xl border border-[var(--theme-border)] p-3 text-sm text-[var(--theme-success)]">{notice}</p> : null}
     {club ? <div className="space-y-5">
       <FcPanel className="flex flex-wrap items-center gap-4 p-5">
-        <FcCrest name={club.name} size="lg" />
+        <FcCrest name={club.name} imageUrl={club.logoUrl} size="lg" />
         <div className="min-w-0 flex-1">
           <h1 className="break-words text-2xl font-bold">{club.name}</h1>
           <p className="theme-secondary-text mt-1 text-sm">{club.description || 'Official persistent FC ARENA club identity'}</p>
@@ -95,6 +134,41 @@ export default function ClubProfilePage() {
       <p className="theme-secondary-text text-xs">{"Club statistics only include confirmed results from explicitly linked registrations."}</p>
       {club.isCaptain ? <FcPanel className="space-y-3 p-5">
         <h2 className="text-lg font-bold">{"Captain controls"}</h2>
+        <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <FcCrest name={club.name} imageUrl={club.logoUrl} size="md" />
+              <div className="min-w-0">
+                <p className="theme-text text-sm font-semibold">{"Club crest"}</p>
+                <p className="theme-muted text-xs">{"PNG, JPG, or WEBP · square recommended · max 15 MB source"}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={logoInputRef}
+                type="file"
+                aria-label="Choose club logo"
+                accept="image/png,image/jpeg,image/webp,image/*,.png,.jpg,.jpeg,.webp"
+                className="sr-only"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void uploadClubLogo(file);
+                }}
+              />
+              <button type="button" disabled={busy} onClick={() => logoInputRef.current?.click()}
+                className="theme-secondary-button min-h-11 rounded-xl border px-4 text-sm font-semibold disabled:opacity-50">
+                {busy && logoProgress > 0 && logoProgress < 100 ? `Uploading ${logoProgress}%` : club.logoUrl ? "Change logo" : "Upload logo"}
+              </button>
+              {club.logoUrl ? (
+                <button type="button" disabled={busy} onClick={() => void removeClubLogo()}
+                  className="min-h-11 rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-4 text-sm font-semibold text-[var(--theme-danger)] disabled:opacity-50">
+                  {"Remove logo"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
         <p className="theme-secondary-text text-sm">Share invitation codes privately. Rotating invalidates the previous code.</p>
         <button type="button" disabled={busy} className="theme-secondary-button min-h-11 rounded-xl border px-4 font-semibold" onClick={() => void rotate()}>
           {"Regenerate private invitation code"}
@@ -129,10 +203,13 @@ export default function ClubProfilePage() {
       <section aria-label="Linked official competition history" className="space-y-3">
         <h2 className="text-xl font-bold">{"Linked tournament history"}</h2>
         {club.entries.length ? <div className="grid gap-3 md:grid-cols-2">
-          {club.entries.map(entry=><Link key={entry.registrationId} href={`/tournaments/${entry.registration.tournament.id}`} className="theme-panel rounded-2xl border p-4 hover:border-[var(--theme-primary)]">
-            <strong className="block">{entry.registration.tournament.name}</strong>
-            <p className="theme-secondary-text mt-1 text-sm">{entry.registration.entryName || 'Team entry'} · {entry.registration.tournament.mode}</p>
-            <span className="mt-2 block text-xs font-bold text-[var(--theme-primary)]">{"View competition"} →</span>
+          {club.entries.map(entry=><Link key={entry.registrationId} href={`/tournaments/${entry.registration.tournament.id}`} className="theme-panel flex items-start gap-3 rounded-2xl border p-4 hover:border-[var(--theme-primary)]">
+            <FcCrest name={entry.registration.entryName || entry.registration.tournament.name} imageUrl={entry.registration.entryLogoUrl} size="sm" />
+            <span className="min-w-0 flex-1">
+              <strong className="block">{entry.registration.tournament.name}</strong>
+              <p className="theme-secondary-text mt-1 text-sm">{entry.registration.entryName || 'Team entry'} · {entry.registration.tournament.mode}</p>
+              <span className="mt-2 block text-xs font-bold text-[var(--theme-primary)]">{"View competition"} →</span>
+            </span>
           </Link>)}
         </div> : <p className="theme-secondary-text text-sm">{"No linked tournament registrations yet."}</p>}
       </section>

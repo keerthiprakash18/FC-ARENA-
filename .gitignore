@@ -77,3 +77,7 @@ backups/
 *.backup
 *.bak
 *.sql.zip
+
+# Optional local AI tooling caches/reports
+.claude-mem/
+.impeccable/

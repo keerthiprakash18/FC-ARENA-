@@ -2010,6 +2010,7 @@ model ArenaClub {
   slug           String   @unique @db.VarChar(80)
   name           String   @db.VarChar(80)
   description    String?  @db.VarChar(400)
+  logoUrl        String?
   ownerUserId    String   @db.Uuid
   inviteHash     String   @unique @db.VarChar(64)
   createdAt      DateTime @default(now())

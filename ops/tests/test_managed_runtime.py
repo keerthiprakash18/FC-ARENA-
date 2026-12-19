@@ -17,7 +17,7 @@ class ManagedRuntimeTests(unittest.TestCase):
         from unittest.mock import patch
         root=Path(__file__).resolve().parents[2]
         sql=(root/'apps/api/prisma'/runtime.FANTASY_MIGRATION).read_bytes().replace(b'\r\n',b'\n')
-        candidate=(root/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')
+        candidate=(root/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n').replace(runtime.CLUB_LOGO_SCHEMA_FIELD,b'',1)
         self.assertEqual(hashlib.sha256(sql).hexdigest(),runtime.FANTASY_MIGRATION_HASH)
         self.assertEqual(hashlib.sha256(candidate).hexdigest(),runtime.FANTASY_SCHEMA_HASH)
         with tempfile.TemporaryDirectory() as directory:
@@ -42,6 +42,31 @@ class ManagedRuntimeTests(unittest.TestCase):
                 (new/'apps/api/prisma/schema.prisma').write_bytes(candidate)
                 migration.write_bytes(sql+b'\n-- unreviewed SQL')
                 with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
+
+    def test_arena_club_logo_migration_requires_reviewed_sql_and_owner_proof(self):
+        root=Path(__file__).resolve().parents[2]
+        sql=(root/'apps/api/prisma'/runtime.CLUB_LOGO_MIGRATION).read_bytes().replace(b'\r\n',b'\n')
+        candidate=(root/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')
+        baseline=candidate.replace(runtime.CLUB_LOGO_SCHEMA_FIELD,b'',1)
+        self.assertEqual(hashlib.sha256(sql).hexdigest(),runtime.CLUB_LOGO_MIGRATION_HASH)
+        self.assertEqual(hashlib.sha256(baseline).hexdigest(),runtime.CLUB_LOGO_BASELINE_SCHEMA_HASH)
+        self.assertEqual(hashlib.sha256(candidate).hexdigest(),runtime.CLUB_LOGO_SCHEMA_HASH)
+        with tempfile.TemporaryDirectory() as directory:
+            old,new=Path(directory)/'old',Path(directory)/'new'
+            for folder in [old,new]:
+                (folder/'apps/api/prisma').mkdir(parents=True)
+            (old/'apps/api/prisma/schema.prisma').write_bytes(baseline)
+            (new/'apps/api/prisma/schema.prisma').write_bytes(candidate)
+            migration=new/'apps/api/prisma'/runtime.CLUB_LOGO_MIGRATION
+            migration.parent.mkdir(parents=True);migration.write_bytes(sql)
+            proof={'status':'APPLIED_AND_VERIFIED','approvedBy':'owner','baselineRuntime':str(old.resolve()),
+                'candidateRuntime':str(new.resolve()),'baselineSchemaSha256':runtime.CLUB_LOGO_BASELINE_SCHEMA_HASH,
+                'candidateSchemaSha256':runtime.CLUB_LOGO_SCHEMA_HASH,'migrationSha256':runtime.CLUB_LOGO_MIGRATION_HASH}
+            runtime.require_schema_parity(old,new,proof)
+            with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new)
+            with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,{**proof,'approvedBy':'agent'})
+            (new/'apps/api/prisma/schema.prisma').write_bytes(candidate+b'\n// extra change')
+            with self.assertRaises(AssertionError):runtime.require_schema_parity(old,new,proof)
 
     def test_announcement_phases_require_exact_schema_sql_and_owner_approval(self):
         full=(path.parents[2]/'apps/api/prisma/schema.prisma').read_bytes().replace(b'\r\n',b'\n')

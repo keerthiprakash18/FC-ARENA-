@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -48,5 +49,23 @@ export class ClubsController {
     @Param('clubId', new ParseUUIDPipe({ version: '4' })) clubId: string,
     @Body() dto: LinkClubEntryDto) {
     return this.clubs.linkEntry(request.user.sub, clubId, dto.registrationId);
+  }
+
+  @Post(':clubId/logo')
+  @UseInterceptors(FileInterceptor('logo', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  uploadLogo(
+    @Req() request: AuthenticatedRequest,
+    @Param('clubId', new ParseUUIDPipe({ version: '4' })) clubId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.clubs.uploadLogo(request.user.sub, clubId, file);
+  }
+
+  @Delete(':clubId/logo')
+  removeLogo(
+    @Req() request: AuthenticatedRequest,
+    @Param('clubId', new ParseUUIDPipe({ version: '4' })) clubId: string,
+  ) {
+    return this.clubs.removeLogo(request.user.sub, clubId);
   }
 }

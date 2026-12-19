@@ -64,6 +64,7 @@
     "@prisma/engines@7.10.0": true,
     "prisma@7.10.0": true,
     "msgpackr-extract@3.0.4": false,
+    "msgpackr-extract@3.0.7": false,
     "protobufjs@7.6.6": false,
     "tesseract.js@7.0.0": false
   }

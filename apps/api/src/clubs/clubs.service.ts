@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import sharp from 'sharp';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { fetchWithTimeout } from '../security/external-request.js';
+import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import type { CreateClubDto } from './clubs.dto.js';
 
 function hashInvite(code: string): string {
@@ -28,7 +31,7 @@ export class ClubsService {
     await this.requireActive(userId);
     const clubs = await this.prisma.arenaClub.findMany({
       select: {
-        id: true, slug: true, name: true, description: true, createdAt: true,
+        id: true, slug: true, name: true, description: true, logoUrl: true, createdAt: true,
         ownerUserId: true, _count: { select: { members: true, entries: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -105,7 +108,7 @@ export class ClubsService {
     const club = await this.prisma.arenaClub.findUnique({
       where: { slug },
       select: {
-        id: true, slug: true, name: true, description: true, ownerUserId: true, createdAt: true,
+        id: true, slug: true, name: true, description: true, logoUrl: true, ownerUserId: true, createdAt: true,
         members: {
           orderBy: { joinedAt: 'asc' },
           select: {
@@ -249,5 +252,98 @@ export class ClubsService {
       return { clubId, registrationId };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return { success: true, data: { linked }, error: null };
+  }
+
+  private cloudinaryConfig() {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+    if (!cloudName || !apiKey || !apiSecret) {
+      throw new InternalServerErrorException('Club logo uploads are not configured.');
+    }
+    return { cloudName, apiKey, apiSecret };
+  }
+
+  private signCloudinary(params: Record<string, string>, secret: string) {
+    const base = Object.keys(params).sort().map(key => `${key}=${params[key]}`).join('&');
+    return createHash('sha1').update(`${base}${secret}`).digest('hex');
+  }
+
+  async uploadLogo(userId: string, clubId: string, file: Express.Multer.File) {
+    await this.requireActive(userId);
+    const club = await this.prisma.arenaClub.findUnique({
+      where: { id: clubId }, select: { id: true, ownerUserId: true, logoUrl: true },
+    });
+    if (!club) throw new NotFoundException('Club not found.');
+    if (club.ownerUserId !== userId) throw new ForbiddenException('Only the club captain can update the club logo.');
+    if (!file || !file.buffer?.length) throw new BadRequestException('Select a club logo image to upload.');
+    if (file.size > 5 * 1024 * 1024) throw new BadRequestException('Club logo must be 5 MB or smaller.');
+    const mimeType = normalizeImageMime(file.mimetype);
+    if (!new Set(['image/png', 'image/jpeg', 'image/webp']).has(mimeType)) {
+      throw new BadRequestException('Only PNG, JPG, JPEG and WEBP images are allowed.');
+    }
+    let processed: Buffer;
+    try {
+      const metadata = await sharp(file.buffer, { failOn: 'error', limitInputPixels: 25_000_000 }).metadata();
+      assertImageFormat(mimeType, metadata.format);
+      processed = await sharp(file.buffer, { failOn: 'error', limitInputPixels: 25_000_000 })
+        .rotate()
+        .resize(512, 512, { fit: 'cover', position: 'centre' })
+        .webp({ quality: 88 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException('The selected club logo is not a readable image.');
+    }
+    const { cloudName, apiKey, apiSecret } = this.cloudinaryConfig();
+    const timestamp = Math.floor(Date.now() / 1000);
+    const publicId = `fc-arena/clubs/${clubId}/logo`;
+    const signature = this.signCloudinary({ invalidate: 'true', overwrite: 'true', public_id: publicId, timestamp: String(timestamp) }, apiSecret);
+    const formData = new FormData();
+    formData.append('file', new Blob([new Uint8Array(processed)], { type: 'image/webp' }), 'club-logo.webp');
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', String(timestamp));
+    formData.append('public_id', publicId);
+    formData.append('overwrite', 'true');
+    formData.append('invalidate', 'true');
+    formData.append('signature', signature);
+    const response = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+      method: 'POST', body: formData,
+    });
+    const payload = await response.json() as { secure_url?: string; error?: { message?: string } };
+    if (!response.ok || !payload.secure_url) {
+      throw new InternalServerErrorException(payload.error?.message ?? 'Club logo could not be uploaded.');
+    }
+    const updated = await this.prisma.arenaClub.update({
+      where: { id: clubId }, data: { logoUrl: payload.secure_url }, select: { id: true, logoUrl: true },
+    });
+    await this.prisma.auditLog.create({ data: {
+      actorUserId: userId, action: 'ARENA_CLUB_LOGO_UPDATED', targetType: 'ARENA_CLUB', targetId: clubId,
+      afterData: { logoUrl: updated.logoUrl },
+    } });
+    return { success: true, data: { message: 'Club logo updated.', logoUrl: updated.logoUrl }, error: null };
+  }
+
+  async removeLogo(userId: string, clubId: string) {
+    await this.requireActive(userId);
+    const club = await this.prisma.arenaClub.findUnique({
+      where: { id: clubId }, select: { id: true, ownerUserId: true, logoUrl: true },
+    });
+    if (!club) throw new NotFoundException('Club not found.');
+    if (club.ownerUserId !== userId) throw new ForbiddenException('Only the club captain can remove the club logo.');
+    if (club.logoUrl) {
+      const { cloudName, apiKey, apiSecret } = this.cloudinaryConfig();
+      const timestamp = Math.floor(Date.now() / 1000);
+      const publicId = `fc-arena/clubs/${clubId}/logo`;
+      const signature = this.signCloudinary({ invalidate: 'true', public_id: publicId, timestamp: String(timestamp) }, apiSecret);
+      const body = new URLSearchParams({ api_key: apiKey, invalidate: 'true', public_id: publicId, signature, timestamp: String(timestamp) });
+      await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body,
+      }).catch(() => undefined);
+    }
+    await this.prisma.arenaClub.update({ where: { id: clubId }, data: { logoUrl: null }, select: { id: true } });
+    await this.prisma.auditLog.create({ data: {
+      actorUserId: userId, action: 'ARENA_CLUB_LOGO_REMOVED', targetType: 'ARENA_CLUB', targetId: clubId,
+    } });
+    return { success: true, data: { message: 'Club logo removed.', logoUrl: null }, error: null };
   }
 }

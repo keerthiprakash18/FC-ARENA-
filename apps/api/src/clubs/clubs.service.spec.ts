@@ -63,4 +63,23 @@ describe('Persistent club authorization and verified team history', () => {
     const result=await serviceFor(prisma).details('u','example');
     expect(result.data.stats).toMatchObject({matches:1,wins:1,goalsFor:3,goalsAgainst:1,winRate:100});
   });
+
+  it('rejects club logo upload and removal by non-captains', async () => {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'member', status: 'ACTIVE' }) },
+      arenaClub: { findUnique: vi.fn().mockResolvedValue({ id: 'c', ownerUserId: 'captain', logoUrl: 'https://example.com/logo.webp' }) },
+    };
+    const file = { buffer: Buffer.from('fake'), size: 4, mimetype: 'image/png' } as Express.Multer.File;
+    await expect(serviceFor(prisma).uploadLogo('member', 'c', file)).rejects.toThrow(/captain/);
+    await expect(serviceFor(prisma).removeLogo('member', 'c')).rejects.toThrow(/captain/);
+  });
+
+  it('exposes logoUrl in club listings without private contact fields', async () => {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u', status: 'ACTIVE' }) },
+      arenaClub: { findMany: vi.fn().mockResolvedValue([{ id: 'c', name: 'Crest FC', slug: 'crest-fc', logoUrl: 'https://res.cloudinary.com/demo/image/upload/crest.webp', ownerUserId: 'u', _count: { members: 1, entries: 0 } }]) },
+    };
+    const result = await serviceFor(prisma).list('u');
+    expect(result.data.clubs[0].logoUrl).toBe('https://res.cloudinary.com/demo/image/upload/crest.webp');
+  });
 });

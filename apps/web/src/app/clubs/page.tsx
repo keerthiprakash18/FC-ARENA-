@@ -12,6 +12,7 @@ interface Club {
   slug: string;
   name: string;
   description: string | null;
+  logoUrl: string | null;
   ownerUserId: string;
   myClub: boolean;
   _count: { members: number; entries: number };
@@ -171,7 +172,7 @@ export default function ClubsPage() {
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visibleClubs.slice(0, limit).map(club => <Link key={club.id} href={`/clubs/${club.slug}`}
               className="theme-panel flex min-h-28 items-start gap-3 rounded-2xl border p-3.5 transition hover:border-[var(--theme-primary)]">
-              <FcCrest name={club.name} />
+              <FcCrest name={club.name} imageUrl={club.logoUrl} />
               <span className="min-w-0 flex-1">
                 <strong className="block break-words text-base">{club.name}</strong>
                 <span className="theme-secondary-text mt-1 block text-xs">{club._count.members} {"members"} · {club._count.entries} {"linked entries"}</span>

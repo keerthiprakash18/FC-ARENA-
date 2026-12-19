@@ -286,7 +286,7 @@ export function FixtureCard({
     <article className="theme-panel fc-fixture-card rounded-2xl border p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-mono text-[10px] text-slate-600">
+          <p className="font-mono text-[10px] theme-muted">
             {
               fixture.fixtureCode
             }
@@ -343,7 +343,7 @@ export function FixtureCard({
             : 'Not scheduled'}
         </p>
 
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs theme-muted">
           {fixture.venue ||
             'Venue not assigned'}
         </p>
@@ -383,7 +383,7 @@ export function FixtureCard({
               )
             }
             required
-            className="rounded-xl border border-white/10 bg-[#080e15] px-3 py-2 text-sm"
+            className="theme-input min-h-11 rounded-xl border px-3 py-2 text-sm"
           />
 </label>
 
@@ -396,7 +396,7 @@ export function FixtureCard({
               )
             }
             placeholder="Venue / Lobby / Server"
-            className="rounded-xl border border-white/10 bg-[#080e15] px-3 py-2 text-sm"
+            className="theme-input min-h-11 rounded-xl border px-3 py-2 text-sm"
           />
 </label>
 
@@ -412,7 +412,7 @@ export function FixtureCard({
               type="number"
               min="1"
               placeholder="Matchday"
-              className="min-w-0 rounded-xl border border-white/10 bg-[#080e15] px-3 py-2 text-sm"
+              className="theme-input min-h-11 min-w-0 rounded-xl border px-3 py-2 text-sm"
             />
 </label>
 
@@ -427,7 +427,7 @@ export function FixtureCard({
               type="number"
               min="1"
               placeholder="Round"
-              className="min-w-0 rounded-xl border border-white/10 bg-[#080e15] px-3 py-2 text-sm"
+              className="theme-input min-h-11 min-w-0 rounded-xl border px-3 py-2 text-sm"
             />
 </label>
 
@@ -440,7 +440,7 @@ export function FixtureCard({
                 )
               }
               placeholder="Round Name"
-              className="min-w-0 rounded-xl border border-white/10 bg-[#080e15] px-3 py-2 text-sm"
+              className="theme-input min-h-11 min-w-0 rounded-xl border px-3 py-2 text-sm"
             />
 </label>
           </div>

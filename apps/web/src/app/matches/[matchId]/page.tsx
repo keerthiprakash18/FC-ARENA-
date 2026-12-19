@@ -1158,7 +1158,7 @@ function MatchRoom() {
             </div>
 
             <div className="premium-countdown rounded-2xl border px-4 py-3 text-right">
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-600">
+              <p className="text-[9px] font-black uppercase tracking-[0.14em] theme-muted">
                 Match schedule
               </p>
               <p className="mt-1 text-sm font-black text-sky-300">
@@ -1179,7 +1179,7 @@ function MatchRoom() {
                 className={
                   match.readiness.homeReady
                     ? "mt-3 text-[10px] font-black uppercase tracking-wider text-emerald-300"
-                    : "mt-3 text-[10px] font-black uppercase tracking-wider text-slate-600"
+                    : "mt-3 text-[10px] font-black uppercase tracking-wider theme-muted"
                 }
               >
                 {match.readiness.homeReady ? "✓ Ready" : "Not Ready"}
@@ -1210,7 +1210,7 @@ function MatchRoom() {
                 className={
                   match.readiness.awayReady
                     ? "mt-3 text-[10px] font-black uppercase tracking-wider text-emerald-300"
-                    : "mt-3 text-[10px] font-black uppercase tracking-wider text-slate-600"
+                    : "mt-3 text-[10px] font-black uppercase tracking-wider theme-muted"
                 }
               >
                 {match.readiness.awayReady ? "✓ Ready" : "Not Ready"}
@@ -1329,32 +1329,32 @@ function MatchRoom() {
         </div> : null}
         <details className="fc-help-disclosure"><summary>Schedule, round &amp; venue</summary>
         <section className="fc-match-room-meta mt-3 grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Match metadata">
-          <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-            <p className="text-xs text-slate-600">Round</p>
+          <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+            <p className="theme-muted text-xs font-medium">Round</p>
 
-            <p className="mt-2 font-black">{match.fixture.roundName}</p>
+            <p className="theme-text mt-2 font-black">{match.fixture.roundName}</p>
           </article>
 
-          <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-            <p className="text-xs text-slate-600">Matchday</p>
+          <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+            <p className="theme-muted text-xs font-medium">Matchday</p>
 
-            <p className="mt-2 font-black">{match.fixture.matchday ?? "—"}</p>
+            <p className="theme-text mt-2 font-black tabular-nums">{match.fixture.matchday ?? "—"}</p>
           </article>
 
-          <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-            <p className="text-xs text-slate-600">Date & Time</p>
+          <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+            <p className="theme-muted text-xs font-medium">Date &amp; Time</p>
 
-            <p className="mt-2 font-black">
+            <p className="theme-text mt-2 font-black tabular-nums">
               {match.fixture.scheduledAt
                 ? new Date(match.fixture.scheduledAt).toLocaleString()
                 : "Not scheduled"}
             </p>
           </article>
 
-          <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-            <p className="text-xs text-slate-600">Venue</p>
+          <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+            <p className="theme-muted text-xs font-medium">Venue</p>
 
-            <p className="mt-2 font-black">{match.fixture.venue || "—"}</p>
+            <p className="theme-text mt-2 font-black">{match.fixture.venue || "—"}</p>
           </article>
         </section>
         </details>
@@ -1594,7 +1594,7 @@ function MatchRoom() {
                         />
                       </label>
 
-                      <span className="pb-4 font-black text-slate-600">-</span>
+                      <span className="pb-4 font-black theme-muted">-</span>
 
                       <label className="grid min-w-0 gap-2 break-words text-sm font-bold">
                         <span><span className="block text-xs text-slate-500">Away</span>{away}</span>
@@ -1744,7 +1744,7 @@ function MatchRoom() {
                   />
                 </label>
 
-                <span className="pb-4 font-black text-slate-600">-</span>
+                <span className="pb-4 font-black theme-muted">-</span>
 
                 <label className="grid gap-2 text-sm font-bold">
                   {away}
@@ -1794,7 +1794,7 @@ function MatchRoom() {
           </details>
         ) : null}
 
-        <section id="result-verification" className="scroll-mt-24 rounded-[24px] border border-white/10 bg-[#0a1018] p-6">
+        <section id="result-verification" className="theme-panel scroll-mt-24 rounded-[24px] border border-[var(--theme-border)] p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-2xl font-black">Result Verification</h2>
 

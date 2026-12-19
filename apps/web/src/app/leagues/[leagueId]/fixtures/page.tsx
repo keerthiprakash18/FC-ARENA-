@@ -398,7 +398,7 @@ export default function LeagueFixturesPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs theme-muted">
                           {
                             fixture.roundName
                           }

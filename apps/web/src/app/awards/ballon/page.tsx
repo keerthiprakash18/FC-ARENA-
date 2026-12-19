@@ -247,7 +247,7 @@ export default function BallonSeasonsPage() {
             )}
           </div>
 
-          <span className="text-xs text-slate-600">
+          <span className="text-xs theme-muted">
             Locked seasons preserve immutable final rankings.
           </span>
         </div>
@@ -311,7 +311,7 @@ export default function BallonSeasonsPage() {
 
                 <div className="mt-5 grid grid-cols-2 gap-3">
                   <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                       Ballon Winner
                     </p>
 
@@ -327,7 +327,7 @@ export default function BallonSeasonsPage() {
                   </div>
 
                   <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                       Rising Star
                     </p>
 
@@ -343,7 +343,7 @@ export default function BallonSeasonsPage() {
                   </div>
                 </div>
 
-                <p className="mt-4 text-xs text-slate-600">
+                <p className="mt-4 text-xs theme-muted">
                    Minimum{' '}
                    {
                      season.minimumMatches
@@ -356,7 +356,7 @@ export default function BallonSeasonsPage() {
                    }
                  </p>
 
-                 <p className="mt-2 text-xs text-slate-600">
+                 <p className="mt-2 text-xs theme-muted">
                    Mix: {season.tournamentRequirements?.SOLO ?? 0} SOLO · {season.tournamentRequirements?.DUO ?? 0} DUO · {season.tournamentRequirements?.TEAM ?? 0} TEAM
                  </p>
               </FcPanel>

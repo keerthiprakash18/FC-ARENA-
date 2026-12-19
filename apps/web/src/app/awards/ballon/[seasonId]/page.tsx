@@ -147,7 +147,7 @@ function movement(
     return {
       text: '—',
       className:
-        'text-slate-600',
+        'theme-muted',
     };
   }
 
@@ -607,7 +607,7 @@ export default function BallonRankingsPage() {
               }
             </p>
 
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
+            <p className="text-[10px] font-bold uppercase tracking-widest theme-muted">
               Ranked contenders
             </p>
           </div>
@@ -679,7 +679,7 @@ export default function BallonRankingsPage() {
                         )}
                       </span>
 
-                      <span className="mt-1 block truncate font-mono text-[9px] text-slate-600">
+                      <span className="mt-1 block truncate font-mono text-[9px] theme-muted">
                         {
                           row.playerCode ||
                           'FC Arena Player'
@@ -692,7 +692,7 @@ export default function BallonRankingsPage() {
                           </span>
                        ) : null}
 
-                       <span className="mt-1 block text-[9px] font-bold text-slate-600">
+                       <span className="mt-1 block text-[9px] font-bold theme-muted">
                          {row.soloTournamentsPlayed ?? row.statistics?.soloTournamentsPlayed ?? 0} SOLO · {row.duoTournamentsPlayed ?? row.statistics?.duoTournamentsPlayed ?? 0} DUO · {row.teamTournamentsPlayed ?? row.statistics?.teamTournamentsPlayed ?? 0} TEAM{scoring.fantasy > 0 ? ` · ${metric(row, 'fantasyPoints')} Fantasy pts` : ''}
                        </span>
                     </span>

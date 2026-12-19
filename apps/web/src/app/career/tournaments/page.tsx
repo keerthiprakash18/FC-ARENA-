@@ -111,7 +111,7 @@ export default function CareerTournamentsPage() {
                       {entry.tournament.name}
                     </h2>
 
-                    <p className="mt-1 font-mono text-[10px] text-slate-600">
+                    <p className="mt-1 font-mono text-[10px] theme-muted">
                       {entry.tournament.code}
                     </p>
                   </div>

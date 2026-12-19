@@ -783,7 +783,7 @@ export default function AwardCategoryPage() {
                                   row.position <=
                                   3
                                     ? 'text-center text-sm font-black text-amber-300'
-                                    : 'text-center text-xs font-black text-slate-600'
+                                    : 'text-center text-xs font-black theme-muted'
                                 }>
                                   #{
                                     row.position
@@ -803,7 +803,7 @@ export default function AwardCategoryPage() {
                                     )}
                                   </p>
 
-                                  <p className="mt-1 truncate font-mono text-[9px] text-slate-600">
+                                  <p className="mt-1 truncate font-mono text-[9px] theme-muted">
                                     {
                                       row.playerCode ||
                                       'FC Arena Player'
@@ -909,7 +909,7 @@ export default function AwardCategoryPage() {
                         }
                       </p>
 
-                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider theme-muted">
                         {
                           new Date(
                             award.awardedAt,
@@ -986,7 +986,7 @@ export default function AwardCategoryPage() {
                       </p>
                     ) : null}
 
-                    <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                    <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider theme-muted">
                       {
                         new Date(
                           award.awardedAt,

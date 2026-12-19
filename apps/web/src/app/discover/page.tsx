@@ -677,7 +677,7 @@ export default function DiscoverPage() {
                             }
                           </p>
 
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-600">
+                          <p className="text-[9px] font-bold uppercase tracking-wider theme-muted">
                             Honours
                           </p>
                         </div>
@@ -779,7 +779,7 @@ export default function DiscoverPage() {
                 )}
               </div>
 
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-xs theme-muted">
                 Non-member leagues are discoverable by name, but joining still requires the League invite code.
               </p>
             </section>
@@ -1106,7 +1106,7 @@ export default function DiscoverPage() {
                 FC Arena Leagues
               </h2>
 
-              <span className="text-xs text-slate-600">
+              <span className="text-xs theme-muted">
                 Discoverable · invite-only joining
               </span>
             </div>

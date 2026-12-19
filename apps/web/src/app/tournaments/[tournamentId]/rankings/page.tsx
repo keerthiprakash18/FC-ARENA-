@@ -457,7 +457,7 @@ export default function RankingsPage() {
                                 )}
                               </p>
 
-                              <p className="mt-1 font-mono text-xs text-slate-600">
+                              <p className="mt-1 font-mono text-xs theme-muted">
                                 {player.playerCode ||
                                   '—'}
                               </p>

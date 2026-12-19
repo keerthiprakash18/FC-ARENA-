@@ -126,7 +126,7 @@ export default function CareerMatchesPage() {
                       <div>
                         <p className="font-black">{match.tournament.name}</p>
 
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs theme-muted">
                           {match.fixture.roundName}
                           {" · "}
                           {match.tournament.league.name}
@@ -143,7 +143,7 @@ export default function CareerMatchesPage() {
                         {match.away.name}
                       </p>
 
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-xs theme-muted">
                         {new Date(match.confirmedAt).toLocaleString()}
                       </p>
                     </div>

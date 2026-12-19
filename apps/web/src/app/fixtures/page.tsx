@@ -1016,7 +1016,7 @@ export default function FixturesPage() {
                                       {fixture.tournamentName}
                                     </p>
 
-                                    <p className="mt-1 text-xs text-slate-600">
+                                    <p className="mt-1 text-xs theme-muted">
                                       {legFormatLabel(fixture.legType, fixture.competitionFormat)} · {fixture.roundName}
                                       {fixture.group
                                         ? ` · ${fixture.group.name}`
@@ -1058,7 +1058,7 @@ export default function FixturesPage() {
                                       : "Schedule pending"}
                                   </p>
 
-                                  <p className="mt-1 text-[10px] text-slate-600">
+                                  <p className="mt-1 text-[10px] theme-muted">
                                     {fixture.venue || fixture.fixtureCode}
                                   </p>
                                 </div>

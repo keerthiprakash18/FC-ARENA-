@@ -108,7 +108,7 @@ export default function CareerLeaguesPage() {
                           {membership.league.code}
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs theme-muted">
                           {membership.league.region ||
                             'Region not specified'}
                         </p>
@@ -120,7 +120,7 @@ export default function CareerLeaguesPage() {
                       />
                     </div>
 
-                    <p className="mt-4 text-xs text-slate-600">
+                    <p className="mt-4 text-xs theme-muted">
                       Joined{' '}
                       {new Date(
                         membership.joinedAt,

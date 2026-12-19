@@ -341,7 +341,7 @@ export default function LeaguesPage() {
             eyebrow="Memberships"
             title="My Leagues"
             action={
-              <span className="text-xs font-black text-slate-600">
+              <span className="text-xs font-black theme-muted">
                 {leagues.length}
                 /2
               </span>

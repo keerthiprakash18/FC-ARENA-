@@ -173,7 +173,7 @@ export default function CommunityTeamsPage() {
                         'Unnamed Entry'}
                     </h2>
 
-                    <p className="mt-1 truncate text-xs text-slate-600">
+                    <p className="mt-1 truncate text-xs theme-muted">
                       {
                         team.tournamentName
                       }

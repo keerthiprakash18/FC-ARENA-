@@ -937,7 +937,7 @@ export default function TournamentTeamsPage() {
 
                       {entry.canManageLogo ? (
                         <div className="mt-4 border-t border-white/[0.06] pt-4">
-                          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.12em] text-slate-600">
+                          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.12em] theme-muted">
                             Team Logo
                           </p>
 
@@ -968,7 +968,7 @@ export default function TournamentTeamsPage() {
 
                       {tournament.canManageAdmins ? (
                         <div className="mt-4 space-y-2 border-t border-white/[0.06] pt-4">
-                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-600">
+                          <p className="text-[10px] font-black uppercase tracking-[0.12em] theme-muted">
                             Match Admin Access
                           </p>
 
@@ -1011,7 +1011,7 @@ export default function TournamentTeamsPage() {
                                         ) : null}
                                       </div>
 
-                                      <p className="mt-1 text-[10px] text-slate-600">
+                                      <p className="mt-1 text-[10px] theme-muted">
                                         {member.user.player
                                           ?.playerCode ||
                                           member.user.fullName}

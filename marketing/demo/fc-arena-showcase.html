@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FC ARENA — Interactive Product Showcase</title>
+  <style>
+    :root {
+      --navy: #0c1722;
+      --panel: #132231;
+      --panel-soft: #182b3e;
+      --border: #274056;
+      --gold: #d9b977;
+      --gold-bright: #f0d79a;
+      --emerald: #34d399;
+      --text: #f3f6f5;
+      --muted: #9eb3c4;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse at 80% 10%, rgba(217, 185, 119, 0.16), transparent 50%),
+        radial-gradient(ellipse at 15% 85%, rgba(52, 211, 153, 0.1), transparent 45%),
+        var(--navy);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .stage {
+      width: min(100%, 420px);
+      display: grid;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand h1 { font-size: 18px; letter-spacing: 0.08em; font-weight: 800; }
+    .brand span { color: var(--gold); }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+    }
+    .tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 180ms var(--ease), color 180ms var(--ease), transform 100ms ease;
+    }
+    .tab[aria-selected="true"] {
+      background: linear-gradient(135deg, var(--gold-bright), #c89f4e);
+      color: #0c1722;
+    }
+    .tab:active { transform: scale(0.97); }
+    .screen {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      min-height: 360px;
+      box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    .scene { display: none; animation: arrive 380ms var(--ease) both; }
+    .scene[data-active="true"] { display: grid; gap: 12px; }
+    @keyframes arrive {
+      from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .row.leader {
+      border-color: rgba(217, 185, 119, 0.55);
+      background: linear-gradient(135deg, #1b3146, #102030);
+    }
+    .rank {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+      background: #22384c;
+    }
+    .leader .rank { background: linear-gradient(135deg, var(--gold-bright), #c89f4e); color: #0c1722; }
+    .info { flex: 1; min-width: 0; }
+    .info strong { display: block; font-size: 14px; }
+    .info small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .stat { text-align: right; font-variant-numeric: tabular-nums; }
+    .stat strong { display: block; font-size: 18px; color: var(--gold-bright); line-height: 1; }
+    .stat small { display: block; font-size: 10px; color: var(--muted); margin-top: 3px; text-transform: uppercase; }
+    .bar { height: 6px; border-radius: 999px; background: #0c1722; overflow: hidden; margin-top: 6px; }
+    .fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #b88a35, var(--gold-bright));
+      animation: grow 600ms var(--ease) both;
+    }
+    .fill.green { background: linear-gradient(90deg, #059669, var(--emerald)); }
+    @keyframes grow { from { transform: scaleX(0); } }
+    .match-box {
+      background: linear-gradient(145deg, #1a3045, #0f1d2b);
+      border: 1px solid rgba(217, 185, 119, 0.35);
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+    }
+    .score {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .score b { font-size: 30px; font-variant-numeric: tabular-nums; color: var(--gold-bright); }
+    .cta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .cta a { color: var(--gold-bright); font-weight: 700; text-decoration: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .scene, .fill { animation: none; }
+      .tab { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" aria-label="FC ARENA product demo">
+    <header class="brand">
+      <h1>FC <span>ARENA</span></h1>
+      <span class="badge">Live Demo</span>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Product demo scenes">
+      <button class="tab" role="tab" aria-selected="true" data-scene="podium">Podium</button>
+      <button class="tab" role="tab" aria-selected="false" data-scene="awards">Awards</button>
+      <button class="tab" role="tab" aria-selected="false" data-scene="matchday">Matchday</button>
+    </div>
+
+    <section class="screen">
+      <div class="scene" id="scene-podium" data-active="true" role="tabpanel">
+        <p class="eyebrow">League Leaderboards</p>
+        <h2 class="title">Olympic Top-3 Podium</h2>
+        <div class="row leader">
+          <div class="rank">#1</div>
+          <div class="info"><strong>League Leader</strong><small>43W · 8D · 9L · GD +87</small></div>
+          <div class="stat"><strong>137</strong><small>pts</small></div>
+        </div>
+        <div class="row">
+          <div class="rank">#2</div>
+          <div class="info"><strong>Runner-Up</strong><small>40W · 4D · 12L · GD +61</small></div>
+          <div class="stat"><strong>124</strong><small>pts</small></div>
+        </div>
+        <div class="row">
+          <div class="rank">#3</div>
+          <div class="info"><strong>3rd Place</strong><small>34W · 12D · 12L · GD +38</small></div>
+          <div class="stat"><strong>114</strong><small>pts</small></div>
+        </div>
+      </div>
+
+      <div class="scene" id="scene-awards" data-active="false" role="tabpanel">
+        <p class="eyebrow">Verified Award Races</p>
+        <h2 class="title">Golden Boot &amp; Glove</h2>
+        <div class="row leader">
+          <div class="rank">GB</div>
+          <div class="info">
+            <strong>Top Scorer · +3 lead</strong>
+            <small>3.0 goals / match</small>
+            <div class="bar"><div class="fill" style="transform: scaleX(1);"></div></div>
+          </div>
+          <div class="stat"><strong>12</strong><small>goals</small></div>
+        </div>
+        <div class="row">
+          <div class="rank">GG</div>
+          <div class="info">
+            <strong>Golden Glove · 100% CS</strong>
+            <small>0 conceded / match</small>
+            <div class="bar"><div class="fill green" style="transform: scaleX(0.86);"></div></div>
+          </div>
+          <div class="stat"><strong style="color: var(--emerald);">3</strong><small>sheets</small></div>
+        </div>
+      </div>
+
+      <div class="scene" id="scene-matchday" data-active="false" role="tabpanel">
+        <p class="eyebrow">Official Match Center</p>
+        <h2 class="title">Verified Scores &amp; Fantasy</h2>
+        <div class="match-box">
+          <small style="color: var(--emerald); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;">Confirmed Result</small>
+          <div class="score">
+            <span>Home Club</span>
+            <b>3 – 1</b>
+            <span>Away Club</span>
+          </div>
+          <small style="color: var(--muted);">Standings, GD, Awards &amp; Fantasy points updated automatically.</small>
+        </div>
+        <div class="row">
+          <div class="rank">7/7</div>
+          <div class="info"><strong>Fantasy Squad Synced</strong><small>Canonical positions · Purchase-price budget</small></div>
+          <div class="stat"><strong>+84</strong><small>pts</small></div>
+        </div>
+      </div>
+    </section>
+
+    <p class="cta">Sample showcase data · <a href="https://fcarena.in">fcarena.in</a></p>
+  </main>
+
+  <script>
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const scenes = Array.from(document.querySelectorAll('.scene'));
+    const order = ['podium', 'awards', 'matchday'];
+    let idx = 0;
+    let timer;
+    function show(name) {
+      idx = order.indexOf(name);
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.scene === name)));
+      scenes.forEach(s => s.setAttribute('data-active', String(s.id === 'scene-' + name)));
+    }
+    function start() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      clearInterval(timer);
+      timer = setInterval(() => show(order[(idx + 1) % order.length]), 3800);
+    }
+    tabs.forEach(t => t.addEventListener('click', () => { show(t.dataset.scene); start(); }));
+    start();
+  </script>
+</body>
+</html>

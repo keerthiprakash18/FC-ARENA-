@@ -766,7 +766,7 @@ export default function LeagueSettingsPage() {
         <FcPanel className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] theme-muted">
                 League Code
               </p>
 
@@ -791,7 +791,7 @@ export default function LeagueSettingsPage() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Membership
               </p>
 
@@ -803,7 +803,7 @@ export default function LeagueSettingsPage() {
             </div>
 
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Role
               </p>
 

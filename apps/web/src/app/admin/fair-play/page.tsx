@@ -765,7 +765,7 @@ export default function AdminFairPlayPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     League
                   </span>
 
@@ -813,7 +813,7 @@ export default function AdminFairPlayPage() {
                 </label>
 
                 <label className="grid gap-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     Event Type
                   </span>
 
@@ -862,7 +862,7 @@ export default function AdminFairPlayPage() {
                 </label>
 
                 <label className="grid gap-1.5 sm:col-span-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     Find League Member
                   </span>
 
@@ -885,7 +885,7 @@ export default function AdminFairPlayPage() {
                 </label>
 
                 <label className="grid gap-1.5 sm:col-span-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     Player
                   </span>
 
@@ -947,7 +947,7 @@ export default function AdminFairPlayPage() {
                 </label>
 
                 <label className="grid gap-1.5 sm:col-span-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     Reason
                   </span>
 
@@ -974,7 +974,7 @@ export default function AdminFairPlayPage() {
                 </label>
 
                 <label className="grid gap-1.5 sm:col-span-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                     Evidence URL · Optional
                   </span>
 
@@ -1025,7 +1025,7 @@ export default function AdminFairPlayPage() {
                 </h2>
               </div>
 
-              <span className="text-xs text-slate-600">
+              <span className="text-xs theme-muted">
                 {
                   data
                     .pendingAppeals
@@ -1094,7 +1094,7 @@ export default function AdminFairPlayPage() {
                       }
                     </p>
 
-                    <p className="mt-2 text-xs leading-5 text-slate-600">
+                    <p className="mt-2 text-xs leading-5 theme-muted">
                       Original reason: {
                         appeal
                           .event
@@ -1259,7 +1259,7 @@ export default function AdminFairPlayPage() {
                           }
                         </p>
 
-                        <p className="mt-2 text-xs leading-5 text-slate-600">
+                        <p className="mt-2 text-xs leading-5 theme-muted">
                           {
                             item.reason
                           }

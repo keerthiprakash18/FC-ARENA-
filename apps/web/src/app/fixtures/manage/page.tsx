@@ -157,7 +157,7 @@ export default function FixtureManagementPage() {
                         }
                       </h2>
 
-                      <p className="mt-1 font-mono text-[10px] text-slate-600">
+                      <p className="mt-1 font-mono text-[10px] theme-muted">
                         {
                           tournament.code
                         }

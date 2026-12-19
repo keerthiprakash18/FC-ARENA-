@@ -1186,4 +1186,48 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     expect(a1Pick?.points).toBeGreaterThan(0);
     expect(a1Pick?.totalPoints).toBe(32 + (a1Pick?.points ?? 0));
   });
+
+  it('locks canonical Round 1 positions over scrambled later snapshots and preserves owned purchase prices on carryover/edits', async () => {
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as {
+      canonicalPlayerPositions(contest: unknown): Record<string, string>;
+      ownedPurchasePrices(entry: unknown, rounds: unknown, roundNumber: number): Map<string, number>;
+      roundSelectionPool(contest: unknown, round: unknown, rules: unknown): Array<{ id: string; position?: string; price: number }>;
+    };
+    const r1 = {
+      id: 'r1', number: 1, name: 'MW1', status: 'FINALIZED', squadSize: 2, fixtures: [],
+      valuations: [{ assetId: 'club-a', price: 12, available: true, memberIds: ['p1', 'p2'], stats: { players: [
+        { userId: 'p1', price: 12, rating: 70, provisional: false, available: true, position: 'GK', stats: {} },
+        { userId: 'p2', price: 12, rating: 70, provisional: false, available: true, position: 'MID', stats: {} },
+      ] } }],
+    };
+    const r2 = {
+      id: 'r2', number: 2, name: 'MD2', status: 'OPEN', squadSize: 2, fixtures: [],
+      valuations: [{ assetId: 'club-a', price: 17, available: true, memberIds: ['p1', 'p2'], stats: { players: [
+        { userId: 'p1', price: 17, rating: 80, provisional: false, available: true, position: 'FWD', stats: {} },
+        { userId: 'p2', price: 10, rating: 65, provisional: false, available: true, position: 'GK', stats: {} },
+      ] } }],
+    };
+    const contest = {
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', enforcePositions: true },
+      rounds: [r1, r2],
+      assets: [{ id: 'club-a', registrationId: 'reg-a', name: 'Club A', registration: { status: 'APPROVED', members: [{ userId: 'p1' }, { userId: 'p2' }] } }],
+    };
+    const canonical = internal.canonicalPlayerPositions(contest);
+    expect(canonical).toEqual({ p1: 'GK', p2: 'MID' });
+
+    const pool = internal.roundSelectionPool(contest, r2, contest.rules);
+    expect(pool.find(p => p.id === 'p1')?.position).toBe('GK');
+    expect(pool.find(p => p.id === 'p2')?.position).toBe('MID');
+
+    const entry = {
+      squads: [
+        { roundId: 'r1', picks: [{ assetId: 'p1', name: 'P1', price: 12 }, { assetId: 'p2', name: 'P2', price: 12 }] },
+        { roundId: 'r2', picks: [{ assetId: 'p1', name: 'P1', price: 17 }, { assetId: 'p2', name: 'P2', price: 10 }] },
+      ],
+    };
+    const owned = internal.ownedPurchasePrices(entry, [r1, r2], 2);
+    expect(owned.get('p1')).toBe(12);
+    expect(owned.get('p2')).toBe(12);
+  });
 });

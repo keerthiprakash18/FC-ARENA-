@@ -78,13 +78,29 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const countdown = windowInfo?.nextChangeAt ? fantasyCountdown(windowInfo.nextChangeAt, now) : null;
   const visibleIds = locked && !current ? [] : ids;
   const selected = visibleIds.map(id => detail.market.find(asset => asset.id === id)).filter((asset): asset is FantasyMarketAsset => !!asset);
-  const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + asset.price, 0);
+  const roundById = new Map(detail.rounds.map(item => [item.id, item]));
+  const mySquadsOrdered = [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0));
+  const ownedPriceByAsset = new Map<string, number>();
+  for (const squad of mySquadsOrdered) {
+    const rndNum = roundById.get(squad.roundId)?.number ?? Infinity;
+    if (rndNum > round.number) continue;
+    const pickIds = new Set(squad.picks.map(p => p.assetId));
+    for (const key of ownedPriceByAsset.keys()) {
+      if (!pickIds.has(key)) ownedPriceByAsset.delete(key);
+    }
+    for (const pick of squad.picks) {
+      if (!ownedPriceByAsset.has(pick.assetId)) ownedPriceByAsset.set(pick.assetId, pick.price);
+    }
+  }
+  const effectivePrice = (asset: FantasyMarketAsset) => ownedPriceByAsset.has(asset.id)
+    ? Math.min(asset.price, ownedPriceByAsset.get(asset.id)!)
+    : asset.price;
+  const marketValue = selected.reduce((total, asset) => total + asset.price, 0);
+  const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + effectivePrice(asset), 0);
   const unavailable = selected.some(asset => !asset.selectable);
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
   const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
   const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));
-  const roundById = new Map(detail.rounds.map(item => [item.id, item]));
-  const mySquadsOrdered = [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0));
   const hasRoundScoreData = (squad: FantasySquadView) => squad.breakdown.length > 0 && (squad.locked || roundById.get(squad.roundId)?.status !== 'OPEN' || squad.breakdown.some(line => line.appearances > 0 || line.points !== 0));
   const activeHistoryAllowed = !locked || !!current;
   const totalByAsset = new Map<string, number>();
@@ -159,7 +175,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       setError(`You can pick at most ${formation[asset.position].max} ${asset.position} player${formation[asset.position].max === 1 ? '' : 's'}.`);
     } else if (maxPerClub && (clubCounts.get(asset.registrationId) ?? 0) >= maxPerClub) {
       setError(`Max ${maxPerClub} player${maxPerClub === 1 ? '' : 's'} from ${asset.clubName ?? 'this club'}.`);
-    } else if (ids.length < round.squadSize && asset.selectable && spent + asset.price <= detail.contest.budget) {
+    } else if (ids.length < round.squadSize && asset.selectable && spent + effectivePrice(asset) <= detail.contest.budget) {
       if (formation && asset.position && roleCounts[asset.position] >= targetCounts[asset.position]) {
         const donor = [...POSITIONS]
           .filter(p => p !== asset.position && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]))
@@ -262,12 +278,12 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       {hasScore ? (
         <>
           <span className={styles.pickPoints}>{fantasyPoints(line!.points)} pts</span>
-          <span className={styles.pickPrice}>{hasTotalScore && history.length > 1 ? `${fantasyPoints(totalPts!)} total · ${pickPrice}M` : `${pickPrice}M`}</span>
+          <span className={styles.pickPrice}>{hasTotalScore && history.length > 1 ? `${fantasyPoints(totalPts!)} tot · ${pickPrice}M` : `${pickPrice}M`}</span>
         </>
       ) : hasTotalScore ? (
         <>
           <span className={styles.pickPoints}>{fantasyPoints(totalPts!)} pts</span>
-          <span className={styles.pickPrice}>{pickPrice}M · total</span>
+          <span className={styles.pickPrice}>{pickPrice}M</span>
         </>
       ) : (
         <span className={styles.pickPrice}>{pickPrice}M</span>
@@ -302,7 +318,8 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       {formation && <div className={styles.roleQuotas} aria-label="Position requirements">{POSITIONS.map(pos => {
         const c = roleCounts[pos]; const target = targetCounts[pos]; const req = formation[pos];
         const met = c === target && c >= req.min && c <= req.max;
-        return <span key={pos} className={styles.roleQuota} data-met={met}>{pos} {c}/{target}</span>;
+        const over = c > req.max;
+        return <span key={pos} className={styles.roleQuota} data-met={met} data-over={over || undefined}>{pos} {c}/{selected.length >= round.squadSize && c === target ? c : target}</span>;
       })}</div>}
       {!formation && maxPerClub && <div className={styles.roleQuotas} aria-label="Club selection limit"><span className={styles.roleQuota} data-met={clubCapValid}>Max {maxPerClub} per club</span></div>}
     </section>}
@@ -319,10 +336,10 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       <FcPanel className={`${styles.panel} ${styles.pitchPanel}`}>
         <div className={styles.row}><h2 className={styles.sectionTitle}>{current ? 'My squad' : locked ? 'No saved squad for this round' : previous ? 'Prepare next round' : 'Build your first squad'}</h2><div className={styles.actions}><span className={styles.muted}>{visibleIds.length} / {round.squadSize} picks</span><a href="#leaderboard" className={styles.textButton}>Other teams →</a></div></div>
         {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Pick ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'} below, then tap C (2×) & VC on your pitch cards.`}</p>}
-        <div className={styles.budget}><span>Virtual budget remaining</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
-        <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, spent / detail.contest.budget)})` }} /></div>
+        <div className={styles.budget}><span>Virtual budget remaining{!locked && marketValue > spent ? ` · Value ${marketValue}M` : ''}</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
+        <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, Math.max(0, spent / detail.contest.budget))})` }} /></div>
         <div className={styles.pitchHeading}>
-          <span>{formation ? `FORMATION · ${formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
+          <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
           {formation && !locked && eligible && presets.length > 1 ? (
             <select aria-label="Custom formation" className={styles.formationSelect} value={formationKey} onChange={e => applyPreset(e.target.value)}>
               {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
@@ -332,7 +349,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map(pos => {
           const pickedHere = selected.filter(asset => (asset.position ?? 'MID') === pos);
           const slotCount = targetCounts[pos];
-          const emptyCount = locked && current ? 0 : Math.max(0, slotCount - pickedHere.length);
+          const emptyCount = (locked && current) || selected.length >= round.squadSize ? 0 : Math.max(0, slotCount - pickedHere.length);
           const canDec = !locked && eligible && slotCount > Math.max(formation[pos].min, roleCounts[pos]);
           const canInc = !locked && eligible && slotCount < formation[pos].max && POSITIONS.some(p => p !== pos && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]));
           const adjustable = !locked && eligible && formation[pos].max > formation[pos].min;

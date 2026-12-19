@@ -266,7 +266,7 @@ export class ClubsService {
 
   private signCloudinary(params: Record<string, string>, secret: string) {
     const base = Object.keys(params).sort().map(key => `${key}=${params[key]}`).join('&');
-    return createHash('sha1').update(`${base}${secret}`).digest('hex');
+    return createHash('sha256').update(`${base}${secret}`).digest('hex');
   }
 
   async uploadLogo(userId: string, clubId: string, file: Express.Multer.File) {

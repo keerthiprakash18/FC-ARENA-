@@ -87,8 +87,14 @@ FANTASY_MIGRATION='migrations/20261203190000_arena_fantasy/migration.sql'
 FANTASY_MIGRATION_HASH='8b8f3b926622b836e515f2e36c18324465e6831521b3e1e2ba1ed2ac3d0379eb'
 FANTASY_BASELINE_SCHEMA_HASH='c2fbe609431bfac0c8aaa8e90964bb2b67f647b38bc38544714afbe345aa7dbe'
 FANTASY_SCHEMA_HASH='fbd75d0cbd11f8c552ee29a2c94cbcf2a587b17c284a4a149665df61d0697c76'
+CLUB_LOGO_MIGRATION='migrations/20261219190000_arena_club_logo/migration.sql'
+CLUB_LOGO_MIGRATION_HASH='b5bd1c850c9bfa9444e40a87472c9f46ee4ea2b3130649df86ba5166991b46a9'
+CLUB_LOGO_SCHEMA_FIELD=b'  logoUrl        String?\n'
+CLUB_LOGO_BASELINE_SCHEMA_HASH=FANTASY_SCHEMA_HASH
+CLUB_LOGO_SCHEMA_HASH='5624275590d62a12e2ab34bb298c27147c33957b29759a2aefc540a115491c2d'
 REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
- ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH}
+ ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
+ CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH}
 
 def announcement_baseline_schema(schema,migration):
     if migration==ANNOUNCEMENT_COMPAT_MIGRATION:
@@ -132,6 +138,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert new['schema.prisma'].count(DUO_SCHEMA_FIELD)==1 and new['schema.prisma'].replace(DUO_SCHEMA_FIELD,b'',1)==old['schema.prisma'],'Duo migration may only add its nullable progress field'
     if migration in [ANNOUNCEMENT_COMPAT_MIGRATION,ANNOUNCEMENT_SCOPE_MIGRATION]:
         assert announcement_baseline_schema(new['schema.prisma'],migration)==old['schema.prisma'],'Announcement migration changed unrelated schema'
+    if migration==CLUB_LOGO_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==CLUB_LOGO_BASELINE_SCHEMA_HASH,'Club logo baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==CLUB_LOGO_SCHEMA_HASH,'Club logo changed unrelated schema'
+        assert new['schema.prisma'].count(CLUB_LOGO_SCHEMA_FIELD)==1 and new['schema.prisma'].replace(CLUB_LOGO_SCHEMA_FIELD,b'',1)==old['schema.prisma'],'Club logo migration may only add nullable logoUrl'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

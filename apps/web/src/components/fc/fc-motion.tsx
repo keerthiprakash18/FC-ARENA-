@@ -28,9 +28,9 @@ export function FcReveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y }}
+      initial={{ opacity: 1, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, delay, ease: FC_EASE_OUT }}
+      transition={{ duration: 0.28, delay, ease: FC_EASE_OUT }}
       className={className}
     >
       {children}
@@ -50,7 +50,7 @@ export function FcPodiumItem({
   const delay = rank === 1 ? 0.04 : rank === 2 ? 0.1 : 0.16;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      initial={{ opacity: 1, y: 10, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ ...FC_SPRING, delay }}
       whileTap={{ scale: 0.985 }}

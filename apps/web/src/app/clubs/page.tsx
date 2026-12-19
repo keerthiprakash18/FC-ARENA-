@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import { FcCrest, FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
+import { FcReveal } from '@/components/fc/fc-motion';
 import { authenticatedRequest } from '@/lib/auth-client';
 
 interface Club {
@@ -169,7 +170,7 @@ export default function ClubsPage() {
         !clubs.length ? <FcEmptyState title={"No clubs yet"} description={"Create the first permanent FC ARENA club."} /> :
         !visibleClubs.length ? <FcEmptyState title={"No matching clubs"} description={"Try another club name or switch back to All clubs."} /> :
         <>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <FcReveal className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" y={8}>
             {visibleClubs.slice(0, limit).map(club => <Link key={club.id} href={`/clubs/${club.slug}`}
               className="theme-panel flex min-h-28 items-start gap-3 rounded-2xl border p-3.5 transition hover:border-[var(--theme-primary)]">
               <FcCrest name={club.name} imageUrl={club.logoUrl} />
@@ -180,7 +181,7 @@ export default function ClubsPage() {
                 {club.myClub ? <span className="mt-2 inline-block rounded-full bg-[var(--theme-primary-soft)] px-2 py-0.5 text-xs font-semibold">{"Your club"}</span> : null}
               </span>
             </Link>)}
-          </div>
+          </FcReveal>
           <FcShowMoreBar
             shownCount={Math.min(limit, visibleClubs.length)}
             totalCount={visibleClubs.length}

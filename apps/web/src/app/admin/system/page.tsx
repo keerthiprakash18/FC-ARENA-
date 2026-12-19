@@ -373,7 +373,7 @@ export default function AdminSystemPage() {
                   }
                   className="p-4 sm:p-5"
                 >
-                  <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-600">
+                  <p className="text-[10px] font-black uppercase tracking-[0.12em] theme-muted">
                     {
                       item[0]
                     }
@@ -517,7 +517,7 @@ export default function AdminSystemPage() {
                       }
                       className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
                     >
-                      <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                      <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                         {
                           item[0]
                         }
@@ -597,7 +597,7 @@ export default function AdminSystemPage() {
                         }
                       </p>
 
-                      <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                      <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                         {
                           item[0]
                         }
@@ -617,7 +617,7 @@ export default function AdminSystemPage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                     Pending Results
                   </p>
                 </div>
@@ -631,7 +631,7 @@ export default function AdminSystemPage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                     Open Disputes
                   </p>
                 </div>
@@ -692,7 +692,7 @@ export default function AdminSystemPage() {
               .latestSuccess ? (
               <div className="mt-5 grid gap-3 md:grid-cols-4">
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Last Success
                   </p>
 
@@ -706,7 +706,7 @@ export default function AdminSystemPage() {
                 </div>
 
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Backup Age
                   </p>
 
@@ -724,7 +724,7 @@ export default function AdminSystemPage() {
                 </div>
 
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Size
                   </p>
 
@@ -740,7 +740,7 @@ export default function AdminSystemPage() {
                 </div>
 
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Retention
                   </p>
 

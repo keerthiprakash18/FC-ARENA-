@@ -125,7 +125,7 @@ export default function AdminLeaguesPage() {
                       }
                     </h2>
 
-                    <p className="mt-2 text-xs text-slate-600">
+                    <p className="mt-2 text-xs theme-muted">
                       {
                         membership.league.members
                       }{' '}

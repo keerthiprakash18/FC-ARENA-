@@ -852,7 +852,7 @@ export default function LeagueWarPage() {
                         row.position <=
                         3
                           ? 'text-center text-sm font-black text-amber-300'
-                          : 'text-center text-xs font-black text-slate-600'
+                          : 'text-center text-xs font-black theme-muted'
                       }>
                         #{
                           row.position
@@ -880,7 +880,7 @@ export default function LeagueWarPage() {
                             }
                           </p>
 
-                          <p className="mt-0.5 text-[9px] text-slate-600">
+                          <p className="mt-0.5 text-[9px] theme-muted">
                             {
                               row.wins
                             }W · {
@@ -947,7 +947,7 @@ export default function LeagueWarPage() {
                         row.position <=
                         3
                           ? 'text-center text-sm font-black text-emerald-300'
-                          : 'text-center text-xs font-black text-slate-600'
+                          : 'text-center text-xs font-black theme-muted'
                       }>
                         #{
                           row.position
@@ -962,7 +962,7 @@ export default function LeagueWarPage() {
                           }
                         </p>
 
-                        <p className="mt-0.5 text-[9px] text-slate-600">
+                        <p className="mt-0.5 text-[9px] theme-muted">
                           {
                             row.wins
                           }W · GD {
@@ -1045,7 +1045,7 @@ export default function LeagueWarPage() {
             eyebrow="Battles"
             title="League Wars"
             action={
-              <span className="text-xs font-black text-slate-600">
+              <span className="text-xs font-black theme-muted">
                 {
                   visibleWars.length
                 } wars
@@ -1181,7 +1181,7 @@ export default function LeagueWarPage() {
                             <p className={
                               war.homeReadyAt
                                 ? 'mt-1 text-[9px] font-black uppercase text-emerald-400'
-                                : 'mt-1 text-[9px] font-black uppercase text-slate-600'
+                                : 'mt-1 text-[9px] font-black uppercase theme-muted'
                             }>
                               {war.homeReadyAt
                                 ? '✓ Ready'
@@ -1194,7 +1194,7 @@ export default function LeagueWarPage() {
                               WAR PTS
                             </span>
 
-                            <p className="mt-3 text-[10px] font-bold text-slate-600">
+                            <p className="mt-3 text-[10px] font-bold theme-muted">
                               {
                                 war
                                   .summary
@@ -1250,7 +1250,7 @@ export default function LeagueWarPage() {
                             <p className={
                               war.awayReadyAt
                                 ? 'mt-1 text-[9px] font-black uppercase text-emerald-400'
-                                : 'mt-1 text-[9px] font-black uppercase text-slate-600'
+                                : 'mt-1 text-[9px] font-black uppercase theme-muted'
                             }>
                               {war.awayReadyAt
                                 ? '✓ Ready'
@@ -1260,7 +1260,7 @@ export default function LeagueWarPage() {
                         </div>
 
                         <div className="border-t border-white/[0.07] px-5 py-3">
-                          <div className="flex items-center justify-between gap-3 text-[10px] font-bold text-slate-600">
+                          <div className="flex items-center justify-between gap-3 text-[10px] font-bold theme-muted">
                             <span>
                               Roster {
                                 war.roster

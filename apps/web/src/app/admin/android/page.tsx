@@ -541,7 +541,7 @@ export default function AdminAndroidReleasesPage() {
             className="grid gap-3 sm:grid-cols-2"
           >
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Version Code
               </span>
 
@@ -566,7 +566,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Version Name
               </span>
 
@@ -590,7 +590,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Play Channel
               </span>
 
@@ -625,7 +625,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Minimum Supported Build
               </span>
 
@@ -649,7 +649,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Force Update Below
               </span>
 
@@ -673,7 +673,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Play Store URL
               </span>
 
@@ -696,7 +696,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5 sm:col-span-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Release Notes
               </span>
 
@@ -720,7 +720,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Source Commit
               </span>
 
@@ -743,7 +743,7 @@ export default function AdminAndroidReleasesPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <span className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 AAB SHA-256
               </span>
 
@@ -792,7 +792,7 @@ export default function AdminAndroidReleasesPage() {
             </h2>
           </div>
 
-          <span className="text-xs text-slate-600">
+          <span className="text-xs theme-muted">
             {
               releases.length
             }{' '}
@@ -850,7 +850,7 @@ export default function AdminAndroidReleasesPage() {
                       }
                     </p>
 
-                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs theme-muted">
                       <span>
                         Min supported:{' '}
                         {

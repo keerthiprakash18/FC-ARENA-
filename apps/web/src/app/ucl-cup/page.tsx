@@ -127,7 +127,7 @@ export default function UclCupHubPage() {
         <EliteCupFormatCard approvedTeams={approvedTeams} competitionName="UCL Cup" title="UCL Cup competition format" />
 
         <section>
-          <FcSectionHeading eyebrow="Saved competitions" title="UCL Cup tournaments" action={<span className="text-xs font-black text-slate-600">{tournaments.length} tournament{tournaments.length === 1 ? '' : 's'}</span>} />
+          <FcSectionHeading eyebrow="Saved competitions" title="UCL Cup tournaments" action={<span className="text-xs font-black theme-muted">{tournaments.length} tournament{tournaments.length === 1 ? '' : 's'}</span>} />
           {tournaments.length === 0 ? (
             <div className="mt-4"><FcEmptyState title="No UCL Cup tournaments yet" description="Create a tournament with the UCL Cup format and it will appear here with its dedicated branding." actionLabel="Open Tournaments" actionHref="/tournaments" /></div>
           ) : (
@@ -145,9 +145,9 @@ export default function UclCupHubPage() {
                   </div>
                   <div className="p-5 sm:p-6">
                     <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Approved</p><p className="mt-1 text-lg font-black text-slate-200">{tournament.approvedEntries}</p></div>
-                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Format</p><p className="mt-1 text-xs font-black text-slate-200">UCL Cup</p></div>
-                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Start</p><p className="mt-1 text-xs font-black text-slate-200">{tournament.startAt ? new Date(tournament.startAt).toLocaleDateString() : 'TBD'}</p></div>
+                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider theme-muted">Approved</p><p className="mt-1 text-lg font-black text-slate-200">{tournament.approvedEntries}</p></div>
+                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider theme-muted">Format</p><p className="mt-1 text-xs font-black text-slate-200">UCL Cup</p></div>
+                      <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider theme-muted">Start</p><p className="mt-1 text-xs font-black text-slate-200">{tournament.startAt ? new Date(tournament.startAt).toLocaleDateString() : 'TBD'}</p></div>
                     </div>
                     {!savedEliteCupFormatMatchesRecommendation(tournament.competitionFormat, tournament.approvedEntries) ? <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-200">Saved format differs from the current team-count recommendation.</p> : null}
                     <div className="mt-4 flex flex-wrap gap-2"><Link href={`/ucl-cup/${tournament.id}`} className="inline-flex min-h-10 items-center rounded-xl bg-sky-400 px-4 py-2 text-sm font-black text-[#031019]">Open UCL Cup</Link><Link href={`/tournaments/${tournament.id}`} className="inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 py-2 text-sm font-black text-slate-300">Tournament Overview</Link></div>

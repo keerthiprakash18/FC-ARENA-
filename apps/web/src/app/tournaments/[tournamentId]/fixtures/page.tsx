@@ -987,7 +987,7 @@ export default function TournamentFixturesPage() {
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
 
           <article className="theme-panel rounded-2xl border p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+            <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
               Fixtures
             </p>
 
@@ -1000,7 +1000,7 @@ export default function TournamentFixturesPage() {
 
 
           <article className="theme-panel rounded-2xl border p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+            <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
               {isLeagueTable ? 'Format' : 'Groups'}
             </p>
 
@@ -1013,7 +1013,7 @@ export default function TournamentFixturesPage() {
 
 
           <article className="theme-panel rounded-2xl border p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+            <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
               Scheduled
             </p>
 
@@ -1031,7 +1031,7 @@ export default function TournamentFixturesPage() {
 
 
           <article className="theme-panel rounded-2xl border p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+            <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
               Completed
             </p>
 
@@ -1057,7 +1057,7 @@ export default function TournamentFixturesPage() {
               No fixtures available.
             </p>
 
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm theme-muted">
               Create fixtures with the approved teams whenever you are ready.
             </p>
 
@@ -1098,7 +1098,7 @@ export default function TournamentFixturesPage() {
                       </h2>
                     </div>
 
-                    <p className="text-xs font-black text-slate-600">
+                    <p className="text-xs font-black theme-muted">
                       {
                         Array.from(
                           group.matchdays.values(),
@@ -1144,7 +1144,7 @@ export default function TournamentFixturesPage() {
 
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
+                                <p className="text-[10px] font-black uppercase tracking-[0.18em] theme-muted">
                                   Matchday
                                 </p>
 

@@ -305,7 +305,7 @@ export default function FairPlayPage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-[0.18em] text-slate-600">
+                  <p className="mt-1 text-[9px] font-black uppercase tracking-[0.18em] theme-muted">
                     / 100
                   </p>
                 </div>
@@ -376,7 +376,7 @@ export default function FairPlayPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                        <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                           {
                             item[0]
                           }
@@ -487,7 +487,7 @@ export default function FairPlayPage() {
                         }
                       </p>
 
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] theme-muted">
                         <span>
                           Issued{' '}
                           {new Date(
@@ -637,7 +637,7 @@ export default function FairPlayPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-[10px] text-slate-600">
+                        <p className="mt-1 text-[10px] theme-muted">
                           Active for{' '}
                           {
                             policy.activeDays
@@ -672,7 +672,7 @@ export default function FairPlayPage() {
                 )}
               </div>
 
-              <p className="mt-4 text-[11px] leading-5 text-slate-600">
+              <p className="mt-4 text-[11px] leading-5 theme-muted">
                 Score bands: 95–100 Exemplary · 85–94 Good Standing · 70–84 Caution · below 70 Needs Review. These labels do not automatically ban or remove a player from competitions.
               </p>
             </FcPanel>

@@ -234,7 +234,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                   row.position <=
                   3
                     ? 'text-center text-sm font-black text-amber-300'
-                    : 'text-center text-xs font-black text-slate-600'
+                    : 'text-center text-xs font-black theme-muted'
                 }>
                   #
                   {
@@ -253,7 +253,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                     {'name' in row ? row.name : racePlayerName(row)}
                   </p>
 
-                  <p className="mt-1 truncate font-mono text-[9px] text-slate-600">
+                  <p className="mt-1 truncate font-mono text-[9px] theme-muted">
                     {
                       'playerCode' in row
                         ? row.playerCode || 'FC Arena Player'
@@ -833,7 +833,7 @@ export default function AchievementsPage() {
                       )}
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs theme-muted">
                       Tournament Participation
                     </p>
                   </FcPanel>

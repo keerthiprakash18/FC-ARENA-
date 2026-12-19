@@ -319,7 +319,7 @@ export default function CareerAchievementsPage() {
                             </p>
                           ) : null}
 
-                          <p className="mt-4 text-xs text-slate-600">
+                          <p className="mt-4 text-xs theme-muted">
                             {new Date(
                               award.awardedAt,
                             ).toLocaleDateString()}
@@ -389,7 +389,7 @@ export default function CareerAchievementsPage() {
                             </p>
                           ) : null}
 
-                          <p className="mt-4 text-xs text-slate-600">
+                          <p className="mt-4 text-xs theme-muted">
                             {new Date(
                               achievement.awardedAt,
                             ).toLocaleDateString()}

@@ -705,7 +705,7 @@ export default function GroupsWizardPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
 
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-600">
+            <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
               Tournament Groups
             </p>
 
@@ -1004,7 +1004,7 @@ export default function GroupsWizardPage() {
                           }
                         </h3>
 
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs theme-muted">
                           {
                             group.entries.length
                           } team(s)
@@ -1060,7 +1060,7 @@ export default function GroupsWizardPage() {
 
                   {group.entries.length ===
                   0 ? (
-                    <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-600">
+                    <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm theme-muted">
                       No teams in this group.
                     </div>
                   ) : (

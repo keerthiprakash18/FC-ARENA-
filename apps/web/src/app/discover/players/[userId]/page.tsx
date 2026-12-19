@@ -323,7 +323,7 @@ export default function PublicPlayerPage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                     {
                       item[0]
                     }

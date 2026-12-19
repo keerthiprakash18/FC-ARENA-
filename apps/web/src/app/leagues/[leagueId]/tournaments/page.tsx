@@ -707,7 +707,7 @@ export default function LeagueTournamentsPage() {
                           }
                         </p>
 
-                        <p className="mt-2 text-xs leading-5 text-slate-600">
+                        <p className="mt-2 text-xs leading-5 theme-muted">
                           {
                             description
                           }
@@ -772,7 +772,7 @@ export default function LeagueTournamentsPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs theme-muted">
                           {value ===
                           'SOLO'
                             ? 'One player per entry'
@@ -809,7 +809,7 @@ export default function LeagueTournamentsPage() {
 
 
               <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs leading-5 text-slate-600">
+                <p className="text-xs leading-5 theme-muted">
                   Next: Setup → Teams → Groups when required → Fixture Settings → Preview → Qualification when required → Review.
                 </p>
 
@@ -848,7 +848,7 @@ export default function LeagueTournamentsPage() {
             eyebrow="Competition List"
             title="League Tournaments"
             action={
-              <span className="text-xs font-black text-slate-600">
+              <span className="text-xs font-black theme-muted">
                 {
                   tournaments.length
                 }{' '}
@@ -944,7 +944,7 @@ export default function LeagueTournamentsPage() {
                     <div className="p-5">
                       <div className="grid grid-cols-3 gap-2">
                         <div className="rounded-xl bg-white/[0.025] p-3">
-                          <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                          <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Format
                           </p>
 
@@ -959,7 +959,7 @@ export default function LeagueTournamentsPage() {
                         </div>
 
                         <div className="rounded-xl bg-white/[0.025] p-3">
-                          <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                          <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Registered
                           </p>
 
@@ -975,7 +975,7 @@ export default function LeagueTournamentsPage() {
                         </div>
 
                         <div className="rounded-xl bg-white/[0.025] p-3">
-                          <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                          <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Start
                           </p>
 

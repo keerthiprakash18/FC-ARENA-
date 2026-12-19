@@ -203,7 +203,7 @@ export default function LeagueOverviewPage() {
           canInvite={league.canManageMembers ?? league.adminRole === "OWNER"} />
 
         <FcPanel className="p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] theme-muted">
             League Owner
           </p>
 

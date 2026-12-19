@@ -934,7 +934,7 @@ export default function AwardsPage() {
                       }
                     </p>
 
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                    <p className="text-[10px] font-bold uppercase tracking-widest theme-muted">
                       / 100
                     </p>
                   </div>
@@ -1008,7 +1008,7 @@ export default function AwardsPage() {
                                 row.rankChange <
                                   0
                               ? 'text-xs font-bold text-red-400'
-                              : 'text-xs font-bold text-slate-600'
+                              : 'text-xs font-bold theme-muted'
                         }
                       >
                         {rankMovement(
@@ -1045,7 +1045,7 @@ export default function AwardsPage() {
                   Admin Only
                 </span>
 
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-600">
+                <span className="text-[10px] font-black uppercase tracking-[0.16em] theme-muted">
                   {
                     selectedAdminLeague
                       ?.adminRole
@@ -1196,7 +1196,7 @@ export default function AwardsPage() {
               {!data
                 ?.currentBallon &&
               !draftSeason ? (
-                <p className="text-[11px] leading-5 text-slate-600">
+                <p className="text-[11px] leading-5 theme-muted">
                    Open Season: 3 months · 10 verified matches required · max 40 counted · SOLO, DUO and TEAM results count · Top 20. Choose stricter multi-format rules in Advanced Settings before starting.
                 </p>
               ) : null}

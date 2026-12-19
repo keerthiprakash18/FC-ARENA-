@@ -950,7 +950,7 @@ export default function AdminBallonPage() {
                       )}
                     </p>
 
-                    <p className="mt-2 text-xs text-slate-600">
+                    <p className="mt-2 text-xs theme-muted">
                        Minimum{' '}
                        {
                          season.minimumMatches

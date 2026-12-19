@@ -161,7 +161,7 @@ export default function EliteCupHubPage() {
             eyebrow="Saved competitions"
             title="Elite Cup tournaments"
             action={
-              <span className="text-xs font-black text-slate-600">
+              <span className="text-xs font-black theme-muted">
                 {tournaments.length} tournament{tournaments.length === 1 ? '' : 's'}
               </span>
             }
@@ -197,15 +197,15 @@ export default function EliteCupHubPage() {
                   <div className="p-5 sm:p-6">
                     <div className="grid grid-cols-3 gap-2">
                       <div className="rounded-xl bg-white/[0.025] p-3">
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Approved</p>
+                        <p className="text-[9px] font-black uppercase tracking-wider theme-muted">Approved</p>
                         <p className="mt-1 text-lg font-black text-slate-200">{tournament.approvedEntries}</p>
                       </div>
                       <div className="rounded-xl bg-white/[0.025] p-3">
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Saved format</p>
+                        <p className="text-[9px] font-black uppercase tracking-wider theme-muted">Saved format</p>
                         <p className="mt-1 truncate text-xs font-black text-slate-200">{tournament.competitionFormat ? competitionLabel(tournament.competitionFormat) : 'Not set'}</p>
                       </div>
                       <div className="rounded-xl bg-white/[0.025] p-3">
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">Start</p>
+                        <p className="text-[9px] font-black uppercase tracking-wider theme-muted">Start</p>
                         <p className="mt-1 text-xs font-black text-slate-200">{tournament.startAt ? new Date(tournament.startAt).toLocaleDateString() : 'TBD'}</p>
                       </div>
                     </div>

@@ -374,7 +374,7 @@ export default function TournamentHistoryPage() {
                                   .name
                               }
                             </p>
-                            <p className="mt-1 text-xs text-slate-600">
+                            <p className="mt-1 text-xs theme-muted">
                               {
                                 item.tournament
                                   .league
@@ -386,7 +386,7 @@ export default function TournamentHistoryPage() {
                             </p>
                           </div>
 
-                          <p className="text-xs text-slate-600">
+                          <p className="text-xs theme-muted">
                             {
                               item.tournament
                                 .completedAt
@@ -400,7 +400,7 @@ export default function TournamentHistoryPage() {
 
                         <div className="mt-5 grid grid-cols-3 gap-2">
                           <div className="rounded-xl bg-white/[0.025] p-3">
-                            <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                               Runner-Up
                             </p>
                             <p className="mt-1 truncate text-xs font-black">
@@ -413,7 +413,7 @@ export default function TournamentHistoryPage() {
                           </div>
 
                           <div className="rounded-xl bg-white/[0.025] p-3">
-                            <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                               Golden Boot
                             </p>
                             <p className="mt-1 truncate text-xs font-black">
@@ -425,7 +425,7 @@ export default function TournamentHistoryPage() {
                           </div>
 
                           <div className="rounded-xl bg-white/[0.025] p-3">
-                            <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                               Goals
                             </p>
                             <p className="mt-1 truncate text-xs font-black">

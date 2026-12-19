@@ -42,6 +42,7 @@ interface Membership {
     id: string;
     name: string;
     code: string;
+    logoUrl?: string | null;
   };
 }
 
@@ -301,7 +302,7 @@ export default function TournamentsPage() {
         ) : (
           <>
             <div className={styles.leagueBar}>
-              <FcCrest name={selectedMembership.league.name} size="sm" />
+              <FcCrest name={selectedMembership.league.name} imageUrl={selectedMembership.league.logoUrl} size="sm" />
               <label>
                 <span>League</span>
                 <select aria-label="Select tournament league" value={selectedLeagueId ?? ''} onChange={event => choose('leagueId', event.target.value)}>

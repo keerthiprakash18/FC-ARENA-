@@ -680,7 +680,7 @@ export default function DashboardPage() {
           tournament: { id: string; name: string };
           data: {
             available: boolean;
-            goldenBoot: Array<{ userId: string; position: number; goalsFor: number }>;
+            goldenBoot: Array<{ userId: string; position: number; goals: number }>;
             goldenGlove: Array<{ userId: string; position: number; cleanSheets: number }>;
             verifiedScoreRaces?: {
               scope: 'PLAYER' | 'TEAM';
@@ -708,8 +708,8 @@ export default function DashboardPage() {
             tournamentId: matched.tournament.id,
             tournamentName: matched.tournament.name || tournamentName || "",
             boot: myBoot
-              ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goalsFor, leaderValue: bootRows[0]?.goalsFor ?? 0 }
-              : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goalsFor ?? 0 },
+              ? { rank: myBoot.position, total: bootRows.length, value: myBoot.goals, leaderValue: bootRows[0]?.goals ?? 0 }
+              : { rank: null, total: bootRows.length, value: 0, leaderValue: bootRows[0]?.goals ?? 0 },
             glove: myGlove
               ? { rank: myGlove.position, total: gloveRows.length, value: myGlove.cleanSheets, leaderValue: gloveRows[0]?.cleanSheets ?? 0 }
               : { rank: null, total: gloveRows.length, value: 0, leaderValue: gloveRows[0]?.cleanSheets ?? 0 },

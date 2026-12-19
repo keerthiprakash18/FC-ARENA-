@@ -8,7 +8,8 @@
 :root[data-mode="dark"] .board {
   --race-accent: #e6c681;
 }
-.board[data-award='glove'] {
+.board[data-award='glove'],
+:root[data-mode="dark"] .board[data-award='glove'] {
   --race-accent: var(--theme-success);
   --race-accent-bright: #34d399;
   --race-soft: var(--theme-success-soft);
@@ -90,11 +91,12 @@
 }
 .spotlightStat strong {
   display: block;
-  font-size: 1.75rem;
+  font-size: 1.85rem;
   font-weight: 800;
   line-height: 1;
   color: var(--race-accent-bright);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .spotlightStat span {
   display: block;
@@ -103,6 +105,7 @@
   color: #b9c7d0;
   text-transform: uppercase;
   letter-spacing: .06em;
+  white-space: nowrap;
 }
 .list { padding: 0; margin: 0; list-style: none; }
 .row { padding: .95rem 1.1rem; border-bottom: 1px solid var(--theme-border); transition: background-color 140ms ease; }
@@ -134,9 +137,9 @@
 .leader { display: block; margin-bottom: .15rem; color: var(--race-accent); font-size: .625rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .name { margin: 0; font-size: .92rem; font-weight: 680; line-height: 1.35; overflow-wrap: anywhere; letter-spacing: -.015em; }
 .detail { margin: .15rem 0 0; color: var(--theme-text-muted); font-size: .6875rem; line-height: 1.35; overflow-wrap: anywhere; }
-.score { text-align: right; padding-left: .25rem; }
-.score strong { display: block; font-size: 1.45rem; font-weight: 750; line-height: 1.05; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.row[data-leading='true'] .score strong { font-size: 1.7rem; color: var(--race-accent); }
+.score { text-align: right; padding-left: .35rem; flex-shrink: 0; white-space: nowrap; }
+.score strong { display: block; font-size: 1.45rem; font-weight: 780; line-height: 1.05; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row[data-leading='true'] .score strong { font-size: 1.65rem; color: var(--race-accent); }
 .score span { display: block; margin-top: .15rem; font-size: .66rem; color: var(--theme-text-secondary); white-space: nowrap; }
 .barTrack {
   margin: .6rem 0 0 2.4rem;
@@ -166,6 +169,7 @@
   .rowTop { grid-template-columns: 1.5rem auto minmax(0, 1fr) auto; gap: .45rem; }
   .rank { width: 1.5rem; height: 1.5rem; }
   .row, .header, .spotlight { padding: .85rem; }
+  .spotlightIdentity { gap: .5rem; }
   .stats, .barTrack { margin-left: 1.95rem; }
 }
 @media (prefers-reduced-motion: reduce) {

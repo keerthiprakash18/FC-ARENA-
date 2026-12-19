@@ -169,7 +169,7 @@ try {
       assert(await active.isVisible());
       if (step === 'setup') {
         assert.equal(await page.locator('.field label').evaluateAll(labels => labels.filter(label => !label.control).length), 0);
-        assert.equal(await page.getByText('Branding & description (optional)', { exact: true }).evaluate(element => element.parentElement.open), false);
+        assert.equal(await page.getByText('Description (optional)', { exact: true }).evaluate(element => element.parentElement.open), false);
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${step} overflow at ${width}`);
     }

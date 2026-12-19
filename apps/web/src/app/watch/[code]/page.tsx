@@ -64,7 +64,8 @@ export default function PublicMatchdayPage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       {data ? <PremiumHero eyebrow={data.tournament.league.name} title={data.tournament.name}
         description={"Public fixture schedule and verified scores. Live status does not imply real-time goals."}
-        crest={data.tournament.name} /> : <h1 className="text-2xl font-bold">FC ARENA {"Spectator Match Center"}</h1>}
+        crest={data.tournament.name}
+        imageUrl={data.tournament.logoUrl} /> : <h1 className="text-2xl font-bold">FC ARENA {"Spectator Match Center"}</h1>}
       <aside aria-label="Scoreboard refresh status" className="theme-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
         <p className="theme-secondary-text text-sm" role="status">{offline ? "Offline — last loaded scoreboard" :
           error ? "Connection issue — showing previous results" : "Public verified matchday data"}

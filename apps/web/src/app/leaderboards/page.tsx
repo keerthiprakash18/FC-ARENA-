@@ -514,6 +514,58 @@ export default function LeaderboardsPage() {
                 />
               ) : (
                 <>
+                  <div className="mb-3 grid gap-2 md:hidden" aria-label="Top ranked players">
+                    {visibleRankings.slice(0, 3).map((row) => {
+                      const isFirst = row.position === 1;
+                      const isMe = row.userId === userId;
+                      return (
+                        <div
+                          key={`podium-${row.userId}`}
+                          className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 ${
+                            isFirst
+                              ? 'border-amber-400/45 bg-gradient-to-r from-[#162637] to-[#0f1d2c] text-white shadow-lg'
+                              : isMe
+                                ? 'theme-soft-accent border-[var(--theme-primary)]'
+                                : 'theme-panel border-[var(--theme-border)]'
+                          }`}
+                        >
+                          <span
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-xs font-black tabular-nums ${
+                              isFirst
+                                ? 'bg-amber-400 text-slate-950'
+                                : row.position === 2
+                                  ? 'bg-slate-300/20 text-slate-200 ring-1 ring-slate-300/35'
+                                  : 'bg-amber-700/25 text-amber-200 ring-1 ring-amber-500/30'
+                            }`}
+                          >
+                            #{row.position}
+                          </span>
+                          <FcCrest
+                            name={playerName(row)}
+                            imageUrl={row.profileImageUrl}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className={`truncate text-sm font-extrabold ${isFirst ? 'text-white' : 'theme-text'}`}>
+                              {playerName(row)}
+                            </p>
+                            <p className={`truncate text-[11px] ${isFirst ? 'text-slate-300' : 'theme-muted'}`}>
+                              {row.entries?.[0]?.entryName || `${row.matches} matches`} · {row.winRate}% win
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className={`text-base font-black tabular-nums leading-none ${isFirst ? 'text-amber-300' : 'theme-text'}`}>
+                              {row.performancePoints}
+                            </p>
+                            <p className={`mt-1 text-[10px] font-semibold uppercase tracking-wide ${isFirst ? 'text-slate-300' : 'theme-muted'}`}>
+                              pts
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
                   <ol className="fc-directory fc-directory-rankings md:hidden" aria-label="League player rankings">
                     {visibleRankings.map((row) => (
                       <li key={row.userId} className={row.userId === userId ? "theme-soft-accent" : undefined}>

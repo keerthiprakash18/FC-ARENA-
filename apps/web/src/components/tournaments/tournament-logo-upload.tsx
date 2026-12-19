@@ -22,10 +22,12 @@ const MAX_FILE_SIZE =
 export function TournamentLogoUpload({
   tournamentId,
   initialUrl,
+  onUploaded,
 }: {
   tournamentId: string;
   initialUrl:
     string | null;
+  onUploaded?: (nextUrl: string | null) => void;
 }) {
   const inputRef =
     useRef<HTMLInputElement | null>(
@@ -262,6 +264,7 @@ export function TournamentLogoUpload({
           .data
           .logoUrl,
       );
+      onUploaded?.(response.data.logoUrl);
 
       setPreviewUrl(
         response
@@ -338,6 +341,7 @@ export function TournamentLogoUpload({
       setLogoUrl(
         null,
       );
+      onUploaded?.(null);
 
       setPreviewUrl(
         null,
@@ -593,7 +597,7 @@ export function TournamentLogoUpload({
           </span>
 
           <span className="mt-3 text-[11px] font-medium text-[#8290A0]">
-            Maximum file size: 5 MB
+            Maximum file size: 15 MB
           </span>
         </button>
       )}

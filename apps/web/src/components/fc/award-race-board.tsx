@@ -68,6 +68,31 @@ export function AwardRaceBoard({
 
       {entries.length ? (
         <>
+          {topLeader ? (
+            <div className={styles.spotlight}>
+              <div className={styles.spotlightIdentity}>
+                <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={42} />
+                <FcCrest
+                  name={topLeader.name}
+                  imageUrl={topLeader.profileImageUrl ?? topLeader.logoUrl}
+                  size="lg"
+                />
+                <div className={styles.identity}>
+                  <span className={styles.spotlightEyebrow}>
+                    {leaders > 1 ? `Joint ${award} leader` : `${award} leader`}
+                  </span>
+                  <p className={styles.spotlightName}>{topLeader.name}</p>
+                  {topLeader.detail ? (
+                    <p className={styles.spotlightDetail}>{topLeader.detail}</p>
+                  ) : null}
+                </div>
+              </div>
+              <div className={styles.spotlightStat}>
+                <strong>{topValue}</strong>
+                <span>{boot ? 'Goals' : 'Clean sheets'}</span>
+              </div>
+            </div>
+          ) : null}
           <ol className={styles.list} aria-label={`${award} standings`}>
             {visibleEntries.map((entry) => {
               const individualGames = entry.games !== undefined;
@@ -108,13 +133,10 @@ export function AwardRaceBoard({
                     <span className={styles.rank} aria-label={`Rank ${entry.position}`}>
                       {entry.position}
                     </span>
-                    {entry.position === 1 ? (
-                      <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={34} />
-                    ) : null}
                     <FcCrest
                       name={entry.name}
                       imageUrl={entry.profileImageUrl ?? entry.logoUrl}
-                      size="sm"
+                      size="md"
                     />
                     <div className={styles.identity}>
                       {entry.position === 1 ? (

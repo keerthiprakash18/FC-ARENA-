@@ -29,6 +29,7 @@ interface PlayerRanking {
   fullName: string;
   playerCode: string | null;
   inGameName: string | null;
+  profileImageUrl?: string | null;
 
   matches: number;
   wins: number;
@@ -367,7 +368,7 @@ export default function RankingsPage() {
           <FcPanel className="overflow-hidden">
             <ol className="fc-mobile-standings sm:hidden" aria-label="Player rankings">
               {visiblePlayerRows.map(player => <li key={player.userId} className="fc-standing-row">
-                <div className="fc-standing-top"><span className="fc-standing-rank">{player.position}</span><strong className="min-w-0 flex-1 break-words">{playerName(player)}</strong><span className="fc-standing-points">{rankingMetric(tab, player)[0]}<small>{rankingMetric(tab, player)[1]}</small></span></div>
+                <div className="fc-standing-top"><span className="fc-standing-rank">{player.position}</span><FcCrest name={playerName(player)} imageUrl={player.profileImageUrl} size="sm" /><strong className="min-w-0 flex-1 break-words">{playerName(player)}</strong><span className="fc-standing-points">{rankingMetric(tab, player)[0]}<small>{rankingMetric(tab, player)[1]}</small></span></div>
                 <details className="fc-row-details"><summary>Player statistics</summary><dl className="fc-standing-stats">{[['Matches', player.matches], ['Wins', player.wins], ['Draws', player.draws], ['Losses', player.losses], ['Goals', player.goalsFor], ['GD', player.goalDifference]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="theme-muted mt-3 text-xs">Form: {player.form || '—'}</p></details>
               </li>)}
             </ol>
@@ -447,16 +448,21 @@ export default function RankingsPage() {
                         </td>
 
                         <td className="p-4 text-left">
-                          <p className="font-black">
-                            {playerName(
-                              player,
-                            )}
-                          </p>
+                          <div className="flex items-center gap-3">
+                            <FcCrest name={playerName(player)} imageUrl={player.profileImageUrl} size="sm" />
+                            <div className="min-w-0">
+                              <p className="font-black">
+                                {playerName(
+                                  player,
+                                )}
+                              </p>
 
-                          <p className="mt-1 font-mono text-xs text-slate-600">
-                            {player.playerCode ||
-                              '—'}
-                          </p>
+                              <p className="mt-1 font-mono text-xs text-slate-600">
+                                {player.playerCode ||
+                                  '—'}
+                              </p>
+                            </div>
+                          </div>
                         </td>
 
                         <td className="p-4">

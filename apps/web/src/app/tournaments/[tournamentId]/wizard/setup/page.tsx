@@ -1005,8 +1005,6 @@ export default function TournamentSetupPage() {
           </div>
 
 
-          <details className="fc-help-disclosure">
-          <summary>Branding &amp; description (optional)</summary>
           <TournamentLogoUpload
             tournamentId={
               tournamentId
@@ -1016,6 +1014,8 @@ export default function TournamentSetupPage() {
             }
           />
 
+          <details className="fc-help-disclosure">
+          <summary>Description (optional)</summary>
 
           <div className="field">
             <label htmlFor="tournament-description">

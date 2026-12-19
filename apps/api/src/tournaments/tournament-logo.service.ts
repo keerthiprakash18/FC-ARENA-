@@ -503,18 +503,13 @@ export class TournamentLogoService {
 
     await this.authorization.assertCanManageTournamentPermission(userId, tournament.id, 'MANAGE_SETTINGS');
 
-    if (
-      tournament.status !==
-      'DRAFT'
-    ) {
+    if (tournament.status === 'CANCELLED') {
       throw new ConflictException({
         success: false,
         data: null,
         error: {
-          code:
-            'TOURNAMENT_LOGO_LOCKED',
-          message:
-            'Tournament logo can only be changed while the Tournament is in Draft.',
+          code: 'TOURNAMENT_LOGO_LOCKED',
+          message: 'Tournament logo cannot be changed after a tournament is cancelled.',
         },
       });
     }
@@ -605,7 +600,7 @@ export class TournamentLogoService {
           code:
             'IMAGE_STORAGE_NOT_CONFIGURED',
           message:
-            'Tournament image storage is not configured. Add CLOUDINARY_URL to the Railway API service.',
+            'Tournament image storage is not configured. Add CLOUDINARY_URL to the API environment configuration.',
         },
       });
     }

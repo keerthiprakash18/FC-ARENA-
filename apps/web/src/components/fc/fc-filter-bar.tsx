@@ -79,7 +79,7 @@ export function FcFilterBar({
         {(search || (selects && selects.length > 0) || sort || actions) ? (
           <div className="fc-filter-row flex flex-wrap items-end gap-2">
             {search ? (
-              <div className="relative min-w-[200px] flex-[2_1_220px]">
+              <div className="relative basis-full sm:min-w-[200px] sm:flex-[2_1_220px]">
                 <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center opacity-60">
                   <FcIcon name="search" size={16} />
                 </span>
@@ -105,14 +105,18 @@ export function FcFilterBar({
             ) : null}
 
             {selects?.map((select) => (
-              <label
+              <div
                 key={select.id}
-                className="grid min-w-[140px] flex-1 gap-1"
+                className="grid min-w-[130px] flex-[1_1_130px] gap-1"
               >
-                <span className="theme-muted px-0.5 text-[11px] font-semibold">
+                <label
+                  htmlFor={select.id}
+                  className="theme-muted px-0.5 text-[11px] font-semibold"
+                >
                   {select.label}
-                </span>
+                </label>
                 <select
+                  id={select.id}
                   aria-label={select.label}
                   value={select.value}
                   onChange={(event) => select.onChange(event.target.value)}
@@ -124,15 +128,19 @@ export function FcFilterBar({
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             ))}
 
             {sort ? (
-              <label className="grid min-w-[140px] flex-[0.8_1_140px] gap-1">
-                <span className="theme-muted px-0.5 text-[11px] font-semibold">
+              <div className="grid min-w-[130px] flex-[1_1_130px] gap-1">
+                <label
+                  htmlFor="fc-filter-sort"
+                  className="theme-muted px-0.5 text-[11px] font-semibold"
+                >
                   {sort.label ?? 'Sort'}
-                </span>
+                </label>
                 <select
+                  id="fc-filter-sort"
                   aria-label={sort.label ?? 'Sort order'}
                   value={sort.value}
                   onChange={(event) => sort.onChange(event.target.value)}
@@ -144,7 +152,7 @@ export function FcFilterBar({
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             ) : null}
 
             {actions}

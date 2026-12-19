@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import {
+  FcCrest,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
@@ -314,12 +315,15 @@ export default function BallonSeasonsPage() {
                       Ballon Winner
                     </p>
 
-                    <p className="mt-2 truncate text-sm font-black">
-                      👑{' '}
-                      {nameFor(
-                        season.winner,
-                      )}
-                    </p>
+                    <div className="mt-2 flex items-center gap-2 min-w-0">
+                      <FcCrest name={nameFor(season.winner)} imageUrl={season.winner?.profileImageUrl} size="sm" />
+                      <p className="truncate text-sm font-black">
+                        👑{' '}
+                        {nameFor(
+                          season.winner,
+                        )}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
@@ -327,12 +331,15 @@ export default function BallonSeasonsPage() {
                       Rising Star
                     </p>
 
-                    <p className="mt-2 truncate text-sm font-black">
-                      🚀{' '}
-                      {nameFor(
-                        season.risingStar,
-                      )}
-                    </p>
+                    <div className="mt-2 flex items-center gap-2 min-w-0">
+                      <FcCrest name={nameFor(season.risingStar)} imageUrl={season.risingStar?.profileImageUrl} size="sm" />
+                      <p className="truncate text-sm font-black">
+                        🚀{' '}
+                        {nameFor(
+                          season.risingStar,
+                        )}
+                      </p>
+                    </div>
                   </div>
                 </div>
 

@@ -375,7 +375,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           return <div className={styles.pick} key={id ?? `empty-${index}`}>
             <div className={styles.pickFace}>
             <span className={styles.pickRole}>{selectionLabel}</span>
-            {pick?.name ? <FcCrest name={pick.name} size="lg" /> : locked ? <span className={styles.emptySlot} aria-hidden="true">—</span> : <a href="#fantasy-market" className={styles.emptySlot} aria-label={`Choose ${selectionLabel} ${index + 1}`}><FcIcon name="plus" size={22} /></a>}
+            {pick?.name ? <FcCrest name={pick.name} imageUrl={pick.imageUrl} size="lg" /> : locked ? <span className={styles.emptySlot} aria-hidden="true">—</span> : <a href="#fantasy-market" className={styles.emptySlot} aria-label={`Choose ${selectionLabel} ${index + 1}`}><FcIcon name="plus" size={22} /></a>}
             <span className={styles.pickName}>{pick?.name ?? `Pick ${index + 1}`}</span>
             <span className={styles.pickPrice}>{pick?.price !== undefined ? `${pick.price}M` : 'Your next selection'}</span>
             </div>

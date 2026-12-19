@@ -145,21 +145,25 @@
 .myRankStripBtn { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; width: 100%; margin-top: 18px; padding: 14px 18px; border-radius: 14px; background: var(--theme-primary-soft); border: 1px solid color-mix(in srgb, var(--theme-primary) 28%, var(--theme-border)); text-align: start; color: inherit; cursor: pointer; animation: podiumRise 240ms ease-out both; }
 .myRankStripBtn p { margin-top: 4px; font-size: .95rem; font-weight: 650; }
 .myRankStrip p { margin-top: 4px; font-size: .95rem; font-weight: 650; }
-.managerRowBtn { display: grid; gap: 3px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.managerRowBtn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; cursor: pointer; min-width: 0; }
+.managerRowText { display: grid; gap: 2px; min-width: 0; }
 .managerRowBtn:hover strong { color: var(--theme-primary); }
 .squadBreakdown { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--theme-border); }
 .breakdownRow { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--theme-border); background: var(--theme-elevated); }
+.breakdownIdentity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.breakdownCopy { min-width: 0; }
 .breakdownRow[data-focused="true"] { border-color: var(--theme-primary); background: var(--theme-primary-soft); }
 .breakdownPts { display: grid; justify-items: end; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .myRankPoints { text-align: end; }
 .myRankPoints strong { display: block; font-size: 1.15rem; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--theme-primary); }
 .myRankPoints span { font-size: .72rem; color: var(--theme-text-secondary); }
 .managerGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 22px; align-items: end; }
-.standingCard { min-width: 0; padding: 18px; border: 1px solid var(--theme-border); border-radius: 16px; background: var(--theme-surface); animation: podiumRise 280ms ease-out both; transition: transform 160ms ease, border-color 160ms ease; }
+.podiumSlot1 { order: 2; min-width: 0; }
+.podiumSlot2 { order: 1; min-width: 0; }
+.podiumSlot3 { order: 3; min-width: 0; }
+.standingCard { min-width: 0; padding: 18px; border: 1px solid var(--theme-border); border-radius: 16px; background: var(--theme-surface); transition: transform 160ms ease, border-color 160ms ease; }
 .standingCard:hover { transform: translateY(-2px); }
-.standingCard[data-rank="1"] { order: 2; padding-top: 24px; border-color: var(--theme-primary); background: linear-gradient(180deg, color-mix(in srgb, var(--theme-primary-soft) 72%, var(--theme-surface)), var(--theme-surface)); box-shadow: 0 10px 26px color-mix(in srgb, var(--theme-primary) 14%, transparent); }
-.standingCard[data-rank="2"] { order: 1; }
-.standingCard[data-rank="3"] { order: 3; }
+.standingCard[data-rank="1"] { padding-top: 24px; border-color: var(--theme-primary); background: linear-gradient(180deg, color-mix(in srgb, var(--theme-primary-soft) 72%, var(--theme-surface)), var(--theme-surface)); box-shadow: 0 10px 26px color-mix(in srgb, var(--theme-primary) 14%, transparent); }
 .standingCard[data-me="true"] { border-color: var(--theme-primary); }
 .rankMedal { display: inline-flex; align-items: center; gap: 5px; font-size: .68rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: var(--theme-elevated); color: var(--theme-text-secondary); }
 .rankMedal[data-rank="1"] { background: var(--theme-primary); color: var(--theme-on-primary); }
@@ -178,7 +182,7 @@
 .viewTeamBtn:hover { background: var(--theme-primary-soft); border-color: var(--theme-primary); }
 .standingCard .viewTeamBtn { margin-top: 12px; width: 100%; }
 .teamModal { width: min(520px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: clamp(14px, 3vw, 22px); }
-@media (max-width: 767px) { .managerGrid { grid-template-columns: 1fr; align-items: stretch; } .standingCard[data-rank] { order: initial; padding-top: 18px; } .standingCard { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px 16px; } .standingCard > .row, .standingCard .viewTeamBtn { grid-column: 1/-1; margin-top: 4px; } .standingIdentity, .standingScore { margin-top: 0; } .standingScore { grid-template-columns: auto; text-align: end; } .standingScore > div:last-child { display: none; } }
+@media (max-width: 767px) { .managerGrid { grid-template-columns: 1fr; align-items: stretch; } .podiumSlot1, .podiumSlot2, .podiumSlot3 { order: initial; } .standingCard[data-rank] { padding-top: 18px; } .standingCard { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px 16px; } .standingCard > .row, .standingCard .viewTeamBtn { grid-column: 1/-1; margin-top: 4px; } .standingIdentity, .standingScore { margin-top: 0; } .standingScore { grid-template-columns: auto; text-align: end; } .standingScore > div:last-child { display: none; } }
 .emptySlot { display: grid; place-items: center; width: 52px; height: 52px; border: 1px dashed var(--theme-matchday-muted); border-radius: 14px; color: var(--theme-matchday-muted); background: transparent; font-size: 1.1rem; }
 .armbands { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
 .armbands button { min-width: 44px; min-height: 44px; padding: 5px 7px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.42); font-size: .7rem; font-weight: 700; color: #f8fafc; background: rgba(0, 0, 0, 0.25); }

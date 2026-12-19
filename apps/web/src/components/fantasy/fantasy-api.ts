@@ -44,7 +44,7 @@ export interface FantasyScoreLine {
 }
 export interface FantasySquadView {
   id: string; roundId: string; name: string; assetIds: string[]; captainAssetId: string;
-  viceCaptainAssetId: string; picks: Array<{ assetId: string; name: string; price: number }>;
+  viceCaptainAssetId: string; picks: Array<{ assetId: string; name: string; price: number; imageUrl?: string | null }>;
   budgetUsed: number; revision: number; transfersUsed: number; freeTransfersRemaining: number;
   transferPenalty: number; points: number; locked: boolean; breakdown: FantasyScoreLine[];
 }
@@ -73,7 +73,7 @@ export interface FantasyContestDetail {
 }
 export interface FantasyLeaderboard {
   roundId: string | null; updatedAt: string | null; revision: number;
-  rows: Array<{ rank: number; entryId: string; managerName: string; squadName: string; points: number;
+  rows: Array<{ rank: number; entryId: string; managerName: string; managerImageUrl?: string | null; squadName: string; points: number;
     transferPenalty: number; isMe: boolean }>;
 }
 export interface FantasyEntrySquadPick {

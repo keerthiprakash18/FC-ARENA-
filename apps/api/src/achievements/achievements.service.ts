@@ -982,13 +982,21 @@ export class AchievementsService {
     const races = rankVerifiedScores(fixtures, tournament);
     const individual = tournament.duoAggregateEnabled;
     const names = new Map<string, string>();
+    const images = new Map<string, string | null>();
+    const playerCodes = new Map<string, string | null>();
     if (individual) {
       const players = await this.prisma.user.findMany({
         where: { id: { in: races.ids } },
-        select: { id: true, fullName: true, player: { select: { identity: { select: { inGameName: true } } } } },
+        select: {
+          id: true,
+          fullName: true,
+          player: { select: { playerCode: true, profileImageUrl: true, identity: { select: { inGameName: true } } } },
+        },
       });
       for (const player of players) {
         names.set(player.id, player.player?.identity?.inGameName || player.fullName);
+        images.set(player.id, player.player?.profileImageUrl ?? null);
+        playerCodes.set(player.id, player.player?.playerCode ?? null);
       }
     } else {
       const entries = await this.prisma.tournamentRegistration.findMany({
@@ -996,16 +1004,21 @@ export class AchievementsService {
         select: {
           id: true,
           entryName: true,
+          entryLogoUrl: true,
           members: { select: { user: { select: { fullName: true } } } },
         },
       });
       for (const entry of entries) {
         names.set(entry.id, entry.entryName || entry.members.map(({ user }) => user.fullName).join(' / '));
+        images.set(entry.id, entry.entryLogoUrl ?? null);
       }
     }
     const decorate = (row: AwardMetricRow & { position: number }) => ({
       id: row.userId,
       name: names.get(row.userId) || (individual ? 'Player' : 'Team'),
+      ...(individual
+        ? { profileImageUrl: images.get(row.userId) ?? null, playerCode: playerCodes.get(row.userId) ?? null }
+        : { logoUrl: images.get(row.userId) ?? null }),
       position: row.position,
       matches: races.fixtureMatches.get(row.userId) ?? 0,
       goals: row.goalsFor,
@@ -1084,6 +1097,7 @@ export class AchievementsService {
               player: {
                 select: {
                   playerCode: true,
+                  profileImageUrl: true,
 
                   identity: {
                     select: {

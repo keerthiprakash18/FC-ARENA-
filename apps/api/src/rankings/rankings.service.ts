@@ -15,6 +15,7 @@ interface PlayerRankingRow {
   fullName: string;
   playerCode: string | null;
   inGameName: string | null;
+  profileImageUrl?: string | null;
   matches: number;
   wins: number;
   draws: number;
@@ -87,6 +88,7 @@ export class RankingsService {
               player: {
                 select: {
                   playerCode: true,
+                  profileImageUrl: true,
 
                   identity: {
                     select: {
@@ -885,6 +887,11 @@ export class RankingsService {
         statistic.user.player
           ?.identity
           ?.inGameName ??
+        null,
+
+      profileImageUrl:
+        statistic.user.player
+          ?.profileImageUrl ??
         null,
 
       matches,

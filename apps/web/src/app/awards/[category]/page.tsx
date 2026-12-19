@@ -15,6 +15,7 @@ import {
 } from 'react';
 
 import {
+  FcCrest,
   FcPanel,
 } from '@/components/fc/fc-ui';
 import {
@@ -212,6 +213,8 @@ interface RaceRow {
   fullName: string;
   inGameName: string | null;
   playerCode: string | null;
+  profileImageUrl?: string | null;
+  logoUrl?: string | null;
   matches: number;
   games?: number;
   goalsPerGame?: number;
@@ -227,6 +230,8 @@ interface RaceRow {
 interface VerifiedScoreRow {
   id: string;
   name: string;
+  profileImageUrl?: string | null;
+  logoUrl?: string | null;
   position: number;
   matches: number;
   games?: number;
@@ -772,7 +777,7 @@ export default function AwardCategoryPage() {
                                 key={
                                   row.userId
                                 }
-                                className="grid grid-cols-[34px_minmax(0,1fr)] items-center gap-3 px-5 py-3.5 sm:grid-cols-[34px_minmax(0,1fr)_auto]"
+                                className="grid grid-cols-[34px_auto_minmax(0,1fr)] items-center gap-3 px-5 py-3.5 sm:grid-cols-[34px_auto_minmax(0,1fr)_auto]"
                               >
                                 <span className={
                                   row.position <=
@@ -784,6 +789,12 @@ export default function AwardCategoryPage() {
                                     row.position
                                   }
                                 </span>
+
+                                <FcCrest
+                                  name={playerName(row)}
+                                  imageUrl={row.profileImageUrl ?? row.logoUrl}
+                                  size="sm"
+                                />
 
                                 <div className="min-w-0">
                                   <p className="truncate text-sm font-black">
@@ -805,7 +816,7 @@ export default function AwardCategoryPage() {
                                   ) : null}
                                 </div>
 
-                                <p className="col-start-2 -mt-1 text-left text-xs font-black text-slate-300 sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
+                                <p className="col-start-3 -mt-1 text-left text-xs font-black text-slate-300 sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
                                   {raceMetric(
                                     key,
                                     row,
@@ -875,29 +886,38 @@ export default function AwardCategoryPage() {
                   }
                   className="p-5"
                 >
-                  <p className="text-sm font-black">
-                    {config.icon}{' '}
-                    {
-                      award.player
-                        .inGameName ||
-                      award.player
-                        .fullName
-                    }
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <FcCrest
+                      name={award.player.inGameName || award.player.fullName}
+                      imageUrl={award.player.profileImageUrl}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black">
+                        {config.icon}{' '}
+                        {
+                          award.player
+                            .inGameName ||
+                          award.player
+                            .fullName
+                        }
+                      </p>
 
-                  <p className="mt-2 text-xs text-slate-500">
-                    {
-                      award.title
-                    }
-                  </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {
+                          award.title
+                        }
+                      </p>
 
-                  <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                    {
-                      new Date(
-                        award.awardedAt,
-                      ).toLocaleDateString()
-                    }
-                  </p>
+                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                        {
+                          new Date(
+                            award.awardedAt,
+                          ).toLocaleDateString()
+                        }
+                      </p>
+                    </div>
+                  </div>
                 </FcPanel>
               ),
             )}

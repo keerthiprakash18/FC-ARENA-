@@ -97,6 +97,7 @@ interface PublicTournamentData {
     position: number;
     name: string;
     playerCode: string | null;
+    profileImageUrl?: string | null;
     matches: number;
     wins: number;
     goalsFor: number;
@@ -671,7 +672,7 @@ function PublicTournamentView() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 mt-4"><FcCrest name={player.name} size="sm" /><h3 className="font-bold">
+                      <div className="flex items-center gap-3 mt-4"><FcCrest name={player.name} imageUrl={player.profileImageUrl} size="sm" /><h3 className="font-bold">
                         {
                           player.name
                         }

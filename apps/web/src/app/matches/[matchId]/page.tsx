@@ -36,12 +36,14 @@ import {
 interface MatchEntry {
   id: string;
   entryName: string | null;
+  logoUrl?: string | null;
 
   members: Array<{
     id: string;
     fullName: string;
     playerCode: string | null;
     inGameName: string | null;
+    profileImageUrl?: string | null;
   }>;
 }
 
@@ -1168,7 +1170,7 @@ function MatchRoom() {
           <div className="fc-match-room-score-grid relative mt-9 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5" aria-label={confirmed ? `Verified score: ${home} ${confirmed.homeScore}, ${away} ${confirmed.awayScore}` : "Teams and readiness"}>
             <div className="min-w-0 text-center">
               <p className="theme-secondary-text mb-2 text-[10px] font-semibold uppercase tracking-wider">Home</p>
-              <FcCrest name={home} size="lg" />
+              <FcCrest name={home} imageUrl={match.fixture.home?.logoUrl ?? match.fixture.home?.members?.[0]?.profileImageUrl ?? null} size="lg" />
               <p className="break-words text-lg font-black md:text-3xl">
                 {home}
               </p>
@@ -1199,7 +1201,7 @@ function MatchRoom() {
 
             <div className="min-w-0 text-center">
               <p className="theme-secondary-text mb-2 text-[10px] font-semibold uppercase tracking-wider">Away</p>
-              <FcCrest name={away} size="lg" />
+              <FcCrest name={away} imageUrl={match.fixture.away?.logoUrl ?? match.fixture.away?.members?.[0]?.profileImageUrl ?? null} size="lg" />
               <p className="break-words text-lg font-black md:text-3xl">
                 {away}
               </p>

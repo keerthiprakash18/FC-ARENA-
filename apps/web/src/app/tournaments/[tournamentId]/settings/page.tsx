@@ -37,6 +37,7 @@ import {
 } from '@/components/tournaments/tournament-navigation';
 import { TournamentEntryLimit, type EntryLimitTournament } from '@/components/tournaments/tournament-entry-limit';
 import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixture-start';
+import { TournamentLogoUpload } from '@/components/tournaments/tournament-logo-upload';
 
 import {
   authenticatedRequest,
@@ -49,6 +50,7 @@ interface Tournament extends EntryLimitTournament {
   id: string;
   leagueId?: string;
   name: string;
+  logoUrl?: string | null;
   status: string;
   isLeagueAdmin: boolean;
   canManageParticipants?: boolean;
@@ -842,6 +844,26 @@ export default function TournamentSettingsPage() {
           </div>
         ) : null}
 
+
+         {tournament.canManageSettings ? <FcPanel className="p-5 sm:p-6">
+           <div className="mb-3">
+             <h2 id="tournament-logo" className="scroll-mt-24 text-base font-bold">Tournament logo</h2>
+             <p className="theme-muted mt-1 max-w-xl text-sm leading-6">
+               Upload or update the official crest shown across tournament cards, standings, fixtures, and award races.
+             </p>
+           </div>
+           {tournament.status === 'CANCELLED' ? (
+             <p className="theme-muted text-sm">Cancelled tournaments cannot change their logo.</p>
+           ) : (
+             <TournamentLogoUpload
+               tournamentId={tournament.id}
+               initialUrl={tournament.logoUrl ?? null}
+               onUploaded={(nextUrl) =>
+                 setTournament((prev) => (prev ? { ...prev, logoUrl: nextUrl } : prev))
+               }
+             />
+           )}
+         </FcPanel> : null}
 
          {tournament.canManageSettings ? <FcPanel className="p-5 sm:p-6">
            <div className="flex flex-wrap items-start justify-between gap-4">

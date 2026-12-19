@@ -463,7 +463,7 @@ export class FantasyService {
         return Boolean(squad.lockedAt || sqRound?.status === 'OPEN');
       });
       if (!squads.length) return [];
-      return [{ rank: 0, entryId: entry.id, managerName: nameOf(entry.manager), squadName: entry.name,
+      return [{ rank: 0, entryId: entry.id, managerName: nameOf(entry.manager), managerImageUrl: entry.manager.player?.profileImageUrl ?? null, squadName: entry.name,
         points: squads.reduce((sum, squad) => sum + squad.points, 0) / 100,
         transferPenalty: squads.reduce((sum, squad) => sum + squad.transferPenaltyPoints, 0) / 100, isMe: entry.managerUserId === userId }];
     }).sort((a, b) => b.points - a.points || a.entryId.localeCompare(b.entryId));

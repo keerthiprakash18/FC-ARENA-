@@ -7,6 +7,7 @@ import {
 } from 'react';
 
 import {
+  FcCrest,
   FcEmptyState,
   FcPanel,
   FcStatusBadge,
@@ -254,7 +255,7 @@ export default function HallOfFamePage() {
                         href={
                           `/discover/players/${legend.userId}`
                         }
-                        className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-white/[0.025] sm:px-5"
+                        className="grid grid-cols-[34px_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-white/[0.025] sm:px-5"
                       >
                         <span className="text-center text-sm font-black text-amber-300">
                           #
@@ -263,6 +264,12 @@ export default function HallOfFamePage() {
                             1
                           }
                         </span>
+
+                        <FcCrest
+                          name={nameFor(legend.player)}
+                          imageUrl={legend.player.profileImageUrl}
+                          size="sm"
+                        />
 
                         <div className="min-w-0">
                           <p className="truncate font-black">

@@ -712,6 +712,7 @@ export class MatchesService {
                           player: {
                             select: {
                               playerCode: true,
+                              profileImageUrl: true,
 
                               identity: {
                                 select: {
@@ -740,6 +741,7 @@ export class MatchesService {
                           player: {
                             select: {
                               playerCode: true,
+                              profileImageUrl: true,
 
                               identity: {
                                 select: {
@@ -890,6 +892,9 @@ export class MatchesService {
       entryName:
         registration.entryName,
 
+      logoUrl:
+        registration.entryLogoUrl ?? null,
+
       members: orderedMembers.map(({ member, slotIndex }) => ({
         id: member.user.id,
 
@@ -898,6 +903,8 @@ export class MatchesService {
         playerCode: member.user.player?.playerCode ?? null,
 
         inGameName: member.user.player?.identity?.inGameName ?? null,
+
+        profileImageUrl: member.user.player?.profileImageUrl ?? null,
 
         slotIndex,
 

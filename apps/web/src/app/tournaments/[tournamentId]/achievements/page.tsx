@@ -97,6 +97,8 @@ interface RaceRow {
 interface VerifiedScoreRow {
   id: string;
   name: string;
+  profileImageUrl?: string | null;
+  logoUrl?: string | null;
   position: number;
   matches: number;
   games?: number;
@@ -226,7 +228,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                 key={
                   'id' in row ? row.id : row.userId
                 }
-                className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 p-4 sm:grid-cols-[32px_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[32px_auto_minmax(0,1fr)] items-center gap-3 p-4 sm:grid-cols-[32px_auto_minmax(0,1fr)_auto]"
               >
                 <span className={
                   row.position <=
@@ -239,6 +241,12 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                     row.position
                   }
                 </span>
+
+                <FcCrest
+                  name={'name' in row ? row.name : racePlayerName(row)}
+                  imageUrl={row.profileImageUrl ?? ('logoUrl' in row ? row.logoUrl : null)}
+                  size="sm"
+                />
 
                 <div className="min-w-0">
                   <p className="truncate text-sm font-black">

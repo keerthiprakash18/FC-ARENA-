@@ -71,7 +71,7 @@ export interface FantasyContestDetail {
 }
 export interface FantasyLeaderboard {
   roundId: string | null; updatedAt: string | null; revision: number;
-  rows: Array<{ rank: number; entryId: string; managerName: string; squadName: string; points: number;
+  rows: Array<{ rank: number; entryId: string; managerName: string; managerImageUrl?: string | null; squadName: string; points: number;
     transferPenalty: number; isMe: boolean }>;
 }
 export interface FantasyEntrySquadPick {

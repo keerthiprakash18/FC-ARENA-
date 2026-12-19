@@ -71,6 +71,7 @@ interface Tournament {
   id: string;
   name: string;
   code: string;
+  logoUrl?: string | null;
   competitionFormat: string;
   groupMode: string;
   playoffFormat: PlayoffFormat;
@@ -789,6 +790,7 @@ export default function PlayoffsPage() {
             title="League Standings"
             description="This competition has no knockout stage. Verified league results decide the winner through the final standings."
             crest={tournament.name}
+            imageUrl={tournament.logoUrl}
           />
           <section className="theme-card rounded-2xl border p-5">
             <h2 className="theme-text text-xl font-black">No playoff bracket for this league</h2>
@@ -846,6 +848,7 @@ export default function PlayoffsPage() {
           crest={
             tournament.name
           }
+          imageUrl={tournament.logoUrl}
         >
           <div className="premium-hero-tags">
             <span>

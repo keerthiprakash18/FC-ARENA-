@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import {
+  FcCrest,
   FcErrorState,
   FcPanel,
   FcUnauthorizedState,
@@ -970,7 +971,7 @@ export default function AwardsPage() {
                           ? `/awards/ballon/${data.currentBallon.season.id}/players/${row.userId}`
                           : '/awards'
                       }
-                      className="grid grid-cols-[32px_1fr_auto_auto] items-center gap-3 px-5 py-3 transition hover:bg-white/[0.025]"
+                      className="grid grid-cols-[32px_auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition hover:bg-white/[0.025]"
                     >
                       <span
                         className="text-center text-sm font-black text-amber-300"
@@ -978,6 +979,12 @@ export default function AwardsPage() {
                       >
                         {row.eligible && row.position > 0 ? `#${row.position}` : '—'}
                       </span>
+
+                      <FcCrest
+                        name={displayName(row)}
+                        imageUrl={row.profileImageUrl}
+                        size="sm"
+                      />
 
                       <span className="truncate text-sm font-bold">
                         {displayName(

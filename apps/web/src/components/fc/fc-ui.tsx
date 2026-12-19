@@ -292,6 +292,7 @@ export function FcCrest({
 
   return (
     <div
+      data-has-image={visibleImage ? 'true' : undefined}
       className={
         'theme-crest premium-crest grid shrink-0 place-items-center overflow-hidden border font-semibold ' +
         sizeClass

@@ -28,7 +28,7 @@ try {
         await f.page.screenshot({path:join(process.env.SMOKE_OUTPUT, `populated-leaderboard-${width}.png`),fullPage:true,animations:'disabled'});
       }
       await search.fill('south korea');
-      await f.page.getByRole('status').filter({ hasText: '1 of 3 ranked players match' }).waitFor();
+      await f.page.getByRole('status').filter({ hasText: '1 of 3 ranked players shown' }).waitFor();
       const identity = width >= 768 ? f.page.locator('tbody tr').filter({ hasText: 'South Korea' }) : f.page.locator('[data-player-id="south"]').filter({ visible: true });
       assert(await identity.getByText('thowfiqsiru', { exact: true }).isVisible());
       assert((await identity.innerText()).includes('#3'), 'search must preserve the actual league rank');
@@ -39,12 +39,12 @@ try {
       await f.page.getByRole('button', { name: 'Find my rank · #1', exact: true }).click();
       assert.equal(await search.inputValue(), '');
       await search.fill('FCA-south');
-      await f.page.getByRole('status').filter({ hasText: '1 of 3 ranked players match' }).waitFor();
+      await f.page.getByRole('status').filter({ hasText: '1 of 3 ranked players shown' }).waitFor();
       updated = true;
-      await f.page.getByRole('button', { name: 'Refresh leaderboard', exact: true }).click();
+      await f.page.getByRole('button', { name: 'Refresh', exact: true }).click();
       await identity.getByText('15 pts', { exact: true }).waitFor();
       await search.fill('');
-      await f.page.getByRole('combobox', { name: 'Competition mode', exact: true }).selectOption('DUO');
+      await f.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('DUO');
       await f.page.getByText('Duo team', { exact: true }).filter({ visible: true }).first().waitFor();
       await search.fill('South Korea');
       await f.page.getByText('No matching players or teams', { exact: true }).waitFor();

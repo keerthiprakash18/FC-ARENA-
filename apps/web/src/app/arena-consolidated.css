@@ -5562,3 +5562,7 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   color: var(--theme-text);
   text-align: left;
 }
+
+.premium-crest[data-has-image='true']::after {
+  display: none;
+}

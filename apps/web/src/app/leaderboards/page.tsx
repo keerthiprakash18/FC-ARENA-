@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { FcFilterBar, FcShowMoreBar } from "@/components/fc/fc-filter-bar";
+import { FcPodiumItem, FcReveal } from "@/components/fc/fc-motion";
 import {
   FcCrest,
   FcEmptyState,
   FcErrorState,
   FcPanel,
-  FcStatCard,
 } from "@/components/fc/fc-ui";
+import styles from "./leaderboards.module.css";
 
 import { SecondaryFeaturePage } from "@/components/fc/secondary-feature-page";
 
@@ -269,6 +270,9 @@ export default function LeaderboardsPage() {
     return a.position - b.position;
   });
   const visibleRankings = rankings.slice(0, rowLimit);
+  const showPodium = !query && sortBy === "POSITION" && visibleRankings.length > 3;
+  const podiumRows = showPodium ? visibleRankings.slice(0, 3) : [];
+  const tableRows = showPodium ? visibleRankings.slice(3) : visibleRankings;
 
   const myPosition =
     data?.myPosition ??
@@ -399,114 +403,53 @@ export default function LeaderboardsPage() {
             </FcPanel>
           ) : data ? (
             <>
-              <FcPanel className="p-5 sm:p-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-4">
+              <FcReveal className={styles.leagueHero} y={8}>
+                <div className={styles.leagueHeroTop}>
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <FcCrest
                       name={data.league.name}
                       imageUrl={data.league.logoUrl}
                       size="lg"
                     />
-
-                    <div>
-                      <p className="font-mono text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">
+                    <div className="min-w-0">
+                      <p className={styles.leagueHeroCode}>
                         {data.league.code}
                       </p>
-
-                      <h2 className="theme-text mt-1 text-xl font-semibold [overflow-wrap:anywhere]">
+                      <h2 className={styles.leagueHeroName}>
                         {data.league.name}
                       </h2>
-
-                      <p className="theme-muted mt-1 text-xs">
+                      <p className={styles.leagueHeroMeta}>
                         {data.league.region || "FC ARENA League"}
+                        {data.summary.lastUpdatedAt
+                          ? ` · Updated ${new Date(data.summary.lastUpdatedAt).toLocaleString()}`
+                          : " · Waiting for verified results"}
                       </p>
                     </div>
                   </div>
+                </div>
 
-                  <div className="text-left sm:text-right">
-                    <p className="theme-muted text-[10px] uppercase tracking-[0.14em]">
-                      Last stats update
-                    </p>
-
-                    <p className="theme-secondary-text mt-1 text-xs">
-                      {data.summary.lastUpdatedAt
-                        ? new Date(data.summary.lastUpdatedAt).toLocaleString()
-                        : "Waiting for verified results"}
+                <div className={styles.heroStats}>
+                  <div className={styles.heroStat}>
+                    <p className={styles.heroStatLabel}>Ranked Players</p>
+                    <p className={styles.heroStatValue}>{data.summary.rankedPlayers}</p>
+                  </div>
+                  <div className={styles.heroStat}>
+                    <p className={styles.heroStatLabel}>Tournaments</p>
+                    <p className={styles.heroStatValue}>{data.summary.tournaments}</p>
+                  </div>
+                  <div className={styles.heroStat}>
+                    <p className={styles.heroStatLabel}>Verified Matches</p>
+                    <p className={styles.heroStatValue}>{data.summary.verifiedMatches}</p>
+                  </div>
+                  <div className={styles.heroStat}>
+                    <p className={styles.heroStatLabel}>Your Rank</p>
+                    <p className={styles.heroStatValue} data-accent="gold">
+                      {myPosition ? `#${myPosition}` : "—"}
                     </p>
                   </div>
                 </div>
-              </FcPanel>
+              </FcReveal>
 
-              <details className="mb-4 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
-                <summary className="theme-text cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
-                  How FC ARENA League rankings work
-                </summary>
-                <p className="theme-secondary-text mt-3 text-sm leading-6">
-                  Only confirmed Tournament results count. Performance Points = 3 for a win + 1 for a draw.
-                  Ties are sorted by wins, win rate, goal difference, goals scored, then player name and ID.
-                  Daily ranking movement compares your position with the previous recorded league snapshot;
-                  a new league or mode may not yet have previous history.
-                </p>
-              </details>
-
-              <details aria-labelledby="my-ranking-history-title" className="fc-rank-history mb-4 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-4 sm:px-5">
-                <summary className="min-h-11 cursor-pointer py-3"><h2 id="my-ranking-history-title" className="theme-text inline text-sm font-semibold">My rank history</h2></summary>
-                <div className="pb-4">
-                <p className="theme-secondary-text mt-1 text-xs leading-5">
-                  Last 90 days of actual saved daily league snapshots in this competition mode.
-                  Missing dates and unranked days are never estimated.
-                </p>
-                {historyError ? (
-                  <p role="status" className="theme-secondary-text mt-3 text-sm">History temporarily unavailable. Current rankings still work.</p>
-                ) : rankHistory?.history.length ? (
-                  <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                    {rankHistory.history.slice(-14).map(point => (
-                      <li key={point.day} className="theme-soft-accent rounded-xl border px-3 py-3 text-center">
-                        <span className="theme-secondary-text block text-xs">{new Date(point.day + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span>
-                        <span className="theme-text mt-1 block text-lg font-bold">{point.position === null ? '—' : `#${point.position}`}</span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p role="status" className="theme-secondary-text mt-3 text-sm">
-                    {rankHistory ? 'No historical daily snapshots recorded yet.' : 'Loading previous ranks…'}
-                  </p>
-                )}
-                </div>
-              </details>
-
-              <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <FcStatCard
-                  label="Ranked Players"
-                  value={data.summary.rankedPlayers}
-                  detail={`${data.summary.members} League members`}
-                />
-
-                <FcStatCard
-                  label="Tournaments"
-                  value={data.summary.tournaments}
-                  detail={mode ? mode + " mode" : "All modes"}
-                  tone="amber"
-                />
-
-                <FcStatCard
-                  label="Verified Matches"
-                  value={data.summary.verifiedMatches}
-                  detail="Confirmed results only"
-                  tone="emerald"
-                />
-
-                <FcStatCard
-                  label="Your Rank"
-                  value={myPosition ? "#" + myPosition : "—"}
-                  detail={
-                    myPosition ? "League position" : "Play a verified match"
-                  }
-                  tone="slate"
-                />
-              </section>
-
-              <p className="theme-muted text-sm">{data.summary.comparisonCapturedAt ? `Rank movement since saved snapshot: ${new Date(data.summary.comparisonCapturedAt).toLocaleString()}` : "Rank history starts with today’s saved table. Movement appears after a later day’s visit."}</p>
               {rankings.length === 0 ? (
                 <FcEmptyState
                   title={query ? "No matching players or teams" : "No ranking data yet"}
@@ -514,65 +457,90 @@ export default function LeaderboardsPage() {
                 />
               ) : (
                 <>
-                  <div className="mb-3 grid gap-2 md:hidden" aria-label="Top ranked players">
-                    {visibleRankings.slice(0, 3).map((row) => {
-                      const isFirst = row.position === 1;
-                      const isMe = row.userId === userId;
-                      return (
-                        <div
-                          key={`podium-${row.userId}`}
-                          className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 ${
-                            isFirst
-                              ? 'border-amber-400/45 bg-gradient-to-r from-[#162637] to-[#0f1d2c] text-white shadow-lg'
-                              : isMe
-                                ? 'theme-soft-accent border-[var(--theme-primary)]'
-                                : 'theme-panel border-[var(--theme-border)]'
-                          }`}
-                        >
+                  {showPodium ? (
+                    <section className={styles.podiumSection} aria-label="Top ranked players">
+                      <div className={styles.podiumGrid}>
+                        {podiumRows.map((row) => (
+                          <FcPodiumItem key={`podium-${row.userId}`} rank={row.position}>
+                            <article
+                              data-player-id={row.userId}
+                              data-rank={row.position}
+                              className={styles.podiumCard}
+                            >
+                              <div className={styles.podiumTopRow}>
+                                <span
+                                  className={styles.podiumBadge}
+                                  data-rank={row.position}
+                                  aria-label={`Rank ${row.position}`}
+                                >
+                                  #{row.position}
+                                </span>
+                                <FcCrest
+                                  name={playerName(row)}
+                                  imageUrl={row.profileImageUrl}
+                                  size={row.position === 1 ? "lg" : "md"}
+                                />
+                                <div className="min-w-0 flex-1 md:flex-none">
+                                  <p className={styles.podiumEyebrow}>
+                                    {row.position === 1
+                                      ? "League leader"
+                                      : row.position === 2
+                                        ? "Runner-up"
+                                        : "3rd place"}
+                                  </p>
+                                  <p className={styles.podiumName}>{playerName(row)}</p>
+                                  <p className={styles.podiumSub}>
+                                    {row.entries?.[0]?.entryName || `${row.matches} matches`} · {row.winRate}% win
+                                  </p>
+                                </div>
+                                <div className={styles.podiumPoints}>
+                                  <strong>{row.performancePoints}</strong>
+                                  <span>pts</span>
+                                </div>
+                              </div>
+
+                              <div className={styles.podiumFooter}>
+                                <span>
+                                  {row.wins}W–{row.draws}D–{row.losses}L · GD {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
+                                </span>
+                                {row.form ? (
+                                  <span className={styles.podiumMiniForm} aria-label={`Form ${row.form}`}>
+                                    {row.form.slice(-5).split("").map((outcome, idx) => (
+                                      <span
+                                        key={`${row.userId}-${outcome}-${idx}`}
+                                        className={`${styles.formChip} border ${formTone(outcome)}`}
+                                      >
+                                        {outcome}
+                                      </span>
+                                    ))}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </article>
+                          </FcPodiumItem>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <ol className="fc-directory fc-directory-rankings md:hidden overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)]" aria-label="League player rankings">
+                    {tableRows.map((row) => (
+                      <li key={row.userId} className={`${styles.mobileRowCard} ${row.userId === userId ? "theme-soft-accent" : ""}`}>
+                        <div data-player-id={row.userId} className="fc-directory-row fc-directory-ranking">
                           <span
-                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-xs font-black tabular-nums ${
-                              isFirst
-                                ? 'bg-amber-400 text-slate-950'
-                                : row.position === 2
-                                  ? 'bg-slate-300/20 text-slate-200 ring-1 ring-slate-300/35'
-                                  : 'bg-amber-700/25 text-amber-200 ring-1 ring-amber-500/30'
-                            }`}
+                            className={styles.rankPill}
+                            data-rank={row.position}
+                            aria-label={"Rank " + row.position}
                           >
                             #{row.position}
-                          </span>
-                          <FcCrest
-                            name={playerName(row)}
-                            imageUrl={row.profileImageUrl}
-                            size="md"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className={`truncate text-sm font-extrabold ${isFirst ? 'text-white' : 'theme-text'}`}>
-                              {playerName(row)}
-                            </p>
-                            <p className={`truncate text-[11px] ${isFirst ? 'text-slate-300' : 'theme-muted'}`}>
-                              {row.entries?.[0]?.entryName || `${row.matches} matches`} · {row.winRate}% win
-                            </p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p className={`text-base font-black tabular-nums leading-none ${isFirst ? 'text-amber-300' : 'theme-text'}`}>
-                              {row.performancePoints}
-                            </p>
-                            <p className={`mt-1 text-[10px] font-semibold uppercase tracking-wide ${isFirst ? 'text-slate-300' : 'theme-muted'}`}>
-                              pts
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <ol className="fc-directory fc-directory-rankings md:hidden" aria-label="League player rankings">
-                    {visibleRankings.map((row) => (
-                      <li key={row.userId} className={row.userId === userId ? "theme-soft-accent" : undefined}>
-                        <div data-player-id={row.userId} className="fc-directory-row fc-directory-ranking">
-                          <span className="fc-rank-medal" aria-label={"Rank " + row.position}>
-                            #{row.position}
-                            <span className="text-[10px]" aria-label={row.rankChange == null ? "No previous rank" : `Rank change ${row.rankChange}`}>{row.rankChange == null || row.rankChange === 0 ? "" : row.rankChange > 0 ? `↑${row.rankChange}` : row.rankChange < 0 ? `↓${Math.abs(row.rankChange)}` : "—"}</span>
+                            {row.rankChange != null && row.rankChange !== 0 ? (
+                              <span
+                                className={`${styles.rankMove} ${row.rankChange > 0 ? "text-[var(--theme-success)]" : "text-[var(--theme-danger)]"}`}
+                                aria-label={`Rank change ${row.rankChange}`}
+                              >
+                                {row.rankChange > 0 ? `↑${row.rankChange}` : `↓${Math.abs(row.rankChange)}`}
+                              </span>
+                            ) : null}
                           </span>
 
                           <FcCrest
@@ -582,29 +550,29 @@ export default function LeaderboardsPage() {
                           />
 
                           <div className="fc-directory-identity">
-                            <p className="theme-text font-semibold">
+                            <p className="theme-text font-semibold leading-tight">
                               {playerName(row)}
                             </p>
                             <EntryNames row={row} />
 
-                            <p className="theme-muted mt-0.5 text-[10px]">
-                              {row.matches} matches · {row.tournamentsPlayed} tournaments
+                            <p className="theme-muted mt-0.5 text-[11px] tabular-nums">
+                              {row.matches} MP · {row.tournamentsPlayed} T · GD {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
                             </p>
                           </div>
 
-                          <div className="fc-directory-points">
-                            <p className="theme-text font-bold">
+                          <div className="fc-directory-points text-right">
+                            <p className="theme-text text-sm font-extrabold tabular-nums">
                               {row.performancePoints} pts
                             </p>
 
-                            <p className="theme-muted mt-0.5 text-[10px]">
+                            <p className="theme-muted mt-0.5 text-[10px] font-semibold tabular-nums">
                               {row.winRate}% win
                             </p>
                           </div>
                         </div>
 
                          <details className="fc-row-details fc-directory-stats"><summary>Stats &amp; form</summary>
-                         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                           {[
                             ["W", row.wins],
                             ["D", row.draws],
@@ -620,11 +588,11 @@ export default function LeaderboardsPage() {
                           ].map(([label, value]) => (
                             <div
                               key={label}
-                              className="theme-soft-accent rounded-lg border px-2 py-2.5"
+                              className="theme-soft-accent rounded-lg border px-2 py-2"
                             >
                               <p className="theme-muted text-[10px] font-semibold uppercase tracking-[0.08em]">{label}</p>
 
-                              <p className="theme-text mt-1 text-xs font-bold">
+                              <p className="theme-text mt-1 text-xs font-bold tabular-nums">
                                 {value}
                               </p>
                             </div>
@@ -659,7 +627,7 @@ export default function LeaderboardsPage() {
                     <div className="fc-scroll-region overflow-x-auto" tabIndex={0} role="region" aria-label="League leaderboard table">
                       <table className="fc-ranked-table w-full min-w-[900px] text-sm">
                         <thead className="theme-soft-accent text-left">
-                          <tr className="theme-muted">
+                          <tr className="theme-muted text-[11px] uppercase tracking-wider">
                             <th className="px-4 py-3">Rank</th>
 
                             <th className="px-4 py-3">Player</th>
@@ -682,27 +650,38 @@ export default function LeaderboardsPage() {
 
                             <th className="px-3 py-3 text-center">Win %</th>
 
-                            <th className="px-4 py-3 text-center">
-                              Performance
+                            <th className="px-4 py-3 text-center">Form</th>
+
+                            <th className="px-4 py-3 text-right">
+                              Points
                             </th>
                           </tr>
                         </thead>
 
                         <tbody>
-                          {visibleRankings.map((row) => (
+                          {tableRows.map((row) => (
                             <tr
                               data-player-id={row.userId}
                               key={row.userId}
                               className={
-                                "border-t theme-divider " +
+                                "border-t theme-divider transition-colors hover:bg-[var(--theme-secondary-background)]/60 " +
                                 (row.userId === userId
                                   ? "theme-soft-accent"
                                   : "")
                               }
                             >
-                              <td className="theme-text px-4 py-3 font-bold">
-                                #{row.position}
-                            <span className="text-[10px]" aria-label={row.rankChange == null ? "No previous rank" : `Rank change ${row.rankChange}`}>{row.rankChange == null ? "" : row.rankChange > 0 ? `↑${row.rankChange}` : row.rankChange < 0 ? `↓${Math.abs(row.rankChange)}` : "—"}</span>
+                              <td className="theme-text px-4 py-3 font-bold tabular-nums">
+                                <span className={styles.rankPill} data-rank={row.position}>
+                                  #{row.position}
+                                  {row.rankChange != null && row.rankChange !== 0 ? (
+                                    <span
+                                      className={`${styles.rankMove} ${row.rankChange > 0 ? "text-[var(--theme-success)]" : "text-[var(--theme-danger)]"}`}
+                                      aria-label={`Rank change ${row.rankChange}`}
+                                    >
+                                      {row.rankChange > 0 ? `↑${row.rankChange}` : `↓${Math.abs(row.rankChange)}`}
+                                    </span>
+                                  ) : null}
+                                </span>
                               </td>
 
                               <td className="px-4 py-3">
@@ -726,45 +705,62 @@ export default function LeaderboardsPage() {
                                 </div>
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.tournamentsPlayed}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.matches}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.wins}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.draws}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.losses}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.goalsFor}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.goalsAgainst}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center font-semibold tabular-nums">
                                 {row.goalDifference > 0
                                   ? "+" + row.goalDifference
                                   : row.goalDifference}
                               </td>
 
-                              <td className="px-3 py-3 text-center">
+                              <td className="px-3 py-3 text-center tabular-nums">
                                 {row.winRate}%
                               </td>
 
-                              <td className="theme-text-link px-4 py-3 text-center font-bold">
+                              <td className="px-4 py-3 text-center">
+                                {row.form ? (
+                                  <span className={styles.podiumMiniForm}>
+                                    {row.form.slice(-5).split("").map((outcome, idx) => (
+                                      <span
+                                        key={`${row.userId}-d-${outcome}-${idx}`}
+                                        className={`${styles.formChip} border ${formTone(outcome)}`}
+                                      >
+                                        {outcome}
+                                      </span>
+                                    ))}
+                                  </span>
+                                ) : (
+                                  <span className="theme-muted text-xs">—</span>
+                                )}
+                              </td>
+
+                              <td className="theme-text-link px-4 py-3 text-right text-base font-extrabold tabular-nums">
                                 {row.performancePoints} pts
                               </td>
                             </tr>
@@ -783,6 +779,46 @@ export default function LeaderboardsPage() {
                   />
                 </>
               )}
+
+              <p className="theme-muted text-xs">{data.summary.comparisonCapturedAt ? `Rank movement since saved snapshot: ${new Date(data.summary.comparisonCapturedAt).toLocaleString()}` : "Rank history starts with today’s saved table. Movement appears after a later day’s visit."}</p>
+
+              <details aria-labelledby="my-ranking-history-title" className="fc-rank-history rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-4 sm:px-5">
+                <summary className="min-h-11 cursor-pointer py-3"><h2 id="my-ranking-history-title" className={`theme-text ${styles.rankHistoryTitle}`}>My rank history</h2></summary>
+                <div className="pb-4">
+                <p className="theme-secondary-text mt-1 text-xs leading-5">
+                  Last 90 days of actual saved daily league snapshots in this competition mode.
+                  Missing dates and unranked days are never estimated.
+                </p>
+                {historyError ? (
+                  <p role="status" className="theme-secondary-text mt-3 text-sm">History temporarily unavailable. Current rankings still work.</p>
+                ) : rankHistory?.history.length ? (
+                  <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                    {rankHistory.history.slice(-14).map(point => (
+                      <li key={point.day} className="theme-soft-accent rounded-xl border px-3 py-3 text-center">
+                        <span className="theme-secondary-text block text-xs">{new Date(point.day + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span>
+                        <span className="theme-text mt-1 block text-lg font-bold">{point.position === null ? '—' : `#${point.position}`}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p role="status" className="theme-secondary-text mt-3 text-sm">
+                    {rankHistory ? 'No historical daily snapshots recorded yet.' : 'Loading previous ranks…'}
+                  </p>
+                )}
+                </div>
+              </details>
+
+              <details className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+                <summary className="theme-text cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
+                  How FC ARENA League rankings work
+                </summary>
+                <p className="theme-secondary-text mt-3 text-sm leading-6">
+                  Only confirmed Tournament results count. Performance Points = 3 for a win + 1 for a draw.
+                  Ties are sorted by wins, win rate, goal difference, goals scored, then player name and ID.
+                  Daily ranking movement compares your position with the previous recorded league snapshot;
+                  a new league or mode may not yet have previous history.
+                </p>
+              </details>
             </>
           ) : null}
         </>

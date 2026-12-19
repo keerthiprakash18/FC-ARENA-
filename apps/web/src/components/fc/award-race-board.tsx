@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AwardTrophyArt } from './award-trophy-art';
 import { FcShowMoreBar } from './fc-filter-bar';
 import { FcIcon } from './fc-icons';
+import { FcAnimatedBar, FcReveal } from './fc-motion';
 import { FcCrest } from './fc-ui';
 import styles from './award-race-board.module.css';
 
@@ -43,7 +44,15 @@ export function AwardRaceBoard({
   const leaders = entries.filter((entry) => entry.position === 1).length;
   const award = boot ? 'Golden Boot' : 'Golden Glove';
   const topLeader = entries[0];
+  const runnerUp = entries.find((entry) => entry.position > 1);
   const topValue = topLeader ? (boot ? topLeader.goals : topLeader.cleanSheets) : 0;
+  const runnerValue = runnerUp ? (boot ? runnerUp.goals : runnerUp.cleanSheets) : 0;
+  const leadGap = topLeader && runnerUp ? topValue - runnerValue : 0;
+  const topRate = topLeader
+    ? boot
+      ? `${topLeader.goalsPerGame ?? topLeader.goalsPerMatch} / ${topLeader.games !== undefined ? 'game' : 'match'}`
+      : `${topLeader.cleanSheetRate ?? ((topLeader.games ?? topLeader.matches) > 0 ? Number(((topLeader.cleanSheets / (topLeader.games ?? topLeader.matches)) * 100).toFixed(1)) : 0)}% CS`
+    : null;
   const visibleEntries = entries.slice(0, limit);
 
   return (
@@ -69,9 +78,9 @@ export function AwardRaceBoard({
       {entries.length ? (
         <>
           {topLeader ? (
-            <div className={styles.spotlight}>
+            <FcReveal className={styles.spotlight} y={8}>
               <div className={styles.spotlightIdentity}>
-                <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={42} />
+                <AwardTrophyArt kind={boot ? 'boot' : 'glove'} size={44} />
                 <FcCrest
                   name={topLeader.name}
                   imageUrl={topLeader.profileImageUrl ?? topLeader.logoUrl}
@@ -85,13 +94,21 @@ export function AwardRaceBoard({
                   {topLeader.detail ? (
                     <p className={styles.spotlightDetail}>{topLeader.detail}</p>
                   ) : null}
+                  <div className={styles.spotlightPills}>
+                    {topRate ? <span className={styles.spotlightPill}>{topRate}</span> : null}
+                    {leadGap > 0 ? (
+                      <span className={styles.spotlightPill}>+{leadGap} lead</span>
+                    ) : leaders > 1 ? (
+                      <span className={styles.spotlightPill}>{leaders}-way tie</span>
+                    ) : null}
+                  </div>
                 </div>
               </div>
               <div className={styles.spotlightStat}>
                 <strong>{topValue}</strong>
                 <span>{boot ? 'Goals' : 'Clean sheets'}</span>
               </div>
-            </div>
+            </FcReveal>
           ) : null}
           <ol className={styles.list} aria-label={`${award} standings`}>
             {visibleEntries.map((entry) => {
@@ -158,7 +175,11 @@ export function AwardRaceBoard({
                   </div>
                   {topValue > 0 ? (
                     <div className={styles.barTrack} aria-hidden="true">
-                      <div className={styles.barFill} style={{ width: `${ratio}%` }} />
+                      <FcAnimatedBar
+                        ratio={ratio}
+                        className={styles.barFill}
+                        delay={Math.min(0.24, entry.position * 0.03)}
+                      />
                     </div>
                   ) : null}
                   <dl className={styles.stats} data-columns={stats.length}>

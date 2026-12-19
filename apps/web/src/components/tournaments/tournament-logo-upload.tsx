@@ -382,19 +382,19 @@ export function TournamentLogoUpload({
 
   return (
     <section className="fc-logo-upload">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-slate-300">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="theme-text text-sm font-bold">
             Tournament Logo
           </p>
 
-          <p className="mt-1 text-xs leading-5 text-slate-600">
-            Recommended: square image, 512 × 512 px or larger.
+          <p className="theme-muted mt-1 text-xs leading-5">
+            Square image recommended, 512 × 512 px or larger.
           </p>
         </div>
 
-        <span className="rounded-full border border-white/10 bg-white/[0.025] px-2.5 py-1 text-[10px] font-semibold text-slate-500">
-          PNG · JPG · JPEG · WEBP
+        <span className="theme-muted rounded-full border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] px-2.5 py-1 text-[10px] font-semibold tracking-wide">
+          PNG · JPG · WEBP
         </span>
       </div>
 
@@ -432,9 +432,12 @@ export function TournamentLogoUpload({
 
 
       {previewUrl ? (
-        <div className="fc-upload-preview mt-4 rounded-2xl border border-[#203141] bg-[#0B1118] p-4 sm:p-5" aria-busy={uploading || removing}>
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl border border-[#284154] bg-[#101923]">
+        <div
+          className="fc-upload-preview mt-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] p-4 sm:p-5"
+          aria-busy={uploading || removing}
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] shadow-sm sm:h-32 sm:w-32">
               <img
                 src={
                   previewUrl
@@ -444,23 +447,20 @@ export function TournamentLogoUpload({
               />
 
               {uploading ? (
-                <div className="absolute inset-0 grid place-items-center bg-[#071019]/70 text-xs font-semibold text-[#F8FAFC] backdrop-blur-sm">
-                  {
-                    progress
-                  }
-                  %
+                <div className="absolute inset-0 grid place-items-center bg-[#0c1722]/70 text-xs font-bold text-white backdrop-blur-sm">
+                  {progress}%
                 </div>
               ) : null}
             </div>
 
 
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#F8FAFC]">
+              <p className="theme-text text-sm font-semibold">
                 Logo Preview
               </p>
 
-              <p className="mt-1 text-xs leading-5 text-[#6F7B8A]">
-                This image will be used on Tournament cards, details and competition screens.
+              <p className="theme-muted mt-1 text-xs leading-5">
+                Displayed across tournament cards, standings, fixtures, and award races.
               </p>
 
 
@@ -474,7 +474,7 @@ export function TournamentLogoUpload({
                   onClick={
                     chooseFile
                   }
-                  className="min-h-10 rounded-[10px] border border-[#284154] bg-[#14212D] px-4 text-sm font-semibold text-[#F8FAFC] transition hover:border-[#19B7FF]/40 hover:bg-[#182936] disabled:opacity-40"
+                  className="theme-secondary-button min-h-11 rounded-xl border border-[var(--theme-border)] px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-40"
                 >
                   {uploading
                     ? 'Uploading...'
@@ -490,7 +490,7 @@ export function TournamentLogoUpload({
                   onClick={() =>
                     void removeLogo()
                   }
-                  className="min-h-10 rounded-[10px] border border-red-400/25 bg-red-400/[0.04] px-4 text-sm font-semibold text-red-300 transition hover:bg-red-400/[0.08] disabled:opacity-40"
+                  className="min-h-11 rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-4 text-sm font-semibold text-[var(--theme-danger)] transition active:scale-[0.98] disabled:opacity-40"
                 >
                   {removing
                     ? 'Removing...'
@@ -578,25 +578,25 @@ export function TournamentLogoUpload({
               }
             }
           }
-          className={`mt-4 flex min-h-[190px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-8 text-center transition duration-200 ${
+          className={`mt-3 flex min-h-[168px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-7 text-center transition duration-150 active:scale-[0.99] ${
             dragging
-              ? 'border-[#19B7FF]/60 bg-[#19B7FF]/[0.07]'
-              : 'border-[#284154] bg-[#0B1118] hover:border-[#19B7FF]/40 hover:bg-[#101923]'
+              ? 'border-[var(--theme-primary)] bg-[var(--theme-primary)]/10'
+              : 'border-[var(--theme-border)] bg-[var(--theme-secondary-background)] hover:border-[var(--theme-primary)]/60'
           }`}
         >
-          <span className="grid h-12 w-12 place-items-center rounded-xl border border-[#284154] bg-[#14212D] text-2xl text-[#19B7FF]">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] text-2xl font-medium text-[var(--theme-text)] shadow-sm">
             +
           </span>
 
-          <span className="mt-4 text-sm font-semibold text-[#F8FAFC]">
+          <span className="theme-text mt-3.5 text-sm font-semibold">
             Upload Logo
           </span>
 
-          <span className="mt-2 max-w-sm text-xs leading-5 text-[#6F7B8A]">
-            Click to choose an image from your device. On desktop, you can also drag and drop it here.
+          <span className="theme-muted mt-1.5 max-w-sm text-xs leading-5">
+            Tap to pick an image from your device, or drag and drop on desktop.
           </span>
 
-          <span className="mt-3 text-[11px] font-medium text-[#8290A0]">
+          <span className="theme-muted mt-2.5 text-[11px] font-medium">
             Maximum file size: 15 MB
           </span>
         </button>

@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
+import { MotionConfig } from "motion/react";
 
 import { authenticatedRequest, getCurrentUser } from "@/lib/auth-client";
 
@@ -205,7 +206,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    <MotionConfig reducedMotion="user">
+      <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    </MotionConfig>
   );
 }
 

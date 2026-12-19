@@ -67,7 +67,6 @@ try {
 
       await page.goto('https://fcarena.in/tournaments/phase3/wizard/setup');
       await page.locator('.fc-wizard-shell').waitFor();
-      await page.getByText('Branding & description (optional)', { exact: true }).click();
       await page.getByLabel('Choose tournament logo').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
       await page.getByRole('alert').filter({ hasText: 'Only PNG, JPG, JPEG and WEBP images are allowed.' }).waitFor();
       assert.equal(mutations.length, 0);

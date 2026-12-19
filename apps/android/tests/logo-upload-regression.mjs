@@ -199,9 +199,8 @@ try {
       }, small64Bytes);
       await f.page.getByText('League logo updated.', { exact: true }).waitFor({ timeout: 15000 });
 
-      // Test Tournament Setup logo upload (inside Branding & description disclosure)
+      // Test Tournament Setup logo upload (visible directly in Setup)
       await f.page.goto(`${origin}/tournaments/phase3/wizard/setup`);
-      await f.page.getByText('Branding & description (optional)').click();
       const tournInput = f.page.locator('input[type="file"]').first();
       await tournInput.waitFor({ state: 'attached' });
       await tournInput.evaluate((input, bytes) => {

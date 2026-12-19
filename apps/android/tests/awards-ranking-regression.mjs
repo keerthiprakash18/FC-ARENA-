@@ -37,8 +37,8 @@ try {
       } });
     try {
       await f.page.goto('https://fcarena.in/awards/golden-boot');
-      await f.page.getByText('Team Comets', { exact: true }).waitFor();
-      await f.page.getByText('DUO Star', { exact: true }).waitFor();
+      await f.page.getByRole('listitem', { name: 'Team Comets, rank 1', exact: true }).waitFor();
+      await f.page.getByRole('listitem', { name: 'DUO Star, rank 1', exact: true }).waitFor();
       await f.page.getByText('Team record · aggregate scores; individual player honours are separate.', { exact: true }).waitFor();
       await f.page.getByText('Player record · verified individual DUO games.', { exact: true }).waitFor();
       await f.page.getByRole('alert').filter({ hasText: '1 tournament race could not be loaded' }).waitFor();
@@ -52,7 +52,7 @@ try {
       }
       failSolo = false;
       await f.page.getByRole('button', { name: 'Retry award data', exact: true }).click();
-      await f.page.getByText('Solo Star', { exact: true }).waitFor();
+      await f.page.getByRole('listitem', { name: 'Solo Star, rank 1', exact: true }).waitFor();
       const soloRow = f.page.getByRole('listitem', { name: 'Solo Star, rank 1', exact: true });
       await soloRow.getByRole('group', { name: '10 goals', exact: true }).waitFor();
       await expectStat(soloRow, 'Goals / match', 2.5);
@@ -83,13 +83,13 @@ try {
   } });
   try {
     await paged.page.goto('https://fcarena.in/awards/golden-boot');
-    await paged.page.getByText('Latest Scorer', { exact: true }).waitFor();
+    await paged.page.getByRole('listitem', { name: 'Latest Scorer, rank 1', exact: true }).waitFor();
     await paged.page.clock.install();
     await paged.page.getByRole('button', { name: 'Next races', exact: true }).click();
-    await paged.page.getByText('Older Scorer', { exact: true }).waitFor();
+    await paged.page.getByRole('listitem', { name: 'Older Scorer, rank 1', exact: true }).waitFor();
     assert(await paged.page.getByRole('button', { name: 'Next races', exact: true }).isDisabled());
     await paged.page.getByRole('button', { name: 'Previous races', exact: true }).click();
-    await paged.page.getByText('Latest Scorer', { exact: true }).waitFor();
+    await paged.page.getByRole('listitem', { name: 'Latest Scorer, rank 1', exact: true }).waitFor();
     await paged.page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
     const before = batchCalls;
     await paged.page.clock.fastForward(61000);

@@ -345,7 +345,7 @@ export class AchievementsService {
               member.user.id,
               tournamentId,
               'TOURNAMENT_PARTICIPATION',
-              'ðŸŽ– Tournament Participation',
+              'Tournament Participation',
               `Participated in ${currentTournament.name}.`,
               {
                 tournament:
@@ -370,7 +370,7 @@ export class AchievementsService {
               member.userId,
               tournamentId,
               'TOURNAMENT_CHAMPION',
-              `ðŸ† ${currentTournament.name} Champion`,
+              `${currentTournament.name} Champion`,
               `Champion of ${currentTournament.name}.`,
               {
                 registrationId:
@@ -393,7 +393,7 @@ export class AchievementsService {
               member.userId,
               tournamentId,
               'TOURNAMENT_RUNNER_UP',
-              `ðŸ¥ˆ ${currentTournament.name} Runner-Up`,
+              `${currentTournament.name} Runner-Up`,
               `Runner-up in ${currentTournament.name}.`,
               {
                 registrationId:
@@ -647,7 +647,7 @@ export class AchievementsService {
             userId,
             tournamentId,
             'WINNING_STREAK',
-            'ðŸ”¥ Winning Streak',
+            'Winning Streak',
             `Recorded a ${streak}-match winning streak in ${currentTournament.name}.`,
             {
               winningStreak:

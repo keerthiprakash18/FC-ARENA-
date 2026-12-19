@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 
+import { AwardEmblem, awardEmblemKind, cleanHonourTitle } from '@/components/fc/premium-ui';
 import {
   FcCrest,
   FcPanel,
@@ -893,20 +894,20 @@ export default function AwardCategoryPage() {
                       size="md"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-black">
-                        {config.icon}{' '}
+                      <p className="flex items-center gap-2 truncate text-sm font-black">
+                        <AwardEmblem kind={awardEmblemKind(config.backendTypes[0])} className="!h-7 !w-6 shrink-0" />
+                        <span className="truncate">
                         {
                           award.player
                             .inGameName ||
                           award.player
                             .fullName
                         }
+                        </span>
                       </p>
 
                       <p className="mt-1 text-xs text-slate-500">
-                        {
-                          award.title
-                        }
+                        {cleanHonourTitle(award.title)}
                       </p>
 
                       <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider theme-muted">
@@ -965,17 +966,11 @@ export default function AwardCategoryPage() {
                 className="p-5"
               >
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl">
-                    {
-                      config.icon
-                    }
-                  </span>
+                  <AwardEmblem kind={awardEmblemKind(config.backendTypes[0])} className="!h-12 !w-10 shrink-0" />
 
                   <div className="min-w-0">
                     <p className="text-sm font-black">
-                      {
-                        award.title
-                      }
+                      {cleanHonourTitle(award.title)}
                     </p>
 
                     {award.description ? (

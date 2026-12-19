@@ -53,6 +53,7 @@
 .roleQuotas { display: flex; flex-wrap: wrap; gap: 6px; }
 .roleQuota { padding: 3px 8px; border-radius: 999px; font-size: .68rem; font-weight: 700; background: rgba(255, 255, 255, 0.12); color: rgba(248, 250, 252, 0.9); font-variant-numeric: tabular-nums; }
 .roleQuota[data-met="true"] { background: rgba(34, 197, 94, 0.24); color: #86efac; }
+.roleQuota[data-over="true"] { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
 .posTag { display: inline-grid; place-items: center; padding: 2px 6px; border-radius: 6px; font-size: .64rem; font-weight: 800; letter-spacing: .04em; line-height: 1.25; }
 .posTag[data-pos="GK"] { background: #78350f; color: #fef3c7; }
 .posTag[data-pos="DEF"] { background: #1e3a8a; color: #dbeafe; }

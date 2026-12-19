@@ -404,7 +404,7 @@ export function InlineResultPanel({
     loading
   ) {
     return (
-      <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#0E141B] p-4 text-sm text-[#A7B0BE]">
+      <div className="theme-muted mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] p-4 text-sm">
         Loading result...
       </div>
     );
@@ -412,7 +412,7 @@ export function InlineResultPanel({
 
 
   return (
-    <div className="mt-4 rounded-xl border border-[#284154] bg-[#0E141B] p-4">
+    <div className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] p-4">
       {duoContext && !confirmedResult && !completed && !pendingResult ? (
         <DuoResultPanel key={matchId} matchId={matchId} context={duoContext} canSave={canSubmitResult} canVerify={isLeagueAdmin}
           disabled={busy || loading} allowPenalties={duoContext.penaltiesAllowed} homeName={homeName} awayName={awayName}
@@ -601,7 +601,7 @@ export function InlineResultPanel({
               disabled={
                 busy
               }
-              className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-[#38BDF8] px-4 text-sm font-black text-[#071018] transition hover:bg-[#0EA5E9] disabled:cursor-not-allowed disabled:opacity-50"
+              className="theme-primary-button mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-[10px] px-4 text-sm font-black transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy
                 ? 'Updating...'

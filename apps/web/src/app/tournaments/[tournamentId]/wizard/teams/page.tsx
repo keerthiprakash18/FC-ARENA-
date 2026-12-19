@@ -998,7 +998,7 @@ export default function TeamsWizardPage() {
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Approved
               </p>
 
@@ -1008,7 +1008,7 @@ export default function TeamsWizardPage() {
             </div>
 
             <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Pending
               </p>
 
@@ -1018,7 +1018,7 @@ export default function TeamsWizardPage() {
             </div>
 
             <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Entry Limit
               </p>
 
@@ -1062,13 +1062,13 @@ export default function TeamsWizardPage() {
         <section className="mt-7">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-600">
+              <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
                 Tournament Participants
               </p>
 
               <p className="mt-2 text-4xl font-black">
                 {approvedEntries.length}
-                <span className="text-xl text-slate-600">
+                <span className="text-xl theme-muted">
                   {' '}/ {
                     tournament.maxEntries
                   }
@@ -1139,7 +1139,7 @@ export default function TeamsWizardPage() {
                               )
                           }
                           placeholder="Logo URL"
-                          className="rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                          className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
                         />
 
                         <label className="grid gap-2 text-xs text-slate-400">
@@ -1151,7 +1151,7 @@ export default function TeamsWizardPage() {
                             disabled={!participantManagementOpen}
                             rows={Math.min(5, Math.max(2, tournament.teamSize))}
                             placeholder="One Player ID per line"
-                            className="rounded-xl border border-white/10 bg-[#080e15] px-4 py-3 font-mono disabled:opacity-50"
+                            className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3 font-mono disabled:opacity-50"
                           />
                           {participantManagementOpen ? 'Link players so their personal fixtures appear on Home.' : 'Player changes are locked after fixtures are generated. Name and logo can still be updated.'}
                         </label>
@@ -1194,7 +1194,7 @@ export default function TeamsWizardPage() {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <span className="text-sm font-black text-slate-600">
+                            <span className="text-sm font-black theme-muted">
                               {entry.entryName
                                 ?.slice(
                                   0,
@@ -1226,7 +1226,7 @@ export default function TeamsWizardPage() {
                             </span>
                           </div>
 
-                          <p className="mt-1 text-xs text-slate-600">
+                          <p className="mt-1 text-xs theme-muted">
                             Position {
                               index +
                               1
@@ -1309,7 +1309,7 @@ export default function TeamsWizardPage() {
             className="mt-7 rounded-2xl border border-white/10"
           >
             <summary className="cursor-pointer list-none p-5">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-600">
+              <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
                 Admin Manual Entry — Optional
               </p>
 
@@ -1358,7 +1358,7 @@ export default function TeamsWizardPage() {
               <div className="mt-6 rounded-2xl border border-white/10 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-600">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
                       Bulk Add / Import
                     </p>
 
@@ -1402,7 +1402,7 @@ export default function TeamsWizardPage() {
                   placeholder={`Team One
 Team Two
 Team Three`}
-                  className="mt-4 w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3 outline-none"
+                  className="mt-4 w-full rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3 outline-none"
                 />
 
                 <button

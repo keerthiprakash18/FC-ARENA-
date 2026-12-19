@@ -195,22 +195,22 @@ function StandingTable({
       );
 
   return (
-    <section className="premium-standings-table overflow-hidden rounded-[26px] border border-white/10 bg-[#0a1018]">
-      <div className="premium-standings-group-header flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
+    <section className="premium-standings-table theme-panel overflow-hidden rounded-[26px] border border-[var(--theme-border)]">
+      <div className="premium-standings-group-header flex items-center justify-between border-b border-[var(--theme-border)] px-4 py-3 sm:px-5">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+          <p className="theme-text-link text-[10px] font-black uppercase tracking-[0.18em]">
             {eyebrow}
           </p>
 
-          <h2 className="mt-1 text-xl font-black">
+          <h2 className="theme-text mt-1 text-xl font-black">
             {title}
           </h2>
-          <p className="mt-2 max-w-xl text-xs leading-5 text-slate-400">
+          <p className="theme-muted mt-2 max-w-xl text-xs leading-5">
             Official standings · sorted by points (PTS). Win 3 · Draw 1 · Loss 0. Goal difference breaks ties.
           </p>
         </div>
 
-        <span className="rounded-full bg-sky-400/10 px-3 py-2 text-xs font-black text-sky-300">
+        <span className="theme-soft-accent theme-text-link rounded-full border border-[var(--theme-border)] px-3 py-2 text-xs font-black">
           {entries.length}{' '}
           Entries
         </span>
@@ -520,12 +520,12 @@ export default function StandingsPage() {
             }
           />
         ) : (
-          <section className="rounded-[24px] border border-dashed border-white/10 p-10 text-center">
-            <p className="font-black text-slate-300">
+          <section className="theme-panel rounded-[24px] border border-dashed border-[var(--theme-border)] p-10 text-center">
+            <p className="theme-text font-black">
               Standings will appear after confirmed results.
             </p>
 
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="theme-muted mt-2 text-sm">
               Play and confirm tournament fixtures to populate the overall table.
             </p>
           </section>
@@ -533,8 +533,8 @@ export default function StandingsPage() {
 
         {/** Personal metrics are secondary to the official points table. */}
         {statistic ? (
-          <details className="rounded-2xl border border-white/10 bg-[#0a1018] p-4" aria-label="Optional personal player statistics">
-            <summary className="cursor-pointer text-sm font-bold text-slate-300">My Player Statistics (optional) — show details</summary>
+          <details className="theme-panel rounded-2xl border border-[var(--theme-border)] p-4" aria-label="Optional personal player statistics">
+            <summary className="theme-text cursor-pointer text-sm font-bold">My Player Statistics (optional) — show details</summary>
           <section aria-labelledby="my-player-stats-heading" className="mt-4 space-y-3">
             <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-5 py-4">
               <p className="theme-text-link text-xs font-black uppercase tracking-[0.16em]">Player Performance</p>
@@ -546,36 +546,36 @@ export default function StandingsPage() {
               </p>
             </div>
             <div className="premium-metrics premium-standing-metrics" aria-label="Your personal competition statistics">
-            <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-              <p className="text-xs text-slate-600">
+            <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+              <p className="theme-muted text-xs font-medium">
                 Matches
               </p>
 
-              <p className="mt-2 text-3xl font-black">
+              <p className="theme-text mt-2 text-3xl font-black tabular-nums">
                 {
                   statistic.matches
                 }
               </p>
             </article>
 
-            <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-              <p className="text-xs text-slate-600">
+            <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+              <p className="theme-muted text-xs font-medium">
                 Wins
               </p>
 
-              <p className="mt-2 text-3xl font-black">
+              <p className="theme-text mt-2 text-3xl font-black tabular-nums">
                 {
                   statistic.wins
                 }
               </p>
             </article>
 
-            <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-              <p className="text-xs text-slate-600">
+            <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+              <p className="theme-muted text-xs font-medium">
                 Goal Difference
               </p>
 
-              <p className="mt-2 text-3xl font-black">
+              <p className="theme-text mt-2 text-3xl font-black tabular-nums">
                 {statistic.goalDifference >
                 0
                   ? '+'
@@ -587,12 +587,12 @@ export default function StandingsPage() {
               </p>
             </article>
 
-            <article className="rounded-2xl border border-white/10 bg-[#0a1018] p-5">
-              <p className="text-xs text-slate-600">
+            <article className="theme-panel rounded-2xl border border-[var(--theme-border)] p-5">
+              <p className="theme-muted text-xs font-medium">
                 Form
               </p>
 
-              <p className="mt-2 text-xl font-black">
+              <p className="theme-text mt-2 text-xl font-black">
                 {statistic.form ||
                   '—'}
               </p>

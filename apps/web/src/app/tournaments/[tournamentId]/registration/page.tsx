@@ -968,7 +968,7 @@ export default function TournamentRegistrationPage() {
         <FcPanel className="p-5 sm:p-6">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Participation
               </p>
               <p className="mt-2 font-black">
@@ -979,7 +979,7 @@ export default function TournamentRegistrationPage() {
             </div>
 
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Players Per Entry
               </p>
               <p className="mt-2 font-black">
@@ -990,7 +990,7 @@ export default function TournamentRegistrationPage() {
             </div>
 
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Approval
               </p>
               <p className="mt-2 font-black">
@@ -1007,7 +1007,7 @@ export default function TournamentRegistrationPage() {
             </div>
 
             <div className="rounded-xl bg-white/[0.025] p-4">
-              <p className="text-[10px] uppercase tracking-wider text-slate-600">
+              <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Approved Entries
               </p>
               <p className="mt-2 font-black">
@@ -1118,7 +1118,7 @@ export default function TournamentRegistrationPage() {
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <p className="text-[10px] uppercase tracking-wider text-slate-600">
+                <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Status
                 </p>
 
@@ -1134,7 +1134,7 @@ export default function TournamentRegistrationPage() {
               </div>
 
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <p className="text-[10px] uppercase tracking-wider text-slate-600">
+                <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Approved
                 </p>
 
@@ -1146,7 +1146,7 @@ export default function TournamentRegistrationPage() {
               </div>
 
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <p className="text-[10px] uppercase tracking-wider text-slate-600">
+                <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Pending
                 </p>
 
@@ -1250,7 +1250,7 @@ export default function TournamentRegistrationPage() {
 
                           <div className="mt-3 grid gap-2 text-xs text-slate-500 sm:grid-cols-3">
                             <p>
-                              <span className="text-slate-600">
+                              <span className="theme-muted">
                                 Player ID:
                               </span>{' '}
                               <span className="font-mono font-black text-slate-300">
@@ -1263,7 +1263,7 @@ export default function TournamentRegistrationPage() {
                             </p>
 
                             <p>
-                              <span className="text-slate-600">
+                              <span className="theme-muted">
                                 Team Name:
                               </span>{' '}
                               <span className="font-black text-slate-300">
@@ -1275,7 +1275,7 @@ export default function TournamentRegistrationPage() {
                             </p>
 
                             <p>
-                              <span className="text-slate-600">
+                              <span className="theme-muted">
                                 Submitted:
                               </span>{' '}
                               {
@@ -1859,7 +1859,7 @@ export default function TournamentRegistrationPage() {
                       className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
                     />
 
-                    <span className="text-[11px] leading-5 text-slate-600">
+                    <span className="text-[11px] leading-5 theme-muted">
                       For identity safety, this must match the Game Name saved in your FC ARENA profile.
                     </span>
                   </label>

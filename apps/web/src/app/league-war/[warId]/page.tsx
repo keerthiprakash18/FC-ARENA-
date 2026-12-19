@@ -1206,7 +1206,7 @@ export default function LeagueWarDetailPage() {
                 }
               </p>
 
-              <p className="mt-1 text-[9px] font-black uppercase tracking-widest text-slate-600">
+              <p className="mt-1 text-[9px] font-black uppercase tracking-widest theme-muted">
                 War Points
               </p>
 
@@ -1214,7 +1214,7 @@ export default function LeagueWarDetailPage() {
                 war.readiness
                   .home
                   ? 'mt-2 text-[10px] font-black uppercase text-emerald-400'
-                  : 'mt-2 text-[10px] font-black uppercase text-slate-600'
+                  : 'mt-2 text-[10px] font-black uppercase theme-muted'
               }>
                 {war.readiness
                   .home
@@ -1236,7 +1236,7 @@ export default function LeagueWarDetailPage() {
                 }
               </p>
 
-              <p className="text-[9px] uppercase tracking-wider text-slate-600">
+              <p className="text-[9px] uppercase tracking-wider theme-muted">
                 confirmed
               </p>
             </div>
@@ -1279,7 +1279,7 @@ export default function LeagueWarDetailPage() {
                 }
               </p>
 
-              <p className="mt-1 text-[9px] font-black uppercase tracking-widest text-slate-600">
+              <p className="mt-1 text-[9px] font-black uppercase tracking-widest theme-muted">
                 War Points
               </p>
 
@@ -1287,7 +1287,7 @@ export default function LeagueWarDetailPage() {
                 war.readiness
                   .away
                   ? 'mt-2 text-[10px] font-black uppercase text-emerald-400'
-                  : 'mt-2 text-[10px] font-black uppercase text-slate-600'
+                  : 'mt-2 text-[10px] font-black uppercase theme-muted'
               }>
                 {war.readiness
                   .away
@@ -1327,7 +1327,7 @@ export default function LeagueWarDetailPage() {
         <details className="fc-help-disclosure"><summary>War schedule &amp; expiry</summary>
         <section className="mt-3 grid gap-3 md:grid-cols-3">
           <FcPanel className="p-4">
-            <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-600">
+            <p className="text-[9px] font-black uppercase tracking-[0.16em] theme-muted">
               Challenge Expiry
             </p>
             <p className="mt-2 text-sm font-black">
@@ -1340,7 +1340,7 @@ export default function LeagueWarDetailPage() {
           </FcPanel>
 
           <FcPanel className="p-4">
-            <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-600">
+            <p className="text-[9px] font-black uppercase tracking-[0.16em] theme-muted">
               Scheduled Start
             </p>
             <p className="mt-2 text-sm font-black">
@@ -1359,7 +1359,7 @@ export default function LeagueWarDetailPage() {
               ? 'border-red-400/25 p-4'
               : 'p-4'
           }>
-            <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-600">
+            <p className="text-[9px] font-black uppercase tracking-[0.16em] theme-muted">
               War Deadline
             </p>
             <p className={
@@ -1649,7 +1649,7 @@ export default function LeagueWarDetailPage() {
                       <span className={
                         side.ready
                           ? 'rounded-full bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase text-emerald-300'
-                          : 'rounded-full bg-white/[0.04] px-3 py-1 text-[9px] font-black uppercase text-slate-600'
+                          : 'rounded-full bg-white/[0.04] px-3 py-1 text-[9px] font-black uppercase theme-muted'
                       }>
                         {side.ready
                           ? '✓ Ready & Locked'
@@ -1710,7 +1710,7 @@ export default function LeagueWarDetailPage() {
                                 <span className={
                                   selected
                                     ? 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-400 text-xs font-black text-[#18070b]'
-                                    : 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-xs font-black text-slate-600'
+                                    : 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-xs font-black theme-muted'
                                 }>
                                   {selected
                                     ? slot
@@ -1724,7 +1724,7 @@ export default function LeagueWarDetailPage() {
                                     )}
                                   </span>
 
-                                  <span className="mt-0.5 block font-mono text-[9px] text-slate-600">
+                                  <span className="mt-0.5 block font-mono text-[9px] theme-muted">
                                     {
                                       player.playerCode ||
                                       'FC Arena Player'
@@ -1994,7 +1994,7 @@ export default function LeagueWarDetailPage() {
                       }
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                        <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                           Match {
                             match.sequence
                           } · Leg {
@@ -2025,7 +2025,7 @@ export default function LeagueWarDetailPage() {
                             )}
                           </p>
 
-                          <p className="mt-1 truncate text-[9px] text-slate-600">
+                          <p className="mt-1 truncate text-[9px] theme-muted">
                             {
                               homeLeague.name
                             }
@@ -2062,7 +2062,7 @@ export default function LeagueWarDetailPage() {
                               className="h-11 w-14 rounded-lg border border-white/10 bg-black/20 text-center text-lg font-black outline-none focus:border-rose-400/40"
                             />
 
-                            <span className="text-xs font-black text-slate-600">
+                            <span className="text-xs font-black theme-muted">
                               –
                             </span>
 
@@ -2113,7 +2113,7 @@ export default function LeagueWarDetailPage() {
                             )}
                           </p>
 
-                          <p className="mt-1 truncate text-[9px] text-slate-600">
+                          <p className="mt-1 truncate text-[9px] theme-muted">
                             {
                               awayLeague.name
                             }
@@ -2164,7 +2164,7 @@ export default function LeagueWarDetailPage() {
                                   : '📷 Upload Match Screenshot'}
                             </span>
 
-                            <span className="mt-1 block text-[9px] text-slate-600">
+                            <span className="mt-1 block text-[9px] theme-muted">
                               PNG · JPG · WEBP · max 8 MB
                             </span>
                           </label>
@@ -2256,7 +2256,7 @@ export default function LeagueWarDetailPage() {
                             </button>
                           </div>
 
-                          <p className="text-[10px] leading-4 text-slate-600">
+                          <p className="text-[10px] leading-4 theme-muted">
                             Walkover is recorded as 3–0 and still needs opponent confirmation.
                           </p>
                         </div>
@@ -2368,7 +2368,7 @@ export default function LeagueWarDetailPage() {
                       ) : null}
 
                       {confirmed ? (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-[10px] font-bold text-slate-600">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-[10px] font-bold theme-muted">
                           <span>
                             ✓ Official confirmed result
                           </span>
@@ -2474,7 +2474,7 @@ export default function LeagueWarDetailPage() {
                           war.mvp.wins
                         }
                       </p>
-                      <p className="mt-1 text-[8px] font-black uppercase text-slate-600">
+                      <p className="mt-1 text-[8px] font-black uppercase theme-muted">
                         Wins
                       </p>
                     </div>
@@ -2485,7 +2485,7 @@ export default function LeagueWarDetailPage() {
                           war.mvp.goalDifference
                         }
                       </p>
-                      <p className="mt-1 text-[8px] font-black uppercase text-slate-600">
+                      <p className="mt-1 text-[8px] font-black uppercase theme-muted">
                         GD
                       </p>
                     </div>
@@ -2496,14 +2496,14 @@ export default function LeagueWarDetailPage() {
                           war.mvp.winRate
                         }%
                       </p>
-                      <p className="mt-1 text-[8px] font-black uppercase text-slate-600">
+                      <p className="mt-1 text-[8px] font-black uppercase theme-muted">
                         Win Rate
                       </p>
                     </div>
                   </div>
                 ) : null}
 
-                <p className="mt-4 text-[10px] leading-5 text-slate-600">
+                <p className="mt-4 text-[10px] leading-5 theme-muted">
                   MVP order: Wins → Goal Difference → Goals For → fewer losses.
                 </p>
               </div>
@@ -2535,7 +2535,7 @@ export default function LeagueWarDetailPage() {
                         row.position <=
                         3
                           ? 'text-center text-sm font-black text-emerald-300'
-                          : 'text-center text-xs font-black text-slate-600'
+                          : 'text-center text-xs font-black theme-muted'
                       }>
                         #{
                           row.position
@@ -2550,7 +2550,7 @@ export default function LeagueWarDetailPage() {
                           }
                         </p>
 
-                        <p className="mt-0.5 text-[9px] text-slate-600">
+                        <p className="mt-0.5 text-[9px] theme-muted">
                           {
                             row.matches
                           }P · {
@@ -2570,7 +2570,7 @@ export default function LeagueWarDetailPage() {
                           }
                         </p>
 
-                        <p className="mt-0.5 text-[9px] text-slate-600">
+                        <p className="mt-0.5 text-[9px] theme-muted">
                           {
                             row.winRate
                           }%
@@ -2609,7 +2609,7 @@ export default function LeagueWarDetailPage() {
                     .homeWins
                 }
               </p>
-              <p className="mt-1 text-[9px] font-black uppercase text-slate-600">
+              <p className="mt-1 text-[9px] font-black uppercase theme-muted">
                 {
                   war.homeLeague
                     .name
@@ -2624,7 +2624,7 @@ export default function LeagueWarDetailPage() {
                     .draws
                 }
               </p>
-              <p className="mt-1 text-[9px] font-black uppercase text-slate-600">
+              <p className="mt-1 text-[9px] font-black uppercase theme-muted">
                 Draws
               </p>
             </div>
@@ -2636,7 +2636,7 @@ export default function LeagueWarDetailPage() {
                     .awayWins
                 }
               </p>
-              <p className="mt-1 text-[9px] font-black uppercase text-slate-600">
+              <p className="mt-1 text-[9px] font-black uppercase theme-muted">
                 {
                   war.awayLeague
                     .name

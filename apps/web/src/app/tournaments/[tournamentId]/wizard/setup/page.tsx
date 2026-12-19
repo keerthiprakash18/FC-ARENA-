@@ -824,7 +824,7 @@ export default function TournamentSetupPage() {
                         LegType,
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="w-full rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
               >
                 <option value="SINGLE_LEG">
                   Single Leg
@@ -859,7 +859,7 @@ export default function TournamentSetupPage() {
                         FixtureMode,
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="w-full rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
               >
                 <option value="AUTOMATIC">
                   Automatic
@@ -902,7 +902,7 @@ export default function TournamentSetupPage() {
                         Visibility,
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="w-full rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
               >
                 <option value="PRIVATE">
                   Private
@@ -941,7 +941,7 @@ export default function TournamentSetupPage() {
                         RegistrationMode,
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="w-full rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
               >
                 <option value="OPEN">
                   Open
@@ -1030,7 +1030,7 @@ export default function TournamentSetupPage() {
                 tournament.description ??
                 ''
               }
-              className="rounded-xl border border-white/10 bg-[#080e15] px-4 py-3 outline-none"
+              className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3 outline-none"
             />
           </div>
           </details>
@@ -1049,7 +1049,7 @@ export default function TournamentSetupPage() {
                 tournament.rules ??
                 ''
               }
-              className="rounded-xl border border-white/10 bg-[#080e15] px-4 py-3 outline-none"
+              className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3 outline-none"
             />
           </div>
 

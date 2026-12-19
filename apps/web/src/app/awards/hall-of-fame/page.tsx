@@ -206,7 +206,7 @@ export default function HallOfFamePage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-slate-600">
+                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
                     {
                       item[0]
                     }
@@ -234,7 +234,7 @@ export default function HallOfFamePage() {
                 </h2>
               </div>
 
-              <span className="text-xs text-slate-600">
+              <span className="text-xs theme-muted">
                 Recorded honours only
               </span>
             </div>
@@ -296,7 +296,7 @@ export default function HallOfFamePage() {
                                 legend.ballonWins
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
                               Ballon
                             </p>
                           </div>
@@ -307,7 +307,7 @@ export default function HallOfFamePage() {
                                 legend.tournamentTitles
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
                               Titles
                             </p>
                           </div>
@@ -318,7 +318,7 @@ export default function HallOfFamePage() {
                                 legend.majorHonours
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider text-slate-600">
+                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
                               Honours
                             </p>
                           </div>
@@ -430,7 +430,7 @@ export default function HallOfFamePage() {
                                 }
                                 className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-center"
                               >
-                                <p className="text-[9px] font-black uppercase tracking-wider text-slate-600">
+                                <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                                   #
                                   {
                                     row.rank
@@ -523,7 +523,7 @@ export default function HallOfFamePage() {
                           </p>
                         </Link>
 
-                        <span className="text-xs text-slate-600">
+                        <span className="text-xs theme-muted">
                           {new Date(
                             champion.awardedAt,
                           ).toLocaleDateString()}

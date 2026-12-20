@@ -328,8 +328,6 @@ function buildPosterSvg(
             {
               dateStyle:
                 'medium',
-              timeStyle:
-                'short',
             },
           ).format(
             new Date(

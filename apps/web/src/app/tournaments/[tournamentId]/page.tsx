@@ -3,6 +3,7 @@ import { useRouteLeague } from '@/lib/active-league';
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
+import { formatFixtureDateLong } from '@/lib/matchday-dates';
 
 import { TournamentFormatOverview } from '@/components/tournaments/tournament-format-overview';
 import { LeaguePlayoffSetup } from '@/components/tournaments/league-playoff-setup';
@@ -441,7 +442,7 @@ export default function TournamentOverviewPage() {
 
         {nextFixture ? (
           <PremiumMatch home={entryName(nextFixture.home)} away={entryName(nextFixture.away)} label={`Next Match · ${nextFixture.roundName}`} status={<FcStatusBadge label={nextFixture.match?.status || nextFixture.status} />} href={nextFixture.match?.id ? `/matches/${nextFixture.match.id}` : `/tournaments/${tournamentId}/fixtures`}>
-            <span>{nextFixture.scheduledAt ? new Date(nextFixture.scheduledAt).toLocaleString() : "Schedule pending"}</span>
+            <span>{formatFixtureDateLong(nextFixture.scheduledAt) ?? "Schedule pending"}</span>
           </PremiumMatch>
         ) : tournament.status !== "COMPLETED" ? (
           <FcEmptyState

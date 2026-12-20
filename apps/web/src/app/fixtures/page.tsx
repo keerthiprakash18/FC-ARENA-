@@ -4,7 +4,7 @@ import { registerAppRefresh } from '@/lib/app-refresh';
 
 import { hydrateFixtureFeed, loadFixtureFeed } from '@/lib/fixture-feed';
 import { readFixturesViewState, saveFixturesViewState } from '@/lib/fixture-view-state';
-import { formatMatchdayDateRange } from '@/lib/matchday-dates';
+import { formatFixtureDateLong, formatMatchdayDateRange } from '@/lib/matchday-dates';
 import { ApiError } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -141,6 +141,9 @@ function dateGroup(value: string | null) {
   }
 
   const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Unscheduled";
+  }
 
   const today = new Date();
 
@@ -1072,11 +1075,8 @@ export default function FixturesPage() {
                               <div className="mt-5 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-end sm:justify-between">
                                 <div>
                                   <p className="text-xs font-black text-slate-300">
-                                    {fixture.scheduledAt
-                                      ? new Date(
-                                          fixture.scheduledAt,
-                                        ).toLocaleString()
-                                      : "Schedule pending"}
+                                    {formatFixtureDateLong(fixture.scheduledAt) ??
+                                      "Schedule pending"}
                                   </p>
 
                                   <p className="mt-1 text-[10px] theme-muted">

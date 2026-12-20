@@ -336,7 +336,7 @@ function fixtureKind(fixture: DashboardFixture, nowMs: number): NextFixtureKind 
   return isToday(fixture.scheduledAt, nowMs) ? "TODAY" : "UPCOMING";
 }
 
-function formatFixtureDateTime(value: string | null) {
+function formatFixtureDateOnly(value: string | null) {
   if (!value) {
     return "Schedule pending";
   }
@@ -350,33 +350,33 @@ function formatFixtureDateTime(value: string | null) {
     weekday: "short",
     month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   }).format(date);
 }
 
-function formatCountdown(value: string | null, nowMs: number) {
-  const scheduledAt = value ? new Date(value).getTime() : Number.NaN;
-  const remainingMs = scheduledAt - nowMs;
-
-  if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
-    return isToday(value, nowMs) ? "Today · Ready to play" : "Starting now";
+function formatFixtureDayLabel(value: string | null, nowMs: number) {
+  if (!value) {
+    return "Date pending";
   }
 
-  const totalMinutes = Math.floor(remainingMs / 60_000);
-  const days = Math.floor(totalMinutes / 1_440);
-  const hours = Math.floor((totalMinutes % 1_440) / 60);
-  const minutes = totalMinutes % 60;
-
-  if (days > 0) {
-    return `Starts in ${days}d ${hours}h`;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Date pending";
   }
 
-  if (hours > 0) {
-    return `Starts in ${hours}h ${minutes}m`;
+  if (localDateKey(date) === localDateKey(new Date(nowMs))) {
+    return "Today";
   }
 
-  return `Starts in ${Math.max(1, minutes)}m`;
+  const nowDate = new Date(nowMs);
+  const startToday = Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  const startTarget = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round((startTarget - startToday) / 86_400_000);
+
+  if (diffDays === 1) {
+    return "Tomorrow";
+  }
+
+  return formatFixtureDateOnly(value);
 }
 
 function fixtureBelongsToUser(
@@ -1008,13 +1008,15 @@ export default function DashboardPage() {
                     </h2>
                     <span className={v4Styles.countdownPill}>
                       <span className={v4Styles.liveDot} aria-hidden="true" />
-                      {nextFixtureKind === "UPCOMING" || nextFixtureKind === "TODAY"
-                        ? formatCountdown(nextFixture.scheduledAt, nowMs)
-                        : nextFixtureKind === "POSTPONED"
-                          ? "Awaiting new kickoff"
-                          : nextFixtureKind === "UNSCHEDULED"
-                            ? "Kickoff pending"
-                            : formatFixtureDateTime(nextFixture.scheduledAt)}
+                      {nextFixtureKind === "LIVE"
+                        ? "Live now"
+                        : nextFixtureKind === "UPCOMING" || nextFixtureKind === "TODAY"
+                          ? formatFixtureDayLabel(nextFixture.scheduledAt, nowMs)
+                          : nextFixtureKind === "POSTPONED"
+                            ? "Awaiting new date"
+                            : nextFixtureKind === "UNSCHEDULED"
+                              ? "Date pending"
+                              : formatFixtureDateOnly(nextFixture.scheduledAt)}
                     </span>
                   </div>
 
@@ -1039,7 +1041,7 @@ export default function DashboardPage() {
                   </div>
 
                   <p className={v4Styles.heroMetaLine}>
-                    {nextFixture.tournamentName} · {nextFixture.roundName} · {formatFixtureDateTime(nextFixture.scheduledAt)}
+                    {nextFixture.tournamentName} · {nextFixture.roundName} · {formatFixtureDateOnly(nextFixture.scheduledAt)}
                   </p>
 
                   <div className={v4Styles.heroActions}>
@@ -1067,12 +1069,18 @@ export default function DashboardPage() {
                           {fixtureIndex + 1} of {browsableFixtures.length}
                         </span>
                         <div className={v4Styles.carouselDots} aria-hidden="true">
-                          {browsableFixtures.slice(0, 6).map((item, idx) => (
-                            <span
-                              key={item.id}
-                              className={idx === fixtureIndex ? v4Styles.carouselDotActive : v4Styles.carouselDot}
-                            />
-                          ))}
+                          {(() => {
+                            const maxDots = 6;
+                            const start = browsableFixtures.length > maxDots
+                              ? Math.max(0, Math.min(fixtureIndex - 2, browsableFixtures.length - maxDots))
+                              : 0;
+                            return browsableFixtures.slice(start, start + maxDots).map((item, idx) => (
+                              <span
+                                key={item.id}
+                                className={start + idx === fixtureIndex ? v4Styles.carouselDotActive : v4Styles.carouselDot}
+                              />
+                            ));
+                          })()}
                         </div>
                       </div>
                       <button

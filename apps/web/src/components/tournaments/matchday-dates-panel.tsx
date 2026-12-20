@@ -49,7 +49,7 @@ export function MatchdayDatesPanel({
 
   const [startDate, setStartDate] = useState(initialStart);
   const [intervalDays, setIntervalDays] = useState(1);
-  const [defaultMatchTime, setDefaultMatchTime] = useState('20:00');
+  const defaultMatchTime = '12:00';
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [includeActiveAndCompleted, setIncludeActiveAndCompleted] = useState(false);
   const [overrides, setOverrides] = useState<Record<number, string>>({});
@@ -85,7 +85,7 @@ export function MatchdayDatesPanel({
         .map(([md, date]) => ({
           matchday: Number(md),
           date,
-          time: defaultMatchTime || '20:00',
+          time: defaultMatchTime,
         }));
 
       const res = await authenticatedRequest<{
@@ -101,7 +101,7 @@ export function MatchdayDatesPanel({
         body: JSON.stringify({
           startDate,
           intervalDays,
-          defaultMatchTime: defaultMatchTime || '20:00',
+          defaultMatchTime,
           timezoneOffsetMinutes: new Date().getTimezoneOffset(),
           overwriteExisting,
           includeActiveAndCompleted,
@@ -150,7 +150,7 @@ export function MatchdayDatesPanel({
         )}
       </div>
 
-      <form onSubmit={(e) => void applyDates(e)} className="mt-4 grid gap-3 md:grid-cols-3">
+      <form onSubmit={(e) => void applyDates(e)} className="mt-4 grid gap-3 md:grid-cols-2">
         <label className="grid gap-1.5 text-xs font-bold theme-secondary-text">
           START DATE (MATCHDAY {matchdays[0]})
           <input
@@ -183,22 +183,8 @@ export function MatchdayDatesPanel({
           </select>
         </label>
 
-        <label className="grid gap-1.5 text-xs font-bold theme-secondary-text">
-          DEFAULT MATCH TIME
-          <input
-            type="time"
-            required
-            value={defaultMatchTime}
-            onChange={(e) => {
-              setDefaultMatchTime(e.target.value);
-              setInlineNotice(null);
-            }}
-            className="theme-input min-h-11 rounded-xl border px-3.5 text-sm font-medium"
-          />
-        </label>
-
         {preview.length > 0 ? (
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="theme-secondary-text text-[11px] font-bold uppercase tracking-wider">
                 Date preview ({preview[0].label} → {preview[preview.length - 1].label})
@@ -235,7 +221,7 @@ export function MatchdayDatesPanel({
           </div>
         ) : null}
 
-        <details className="md:col-span-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]/50 px-3.5 py-2.5">
+        <details className="md:col-span-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]/50 px-3.5 py-2.5">
           <summary className="cursor-pointer text-xs font-bold theme-text">
             Customize individual matchday dates (optional)
           </summary>
@@ -263,7 +249,7 @@ export function MatchdayDatesPanel({
           </div>
         </details>
 
-        <div className="grid gap-2 md:col-span-3">
+        <div className="grid gap-2 md:col-span-2">
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium theme-secondary-text">
             <input
               type="checkbox"
@@ -293,7 +279,7 @@ export function MatchdayDatesPanel({
         {inlineNotice ? (
           <div
             role={inlineNotice.tone === 'error' ? 'alert' : 'status'}
-            className={`md:col-span-3 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+            className={`md:col-span-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
               inlineNotice.tone === 'success'
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : inlineNotice.tone === 'error'
@@ -305,7 +291,7 @@ export function MatchdayDatesPanel({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-3 md:col-span-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 md:col-span-2">
           <button
             type="submit"
             disabled={busy || !startDate}

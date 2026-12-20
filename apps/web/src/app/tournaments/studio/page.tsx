@@ -11,27 +11,101 @@ import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/au
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { DrawStudio } from './draw-studio';
 import { StudioReview } from './studio-review';
+import { AdminTournamentGuide } from '@/components/tournaments/admin-tournament-guide';
 import { formats, modes, readStored, storeLocally, teamSize, validation, type Format, type Settings, type Studio } from './studio-model';
 import styles from '../cup.module.css';
 
 const steps = ['Basics', 'Participants', 'Draw', 'Review'] as const;
+const formatHints: Record<Format, string> = {
+  LEAGUE_ROUND_ROBIN: 'Every player/team plays everyone once. Top of the table wins.',
+  DOUBLE_ROUND_ROBIN: 'Home & away league — everyone plays everyone twice.',
+  SINGLE_ELIMINATION: 'Direct knockout bracket — lose once and you are out.',
+  GROUP_STAGE_KNOCKOUT: 'Teams split into groups first, then top teams play knockouts.',
+  ELITE_CUP: 'Curated knockout cup with admin-managed entries.',
+  UCL_CUP: 'Champions-style groups followed by knockout rounds.',
+  CUSTOM_MANUAL: 'Build your own custom match schedule manually.',
+};
 type SavedDraft = { settings: Settings; step: number; id?: string; dirty?: boolean; create?: { requestId: string; body: Settings } };
 type Envelope<T> = { data: T };
 type LeagueChoice = { adminRole: string | null; league: { id: string; name: string; code: string } };
 
 export default function TournamentStudioPage() {
+  const router = useRouter();
   const params = useSearchParams();
   const leagueId = params.get('leagueId') || '';
   const draft = params.get('draft') || '';
   const mode = params.get('mode') || '';
   const format = params.get('format') || '';
   const [user, setUser] = useState<CurrentUser>();
-  const access = useRecoverableLoad(async signal => setUser(await getCurrentUser({ signal })));
-  const content = !leagueId ? <FcErrorState message="Choose a league in Cup Center before opening Tournament Studio." /> :
-    access.error ? <FcErrorState message={access.error} onRetry={access.retry} /> :
-    !user ? <FcLoadingScreen label="Opening Tournament Studio…" embedded /> :
-    <StudioSession key={user.id + ':' + leagueId + ':' + draft + ':' + mode + ':' + format}
-      leagueId={leagueId} draftId={draft} userId={user.id} initialMode={mode} initialFormat={format} />;
+  const [adminLeagues, setAdminLeagues] = useState<LeagueChoice[] | null>(null);
+  const access = useRecoverableLoad(async signal => {
+    const current = await getCurrentUser({ signal });
+    setUser(current);
+    if (!leagueId) {
+      const response = await authenticatedRequest<Envelope<{ leagues: LeagueChoice[] }>>('/leagues/my', { signal });
+      const managed = response.data.leagues.filter(item => Boolean(item.adminRole));
+      setAdminLeagues(managed);
+      if (managed.length === 1) {
+        const qs = new URLSearchParams({ leagueId: managed[0].league.id });
+        if (draft) qs.set('draft', draft);
+        if (mode) qs.set('mode', mode);
+        if (format) qs.set('format', format);
+        router.replace('/tournaments/studio?' + qs.toString());
+      }
+    }
+  }, leagueId + ':' + draft + ':' + mode + ':' + format);
+
+  let content: ReactNode;
+  if (access.error) content = <FcErrorState message={access.error} onRetry={access.retry} />;
+  else if (!user || (!leagueId && (!adminLeagues || adminLeagues.length === 1))) content = <FcLoadingScreen label="Opening Tournament Studio…" embedded />;
+  else if (!leagueId && adminLeagues) {
+    content = (
+      <div className={styles.studio}>
+        <div className={styles.studioHeader}>
+          <Link href="/tournaments">← Cup Center</Link>
+          <span>Step 0 · Pick a league</span>
+          <h1>Tournament Studio</h1>
+          <p>{adminLeagues.length ? 'Select which league you want to create this tournament in.' : 'Create or join a league as an admin first to start a tournament.'}</p>
+        </div>
+        <AdminTournamentGuide compact />
+        <section className={styles.studioPanel}>
+          {adminLeagues.length ? (
+            <div className={styles.formStack}>
+              <h2>Your managed leagues</h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {adminLeagues.map(item => (
+                  <button
+                    key={item.league.id}
+                    type="button"
+                    className={styles.subButton}
+                    onClick={() => {
+                      const qs = new URLSearchParams({ leagueId: item.league.id });
+                      if (mode) qs.set('mode', mode);
+                      if (format) qs.set('format', format);
+                      router.push('/tournaments/studio?' + qs.toString());
+                    }}
+                  >
+                    <strong>{item.league.name}</strong> · {item.league.code}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className={styles.formStack}>
+              <h2>No managed league yet</h2>
+              <p className={styles.muted}>Only league owners and admins can create tournaments. Open Leagues to create your own league in seconds.</p>
+              <Link href="/leagues" className={styles.goldButton}>Open Leagues</Link>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  } else {
+    content = (
+      <StudioSession key={user.id + ':' + leagueId + ':' + draft + ':' + mode + ':' + format}
+        leagueId={leagueId} draftId={draft} userId={user.id} initialMode={mode} initialFormat={format} />
+    );
+  }
   return <AppShell currentUser={user}>{content}</AppShell>;
 }
 
@@ -209,6 +283,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
             {Object.entries(formats).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <p className={styles.muted}>{formatHints[settings.competitionFormat]}</p>
         <details><summary>Advanced settings</summary><label>Description<textarea maxLength={3000} value={settings.description} rows={3} onChange={event => update({ description: event.target.value })} /></label></details>
       </fieldset>
       <div className={styles.footerActions}>
@@ -291,9 +366,13 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
           </button>
         </li>)}
       </ol>
+      <AdminTournamentGuide compact />
       <section className={styles.studioPanel}>
         <div className={styles.stepBody} key={step}>
-          <h2 tabIndex={-1} ref={heading}>{steps[step]}</h2>
+          <h2 tabIndex={-1} ref={heading}>{step === 2 && settings.mode === 'SOLO' ? 'Add players' : step === 2 && settings.mode === 'TEAM' ? 'Add teams' : steps[step]}</h2>
+          {!studio && step === 0 && (
+            <p className={styles.muted}>Private draft — players will not see this tournament until you click Publish in Step 4.</p>
+          )}
           {error && <p className={styles.error} role="alert">{error}</p>}
           {notice && <p className={styles.notice} role="status">{notice}</p>}
           {panel}

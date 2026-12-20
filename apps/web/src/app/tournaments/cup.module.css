@@ -165,7 +165,7 @@
 .poolCount { font-size: .92rem; }
 .remainingPlayers { max-height: 14rem; overflow: auto; margin: .25rem 0 .75rem; padding-inline-start: 1.75rem; list-style: decimal; }
 .remainingPlayers li { padding: .3rem 0; overflow-wrap: anywhere; }
-.drawTools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem; }
+.drawTools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap: .4rem; }
 .drawTools button[aria-pressed=true],.drawOverview button[aria-pressed=true] { color: var(--cup-gold); border-color: var(--cup-gold); }
 .playerList { list-style: none; display: grid; gap: .35rem; padding: 0; margin: 0 0 .5rem; max-height: 14rem; overflow: auto; }
 .playerList li label { display: grid; grid-template-columns: auto auto minmax(0,1fr); align-items: center; gap: .6rem; min-height: 44px; padding: .35rem .5rem; border: 1px solid var(--cup-line); border-radius: .55rem; background: var(--cup-panel); cursor: pointer; overflow-wrap: anywhere; }
@@ -204,7 +204,7 @@
 .revealEntry strong { font-size: .82rem; }
 .savedResult { padding-bottom: .65rem; color: var(--cup-muted); }
 @media (min-width: 660px) {
-  .drawTools { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .drawTools { grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
   .studioHeader { padding: 1.4rem; }
 }
 

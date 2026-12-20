@@ -22,7 +22,7 @@ const tools: [Tool, string][] = [['IMPORT', 'Import pairs'], ['PLAYER', 'Player 
 export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: Studio; endpoint: string; storageKey: string; reload: () => Promise<Studio> }) {
   const [form, setForm] = useState<Form>(() => ({
     ...initial,
-    tool: ['DUO', 'TEAM'].includes(studio.tournament.mode) && studio.tournament.registrationMode === 'ADMIN_ONLY' ? 'MANUAL' : initial.tool,
+    tool: studio.tournament.mode === 'DUO' && studio.tournament.registrationMode !== 'ADMIN_ONLY' ? 'PLAYER' : 'MANUAL',
     ...readStored<Partial<Form>>(storageKey + ':form'),
   }));
   const [pending, setPending] = useState(() => readStored<Pending>(storageKey));
@@ -37,6 +37,16 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
   const lock = useRef(false);
   const audio = useRef<AudioContext | undefined>(undefined);
   const { tournament, entries, availablePlayers, editable } = studio;
+  const isDuo = tournament.mode === 'DUO';
+  const isSolo = tournament.mode === 'SOLO';
+  const visibleTools = tools.filter(([value]) => {
+    if (value === 'PLAYER' || value === 'CLUB') return isDuo;
+    if (value === 'GROUP') return tournament.competitionFormat === 'GROUP_STAGE_KNOCKOUT';
+    if (value === 'IMPORT') return ['DUO', 'TEAM'].includes(tournament.mode);
+    return true;
+  });
+  const defaultTool: Tool = isDuo && tournament.registrationMode !== 'ADMIN_ONLY' ? 'PLAYER' : 'MANUAL';
+  const activeTool: Tool = visibleTools.some(([value]) => value === form.tool) ? form.tool : defaultTool;
   const approved = entries.filter(entry => entry.status === 'APPROVED');
   const editing = approved.find(entry => entry.id === form.entryId);
   const players = [...availablePlayers, ...(editing?.members.filter(member => member.name !== 'Ineligible player') ?? [])];
@@ -131,17 +141,19 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
 
   function updatePool(ids: string[]) { update({ pool: ids }); }
 
-  const currentResult = result && ((result.live && result.outcome.kind === 'AUTO') || result.outcome.kind === 'PLAYER'
-    ? <LivePlayerWheel key={result.id} entries={result.outcome.entries} players={result.outcome.options} duo={tournament.mode === 'DUO'}
+  const currentResult = result && (isDuo && ((result.live && result.outcome.kind === 'AUTO') || result.outcome.kind === 'PLAYER')
+    ? <LivePlayerWheel key={result.id} entries={result.outcome.entries} players={result.outcome.options} duo={isDuo}
         audio={sound ? result.audio : undefined} onComplete={() => setRevealing(false)} />
-    : <DrawReveal key={result.id} outcome={result.outcome} entries={entries}
-        audio={sound ? result.audio : undefined} onComplete={() => setRevealing(false)} />);
+    : result.outcome.kind !== 'PLAYER'
+      ? <DrawReveal key={result.id} outcome={result.outcome} entries={entries}
+          audio={sound ? result.audio : undefined} onComplete={() => setRevealing(false)} />
+      : null);
 
   return <div className={styles.formStack}>
     <div className={styles.drawOverview}>
-      <p><strong>League: {studio.selectedLeague.name}</strong> · {studio.selectedLeague.memberCount} joined members · {studio.eligiblePlayerCount} eligible for drawing. Only this league&apos;s players can be selected.</p>
-      <p><strong>{approved.length}/{tournament.maxEntries}</strong> {tournament.mode === 'DUO' ? 'Duo teams formed' : 'approved entries'} · {availablePlayers.length} eligible players available</p>
-      <button className={styles.subButton} type="button" aria-pressed={sound} onClick={() => setSound(value => !value)}>Sound {sound ? 'on' : 'off'}</button>
+      <p><strong>League: {studio.selectedLeague.name}</strong> · {studio.selectedLeague.memberCount} joined members · {studio.eligiblePlayerCount} eligible. Only this league&apos;s players can be selected.</p>
+      <p><strong>{approved.length}/{tournament.maxEntries}</strong> {isDuo ? 'Duo teams formed' : isSolo ? 'players added' : 'approved teams'} · {availablePlayers.length} eligible players left</p>
+      {isDuo && <button className={styles.subButton} type="button" aria-pressed={sound} onClick={() => setSound(value => !value)}>Sound {sound ? 'on' : 'off'}</button>}
     </div>
     {studio.unavailableMembers.length > 0 && <details className={styles.formatList}>
       <summary>{studio.unavailableMembers.length} league member(s) unavailable for drawing</summary>
@@ -164,22 +176,71 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
       )}
     </div>}
     {editable && <fieldset disabled={drawBusy} className={styles.formStack}>
-      {['DUO', 'TEAM'].includes(tournament.mode) && form.tool !== 'IMPORT' && entries.length === 0 &&
-        <p className={styles.muted}>Already have your teams? Choose {tournament.mode === 'DUO' ? 'Import pairs' : 'Import teams'} to keep those squads.</p>}
-      <div className={styles.drawTools} role="group" aria-label="Draw tools">
-        {tools.filter(([value]) => (value !== 'GROUP' || tournament.competitionFormat === 'GROUP_STAGE_KNOCKOUT') &&
-          (value !== 'IMPORT' || ['DUO', 'TEAM'].includes(tournament.mode))).map(([value, label]) => (
-          <button key={value} type="button" className={styles.subButton} aria-pressed={form.tool === value} onClick={() => selectTool(value)}>
-            {value === 'IMPORT' && tournament.mode === 'TEAM' ? 'Import teams' : label}
+      {['DUO', 'TEAM'].includes(tournament.mode) && activeTool !== 'IMPORT' && entries.length === 0 &&
+        <p className={styles.muted}>Already have your teams? Choose {isDuo ? 'Import pairs' : 'Import teams'} to keep those squads.</p>}
+      {isSolo && (
+        <p className={styles.muted}>
+          Solo mode is simple: select players directly from your league (no spin wheel). Tick multiple players to quick-add them together, or add one player with a specific club name below.
+        </p>
+      )}
+      {visibleTools.length > 1 && <div className={styles.drawTools} role="group" aria-label="Draw tools">
+        {visibleTools.map(([value, label]) => (
+          <button key={value} type="button" className={styles.subButton} aria-pressed={activeTool === value} onClick={() => selectTool(value)}>
+            {value === 'IMPORT' && tournament.mode === 'TEAM' ? 'Import teams'
+              : value === 'MANUAL' && isSolo ? 'Add players'
+              : value === 'MANUAL' && tournament.mode === 'TEAM' ? 'Add teams'
+              : label}
           </button>
         ))}
-      </div>
-      {form.tool === 'IMPORT' && ['DUO', 'TEAM'].includes(tournament.mode) && <ImportDuoPairs studio={studio} storageKey={storageKey + ':import'}
+      </div>}
+      {activeTool === 'IMPORT' && ['DUO', 'TEAM'].includes(tournament.mode) && <ImportDuoPairs studio={studio} storageKey={storageKey + ':import'}
         onImport={pairs => run({ kind: 'IMPORT', pairs })} />}
-      {form.tool === 'MANUAL' && <form className={styles.formStack} onSubmit={event => {
+      {activeTool === 'MANUAL' && isSolo && remainingEntries > 0 && availablePlayers.length > 0 && (
+        <section className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]/60 p-4" aria-label="Quick add multiple players">
+          <div className={styles.formStack}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3>Quick add multiple players</h3>
+                <p className={styles.muted}>Tick players and add them all at once — no spin wheel. Up to {remainingEntries} open spots.</p>
+              </div>
+              <div className={styles.inlineActions}>
+                <button type="button" className={styles.subButton} disabled={poolIds.length >= poolLimit || !matchingPool.some(player => !selectedPool.has(player.id))}
+                  onClick={() => updatePool([...poolIds, ...matchingPool.filter(player => !selectedPool.has(player.id)).slice(0, poolLimit - poolIds.length).map(player => player.id)])}>
+                  {search ? 'Select matching' : 'Select up to ' + poolLimit}
+                </button>
+                {poolIds.length > 0 && <button type="button" className={styles.subButton} onClick={() => updatePool([])}>Clear</button>}
+              </div>
+            </div>
+            <label>Search league players<input type="search" value={query} onChange={event => { setQuery(event.target.value); setVisible(24); }} placeholder="Search name or player code…" /></label>
+            <ul className={styles.playerList}>
+              {matchingPool.slice(0, visible).map(player => (
+                <PoolPlayer
+                  key={player.id}
+                  player={player}
+                  selected={selectedPool.has(player.id)}
+                  full={poolIds.length >= poolLimit}
+                  onToggle={() => updatePool(selectedPool.has(player.id) ? poolIds.filter(id => id !== player.id) : [...poolIds, player.id])}
+                />
+              ))}
+            </ul>
+            {!matchingPool.length && <p className={styles.muted}>No eligible players found.</p>}
+            {matchingPool.length > visible && <button type="button" className={styles.subButton} onClick={() => setVisible(count => count + 24)}>Show more players</button>}
+            <button
+              type="button"
+              className={styles.goldButton}
+              disabled={poolIds.length === 0 || poolIds.length > poolLimit}
+              onClick={() => void run({ kind: 'AUTO', poolPlayerIds: poolIds })}
+            >
+              Add {poolIds.length || ''} selected player{poolIds.length === 1 ? '' : 's'}
+            </button>
+          </div>
+        </section>
+      )}
+      {activeTool === 'MANUAL' && <form className={styles.formStack} onSubmit={event => {
         event.preventDefault();
         void run({ kind: 'MANUAL', playerIds: form.players, captainId: form.captain || form.players[0], name: form.name, entryId: editing?.id, reason: form.reason });
       }}>
+        {isSolo && <h3>Add or edit one player with a club name</h3>}
         <label>Entry
           <select value={editing?.id ?? ''} onChange={event => {
             const entry = approved.find(item => item.id === event.target.value);
@@ -219,7 +280,7 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
            {editing ? 'Save override' : tournament.mode === 'DUO' ? 'Save Duo team' : 'Add entry'}
         </button>
       </form>}
-      {form.tool === 'PLAYER' && <section className={styles.formStack} aria-label="Player draw">
+      {activeTool === 'PLAYER' && isDuo && <section className={styles.formStack} aria-label="Player draw">
         {remainingEntries === 0 ? <p className={styles.notice}>All entry places are filled. Open Club wheel to assign club names.</p> : form.poolLocked ? <>
           {!revealing && <p className={styles.poolCount} role="status"><strong>{poolIds.length}</strong> players remain in this pool</p>}
           <p className={styles.muted}>Start once to save all {tournament.mode === 'DUO' ? 'pairs' : 'entries'} in this pool and reveal the players one by one. You can pause the reveal or show all results anytime.</p>
@@ -264,7 +325,7 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
           {poolIds.length > 0 && !canConfirmPool && <p className={styles.muted}>Choose players in sets of {tournament.teamSize} to form complete entries.</p>}
         </>}
       </section>}
-      {form.tool === 'CLUB' && <form className={styles.formStack} onSubmit={event => {
+      {activeTool === 'CLUB' && isDuo && <form className={styles.formStack} onSubmit={event => {
         event.preventDefault();
         if (clubTarget) void run({ kind: 'CLUB', entryId: clubTarget.id, clubs: availableClubs, reason: form.reason });
       }}>
@@ -280,7 +341,7 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
         <button className={styles.goldButton} type="submit" disabled={!clubTarget || !availableClubs.length || clubs.length > 128 || availableClubs.some(club => club.length > 120)}>Spin club wheel</button>
         {availableClubs.some(club => club.length > 120) && <p role="alert" className={styles.error}>Keep each club name within 120 characters.</p>}
       </form>}
-      {form.tool === 'GROUP' && <form className={styles.formStack} onSubmit={event => {
+      {activeTool === 'GROUP' && <form className={styles.formStack} onSubmit={event => {
         event.preventDefault(); void run({ kind: 'GROUP', groupCount: Number(form.groups || chooseGroup), reason: form.reason });
       }}>
         <label>Groups<input type="number" required min={2} max={16} value={tournament.groups.length || form.groups || chooseGroup} readOnly={Boolean(tournament.groups.length)}
@@ -302,7 +363,7 @@ export function DrawStudio({ studio, endpoint, storageKey, reload }: { studio: S
             })}</ul>
           </div>)}</div> :
           <>
-            {latest.kind === 'AUTO' && latest.entries.length > 0 && <button className={styles.subButton} type="button"
+            {isDuo && latest.kind === 'AUTO' && latest.entries.length > 0 && <button className={styles.subButton} type="button"
               onClick={() => { setRevealing(true); setResult({ id: 'saved-player-draw', outcome: latest, live: true }); }}>Replay saved player draw</button>}
             <ul>{latest.entries.map(entry => <li key={entry.id}>{entryName(entry)}</li>)}</ul>
           </>}

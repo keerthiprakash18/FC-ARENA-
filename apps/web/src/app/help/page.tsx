@@ -5,6 +5,7 @@ import {
   PublicInfoPage,
 } from '@/components/fc/public-info-page';
 import { SupportTicketPanel } from './support-ticket-panel';
+import { AdminTournamentGuide } from '@/components/tournaments/admin-tournament-guide';
 
 export default function HelpPage() {
   return (
@@ -46,6 +47,8 @@ export default function HelpPage() {
           Result submission, OCR verification, confirmed results and disputes are handled from the relevant Match Center so the correct fixture and permissions are preserved.
         </p>
       </PublicInfoCard>
+
+      <AdminTournamentGuide defaultOpen showCta />
 
        <SupportTicketPanel />
     </PublicInfoPage>

@@ -62,6 +62,10 @@ export class ScheduleMatchdaysDto {
   overwriteExisting?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  includeActiveAndCompleted?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })

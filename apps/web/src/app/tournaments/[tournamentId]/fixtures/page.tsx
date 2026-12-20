@@ -530,6 +530,25 @@ export default function TournamentFixturesPage() {
     return map;
   }, [fixtures]);
 
+  const { editableUndatedMatchdays, lockedUndatedMatchdays } = useMemo(() => {
+    const editableUndated = new Set<number>();
+    const lockedUndated = new Set<number>();
+    for (const fixture of fixtures) {
+      if (fixture.scheduledAt || fixture.status === 'CANCELLED') continue;
+      const md = fixture.matchday ?? fixture.roundNumber;
+      if (fixture.status === 'COMPLETED' || fixture.status === 'LIVE' || fixture.status === 'FORFEIT') {
+        lockedUndated.add(md);
+      } else {
+        editableUndated.add(md);
+      }
+    }
+    for (const md of editableUndated) lockedUndated.delete(md);
+    return {
+      editableUndatedMatchdays: editableUndated.size,
+      lockedUndatedMatchdays: lockedUndated.size,
+    };
+  }, [fixtures]);
+
   const matchdayDatesByKey = useMemo(() => {
     const map = new Map<number, string[]>();
     for (const fixture of filteredByGroup) {
@@ -816,6 +835,8 @@ export default function TournamentFixturesPage() {
             tournamentId={tournamentId}
             matchdays={allMatchdays}
             existingDatesByMatchday={existingDateByMatchday}
+            editableUndatedMatchdays={editableUndatedMatchdays}
+            lockedUndatedMatchdays={lockedUndatedMatchdays}
             onApplied={async (msg) => {
               setError('');
               setMessage(msg);

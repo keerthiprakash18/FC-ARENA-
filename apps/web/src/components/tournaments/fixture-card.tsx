@@ -140,6 +140,9 @@ export function FixtureCard({
   const [error, setError] =
     useState('');
 
+  const [savedNotice, setSavedNotice] =
+    useState('');
+
   useEffect(() => {
     setScheduledAt(
       toLocalInput(
@@ -185,6 +188,7 @@ export function FixtureCard({
 
     setBusy(true);
     setError('');
+    setSavedNotice('');
 
     try {
       await authenticatedRequest(
@@ -223,6 +227,7 @@ export function FixtureCard({
         },
       );
 
+      setSavedNotice('Schedule saved.');
       await onChanged();
     } catch (err) {
       setError(
@@ -452,8 +457,12 @@ export function FixtureCard({
           </div>
 
           {error ? (
-            <p role="alert" className="text-sm text-red-300">
+            <p role="alert" className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
               {error}
+            </p>
+          ) : savedNotice ? (
+            <p role="status" className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              {savedNotice}
             </p>
           ) : null}
 

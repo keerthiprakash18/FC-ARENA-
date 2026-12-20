@@ -122,7 +122,7 @@
 .studioHeader h1,.studioHeader p { grid-column: 1/-1; overflow-wrap: anywhere; }
 .studioHeader h1 { font-size: clamp(1.84rem,7vw,3rem); }
 .studioHeader p { color: var(--cup-muted); font-size: .86rem; }
-.steps { list-style: none; margin: 0; padding: .3rem; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid var(--cup-line); border-radius: .9rem; background: var(--cup-navy); }
+.steps { list-style: none; margin: 0; padding: .3rem; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border: 1px solid var(--cup-line); border-radius: .9rem; background: var(--cup-navy); }
 .steps li { min-width: 0; }
 .steps button { display: grid; justify-items: center; align-content: center; width: 100%; min-height: 60px; gap: .25rem; border-radius: .6rem; color: var(--cup-muted); font-size: clamp(.65rem,2.6vw,.8rem); transition: background-color .2s ease; }
 .steps button:disabled { opacity: .7; }
@@ -146,12 +146,19 @@
 .formStack input[type=checkbox],.formStack input[type=radio] { accent-color: var(--cup-gold); width: 1rem; height: 1rem; }
 .formStack details > summary { min-height: 44px; align-content: center; cursor: pointer; }
 .modeChoices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; }
-.formStack .modeChoices label { position: relative; align-content: start; background: var(--cup-panel); border: 1px solid var(--cup-line); border-radius: .65rem; padding: .58rem .42rem; cursor: pointer; transition: color .2s ease, border-color .2s ease, background-color .2s ease; }
-.modeChoices label:has(:checked) { border-color: var(--cup-gold); background: #f3ce7f12; }
-.modeChoices label:has(:focus-visible) { outline: 2px solid var(--cup-gold); outline-offset: 2px; }
+.formatChoices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .4rem; }
+.joinChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem; }
+.sizeChips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.sizeChip { min-height: 40px; padding: .35rem .85rem; border-radius: 999px; border: 1px solid var(--cup-line); background: var(--cup-panel); color: var(--cup-white); font-size: .82rem; font-weight: 700; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, color .2s ease; }
+.sizeChip[aria-pressed=true] { border-color: var(--cup-gold); background: var(--cup-gold); color: var(--cup-deep); }
+.sizeChip:disabled { opacity: .5; cursor: not-allowed; }
+.formStack :is(.modeChoices,.formatChoices,.joinChoices) label { position: relative; align-content: start; background: var(--cup-panel); border: 1px solid var(--cup-line); border-radius: .65rem; padding: .62rem .5rem; cursor: pointer; transition: color .2s ease, border-color .2s ease, background-color .2s ease; }
+.formStack :is(.modeChoices,.formatChoices,.joinChoices) label:has(:checked) { border-color: var(--cup-gold); background: #f3ce7f12; }
+.formStack :is(.modeChoices,.formatChoices,.joinChoices) label:has(:focus-visible) { outline: 2px solid var(--cup-gold); outline-offset: 2px; }
 .modeChoices svg { color: var(--cup-gold); }
-.modeChoices label input { position: absolute; top: .65rem; right: .45rem; }
-.modeChoices span,.muted { color: var(--cup-muted); font-size: .76rem; line-height: 1.47; font-weight: 450; }
+.formStack :is(.modeChoices,.formatChoices,.joinChoices) label input { position: absolute; top: .65rem; right: .45rem; }
+:is(.modeChoices,.formatChoices,.joinChoices) span,.muted { color: var(--cup-muted); font-size: .76rem; line-height: 1.47; font-weight: 450; }
+:is(.formatChoices,.joinChoices) strong { padding-right: 1.25rem; }
 .fieldGrid,.reviewStats { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr)); gap: .55rem; }
 .fieldGrid label { animation: cupEnter .2s ease-out both; }
 .footerActions,.inlineActions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }

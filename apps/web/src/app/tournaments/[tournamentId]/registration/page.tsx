@@ -2,6 +2,7 @@
 import { FootballTeamPicker } from '@/components/tournaments/football-team-picker';
 import { confirmAction } from '@/components/fc/confirmation-provider';
 import { normalizeTeamName } from '@/lib/entry-name';
+import { formatFixtureDateLong } from '@/lib/matchday-dates';
 import { squadSlotLabel } from '@/lib/team-slots';
 import { useRouteLeague } from '@/lib/active-league';
 import Link from 'next/link';
@@ -302,6 +303,7 @@ export default function TournamentRegistrationPage() {
   const [entriesRefreshKey, setEntriesRefreshKey] = useState(0);
 
   const [registrationSaved, setRegistrationSaved] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   const [
     busy,
@@ -431,7 +433,8 @@ export default function TournamentRegistrationPage() {
     const identityKey = `${current.id}:${tournamentId}`;
     if (initializedIdentity.current !== identityKey) {
       initializedIdentity.current = identityKey;
-      setPlayerCodes(current.player?.playerCode ?? ''); setGameName(current.player?.identity?.inGameName ?? '');
+      setPlayerCodes(next.mode === 'DUO' ? '' : (current.player?.playerCode ?? ''));
+      setGameName(current.player?.identity?.inGameName ?? '');
     }
     await refreshRegistrationState(next, signal);
   }, tournamentId);
@@ -1050,6 +1053,23 @@ export default function TournamentRegistrationPage() {
 
 
               <div className="flex flex-wrap gap-2">
+                {tournament.registrationMode !== 'ADMIN_ONLY' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/tournaments/${tournamentId}/registration`;
+                      void navigator.clipboard?.writeText(url).then(() => {
+                        setCopiedInvite(true);
+                        setMessage('Invite link copied! Share it on WhatsApp so players can join.');
+                        window.setTimeout(() => setCopiedInvite(false), 3000);
+                      }).catch(() => setMessage(`Share this link: ${url}`));
+                    }}
+                    className="theme-secondary-button min-h-11 rounded-xl border px-4 py-2 text-sm font-bold"
+                  >
+                    {copiedInvite ? 'Link Copied!' : 'Copy Invite Link'}
+                  </button>
+                ) : null}
+
                 {tournament.status ===
                   'DRAFT' &&
                 tournament.registrationMode !==
@@ -1278,11 +1298,7 @@ export default function TournamentRegistrationPage() {
                               <span className="theme-muted">
                                 Submitted:
                               </span>{' '}
-                              {
-                                new Date(
-                                  registration.createdAt,
-                                ).toLocaleString()
-                              }
+                              {formatFixtureDateLong(registration.createdAt) ?? '—'}
                             </p>
                           </div>
 
@@ -1851,16 +1867,23 @@ export default function TournamentRegistrationPage() {
                               .value,
                           )
                       }
+                      readOnly={hasInGameName}
                       required
                       maxLength={
                         80
                       }
                       placeholder="Your FC Mobile game name"
-                      className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
+                      className={`rounded-xl border border-white/10 px-4 py-3 outline-none focus:border-sky-400/50 ${
+                        hasInGameName ? 'bg-white/[0.03] font-semibold text-slate-300' : 'bg-black/20'
+                      }`}
                     />
 
                     <span className="text-[11px] leading-5 theme-muted">
-                      For identity safety, this must match the Game Name saved in your FC ARENA profile.
+                      {hasInGameName ? (
+                        <>Auto-filled from your profile. Update it anytime in <Link href="/profile" className="font-semibold underline">Profile</Link>.</>
+                      ) : (
+                        'For identity safety, this must match the Game Name saved in your FC ARENA profile.'
+                      )}
                     </span>
                   </label>
 

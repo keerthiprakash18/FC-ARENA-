@@ -6,18 +6,18 @@ import { FcIcon } from '@/components/fc/fc-icons';
 const GUIDE_STEPS = [
   {
     step: '1',
-    title: 'Create a private draft',
-    detail: 'Choose your league, enter a name, pick Solo / Duo / Team, and choose a format. Nothing goes live until you publish.',
+    title: 'Setup (10 seconds)',
+    detail: 'Pick a name, choose Solo / Duo / Team, pick League / Knockout / Groups + KO, and tap how many players. Private until you start.',
   },
   {
     step: '2',
-    title: 'Add players or teams',
-    detail: 'For Solo, pick players directly from your league (no spin wheel). For Duo, add pairs manually, import a list, or use the live Spin Wheel. For Team, add squads and captains.',
+    title: 'Add players or share invite link',
+    detail: 'For Solo, tick players directly (no spin wheel). For Duo, add pairs, import a list, or use the live Spin Wheel. Or share the WhatsApp invite link so players join themselves.',
   },
   {
     step: '3',
-    title: 'Check & publish',
-    detail: 'Open Review, generate the fixture preview, check the roster once, and click Publish when everything looks right.',
+    title: 'Tap Start Tournament',
+    detail: 'One button automatically generates the match schedule and makes the tournament live. You can also preview matches before starting.',
   },
   {
     step: '4',
@@ -65,7 +65,7 @@ export function AdminTournamentGuide({
   const body = (
     <div className={compact ? 'mt-3 space-y-3' : 'space-y-4'}>
       <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-medium leading-relaxed text-emerald-700 dark:text-emerald-200">
-        Safe for new admins: every tournament starts as a <strong>private draft</strong>. Players cannot see it until you click <strong>Publish</strong> in Step 4.
+        Safe for new admins: every tournament starts as a <strong>private draft</strong>. Players cannot see it until you tap <strong>Start Tournament</strong> in Step 3.
       </p>
 
       <div className="grid gap-2 sm:grid-cols-3">

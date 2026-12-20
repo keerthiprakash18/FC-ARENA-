@@ -4,7 +4,7 @@ import { confirmAction } from '@/components/fc/confirmation-provider';
 import Link from 'next/link';
 import { FcStatusBadge, legFormatLabel } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
-import { formatFixtureDateLong, formatFixtureTime } from '@/lib/matchday-dates';
+import { formatFixtureDateLong } from '@/lib/matchday-dates';
 import { FixtureTeamButton } from './fixture-team-button';
 import {
   useEffect,
@@ -64,7 +64,7 @@ function entryName(
   return 'TBD';
 }
 
-function toLocalInput(
+function toLocalDateInput(
   iso: string | null,
 ) {
   if (!iso) {
@@ -74,18 +74,14 @@ function toLocalInput(
   const date =
     new Date(iso);
 
-  const offset =
-    date.getTimezoneOffset();
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
 
-  const local =
-    new Date(
-      date.getTime() -
-        offset * 60_000,
-    );
-
-  return local
-    .toISOString()
-    .slice(0, 16);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function FixtureCard({
@@ -97,7 +93,7 @@ export function FixtureCard({
     scheduledAt,
     setScheduledAt,
   ] = useState(
-    toLocalInput(
+    toLocalDateInput(
       fixture.scheduledAt,
     ),
   );
@@ -145,7 +141,7 @@ export function FixtureCard({
 
   useEffect(() => {
     setScheduledAt(
-      toLocalInput(
+      toLocalDateInput(
         fixture.scheduledAt,
       ),
     );
@@ -181,8 +177,16 @@ export function FixtureCard({
 
     if (!scheduledAt) {
       setError(
-        'Select a date and time.',
+        'Select a match date.',
       );
+      return;
+    }
+
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(scheduledAt)
+      ? new Date(`${scheduledAt}T12:00:00`)
+      : new Date(scheduledAt);
+    if (Number.isNaN(parsedDate.getTime())) {
+      setError('Select a valid match date.');
       return;
     }
 
@@ -199,9 +203,7 @@ export function FixtureCard({
           body:
             JSON.stringify({
               scheduledAt:
-                new Date(
-                  scheduledAt,
-                ).toISOString(),
+                parsedDate.toISOString(),
 
               venue:
                 venue || undefined,
@@ -346,9 +348,6 @@ export function FixtureCard({
           <p className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
             <FcIcon name="calendar" size={14} />
             <span>{formatFixtureDateLong(fixture.scheduledAt)}</span>
-            {formatFixtureTime(fixture.scheduledAt) ? (
-              <span className="theme-secondary-text font-semibold">· {formatFixtureTime(fixture.scheduledAt)}</span>
-            ) : null}
           </p>
         ) : (
           <p className="text-sm font-semibold theme-muted">Date not scheduled</p>
@@ -384,9 +383,9 @@ export function FixtureCard({
             Admin Scheduling
           </p>
 
-          <label className="fc-field-label">Date and time
+          <label className="fc-field-label">Match date
 <input
-            type="datetime-local"
+            type="date"
             value={scheduledAt}
             onChange={(event) =>
               setScheduledAt(

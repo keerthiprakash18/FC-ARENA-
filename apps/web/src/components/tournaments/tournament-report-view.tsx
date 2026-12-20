@@ -21,7 +21,7 @@ function Score({ match }: { match: ReportMatch }) {
     <p className={styles.matchMeta}>{match.roundName} · {match.fixtureCode}{match.groupName ? ` · ${match.groupName}` : ''}</p>
     <div className={styles.scoreLine}><span>{match.home?.name ?? 'TBD'}</span><strong>{match.score ? `${match.score.home} – ${match.score.away}` : match.status === 'BYE' ? 'BYE' : '—'}</strong><span>{match.away?.name ?? 'TBD'}</span></div>
     <p className={styles.note}>{match.score ? 'Verified result' : reportLabel(match.status)}{match.score?.homePenalties !== null && match.score?.homePenalties !== undefined ? ` · Penalties ${match.score.homePenalties}–${match.score.awayPenalties}` : ''}{match.aggregate ? ` · Aggregate ${match.aggregate.home}–${match.aggregate.away}` : ''}</p>
-    {match.scheduledAt ? <p className={styles.note}>{reportDate(match.scheduledAt, true)}</p> : null}
+    {match.scheduledAt ? <p className={styles.note}>{reportDate(match.scheduledAt)}</p> : null}
   </article>;
 }
 

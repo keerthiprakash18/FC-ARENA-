@@ -16,6 +16,7 @@ import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcNotice } from "
 import { PremiumPitch } from "@/components/fc/premium-ui";
 import { ShareCard } from "@/components/fc/share-card";
 import { MatchReminder } from "@/components/fc/match-reminder";
+import { formatFixtureDateLong } from "@/lib/matchday-dates";
 import { PenaltyInputs, readPenaltyScores } from "@/components/matches/penalty-inputs";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -264,34 +265,6 @@ function confidenceClass(confidence: number | null) {
   return "border-red-400/20 bg-red-400/5 text-red-300";
 }
 
-function formatCountdown(target: string | null, now: number) {
-  if (!target) {
-    return null;
-  }
-
-  const targetMs = new Date(target).getTime();
-
-  if (Number.isNaN(targetMs)) {
-    return null;
-  }
-
-  const totalSeconds = Math.max(0, Math.floor((targetMs - now) / 1000));
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  if (days > 0) {
-    return `${days}d ${hours}h ${minutes}m`;
-  }
-
-  if (hours > 0) {
-    return `${hours}h ${minutes}m ${seconds}s`;
-  }
-
-  return `${minutes}m ${seconds}s`;
-}
-
 function realtimeBadgeClass(state: RealtimeConnectionState) {
   if (state === "connected") {
     return "border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-300";
@@ -305,34 +278,18 @@ function realtimeBadgeClass(state: RealtimeConnectionState) {
 }
 
 function MatchScheduleLabel({ schedule, status }: { schedule: MatchCenter['schedule']; status: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (status === 'COMPLETED' || status === 'CANCELLED') return;
-    const scheduledStart = new Date(schedule.scheduledAt ?? '').getTime();
-    const scheduledEnd = new Date(schedule.estimatedDeadlineAt ?? '').getTime();
-    let timer: number | undefined;
-    const update = () => {
-      window.clearTimeout(timer);
-      if (document.visibilityState === 'hidden') return;
-      const current = Date.now();
-      setNow(current);
-      const target = Number.isFinite(scheduledStart) && scheduledStart > current ? scheduledStart
-        : Number.isFinite(scheduledStart) && Number.isFinite(scheduledEnd) && scheduledEnd > current ? scheduledEnd : 0;
-      if (target > current) {
-        // Align the refresh cadence to the currently displayed boundary.
-        const delay = target - current > 86_400_000 ? Math.min(60_000, target - current - 86_400_000) : 1_000;
-        timer = window.setTimeout(update, Math.min(delay, target - current));
-      }
-    };
-    timer = window.setTimeout(update, 0);
-    document.addEventListener('visibilitychange', update);
-    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', update); };
-  }, [schedule.scheduledAt, schedule.estimatedDeadlineAt, status]);
   if (status === 'COMPLETED') return <>Match completed</>;
   if (status === 'CANCELLED') return <>Match cancelled</>;
-  const start = new Date(schedule.scheduledAt ?? '').getTime(), deadline = new Date(schedule.estimatedDeadlineAt ?? '').getTime();
-  return <>{!Number.isFinite(start) ? 'Schedule pending' : now < start ? `Starts in ${formatCountdown(schedule.scheduledAt, now)}`
-    : Number.isFinite(deadline) && now < deadline ? `Match window · ${formatCountdown(schedule.estimatedDeadlineAt, now)} left` : 'Scheduled match window ended'}</>;
+  if (!schedule.scheduledAt) return <>Schedule pending</>;
+  const date = new Date(schedule.scheduledAt);
+  if (Number.isNaN(date.getTime())) return <>Schedule pending</>;
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (isSameDay) return <>Today&apos;s match</>;
+  return <>{formatFixtureDateLong(schedule.scheduledAt) ?? 'Schedule pending'}</>;
 }
 
 export default function MatchRoomPage() {

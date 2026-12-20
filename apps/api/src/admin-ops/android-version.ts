@@ -4,7 +4,7 @@ export function compareAndroidVersions(
   right: string,
 ): number | null {
   const parse = (value: string) => {
-    if (value.length > 40) return null;
+    if (typeof value !== 'string' || value.length > 40) return null;
     const match =
       /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
         value,

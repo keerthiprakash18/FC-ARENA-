@@ -562,6 +562,27 @@ export class TournamentFixturePreviewService {
           const fixture
           of fixtures
         ) {
+          const claim = await tx.fixture.updateMany({
+            where: {
+              id: fixture.id,
+              publishedAt: null,
+            },
+            data: {
+              publishedAt,
+            },
+          });
+
+          if (claim.count === 0) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'FIXTURES_ALREADY_PUBLISHED',
+                message: 'Fixtures are already being published or have been published. Please refresh.',
+              },
+            });
+          }
+
           const existingMatch =
             await tx.match.findUnique({
               where: {
@@ -599,17 +620,6 @@ export class TournamentFixturePreviewService {
               },
             });
           }
-
-          await tx.fixture.update({
-            where: {
-              id:
-                fixture.id,
-            },
-
-            data: {
-              publishedAt,
-            },
-          });
         }
 
         const hasExplicitProgression =
@@ -755,8 +765,28 @@ export class TournamentFixturePreviewService {
           },
         });
     };
-    if (transaction) await publish(transaction);
-    else await this.prisma.$transaction(publish);
+    try {
+      if (transaction) await publish(transaction);
+      else await this.prisma.$transaction(publish);
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: unknown }).code === 'P2002'
+      ) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'FIXTURES_ALREADY_PUBLISHED',
+            message: 'Fixtures are already being published or have been published. Please refresh.',
+          },
+        });
+      }
+      throw error;
+    }
 
     return {
       success: true,

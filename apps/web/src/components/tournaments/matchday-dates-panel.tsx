@@ -12,6 +12,8 @@ interface MatchdayDatesPanelProps {
   tournamentId: string;
   matchdays: number[];
   existingDatesByMatchday: Map<number, string | null>;
+  editableUndatedMatchdays?: number;
+  lockedUndatedMatchdays?: number;
   onApplied: (message: string) => Promise<void>;
   onError: (message: string) => void;
 }
@@ -32,6 +34,8 @@ export function MatchdayDatesPanel({
   tournamentId,
   matchdays,
   existingDatesByMatchday,
+  editableUndatedMatchdays,
+  lockedUndatedMatchdays = 0,
   onApplied,
   onError,
 }: MatchdayDatesPanelProps) {
@@ -47,25 +51,33 @@ export function MatchdayDatesPanel({
   const [intervalDays, setIntervalDays] = useState(1);
   const [defaultMatchTime, setDefaultMatchTime] = useState('20:00');
   const [overwriteExisting, setOverwriteExisting] = useState(false);
+  const [includeActiveAndCompleted, setIncludeActiveAndCompleted] = useState(false);
   const [overrides, setOverrides] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  const [inlineNotice, setInlineNotice] = useState<{ tone: 'success' | 'info' | 'error'; text: string } | null>(null);
 
   const preview = useMemo(
     () => buildMatchdayDatePreview(startDate, matchdays, intervalDays, overrides),
     [startDate, matchdays, intervalDays, overrides],
   );
 
-  const unscheduledMatchdays = useMemo(
-    () => matchdays.filter((md) => !existingDatesByMatchday.get(md)).length,
-    [matchdays, existingDatesByMatchday],
+  const unscheduledEditable = useMemo(
+    () =>
+      editableUndatedMatchdays !== undefined
+        ? editableUndatedMatchdays
+        : matchdays.filter((md) => !existingDatesByMatchday.get(md)).length,
+    [editableUndatedMatchdays, matchdays, existingDatesByMatchday],
   );
 
   if (matchdays.length === 0) return null;
+
+  const customCount = Object.keys(overrides).length;
 
   async function applyDates(event: FormEvent) {
     event.preventDefault();
     if (busy || !startDate) return;
     setBusy(true);
+    setInlineNotice(null);
     onError('');
     try {
       const matchdayDates = Object.entries(overrides)
@@ -77,7 +89,13 @@ export function MatchdayDatesPanel({
         }));
 
       const res = await authenticatedRequest<{
-        data: { message: string; updatedCount: number; skippedCount: number };
+        data: {
+          message: string;
+          updatedCount: number;
+          skippedCount: number;
+          skippedLockedCount?: number;
+          skippedAlreadyDatedCount?: number;
+        };
       }>(`/tournaments/${tournamentId}/fixtures/schedule-matchdays`, {
         method: 'POST',
         body: JSON.stringify({
@@ -86,12 +104,19 @@ export function MatchdayDatesPanel({
           defaultMatchTime: defaultMatchTime || '20:00',
           timezoneOffsetMinutes: new Date().getTimezoneOffset(),
           overwriteExisting,
+          includeActiveAndCompleted,
           ...(matchdayDates.length > 0 ? { matchdayDates } : {}),
         }),
       });
+      setInlineNotice({
+        tone: res.data.updatedCount > 0 ? 'success' : 'info',
+        text: res.data.message,
+      });
       await onApplied(res.data.message);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Unable to apply matchday dates.');
+      const msg = err instanceof Error ? err.message : 'Unable to apply matchday dates.';
+      setInlineNotice({ tone: 'error', text: msg });
+      onError(msg);
     } finally {
       setBusy(false);
     }
@@ -107,12 +132,16 @@ export function MatchdayDatesPanel({
           </p>
           <h2 className="mt-1 text-xl font-black">Day-by-Day Schedule</h2>
           <p className="theme-secondary-text mt-1 text-xs">
-            Assign one date per matchday automatically from your start date. Completed &amp; live matches are never changed.
+            Assign one date per matchday automatically from your start date. Status &amp; scores on live/completed matches are never altered.
           </p>
         </div>
-        {unscheduledMatchdays > 0 ? (
+        {unscheduledEditable > 0 ? (
           <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-600 dark:text-amber-300">
-            {unscheduledMatchdays} matchday{unscheduledMatchdays === 1 ? '' : 's'} need dates
+            {unscheduledEditable} upcoming matchday{unscheduledEditable === 1 ? '' : 's'} need dates
+          </span>
+        ) : lockedUndatedMatchdays > 0 ? (
+          <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-1 text-xs font-bold theme-secondary-text">
+            Upcoming dated · {lockedUndatedMatchdays} live/done undated
           </span>
         ) : (
           <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
@@ -128,7 +157,10 @@ export function MatchdayDatesPanel({
             type="date"
             required
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              setInlineNotice(null);
+            }}
             className="theme-input min-h-11 rounded-xl border px-3.5 text-sm font-medium"
           />
         </label>
@@ -137,7 +169,10 @@ export function MatchdayDatesPanel({
           DAYS BETWEEN MATCHDAYS
           <select
             value={intervalDays}
-            onChange={(e) => setIntervalDays(Number(e.target.value))}
+            onChange={(e) => {
+              setIntervalDays(Number(e.target.value));
+              setInlineNotice(null);
+            }}
             className="theme-input min-h-11 rounded-xl border px-3.5 text-sm font-medium"
           >
             <option value={1}>Every day (1 day)</option>
@@ -154,16 +189,33 @@ export function MatchdayDatesPanel({
             type="time"
             required
             value={defaultMatchTime}
-            onChange={(e) => setDefaultMatchTime(e.target.value)}
+            onChange={(e) => {
+              setDefaultMatchTime(e.target.value);
+              setInlineNotice(null);
+            }}
             className="theme-input min-h-11 rounded-xl border px-3.5 text-sm font-medium"
           />
         </label>
 
         {preview.length > 0 ? (
           <div className="md:col-span-3">
-            <p className="theme-secondary-text text-[11px] font-bold uppercase tracking-wider">
-              Date preview ({preview[0].label} → {preview[preview.length - 1].label})
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="theme-secondary-text text-[11px] font-bold uppercase tracking-wider">
+                Date preview ({preview[0].label} → {preview[preview.length - 1].label})
+              </p>
+              {customCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOverrides({});
+                    setInlineNotice(null);
+                  }}
+                  className="text-xs font-bold text-[var(--theme-primary)] underline-offset-2 hover:underline"
+                >
+                  Reset {customCount} custom date{customCount === 1 ? '' : 's'}
+                </button>
+              ) : null}
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {preview.slice(0, 14).map((item) => (
                 <span
@@ -197,12 +249,13 @@ export function MatchdayDatesPanel({
                 <input
                   type="date"
                   value={overrides[item.matchday] ?? item.date}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setOverrides((prev) => ({
                       ...prev,
                       [item.matchday]: e.target.value,
-                    }))
-                  }
+                    }));
+                    setInlineNotice(null);
+                  }}
                   className="theme-input min-h-10 rounded-lg border px-2.5 text-xs font-medium"
                 />
               </label>
@@ -210,24 +263,56 @@ export function MatchdayDatesPanel({
           </div>
         </details>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-3">
-          <label className="inline-flex items-center gap-2 text-xs font-medium theme-secondary-text cursor-pointer">
+        <div className="grid gap-2 md:col-span-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium theme-secondary-text">
             <input
               type="checkbox"
               checked={overwriteExisting}
-              onChange={(e) => setOverwriteExisting(e.target.checked)}
+              onChange={(e) => {
+                setOverwriteExisting(e.target.checked);
+                setInlineNotice(null);
+              }}
               className="h-4 w-4 rounded accent-[var(--theme-primary)]"
             />
             Replace already scheduled matchday dates
           </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium theme-secondary-text">
+            <input
+              type="checkbox"
+              checked={includeActiveAndCompleted}
+              onChange={(e) => {
+                setIncludeActiveAndCompleted(e.target.checked);
+                setInlineNotice(null);
+              }}
+              className="h-4 w-4 rounded accent-[var(--theme-primary)]"
+            />
+            Also label dates on live &amp; completed matches (status &amp; scores stay untouched)
+          </label>
+        </div>
 
+        {inlineNotice ? (
+          <div
+            role={inlineNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`md:col-span-3 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+              inlineNotice.tone === 'success'
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : inlineNotice.tone === 'error'
+                  ? 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            {inlineNotice.text}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-end gap-3 md:col-span-3">
           <button
             type="submit"
             disabled={busy || !startDate}
             className="theme-primary-button inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
           >
             <FcIcon name="calendar" size={16} />
-            {busy ? 'Applying dates…' : 'Apply Matchday Dates'}
+            {busy ? 'Saving dates…' : 'Apply Matchday Dates'}
           </button>
         </div>
       </form>

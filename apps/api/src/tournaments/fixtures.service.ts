@@ -814,6 +814,7 @@ export class FixturesService {
     });
 
     const overwrite = dto.overwriteExisting === true;
+    const includeActiveAndCompleted = dto.includeActiveAndCompleted === true;
     const lockedStatuses = new Set(['COMPLETED', 'LIVE', 'FORFEIT', 'CANCELLED']);
     const updates: Array<{
       id: string;
@@ -823,7 +824,10 @@ export class FixturesService {
       date: string;
       scheduledAt: Date;
       resultDeadlineAt: Date;
+      dateOnlyLabel: boolean;
     }> = [];
+    let skippedLockedCount = 0;
+    let skippedAlreadyDatedCount = 0;
     let skippedCount = 0;
 
     for (const fixture of fixtures) {
@@ -833,14 +837,17 @@ export class FixturesService {
         skippedCount += 1;
         continue;
       }
-      if (
+      const isLocked =
         lockedStatuses.has(fixture.status) ||
-        Boolean(fixture.match?.confirmedResultSubmissionId)
-      ) {
+        Boolean(fixture.match?.confirmedResultSubmissionId);
+
+      if (isLocked && (!includeActiveAndCompleted || fixture.status === 'CANCELLED')) {
+        skippedLockedCount += 1;
         skippedCount += 1;
         continue;
       }
       if (!overwrite && fixture.scheduledAt) {
+        skippedAlreadyDatedCount += 1;
         skippedCount += 1;
         continue;
       }
@@ -855,12 +862,21 @@ export class FixturesService {
         date: target.date,
         scheduledAt: target.scheduledAt,
         resultDeadlineAt,
+        dateOnlyLabel: isLocked,
       });
     }
 
     if (updates.length > 0) {
       await this.prisma.$transactionWithRetry(async (tx) => {
         for (const item of updates) {
+          if (item.dateOnlyLabel) {
+            // Preserve live/completed status, deadlines, matches and scores; only label matchday date.
+            await tx.fixture.update({
+              where: { id: item.id },
+              data: { scheduledAt: item.scheduledAt },
+            });
+            continue;
+          }
           await tx.fixture.update({
             where: { id: item.id },
             data: {
@@ -894,15 +910,23 @@ export class FixturesService {
         fixtureCount: updates.filter((u) => u.matchday === matchday).length,
       }));
 
+    const message =
+      updates.length > 0
+        ? `Saved matchday dates for ${updates.length} fixture${updates.length === 1 ? '' : 's'}${skippedLockedCount > 0 ? ` (${skippedLockedCount} live/completed skipped)` : ''}.`
+        : skippedAlreadyDatedCount > 0
+          ? `All ${skippedAlreadyDatedCount} matching fixtures already have dates. Enable "Replace already scheduled matchday dates" to update them.`
+          : skippedLockedCount > 0
+            ? `All ${skippedLockedCount} matching fixtures are live or completed. Enable "Also label dates on live & completed matches" to add missing dates safely.`
+            : 'No fixtures needed date updates.';
+
     return {
       success: true,
       data: {
-        message:
-          updates.length > 0
-            ? `Matchday dates updated for ${updates.length} fixture${updates.length === 1 ? '' : 's'}.`
-            : 'No fixtures needed date updates.',
+        message,
         updatedCount: updates.length,
         skippedCount,
+        skippedLockedCount,
+        skippedAlreadyDatedCount,
         schedule: scheduleSummary,
       },
       error: null,

@@ -70,7 +70,7 @@ export class ArenaMediaService implements OnModuleInit, OnModuleDestroy {
   }
   verifyGrant(postId: string, grant?: string): ImageGrant {
     try {
-      if (!grant || grant.length > 1000) throw new Error();
+      if (typeof postId !== 'string' || typeof grant !== 'string' || !grant || grant.length > 1000) throw new Error();
       const [payload, signature, extra] = grant.split('.');
       if (!payload || !signature || extra) throw new Error();
       const expected = Buffer.from(this.signature(payload));

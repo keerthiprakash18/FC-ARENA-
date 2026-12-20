@@ -89,6 +89,17 @@ export class TournamentGroupsService {
       });
     }
 
+    if (groupNames.length > 16) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'TOO_MANY_GROUPS',
+          message: 'A tournament can have at most 16 groups.',
+        },
+      });
+    }
+
     this.assertUniqueNames(
       groupNames,
     );

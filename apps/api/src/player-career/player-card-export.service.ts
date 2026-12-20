@@ -171,7 +171,7 @@ export class PlayerCardExportService implements OnModuleInit, OnModuleDestroy {
   async download(id: string, raw?: string) {
     let grant: ExportGrant;
     try {
-      if (!raw || raw.length > 1500) throw new Error();
+      if (typeof id !== 'string' || typeof raw !== 'string' || !raw || raw.length > 1500) throw new Error();
       const [payload, signature, extra] = raw.split('.');
       if (!payload || !signature || extra) throw new Error();
       const expected = Buffer.from(this.sign(payload)),

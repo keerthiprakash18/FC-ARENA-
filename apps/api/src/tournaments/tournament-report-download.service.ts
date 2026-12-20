@@ -116,7 +116,7 @@ export class TournamentReportDownloadService implements OnModuleInit, OnModuleDe
   async download(id: string, raw?: string) {
     let grant: ReportExportGrant;
     try {
-      if (!UUID.test(id) || !raw || raw.length > 1800) throw new Error();
+      if (typeof id !== 'string' || typeof raw !== 'string' || !UUID.test(id) || !raw || raw.length > 1800) throw new Error();
       const [payload, signature, extra] = raw.split('.');
       if (!payload || !signature || extra) throw new Error();
       const expected = Buffer.from(this.sign(payload)), actual = Buffer.from(signature);

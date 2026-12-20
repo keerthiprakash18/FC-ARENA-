@@ -360,7 +360,7 @@ function formatCountdown(value: string | null, nowMs: number) {
   const remainingMs = scheduledAt - nowMs;
 
   if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
-    return "Starting now";
+    return isToday(value, nowMs) ? "Today · Ready to play" : "Starting now";
   }
 
   const totalMinutes = Math.floor(remainingMs / 60_000);
@@ -634,9 +634,10 @@ export default function DashboardPage() {
   // during background refreshes; a completed/removed match falls back to the next.
   const browsableFixtures = useMemo(() => {
     const priority = (fixture: DashboardFixture) => isLiveFixture(fixture) ? 0
-      : isFutureScheduledFixture(fixture, nowMs) ? 1
-      : isPostponedFixture(fixture) ? 3
-      : isUnscheduledFixture(fixture) ? 4 : 2;
+      : isToday(fixture.scheduledAt, nowMs) && !isPostponedFixture(fixture) && fixtureIsRelevant(fixture) ? 1
+      : isFutureScheduledFixture(fixture, nowMs) ? 2
+      : isPostponedFixture(fixture) ? 4
+      : isUnscheduledFixture(fixture) ? 5 : 3;
     return [...personalRelevantFixtures].sort((first, second) =>
       priority(first) - priority(second) || sortByFixtureTime(first, second) || first.id.localeCompare(second.id));
   }, [personalRelevantFixtures, nowMs]);

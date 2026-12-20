@@ -149,4 +149,18 @@ describe('personal dashboard summary', () => {
       prisma.fixture.findMany.mock.calls[0][0].where.tournament.leagueId.in,
     ).toEqual([]);
   });
+
+  it('orders past/earlier-today fixtures most-recent-first so today matches are never evicted', async () => {
+    const { service, prisma } = setup();
+    await service.getSummary('player');
+    const pastCall = prisma.fixture.findMany.mock.calls.find(
+      ([args]) => args.where.scheduledAt && 'lt' in args.where.scheduledAt,
+    );
+    expect(pastCall).toBeDefined();
+    expect(pastCall![0].orderBy).toEqual([
+      { scheduledAt: 'desc' },
+      { sequence: 'desc' },
+      { id: 'asc' },
+    ]);
+  });
 });

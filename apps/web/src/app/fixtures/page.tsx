@@ -4,6 +4,7 @@ import { registerAppRefresh } from '@/lib/app-refresh';
 
 import { hydrateFixtureFeed, loadFixtureFeed } from '@/lib/fixture-feed';
 import { readFixturesViewState, saveFixturesViewState } from '@/lib/fixture-view-state';
+import { formatMatchdayDateRange } from '@/lib/matchday-dates';
 import { ApiError } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -494,6 +495,18 @@ export default function FixturesPage() {
     [fixtures, selectedTournamentId],
   );
 
+  const matchdayOptionDates = useMemo(() => {
+    const map = new Map<number, string[]>();
+    for (const fixture of fixtures) {
+      if (selectedTournamentId !== "ALL" && fixture.tournamentId !== selectedTournamentId) continue;
+      const md = fixture.matchday ?? fixture.roundNumber;
+      if (typeof md !== "number" || !fixture.scheduledAt) continue;
+      if (!map.has(md)) map.set(md, []);
+      map.get(md)!.push(fixture.scheduledAt);
+    }
+    return map;
+  }, [fixtures, selectedTournamentId]);
+
   const availableTeams = useMemo(() => {
     const map = new Map<string, string>();
 
@@ -903,9 +916,17 @@ export default function FixturesPage() {
                     className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3 text-sm"
                   >
                     <option value="ALL">All Matchdays</option>
-                    {availableMatchdays.map((matchday) => (
-                      <option key={matchday} value={matchday}>Matchday {matchday}</option>
-                    ))}
+                    {availableMatchdays.map((matchday) => {
+                      const mdDate = formatMatchdayDateRange(
+                        matchdayOptionDates.get(matchday) ?? [],
+                        true,
+                      );
+                      return (
+                        <option key={matchday} value={matchday}>
+                          Matchday {matchday}{mdDate ? ` · ${mdDate}` : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
                 <label className="grid gap-1">

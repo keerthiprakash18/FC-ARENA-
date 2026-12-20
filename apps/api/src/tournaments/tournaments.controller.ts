@@ -42,6 +42,7 @@ import {
 } from './dto/create-tournament-template.dto.js';
 import { ReviewDeadlineCaseDto } from './dto/review-deadline-case.dto.js';
 import { SmartScheduleDto } from './dto/smart-schedule.dto.js';
+import { ScheduleMatchdaysDto } from './dto/schedule-matchdays.dto.js';
 import { FixturesService } from './fixtures.service.js';
 import { TournamentFixtureResetService } from './tournament-fixture-reset.service.js';
 import { TournamentDrawRestartService } from './tournament-draw-restart.service.js';
@@ -695,6 +696,15 @@ export class TournamentsController {
     @Body() dto: SmartScheduleDto,
   ) {
     return this.fixturesService.smartSchedule(request.user.sub, tournamentId, dto);
+  }
+
+  @Post('tournaments/:tournamentId/fixtures/schedule-matchdays')
+  scheduleMatchdays(
+    @Req() request: AuthenticatedRequest,
+    @Param('tournamentId') tournamentId: string,
+    @Body() dto: ScheduleMatchdaysDto,
+  ) {
+    return this.fixturesService.scheduleMatchdays(request.user.sub, tournamentId, dto);
   }
 
   @Get(

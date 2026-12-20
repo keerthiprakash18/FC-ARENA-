@@ -3,6 +3,8 @@
 import { confirmAction } from '@/components/fc/confirmation-provider';
 import Link from 'next/link';
 import { FcStatusBadge, legFormatLabel } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
+import { formatFixtureDateLong, formatFixtureTime } from '@/lib/matchday-dates';
 import { FixtureTeamButton } from './fixture-team-button';
 import {
   useEffect,
@@ -334,14 +336,18 @@ export function FixtureCard({
         <span>{fixture.match?.confirmedResult ? 'Confirmed score' : fixture.status === 'COMPLETED' ? 'Completed · result pending' : 'Result not submitted'}</span>
       </div>
 
-      <div className="mt-3 rounded-xl bg-white/[0.03] p-4 text-center">
-        <p className="text-sm font-bold">
-          {fixture.scheduledAt
-            ? new Date(
-                fixture.scheduledAt,
-              ).toLocaleString()
-            : 'Not scheduled'}
-        </p>
+      <div className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]/60 px-4 py-3 text-center">
+        {fixture.scheduledAt ? (
+          <p className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
+            <FcIcon name="calendar" size={14} />
+            <span>{formatFixtureDateLong(fixture.scheduledAt)}</span>
+            {formatFixtureTime(fixture.scheduledAt) ? (
+              <span className="theme-secondary-text font-semibold">· {formatFixtureTime(fixture.scheduledAt)}</span>
+            ) : null}
+          </p>
+        ) : (
+          <p className="text-sm font-semibold theme-muted">Date not scheduled</p>
+        )}
 
         <p className="mt-1 text-xs theme-muted">
           {fixture.venue ||

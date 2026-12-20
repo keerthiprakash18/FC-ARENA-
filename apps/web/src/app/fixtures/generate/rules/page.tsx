@@ -444,7 +444,7 @@ export default function FixtureRulesPage() {
             </section>
 
 
-            <details className="fc-help-disclosure md:col-span-2"><summary>Optional scheduling &amp; matchday names</summary><div className="mt-4 grid gap-5 md:grid-cols-2">
+            <details open className="fc-help-disclosure md:col-span-2"><summary>Matchday dates &amp; naming (day-by-day schedule)</summary><p className="mt-2 text-xs text-[#A7B0BE]">Pick a start date to automatically assign dates across Matchdays (MD 1 = Start Date, MD 2 = +interval days, …).</p><div className="mt-4 grid gap-5 md:grid-cols-2">
             <label className="grid gap-2">
               <span className="text-sm font-medium text-[#A7B0BE]">
                 Matchday Naming

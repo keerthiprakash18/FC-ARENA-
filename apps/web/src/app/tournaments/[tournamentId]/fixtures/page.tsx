@@ -34,6 +34,9 @@ import {
   getCurrentUser,
 } from '@/lib/auth-client';
 import { FcLoadingScreen, FcNotice } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
+import { MatchdayDatesPanel } from '@/components/tournaments/matchday-dates-panel';
+import { formatMatchdayDateRange } from '@/lib/matchday-dates';
 import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixture-start';
 import type { EntryLimitTournament } from '@/components/tournaments/tournament-entry-limit';
 
@@ -505,6 +508,38 @@ export default function TournamentFixturesPage() {
       ],
     );
 
+  const allMatchdays = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          fixtures
+            .map((fixture) => fixture.matchday ?? fixture.roundNumber)
+            .filter((value): value is number => typeof value === 'number'),
+        ),
+      ).sort((a, b) => a - b),
+    [fixtures],
+  );
+
+  const existingDateByMatchday = useMemo(() => {
+    const map = new Map<number, string | null>();
+    for (const fixture of fixtures) {
+      const md = fixture.matchday ?? fixture.roundNumber;
+      if (!map.has(md)) map.set(md, fixture.scheduledAt ?? null);
+      else if (!map.get(md) && fixture.scheduledAt) map.set(md, fixture.scheduledAt);
+    }
+    return map;
+  }, [fixtures]);
+
+  const matchdayDatesByKey = useMemo(() => {
+    const map = new Map<number, string[]>();
+    for (const fixture of filteredByGroup) {
+      if (typeof fixture.matchday !== 'number') continue;
+      if (!map.has(fixture.matchday)) map.set(fixture.matchday, []);
+      if (fixture.scheduledAt) map.get(fixture.matchday)!.push(fixture.scheduledAt);
+    }
+    return map;
+  }, [filteredByGroup]);
+
 
   const visibleFixtures =
     useMemo(
@@ -776,6 +811,20 @@ export default function TournamentFixturesPage() {
         <FcNotice tone="error">{error}</FcNotice>
 
 
+        {tournament.canManageFixtures && allMatchdays.length > 0 ? (
+          <MatchdayDatesPanel
+            tournamentId={tournamentId}
+            matchdays={allMatchdays}
+            existingDatesByMatchday={existingDateByMatchday}
+            onApplied={async (msg) => {
+              setError('');
+              setMessage(msg);
+              await loadFixtures();
+            }}
+            onError={(msg) => setError(msg)}
+          />
+        ) : null}
+
         {tournament.isLeagueAdmin ? (
           <section className="theme-panel rounded-2xl border p-5">
 
@@ -948,34 +997,43 @@ export default function TournamentFixturesPage() {
               {matchdays.map(
                 (
                   matchday,
-                ) => (
-                  <button
-                    key={
-                      matchday
-                    }
-                    type="button"
-                    aria-pressed={selectedMatchday === String(matchday)}
-                    onClick={() =>
-                      setSelectedMatchday(
+                ) => {
+                  const chipDate = formatMatchdayDateRange(
+                    matchdayDatesByKey.get(matchday) ?? [],
+                    true,
+                  );
+                  return (
+                    <button
+                      key={
+                        matchday
+                      }
+                      type="button"
+                      aria-pressed={selectedMatchday === String(matchday)}
+                      onClick={() =>
+                        setSelectedMatchday(
+                          String(
+                            matchday,
+                          ),
+                        )
+                      }
+                      className={`inline-flex shrink-0 flex-col items-center rounded-xl px-3.5 py-2 text-xs font-black leading-tight ${
+                        selectedMatchday ===
                         String(
                           matchday,
-                        ),
-                      )
-                    }
-                    className={`shrink-0 rounded-xl px-4 py-2 text-xs font-black ${
-                      selectedMatchday ===
-                      String(
-                        matchday,
-                      )
-                        ? 'theme-primary-button'
-                        : 'theme-secondary-button'
-                    }`}
-                  >
-                    MD {
-                      matchday
-                    }
-                  </button>
-                ),
+                        )
+                          ? 'theme-primary-button'
+                          : 'theme-secondary-button'
+                      }`}
+                    >
+                      <span>MD {matchday}</span>
+                      {chipDate ? (
+                        <span className="mt-0.5 text-[10px] font-semibold opacity-80 tabular-nums">
+                          {chipDate}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                },
               )}
 
             </div>
@@ -1132,7 +1190,11 @@ export default function TournamentFixturesPage() {
                       ([
                         matchday,
                         items,
-                      ]) => (
+                      ]) => {
+                        const headerDate = formatMatchdayDateRange(
+                          items.map((item) => item.scheduledAt),
+                        );
+                        return (
                         <article
                           key={
                             matchday
@@ -1140,13 +1202,24 @@ export default function TournamentFixturesPage() {
                           className="theme-panel rounded-2xl border p-5 md:p-6"
                         >
 
-                          <div className="flex items-center justify-between gap-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
 
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <p className="text-[10px] font-black uppercase tracking-[0.18em] theme-muted">
                                   Matchday
                                 </p>
+
+                                {headerDate ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-2.5 py-0.5 text-[11px] font-bold theme-text tabular-nums">
+                                    <FcIcon name="calendar" size={12} />
+                                    {headerDate}
+                                  </span>
+                                ) : tournament.canManageFixtures ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300">
+                                    Date not set
+                                  </span>
+                                ) : null}
 
                                 {isDoubleLeg &&
                                 legBoundaryByGroup.get(
@@ -1173,7 +1246,7 @@ export default function TournamentFixturesPage() {
                             </div>
 
 
-                            <span className="rounded-full bg-white/[0.04] px-3 py-2 text-xs font-black text-slate-400">
+                            <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-1.5 text-xs font-black theme-secondary-text">
                               {
                                 items.length
                               }{' '}
@@ -1218,7 +1291,8 @@ export default function TournamentFixturesPage() {
                           </div>
 
                         </article>
-                      ),
+                        );
+                      },
                     )}
 
                 </section>

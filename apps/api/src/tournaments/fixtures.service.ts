@@ -15,6 +15,8 @@ import { AuthorizationService } from '../security/authorization.service.js';
 import type { ScheduleFixtureDto } from './dto/schedule-fixture.dto.js';
 import type { UpdateSchedulingSettingsDto } from './dto/update-scheduling-settings.dto.js';
 import type { SmartScheduleDto } from './dto/smart-schedule.dto.js';
+import type { ScheduleMatchdaysDto } from './dto/schedule-matchdays.dto.js';
+import { isValidCalendarDate, resolveMatchdayDateMap } from './matchday-schedule.js';
 import {
   generateDoubleRoundRobinFixtures,
   generateRoundRobinFixtures,
@@ -750,6 +752,158 @@ export class FixturesService {
         settings: { slotMinutes, horizonDays, dailyMatchLimit: tournament.dailyMatchLimit, matchesPerParticipantPerDay: tournament.matchesPerParticipantPerDay },
         proposals,
         conflicts,
+      },
+      error: null,
+    };
+  }
+
+
+  async scheduleMatchdays(
+    userId: string,
+    tournamentId: string,
+    dto: ScheduleMatchdaysDto,
+  ) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, resultDeadlineHours: true },
+    });
+    if (!tournament) throw this.tournamentNotFound();
+    await this.authorization.assertCanManageFixtures(userId, tournamentId);
+
+    if (dto.startDate && !isValidCalendarDate(dto.startDate)) {
+      throw new BadRequestException('Start date must be a valid YYYY-MM-DD calendar date.');
+    }
+    for (const item of dto.matchdayDates ?? []) {
+      if (!isValidCalendarDate(item.date)) {
+        throw new BadRequestException(`Invalid calendar date for Matchday ${item.matchday}.`);
+      }
+    }
+    if (!dto.startDate && !(dto.matchdayDates?.length)) {
+      throw new BadRequestException('Choose a start date or at least one matchday date.');
+    }
+
+    const fixtures = await this.prisma.fixture.findMany({
+      where: {
+        tournamentId,
+        status: { notIn: ['CANCELLED'] },
+      },
+      orderBy: [{ matchday: 'asc' }, { roundNumber: 'asc' }, { sequence: 'asc' }],
+      select: {
+        id: true,
+        matchday: true,
+        roundNumber: true,
+        status: true,
+        scheduledAt: true,
+        match: {
+          select: {
+            id: true,
+            status: true,
+            confirmedResultSubmissionId: true,
+          },
+        },
+      },
+    });
+
+    const matchdays = fixtures.map((f) => f.matchday ?? f.roundNumber);
+    const dateMap = resolveMatchdayDateMap(matchdays, {
+      startDate: dto.startDate,
+      intervalDays: dto.intervalDays ?? 1,
+      defaultMatchTime: dto.defaultMatchTime ?? '20:00',
+      timezoneOffsetMinutes: dto.timezoneOffsetMinutes ?? -330,
+      matchdayDates: dto.matchdayDates,
+    });
+
+    const overwrite = dto.overwriteExisting === true;
+    const lockedStatuses = new Set(['COMPLETED', 'LIVE', 'FORFEIT', 'CANCELLED']);
+    const updates: Array<{
+      id: string;
+      matchId: string | null;
+      matchStatus: string | null;
+      matchday: number;
+      date: string;
+      scheduledAt: Date;
+      resultDeadlineAt: Date;
+    }> = [];
+    let skippedCount = 0;
+
+    for (const fixture of fixtures) {
+      const md = fixture.matchday ?? fixture.roundNumber;
+      const target = dateMap.get(md);
+      if (!target) {
+        skippedCount += 1;
+        continue;
+      }
+      if (
+        lockedStatuses.has(fixture.status) ||
+        Boolean(fixture.match?.confirmedResultSubmissionId)
+      ) {
+        skippedCount += 1;
+        continue;
+      }
+      if (!overwrite && fixture.scheduledAt) {
+        skippedCount += 1;
+        continue;
+      }
+      const resultDeadlineAt = new Date(
+        target.scheduledAt.getTime() + tournament.resultDeadlineHours * 60 * 60_000,
+      );
+      updates.push({
+        id: fixture.id,
+        matchId: fixture.match?.id ?? null,
+        matchStatus: fixture.match?.status ?? null,
+        matchday: md,
+        date: target.date,
+        scheduledAt: target.scheduledAt,
+        resultDeadlineAt,
+      });
+    }
+
+    if (updates.length > 0) {
+      await this.prisma.$transactionWithRetry(async (tx) => {
+        for (const item of updates) {
+          await tx.fixture.update({
+            where: { id: item.id },
+            data: {
+              scheduledAt: item.scheduledAt,
+              resultDeadlineAt: item.resultDeadlineAt,
+              status: 'SCHEDULED',
+            },
+          });
+          if (
+            item.matchId &&
+            (item.matchStatus === 'UNSCHEDULED' ||
+              item.matchStatus === 'PENDING' ||
+              item.matchStatus === 'SCHEDULED')
+          ) {
+            await tx.match.update({
+              where: { id: item.matchId },
+              data: { status: 'SCHEDULED' },
+            });
+          }
+        }
+      });
+    }
+
+    const scheduleSummary = Array.from(dateMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([matchday, entry]) => ({
+        matchday,
+        date: entry.date,
+        time: entry.time,
+        scheduledAt: entry.scheduledAt.toISOString(),
+        fixtureCount: updates.filter((u) => u.matchday === matchday).length,
+      }));
+
+    return {
+      success: true,
+      data: {
+        message:
+          updates.length > 0
+            ? `Matchday dates updated for ${updates.length} fixture${updates.length === 1 ? '' : 's'}.`
+            : 'No fixtures needed date updates.',
+        updatedCount: updates.length,
+        skippedCount,
+        schedule: scheduleSummary,
       },
       error: null,
     };

@@ -615,6 +615,8 @@ model User {
   fairPlayEvents          FairPlayEvent[]        @relation("FairPlayTarget")
   issuedFairPlayEvents    FairPlayEvent[]        @relation("FairPlayIssuer")
   revokedFairPlayEvents   FairPlayEvent[]        @relation("FairPlayRevoker")
+  issuedStandingAdjustments  TournamentStandingAdjustment[] @relation("StandingAdjustmentIssuer")
+  revokedStandingAdjustments TournamentStandingAdjustment[] @relation("StandingAdjustmentRevoker")
   fairPlayAppeals         FairPlayAppeal[]       @relation("FairPlayAppealer")
   resolvedFairPlayAppeals FairPlayAppeal[]       @relation("FairPlayAppealResolver")
   leagueWarParticipants   LeagueWarParticipant[]
@@ -907,6 +909,7 @@ model Tournament {
   fixtures            Fixture[]
   matches             Match[]
   standings           TournamentStanding[]
+  standingAdjustments TournamentStandingAdjustment[]
   playerStatistics    PlayerTournamentStatistic[]
   statEvents          MatchResultStatEvent[]
   achievements        Achievement[]
@@ -1014,6 +1017,7 @@ model TournamentRegistration {
   homeFixtures Fixture[]                      @relation("FixtureHomeRegistration")
   awayFixtures Fixture[]                      @relation("FixtureAwayRegistration")
   standing     TournamentStanding?
+  standingAdjustments TournamentStandingAdjustment[]
   arenaClubEntry ArenaClubEntry?
   fantasyAssets FantasyAsset[]
 
@@ -1421,6 +1425,32 @@ model TournamentStanding {
   @@unique([tournamentId, registrationId])
   @@index([tournamentId, points, goalDifference, goalsFor])
   @@map("tournament_standings")
+}
+
+model TournamentStandingAdjustment {
+  id                String    @id @default(uuid()) @db.Uuid
+  tournamentId      String    @db.Uuid
+  registrationId    String    @db.Uuid
+  pointsDelta       Int       @default(0)
+  goalsForDelta     Int       @default(0)
+  goalsAgainstDelta Int       @default(0)
+  reason            String    @db.VarChar(500)
+  issuedByUserId    String    @db.Uuid
+  issuedAt          DateTime  @default(now())
+  revokedAt         DateTime?
+  revokedByUserId   String?   @db.Uuid
+  revocationNote    String?   @db.VarChar(500)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tournament   Tournament             @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  registration TournamentRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  issuedBy     User                   @relation("StandingAdjustmentIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+  revokedBy    User?                  @relation("StandingAdjustmentRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tournamentId, revokedAt])
+  @@index([registrationId])
+  @@map("tournament_standing_adjustments")
 }
 
 model PlayerTournamentStatistic {

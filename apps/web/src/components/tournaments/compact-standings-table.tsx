@@ -18,6 +18,7 @@ interface CompactStanding {
   goalDifference: number;
   points: number;
   form: string;
+  adjustmentLabels?: string[];
 }
 
 // Presentation only: row order, positions and statistics come from the caller.
@@ -72,7 +73,18 @@ export function CompactStandingsTable({
                     <th scope="row" className="fc-compact-team-cell">
                       <button type="button" className="fc-compact-team-button" aria-expanded={expanded} aria-controls={detailId} onClick={() => setExpandedId(expanded ? null : row.registrationId)}>
                         <span aria-hidden="true"><FcCrest name={row.entryName} imageUrl={row.logoUrl} size="sm" /></span>
-                        <span className="fc-compact-team-name" title={row.entryName}>{row.entryName}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="fc-compact-team-name block" title={row.entryName}>{row.entryName}</span>
+                          {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
+                            <span className="mt-0.5 inline-flex flex-wrap gap-1">
+                              {row.adjustmentLabels.map(label => (
+                                <span key={label} className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-amber-300">
+                                  {label}
+                                </span>
+                              ))}
+                            </span>
+                          ) : null}
+                        </span>
                         <span className="sr-only">, {expanded ? "hide" : "show"} statistics</span>
                       </button>
                     </th>
@@ -89,6 +101,9 @@ export function CompactStandingsTable({
                         <div><dt>Goals for</dt><dd>{row.goalsFor}</dd></div>
                         <div><dt>Goals against</dt><dd>{row.goalsAgainst}</dd></div>
                         <div><dt>Goal difference</dt><dd>{row.goalDifference > 0 ? '+' : ''}{row.goalDifference}</dd></div>
+                        {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
+                          <div><dt>Penalties / adj.</dt><dd className="font-bold text-amber-700 dark:text-amber-300">{row.adjustmentLabels.join(' · ')}</dd></div>
+                        ) : null}
                         <div><dt>Recent form</dt><dd className="fc-compact-form">{row.form ? [...row.form.replace(/[^WDL]/g, '').slice(0, 5)].map((result, index) => <span key={index} data-result={result} title={result === 'W' ? 'Win' : result === 'D' ? 'Draw' : 'Loss'}>{result}</span>) : '—'}</dd></div>
                       </dl>
                     </td>

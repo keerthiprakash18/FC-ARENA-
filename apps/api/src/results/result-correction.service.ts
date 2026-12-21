@@ -21,6 +21,7 @@ import {
 import type { CorrectResultDto } from './dto/correct-result.dto.js';
 import type { ReverseResultDto } from './dto/reverse-result.dto.js';
 import { calculateResultDelta } from './result-outcome.js';
+import { summarizeStandingAdjustments } from './standing-adjustments.js';
 import { duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames, validateDuoAggregate } from './duo-aggregate.js';
 import { resultPlayerIds } from './result-roster.js';
 import { uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
@@ -399,7 +400,9 @@ export class ResultCorrectionService {
                 },
 
                 userIds:
-                  resultPlayerIds(oldResult, 'home', home.members),
+                  duoGames
+                    ? [...new Set(duoGames.map((game) => game.homePlayerId))]
+                    : resultPlayerIds(oldResult, 'home', home.members),
               },
 
               away: {
@@ -436,7 +439,9 @@ export class ResultCorrectionService {
                 },
 
                 userIds:
-                  resultPlayerIds(oldResult, 'away', away.members),
+                  duoGames
+                    ? [...new Set(duoGames.map((game) => game.awayPlayerId))]
+                    : resultPlayerIds(oldResult, 'away', away.members),
               },
             },
           },
@@ -1090,6 +1095,52 @@ export class ResultCorrectionService {
           playerId,
           awayDelta,
         );
+      }
+    }
+
+    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
+      ? await tx.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows)) {
+      const existing = await tx.tournamentStanding.findUnique({
+        where: { tournamentId_registrationId: { tournamentId, registrationId } },
+      });
+      if (existing) {
+        const nextGF = existing.goalsFor + adj.goalsForDelta;
+        const nextGA = existing.goalsAgainst + adj.goalsAgainstDelta;
+        await tx.tournamentStanding.update({
+          where: { tournamentId_registrationId: { tournamentId, registrationId } },
+          data: {
+            points: existing.points + adj.pointsDelta,
+            goalsFor: nextGF,
+            goalsAgainst: nextGA,
+            goalDifference: nextGF - nextGA,
+          },
+        });
+      } else {
+        await tx.tournamentStanding.create({
+          data: {
+            tournamentId,
+            registrationId,
+            played: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: adj.goalsForDelta,
+            goalsAgainst: adj.goalsAgainstDelta,
+            goalDifference: adj.goalsForDelta - adj.goalsAgainstDelta,
+            points: adj.pointsDelta,
+            form: '',
+          },
+        });
       }
     }
 

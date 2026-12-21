@@ -11,6 +11,7 @@ import { completionPlacementPolicy } from './competition-winner-policy.js';
 import { officialDuoIndividualAwards } from './duo-official-awards.js';
 import { calculateTeamHonours } from './team-honours.js';
 import { rankVerifiedScores } from './verified-score-races.js';
+import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 import { isUclLeg, resolveAggregateWinner } from '../results/ucl-ties.js';
 import {
   deduplicateFixtureRecords,
@@ -2580,6 +2581,12 @@ export class AchievementsService {
         },
 
         include: {
+          tournament: {
+            select: {
+              duoAggregateEnabled: true,
+            },
+          },
+
           confirmedResult:
             true,
 
@@ -2664,6 +2671,19 @@ export class AchievementsService {
       const awayWon =
         result.awayScore >
         result.homeScore;
+
+      if (match.tournament?.duoAggregateEnabled) {
+        const games = parseDuoGames(result.duoGames);
+        if (games) {
+          for (const [playerId, goals] of duoSideGoals(games, true)) {
+            applyOutcome(playerId, goals.scored > goals.conceded);
+          }
+          for (const [playerId, goals] of duoSideGoals(games, false)) {
+            applyOutcome(playerId, goals.scored > goals.conceded);
+          }
+          continue;
+        }
+      }
 
       for (
         const member

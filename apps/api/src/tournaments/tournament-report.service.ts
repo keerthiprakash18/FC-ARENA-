@@ -4,6 +4,7 @@ import { AchievementsService } from '../achievements/achievements.service.js';
 import { ResultsService } from '../results/results.service.js';
 import { calculateResultDelta } from '../results/result-outcome.js';
 import { isUclLeg } from '../results/ucl-ties.js';
+import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from './fixture-deduplication.js';
 import type { ReportEntry, ReportPlayer, ReportStatistics, ReportStanding, TournamentReport } from './tournament-report.types.js';
 
@@ -31,7 +32,7 @@ export class TournamentReportService {
   private async metadata(userId: string, tournamentId: string, requireComplete = true) {
     const tournament = await this.prisma.tournament.findUnique({ where: { id: tournamentId }, select: {
       id: true, leagueId: true, name: true, code: true, description: true, logoUrl: true, mode: true, format: true,
-      competitionFormat: true, groupMode: true, legType: true, teamSize: true, status: true, startAt: true, endAt: true,
+      competitionFormat: true, groupMode: true, legType: true, teamSize: true, duoAggregateEnabled: true, status: true, startAt: true, endAt: true,
       completedAt: true, league: { select: { id: true, name: true, code: true, logoUrl: true } },
     } });
     if (!tournament) throw new NotFoundException({ success: false, data: null, error: { code: 'TOURNAMENT_NOT_FOUND', message: 'Tournament could not be found.' } });
@@ -72,7 +73,7 @@ export class TournamentReportService {
         id: true, tournamentId: true, fixtureCode: true, groupId: true, sequence: true, roundNumber: true, roundName: true,
         bracketPosition: true, phase: true, matchday: true, scheduledAt: true, status: true, homeRegistrationId: true, awayRegistrationId: true,
         match: { select: { id: true, status: true, confirmedResultSubmissionId: true, confirmedResult: { select: {
-          id: true, status: true, homeScore: true, awayScore: true, homePenaltyScore: true, awayPenaltyScore: true, reviewedAt: true,
+          id: true, status: true, homeScore: true, awayScore: true, duoGames: true, homePenaltyScore: true, awayPenaltyScore: true, reviewedAt: true,
         } } } },
       } }),
       this.prisma.achievement.findMany({ where: { tournamentId }, orderBy: [{ awardedAt: 'asc' }, { id: 'asc' }], select: { id: true, type: true, title: true, description: true, awardedAt: true, user: { select: playerSelect } } }),
@@ -110,6 +111,15 @@ export class TournamentReportService {
 
     const canonical = deduplicateFixtureRecords(fixtures, tournament.competitionFormat, tournament.legType);
     const totals = new Map(teams.map(team => [team.id, emptyStats()]));
+    const individualTotals = new Map<string, ReportStatistics>();
+    const addPersonalStats = (playerId: string, goalsFor: number, goalsAgainst: number) => {
+      const current = individualTotals.get(playerId) ?? emptyStats();
+      const delta = calculateResultDelta(goalsFor, goalsAgainst);
+      current.played++;
+      for (const key of ['wins', 'draws', 'losses', 'goalsFor', 'goalsAgainst', 'goalDifference', 'points'] as const) current[key] += delta[key];
+      current.form = (current.form + delta.outcome).slice(-10);
+      individualTotals.set(playerId, current);
+    };
     const matches: TournamentReport['matches'] = canonical.map(fixture => {
       const result = isCanonicalCompletedFixture(fixture) ? fixture.match!.confirmedResult! : null;
       let aggregate: TournamentReport['matches'][number]['aggregate'] = null;
@@ -126,6 +136,13 @@ export class TournamentReportService {
           for (const key of ['wins', 'draws', 'losses', 'goalsFor', 'goalsAgainst', 'goalDifference', 'points'] as const) stats[key] += delta[key];
           stats.form = (stats.form + delta.outcome).slice(-10);
         }
+        if (tournament.duoAggregateEnabled) {
+          const games = parseDuoGames(result.duoGames);
+          if (games) {
+            for (const [playerId, goals] of duoSideGoals(games, true)) addPersonalStats(playerId, goals.scored, goals.conceded);
+            for (const [playerId, goals] of duoSideGoals(games, false)) addPersonalStats(playerId, goals.scored, goals.conceded);
+          }
+        }
       }
       const bye = !result && !fixture.match && fixture.status === 'COMPLETED' && Boolean(fixture.homeRegistrationId) !== Boolean(fixture.awayRegistrationId);
       return { id: fixture.id, fixtureCode: fixture.fixtureCode, matchId: fixture.match?.id ?? null, roundNumber: fixture.roundNumber, roundName: fixture.roundName, phase: fixture.phase, groupName: fixture.groupId ? groupNames.get(fixture.groupId) ?? null : null, matchday: fixture.matchday, scheduledAt: iso(fixture.scheduledAt), status: fixture.match?.status === 'CANCELLED' ? 'CANCELLED' : bye ? 'BYE' : fixture.status,
@@ -136,7 +153,8 @@ export class TournamentReportService {
     if (omittedUnconfirmedScores) warnings.push(`${omittedUnconfirmedScores} fixture(s) have no canonical confirmed score; unverified or stale scores are omitted.`);
     if (fixtures.length !== canonical.length) warnings.push(`${fixtures.length - canonical.length} duplicate fixture record(s) were excluded using the app's canonical fixture rules.`);
     if (canonical.some(fixture => (fixture.homeRegistrationId && !byId.has(fixture.homeRegistrationId)) || (fixture.awayRegistrationId && !byId.has(fixture.awayRegistrationId)))) warnings.push('Some historical fixture participants no longer have an approved registration. Their missing identity is not treated as a bye.');
-    if (tournament.mode !== 'SOLO') warnings.push('Player goals for/against describe their team results; individual goal scorers and assists are not recorded from team-level scores.');
+    if (tournament.mode !== 'SOLO' && !tournament.duoAggregateEnabled) warnings.push('Player goals for/against describe their team results; individual goal scorers and assists are not recorded from team-level scores.');
+    if (tournament.mode !== 'SOLO' && tournament.duoAggregateEnabled) warnings.push('Player records reflect each player’s verified individual match results separately from the team tie outcome.');
 
     const tableRows: ReportStanding[] = standingsResponse.data.standings.flatMap(row => {
       const entry = byId.get(row.registrationId);
@@ -146,7 +164,7 @@ export class TournamentReportService {
     const teamPerformance = teams.map(entry => ({ entry, ...totals.get(entry.id)! })).sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor || a.entry.name.localeCompare(b.entry.name));
     const participants = new Map<string, TournamentReport['players'][number]>();
     for (const entry of teams) for (const member of entry.members) {
-      const stats = totals.get(entry.id)!;
+      const stats = tournament.duoAggregateEnabled ? (individualTotals.get(member.id) ?? emptyStats()) : totals.get(entry.id)!;
       const current = participants.get(member.id) ?? { player: member, matches: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, form: '', winRate: 0 };
       current.matches += stats.played;
       for (const key of ['wins', 'draws', 'losses', 'goalsFor', 'goalsAgainst', 'goalDifference'] as const) current[key] += stats[key];

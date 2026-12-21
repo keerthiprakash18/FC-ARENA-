@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { applyStandingAdjustment, type StandingAdjustmentTotals } from '../results/standing-adjustments.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export const bestThirdPlayoffSettings = {
@@ -91,6 +92,7 @@ export function rankBestThirdGroups(
   entries: GroupEntry[],
   results: GroupResult[],
   fairPlay: ReadonlyMap<string, number>,
+  adjustments?: ReadonlyMap<string, StandingAdjustmentTotals>,
 ) {
   const drawOrder = new Map(entries.map(entry => [
     entry.id, createHash('sha256').update(`${tournamentId}:${entry.id}`).digest('hex'),
@@ -98,7 +100,19 @@ export function rankBestThirdGroups(
   const compareDraw = (left: GroupEntry, right: GroupEntry) =>
     drawOrder.get(left.id)!.localeCompare(drawOrder.get(right.id)!);
   const groups = new Map<string, ReturnType<typeof groupScores>>();
-  for (const score of groupScores(entries, results).sort(compareGroupScores)) {
+  const adjustedScores = groupScores(entries, results).map(score => {
+    const adj = adjustments?.get(score.id);
+    if (!adj || adj.count === 0) return score;
+    const withGoals = { ...score, goalsAgainst: 0 };
+    applyStandingAdjustment(withGoals, adj);
+    return {
+      ...score,
+      points: withGoals.points,
+      goalsFor: withGoals.goalsFor,
+      goalDifference: score.goalDifference + adj.goalsForDelta - adj.goalsAgainstDelta,
+    };
+  });
+  for (const score of adjustedScores.sort(compareGroupScores)) {
     if (!score.groupId) continue;
     const group = groups.get(score.groupId) ?? [];
     group.push(score);

@@ -25,6 +25,7 @@ import {
 import { FcCrest, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { PremiumHero } from '@/components/fc/premium-ui';
 import { CompactStandingsTable } from '@/components/tournaments/compact-standings-table';
+import { StandingAdjustmentsPanel } from '@/components/tournaments/standing-adjustments-panel';
 
 
 interface Standing {
@@ -44,6 +45,10 @@ interface Standing {
 
   points: number;
   form: string;
+  adjustmentLabels?: string[];
+  pointsAdjustment?: number;
+  goalsForAdjustment?: number;
+  goalsAgainstAdjustment?: number;
 }
 
 
@@ -177,6 +182,7 @@ function StandingTable({
 
             points: 0,
             form: '',
+            adjustmentLabels: [],
           };
         },
       )
@@ -250,7 +256,18 @@ function StandingTable({
                   <th scope="row" className="px-3 py-3 text-left font-black">
                     <span className="flex min-w-[150px] items-center gap-2">
                       <FcCrest name={row.entryName} imageUrl={row.entryLogoUrl ?? undefined} size="sm" />
-                      <span className="min-w-0 truncate" title={row.entryName}>{row.entryName}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate" title={row.entryName}>{row.entryName}</span>
+                        {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
+                          <span className="mt-0.5 inline-flex flex-wrap gap-1">
+                            {row.adjustmentLabels.map(label => (
+                              <span key={label} className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-amber-300">
+                                {label}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                   </th>
                   <td className="bg-sky-400/[0.08] px-3 py-3 text-xl font-black tabular-nums text-sky-200" aria-label={`${row.points} points`}>
@@ -334,6 +351,7 @@ export default function StandingsPage() {
 
 
   const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     async function load() {
       try {
@@ -426,6 +444,7 @@ export default function StandingsPage() {
   }, [
     params.tournamentId,
     router,
+    reloadKey,
   ]);
 
 
@@ -531,6 +550,19 @@ export default function StandingsPage() {
           </section>
         )}
 
+        <StandingAdjustmentsPanel
+          tournamentId={params.tournamentId}
+          entries={
+            [...new Map(
+              [
+                ...standings.map(row => [row.registrationId, { registrationId: row.registrationId, entryName: row.entryName }] as const),
+                ...groups.flatMap(group => group.entries.map(entry => [entry.id, { registrationId: entry.id, entryName: entryDisplayName(entry) }] as const)),
+              ],
+            ).values()]
+          }
+          onChanged={() => setReloadKey(value => value + 1)}
+        />
+
         {/** Personal metrics are secondary to the official points table. */}
         {statistic ? (
           <details className="theme-panel rounded-2xl border border-[var(--theme-border)] p-4" aria-label="Optional personal player statistics">
@@ -541,8 +573,8 @@ export default function StandingsPage() {
               <h2 id="my-player-stats-heading" className="theme-text mt-1 text-xl font-black">My Player Statistics</h2>
               <p className="theme-secondary-text mt-2 max-w-3xl text-sm leading-6">
                 {tournament.mode === 'DUO' || tournament.mode === 'TEAM'
-                  ? 'These are your individual match statistics. Team totals in the official standings above may differ from your personal goals and GD.'
-                  : 'These are your personal match statistics. The official standings above rank tournament entries.'}
+                  ? 'These are your individual match statistics (wins, losses, goals, and GD). Team tie outcomes and team standings penalties never change your personal performance.'
+                  : 'These are your personal match statistics. Admin standings penalties affect only the official table above.'}
               </p>
             </div>
             <div className="premium-metrics premium-standing-metrics" aria-label="Your personal competition statistics">

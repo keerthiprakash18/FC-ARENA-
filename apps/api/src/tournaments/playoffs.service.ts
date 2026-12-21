@@ -27,6 +27,7 @@ import type { EnableLeaguePlayoffsDto } from './dto/enable-league-playoffs.dto.j
 import {
   buildPlayoffSeedPlan,
 } from './playoff-seeding.js';
+import { summarizeStandingAdjustments } from '../results/standing-adjustments.js';
 
 import {
   buildUniversalPlayoffPlan,
@@ -328,7 +329,14 @@ export class PlayoffsService {
           homeScore: fixture.match!.confirmedResult!.homeScore, awayScore: fixture.match!.confirmedResult!.awayScore,
         }));
         const fairPlay = await loadGroupFairPlay(tx, tournament, entries);
-        const ranked = rankBestThirdGroups(tournamentId, entries, results, fairPlay);
+        const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
+          ? await tx.tournamentStandingAdjustment.findMany({
+              where: { tournamentId, revokedAt: null },
+              select: { registrationId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
+            })
+          : [];
+        const adjustments = summarizeStandingAdjustments(adjustmentRows);
+        const ranked = rankBestThirdGroups(tournamentId, entries, results, fairPlay, adjustments);
         bestThird = ranked.thirdPlace.slice(0, 2).map(entry => entry.id);
         qualifiers = [...ranked.groups.values()].flatMap(group => group.slice(0, 2).map(entry => entry.id)).concat(bestThird);
         const plan = buildUniversalPlayoffPlan('GLOBAL_SEEDED', this.shuffle(qualifiers));
@@ -2321,10 +2329,18 @@ export class PlayoffsService {
         where: { tournamentId, phase: 'STAGE', status: 'COMPLETED' },
         include: { match: { include: { confirmedResult: true } } },
       });
+      const adjustmentRows = client.tournamentStandingAdjustment?.findMany
+        ? await client.tournamentStandingAdjustment.findMany({
+            where: { tournamentId, revokedAt: null },
+            select: { registrationId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
+          })
+        : [];
+      const adjustments = summarizeStandingAdjustments(adjustmentRows);
       const ranked = rankUclEntries(entries.map(entry => ({ id: entry.id, seed: entry.sortOrder })),
         fixtures.filter(isCanonicalCompletedFixture).filter((fixture: any) => fixture.homeRegistrationId && fixture.awayRegistrationId)
           .map((fixture: any) => ({ homeId: fixture.homeRegistrationId, awayId: fixture.awayRegistrationId,
-            homeScore: fixture.match.confirmedResult.homeScore, awayScore: fixture.match.confirmedResult.awayScore })));
+            homeScore: fixture.match.confirmedResult.homeScore, awayScore: fixture.match.confirmedResult.awayScore })),
+        adjustments);
       const positions = new Map(ranked.map((entry, index) => [entry.id, index]));
       entries.forEach(entry => { entry.uclRank = positions.get(entry.id); });
     }

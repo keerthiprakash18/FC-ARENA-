@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { calculateResultDelta } from './result-outcome.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 /**
@@ -111,19 +112,37 @@ export function duoGamesJson(games?: DuoGameScore[]): Prisma.InputJsonValue | un
 }
 
 /**
- * In a Duo team competition both players share the TEAM's W/D/L outcome,
- * but each player's goals/goal difference come from their own game.
+ * In a Duo or Team competition, team standings keep the TEAM tie outcome,
+ * while each player's personal stats (W/D/L, points, form, goals, GD)
+ * come strictly from their own individual game(s).
  */
-export function duoPlayerDelta<T extends { goalsFor: number; goalsAgainst: number; goalDifference: number }>(
+export function duoPlayerDelta<
+  T extends {
+    wins: number;
+    draws: number;
+    losses: number;
+    goalsFor: number;
+    goalsAgainst: number;
+    goalDifference: number;
+    points: number;
+    outcome: string;
+  },
+>(
   teamDelta: T,
   individualGoalsFor: number,
   individualGoalsAgainst: number,
 ): T {
+  const personal = calculateResultDelta(individualGoalsFor, individualGoalsAgainst);
   return {
     ...teamDelta,
-    goalsFor: individualGoalsFor,
-    goalsAgainst: individualGoalsAgainst,
-    goalDifference: individualGoalsFor - individualGoalsAgainst,
+    wins: personal.wins,
+    draws: personal.draws,
+    losses: personal.losses,
+    goalsFor: personal.goalsFor,
+    goalsAgainst: personal.goalsAgainst,
+    goalDifference: personal.goalDifference,
+    points: personal.points,
+    outcome: personal.outcome,
   };
 }
 

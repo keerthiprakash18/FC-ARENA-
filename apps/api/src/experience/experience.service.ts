@@ -33,6 +33,27 @@ export class ExperienceService {
            WHERE first_event."matchId" = m.id AND first_event.type = 'APPLY') AS occurred_at,
           t.mode,
           CASE
+            WHEN t."duoAggregateEnabled" = true
+              AND jsonb_typeof(result."duoGames") = 'array'
+              AND EXISTS (
+                SELECT 1 FROM jsonb_array_elements(result."duoGames") AS g
+                WHERE g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text
+              )
+              THEN (
+                SELECT COALESCE(SUM(
+                  CASE
+                    WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'homeGoals')::int
+                    ELSE (g->>'awayGoals')::int
+                  END
+                ), 0) > COALESCE(SUM(
+                  CASE
+                    WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'awayGoals')::int
+                    ELSE (g->>'homeGoals')::int
+                  END
+                ), 0)
+                FROM jsonb_array_elements(result."duoGames") AS g
+                WHERE g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text
+              )
             WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
               THEN result."homeScore" > result."awayScore"
             WHEN (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)

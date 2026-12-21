@@ -379,10 +379,11 @@ describe('Result review queue with authenticated HTTP and real PostgreSQL', () =
     const stat = (userId: string) => db.playerTournamentStatistic.findUniqueOrThrow({
       where: { tournamentId_userId: { tournamentId: cup.id, userId } },
     });
-    expect(await stat(users[2]!)).toMatchObject({ matches: 1, wins: 0, losses: 1, goalsFor: 3, goalsAgainst: 1 });
-    expect(await stat(users[3]!)).toMatchObject({ matches: 1, wins: 0, losses: 1, goalsFor: 1, goalsAgainst: 5 });
-    expect(await stat(users[4]!)).toMatchObject({ matches: 1, goalsFor: 3, goalsAgainst: 3 });
-    expect(await stat(users[5]!)).toMatchObject({ matches: 1, goalsFor: 3, goalsAgainst: 1 });
+    // Personal stats follow each player's own games, never the team tie W/D/L.
+    expect(await stat(users[2]!)).toMatchObject({ matches: 1, wins: 1, draws: 0, losses: 0, goalsFor: 3, goalsAgainst: 1 });
+    expect(await stat(users[3]!)).toMatchObject({ matches: 1, wins: 0, draws: 0, losses: 1, goalsFor: 1, goalsAgainst: 5 });
+    expect(await stat(users[4]!)).toMatchObject({ matches: 1, wins: 0, draws: 1, losses: 0, goalsFor: 3, goalsAgainst: 3 });
+    expect(await stat(users[5]!)).toMatchObject({ matches: 1, wins: 1, draws: 0, losses: 0, goalsFor: 3, goalsAgainst: 1 });
 
     const correctedGames = [
       { ...games[0], homeGoals: 3 },
@@ -392,8 +393,8 @@ describe('Result review queue with authenticated HTTP and real PostgreSQL', () =
       .set('Authorization', 'Bearer ' + token(users[6]!))
       .send({ homeScore: 7, awayScore: 5, duoGames: correctedGames, reason: 'Verified all four individual game results' })
       .expect(201);
-    expect(await stat(users[2]!)).toMatchObject({ matches: 1, wins: 1, losses: 0, goalsFor: 4, goalsAgainst: 1 });
-    expect(await stat(users[3]!)).toMatchObject({ matches: 1, wins: 1, losses: 0, goalsFor: 3, goalsAgainst: 4 });
+    expect(await stat(users[2]!)).toMatchObject({ matches: 1, wins: 1, draws: 0, losses: 0, goalsFor: 4, goalsAgainst: 1 });
+    expect(await stat(users[3]!)).toMatchObject({ matches: 1, wins: 0, draws: 0, losses: 1, goalsFor: 3, goalsAgainst: 4 });
     const correctedStandings = await db.tournamentStanding.findMany({ where: { tournamentId: cup.id } });
     expect(correctedStandings.find(row => row.registrationId === home.id)).toMatchObject({
       played: 1, goalsFor: 7, goalsAgainst: 5,

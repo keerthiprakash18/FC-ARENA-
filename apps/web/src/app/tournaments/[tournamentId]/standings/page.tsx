@@ -573,7 +573,7 @@ export default function StandingsPage() {
               <h2 id="my-player-stats-heading" className="theme-text mt-1 text-xl font-black">My Player Statistics</h2>
               <p className="theme-secondary-text mt-2 max-w-3xl text-sm leading-6">
                 {tournament.mode === 'DUO' || tournament.mode === 'TEAM'
-                  ? 'These are your individual match statistics (wins, losses, goals, and GD). Team tie outcomes and team standings penalties never change your personal performance.'
+                  ? 'These are your individual match statistics. Team totals in the official standings above may differ from your personal wins, losses, goals, and GD, and team standings penalties never change your personal performance.'
                   : 'These are your personal match statistics. Admin standings penalties affect only the official table above.'}
               </p>
             </div>

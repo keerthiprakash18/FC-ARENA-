@@ -129,6 +129,7 @@ async function prepare(page) {
         }
         case '/api/tournaments/phase3': data = { tournament: {...tournament, isLeagueAdmin:user.role === 'SUPER_ADMIN'} }; break;
         case '/api/tournaments/ui-test/standings': data = {tournament: {name:'Arena Championship'}, standings: [{position:1,registrationId:'team1',entryName:'Manchester Champions With A Very Long Name',played:10,wins:7,draws:2,losses:1,goalsFor:23,goalsAgainst:11,goalDifference:12,points:23,form:'WWDLW'}]}; break;
+        case '/api/tournaments/ui-test/standings/adjustments': data = {canManage: false, adjustments: []}; break;
         case '/api/tournaments/ui-test/groups': data = {groups:[{id:'g1',name:'Group A',position:1,entries:[{id:'team1',entryName:'Manchester Champions With A Very Long Name',members:[]}]}]}; break;
         case '/api/tournaments/ui-test/my-statistics': data={statistic:null}; break;
         case '/api/leagues/invite-test': data = {league:{id:'invite-test',name:'Arena Test League',code:'TEST-123',region:'India',members:2,maxMembers:20,pendingApplications:0,membershipType:'PRIMARY',adminRole:'OWNER',canManageMembers:true,creator:{id:'smoke',fullName:'Test Admin'}}}; break;

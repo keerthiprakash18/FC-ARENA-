@@ -96,6 +96,16 @@ STANDING_ADJ_MIGRATION='migrations/20261221103000_tournament_standing_adjustment
 STANDING_ADJ_MIGRATION_HASH='6bafb1b36a14c8a60cd071c28e7de8856b28613fccc6b68f0a124a62c3ef2b36'
 STANDING_ADJ_BASELINE_SCHEMA_HASH=CLUB_LOGO_SCHEMA_HASH
 STANDING_ADJ_SCHEMA_HASH='61ee278ef2d1aca5cb5b32a55b5e102d11810f33cae3ad511d0f5709769daa20'
+STANDING_ADJ_MATCH_MIGRATION='migrations/20261221160000_standing_adjustment_match_link/migration.sql'
+STANDING_ADJ_MATCH_MIGRATION_HASH='5934183e7b1d74ab855d82d8ad1047f7d41b26e41f397ab61fa5baf4fa4230e6'
+STANDING_ADJ_MATCH_BASELINE_SCHEMA_HASH=STANDING_ADJ_SCHEMA_HASH
+STANDING_ADJ_MATCH_SCHEMA_HASH='146a81d5095aad4ee0280c848cc926953495f8a41e506e4aeb57bb302fcf2ed4'
+STANDING_ADJ_MATCH_LINES=[
+ b'  standingAdjustments TournamentStandingAdjustment[]\n',
+ b'  matchId           String?   @db.Uuid\n',
+ b'  match        Match?                 @relation(fields: [matchId], references: [id], onDelete: SetNull)\n',
+ b'  @@index([matchId])\n',
+]
 STANDING_ADJ_SCHEMA_LINES=[
  b'  issuedStandingAdjustments  TournamentStandingAdjustment[] @relation("StandingAdjustmentIssuer")\n',
  b'  revokedStandingAdjustments TournamentStandingAdjustment[] @relation("StandingAdjustmentRevoker")\n',
@@ -130,7 +140,23 @@ STANDING_ADJ_MODEL_BLOCK=(
 )
 REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
- CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH}
+ CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
+ STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH}
+
+def standing_adjustment_match_baseline_schema(schema):
+    adj_marker=b'model TournamentStandingAdjustment {\n'
+    assert schema.count(adj_marker)==1,'TournamentStandingAdjustment model is missing'
+    before,body=schema.split(adj_marker,1);fields,after=body.split(b'\n}',1)
+    for line in STANDING_ADJ_MATCH_LINES[1:]:
+        assert fields.count(line)==1,'Standing adjustment match link line differs from review'
+        fields=fields.replace(line,b'',1)
+    schema=before+adj_marker+fields+b'\n}'+after
+    marker=b'model Match {\n'
+    assert schema.count(marker)==1,'Match model is missing'
+    before,body=schema.split(marker,1);fields,after=body.split(b'\n}',1)
+    assert fields.count(STANDING_ADJ_MATCH_LINES[0])==1,'Match standingAdjustments relation differs from review'
+    fields=fields.replace(STANDING_ADJ_MATCH_LINES[0],b'',1)
+    return before+marker+fields+b'\n}'+after
 
 def standing_adjustment_baseline_schema(schema):
     assert schema.count(STANDING_ADJ_MODEL_BLOCK)==1,'Standing adjustment model differs from review'
@@ -192,6 +218,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==STANDING_ADJ_BASELINE_SCHEMA_HASH,'Standing adjustment baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==STANDING_ADJ_SCHEMA_HASH,'Standing adjustment changed unrelated schema'
         assert standing_adjustment_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Standing adjustment migration changed unrelated schema'
+    if migration==STANDING_ADJ_MATCH_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==STANDING_ADJ_MATCH_BASELINE_SCHEMA_HASH,'Standing adjustment match link baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==STANDING_ADJ_MATCH_SCHEMA_HASH,'Standing adjustment match link changed unrelated schema'
+        assert standing_adjustment_match_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Standing adjustment match link migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

@@ -96,6 +96,7 @@ export const phaseData = {
   '/api/public/tournaments/PHASE3': { tournament: { ...tournament, status: 'PUBLISHED' }, groups: [], fixtures: [], topPlayers: [], standings: entries.map((entry, index) => ({ position: index + 1, registrationId: entry.id, name: entry.entryName, played: 4, wins: 2, draws: 1, losses: 1, goalsFor: 6, goalsAgainst: 4, goalDifference: 2, points: 7, form: 'WWDL' })) },
   '/api/tournaments/phase3/fixtures': { tournament, fixtures: [{ ...fixture, fixtureCode: 'F1', bracketPosition: 1, stage: 'KNOCKOUT', group: null, match: null }] },
   '/api/tournaments/phase3/standings': { tournament, standings: entries.map((entry, index) => ({ registrationId: entry.id, entryName: entry.entryName, position: index + 1, played: 4, wins: 2, draws: 1, losses: 1, goalsFor: 6, goalsAgainst: 4, goalDifference: 2, points: 7, form: 'WWDL' })) },
+  '/api/tournaments/phase3/standings/adjustments': { canManage: false, adjustments: [] },
   '/api/tournaments/phase3/wizard/fixture-settings': { fixtureMode: 'AUTOMATIC', legType: 'SINGLE_LEG', dailyMatchLimit: 20, matchDurationMinutes: 30 },
   '/api/tournaments/phase3/wizard/fixture-preview': { tournament, fixtures: [fixture], summary: { totalFixtures: 1, rounds: 1 } },
   '/api/tournaments/phase3/wizard/review': { tournament, approvedEntries: 2, groups: 1, totalFixtures: 1, fixtures: 1, groupFixtureCounts: [], warnings: [] },

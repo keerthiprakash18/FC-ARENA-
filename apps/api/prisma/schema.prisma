@@ -1138,6 +1138,7 @@ model Match {
   ocrExtractions    OcrExtraction[]
   timeProposals     MatchTimeProposal[]
   disputes          MatchDispute[]
+  standingAdjustments TournamentStandingAdjustment[]
   arenaPost         ArenaPost?
 
   @@index([tournamentId, status])
@@ -1431,6 +1432,7 @@ model TournamentStandingAdjustment {
   id                String    @id @default(uuid()) @db.Uuid
   tournamentId      String    @db.Uuid
   registrationId    String    @db.Uuid
+  matchId           String?   @db.Uuid
   pointsDelta       Int       @default(0)
   goalsForDelta     Int       @default(0)
   goalsAgainstDelta Int       @default(0)
@@ -1445,11 +1447,13 @@ model TournamentStandingAdjustment {
 
   tournament   Tournament             @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   registration TournamentRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  match        Match?                 @relation(fields: [matchId], references: [id], onDelete: SetNull)
   issuedBy     User                   @relation("StandingAdjustmentIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
   revokedBy    User?                  @relation("StandingAdjustmentRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)
 
   @@index([tournamentId, revokedAt])
   @@index([registrationId])
+  @@index([matchId])
   @@map("tournament_standing_adjustments")
 }
 

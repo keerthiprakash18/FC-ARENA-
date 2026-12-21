@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
 import { ApiError } from '@/lib/api';
@@ -12,6 +13,14 @@ interface AdjustmentEntryOption {
 interface StandingAdjustmentItem {
   id: string;
   registrationId: string;
+  matchId?: string | null;
+  match?: {
+    id: string;
+    matchCode: string | null;
+    fixtureCode: string;
+    roundName: string;
+    matchday: number | null;
+  } | null;
   entryName: string;
   pointsDelta: number;
   goalsForDelta: number;
@@ -29,10 +38,14 @@ type PresetMode = 'POINTS_PENALTY' | 'GOAL_PENALTY' | 'GOALS_AGAINST_PENALTY' | 
 
 export function StandingAdjustmentsPanel({
   tournamentId,
+  matchId,
+  matchLabel,
   entries,
   onChanged,
 }: {
   tournamentId: string;
+  matchId?: string;
+  matchLabel?: string;
   entries: AdjustmentEntryOption[];
   onChanged: () => Promise<void> | void;
 }) {
@@ -56,11 +69,12 @@ export function StandingAdjustmentsPanel({
 
   const loadAdjustments = useCallback(async () => {
     try {
+      const query = matchId ? `?matchId=${encodeURIComponent(matchId)}` : '';
       const res = await authenticatedRequest<{
         success: true;
         data: { canManage: boolean; adjustments: StandingAdjustmentItem[] };
         error: null;
-      }>(`/tournaments/${tournamentId}/standings/adjustments`);
+      }>(`/tournaments/${tournamentId}/standings/adjustments${query}`);
       setCanManage(Boolean(res.data.canManage));
       setAdjustments(res.data.adjustments ?? []);
     } catch {
@@ -68,7 +82,7 @@ export function StandingAdjustmentsPanel({
     } finally {
       setLoading(false);
     }
-  }, [tournamentId]);
+  }, [tournamentId, matchId]);
 
   useEffect(() => {
     void loadAdjustments();
@@ -126,6 +140,7 @@ export function StandingAdjustmentsPanel({
         method: 'POST',
         body: JSON.stringify({
           registrationId,
+          ...(matchId ? { matchId } : {}),
           ...deltas,
           reason: reason.trim(),
         }),
@@ -180,13 +195,15 @@ export function StandingAdjustmentsPanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="theme-text-link text-[10px] font-black uppercase tracking-[0.18em]">
-            {canManage ? 'Admin Controls' : 'Official Table Notes'}
+            {matchId ? (canManage ? 'Match Penalty Control' : 'Match Penalty Notice') : (canManage ? 'Admin Controls' : 'Official Table Notes')}
           </p>
           <h2 id="standing-penalties-heading" className="theme-text mt-1 text-lg font-black">
-            Penalties &amp; Adjustments
+            {matchId ? `Match Penalties${matchLabel ? ` · ${matchLabel}` : ''}` : 'Penalties & Adjustments'}
           </h2>
           <p className="theme-muted mt-1 max-w-2xl text-xs leading-5">
-            Team points and goal penalties affect only the standings table above. Individual players&apos; personal match stats stay separate.
+            {matchId
+              ? 'Penalties issued here are linked specifically to this match and update only the team standings table — never the actual match score or personal player stats.'
+              : 'Team points and goal penalties affect only the standings table above. Individual players\' personal match stats stay separate.'}
           </p>
         </div>
         {activeAdjustments.length > 0 ? (
@@ -349,6 +366,18 @@ export function StandingAdjustmentsPanel({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="theme-text font-black">{item.entryName}</span>
+                    {!matchId && item.match ? (
+                      <Link
+                        href={`/matches/${item.match.id}`}
+                        className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 hover:underline dark:text-sky-300"
+                      >
+                        Match: {item.match.matchCode || item.match.fixtureCode}
+                      </Link>
+                    ) : !matchId ? (
+                      <span className="rounded-full border border-[var(--theme-border)] px-2 py-0.5 text-[10px] font-semibold opacity-75">
+                        Overall
+                      </span>
+                    ) : null}
                     {item.labels.map(label => (
                       <span
                         key={label}

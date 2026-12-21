@@ -1,7 +1,22 @@
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { describe, expect, it, vi } from 'vitest';
+import { DiscoverLeaguesDto } from './dto/discover-leagues.dto.js';
 import { LeaguesService } from './leagues.service.js';
 
 describe('LeaguesService discovery', () => {
+  it('transforms string query parameters for page and pageSize before integer validation', async () => {
+    const valid = plainToInstance(DiscoverLeaguesDto, { page: '1', pageSize: '10', sort: 'POPULAR' });
+    expect(valid.page).toBe(1);
+    expect(valid.pageSize).toBe(10);
+    expect(await validate(valid)).toHaveLength(0);
+
+    const invalid = plainToInstance(DiscoverLeaguesDto, { page: '0', pageSize: '999', sort: 'INVALID' });
+    const errors = await validate(invalid);
+    expect(errors.map((e) => e.property).sort()).toEqual(['page', 'pageSize', 'sort']);
+  });
+
   it('returns paginated public league summaries without invite codes or private member data', async () => {
     const prisma = {
       league: {

@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class DiscoverLeaguesDto {
@@ -14,11 +15,13 @@ export class DiscoverLeaguesDto {
   sort?: 'POPULAR' | 'NEWEST' | 'ACTIVE';
 
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(50)

@@ -125,7 +125,7 @@ describe('Ballon live ranking calculation', () => {
     expect(after.rows.filter((row: any) => !row.eligible).every((row: any) => row.position === 0)).toBe(true);
   });
 
-  it('credits verified Duo player goals while preserving pair match outcomes', async () => {
+  it('credits verified Duo player goals and individual match outcomes separately from team ties', async () => {
     const { season, matches, prisma, read } = setup();
     season.minimumMatches = 3;
     season.maximumMatches = 5;
@@ -158,19 +158,22 @@ describe('Ballon live ranking calculation', () => {
     const response = await read();
     const byId = (id: string) => response.rows.find((row: any) => row.userId === id);
     expect(byId('home-player')).toMatchObject({
-      eligible: true, matches: 3, wins: 2, losses: 1,
+      eligible: true, matches: 3, wins: 3, draws: 0, losses: 0,
       goalsFor: 6, goalsAgainst: 1, cleanSheets: 2,
     });
     expect(byId('home-B')).toMatchObject({
-      eligible: true, matches: 3, wins: 2, losses: 1,
+      eligible: true, matches: 3, wins: 1, draws: 1, losses: 1,
       goalsFor: 5, goalsAgainst: 6, cleanSheets: 0,
     });
     expect(byId('away-player')).toMatchObject({
-      matches: 3, goalsFor: 1, goalsAgainst: 6,
+      matches: 3, wins: 0, draws: 0, losses: 3, goalsFor: 1, goalsAgainst: 6,
+    });
+    expect(byId('away-Y')).toMatchObject({
+      matches: 3, wins: 1, draws: 1, losses: 1, goalsFor: 6, goalsAgainst: 5,
     });
   });
 
-  it('counts four cross-play games as one Duo fixture with player-specific totals', async () => {
+  it('counts four cross-play games as one Duo fixture with player-specific totals and outcomes', async () => {
     const { matches, prisma, read } = setup();
     prisma.tournament.findMany.mockResolvedValue([{
       id: 'cup',
@@ -197,7 +200,7 @@ describe('Ballon live ranking calculation', () => {
     const byId = (id: string) => response.rows.find((row: any) => row.userId === id);
     expect(byId('home-player')).toMatchObject({ matches: 1, goalsFor: 3, goalsAgainst: 1, wins: 1 });
     expect(byId('home-B')).toMatchObject({ matches: 1, goalsFor: 3, goalsAgainst: 1, wins: 1 });
-    expect(byId('away-Y')).toMatchObject({ matches: 1, goalsFor: 2, goalsAgainst: 2, losses: 1 });
+    expect(byId('away-Y')).toMatchObject({ matches: 1, goalsFor: 2, goalsAgainst: 2, draws: 1, losses: 0 });
   });
 
   it('does not award invented personal goals from inconsistent stored Duo aggregates', async () => {

@@ -25,6 +25,12 @@ import {
 import type { RejectResultDto } from './dto/reject-result.dto.js';
 import type { SubmitResultDto } from './dto/submit-result.dto.js';
 import { calculateResultDelta } from './result-outcome.js';
+import {
+  applyStandingAdjustment,
+  formatStandingAdjustmentSummary,
+  summarizeStandingAdjustments,
+} from './standing-adjustments.js';
+import type { CreateStandingAdjustmentDto, RevokeStandingAdjustmentDto } from './dto/standing-adjustment.dto.js';
 import { aggregateGameCount, duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames } from './duo-aggregate.js';
 import { resultPlayerIds } from './result-roster.js';
 import { duoProgressSummary, duoFixturePlan, duoReplacementAliases, readDuoProgress, saveDuoGameProgress, validateDuoFixtureResult } from './duo-progress.js';
@@ -1322,6 +1328,24 @@ export class ResultsService {
       );
     }
 
+    const adjustmentRows = this.prisma.tournamentStandingAdjustment?.findMany
+      ? await this.prisma.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const adjustmentsByEntry = summarizeStandingAdjustments(adjustmentRows);
+    for (const [registrationId, adjustment] of adjustmentsByEntry) {
+      const aggregate = aggregates.get(registrationId);
+      if (aggregate) applyStandingAdjustment(aggregate, adjustment);
+    }
+    const canManageAdjustments = await this.authorization.canManageStandings(userId, tournamentId).catch(() => false);
+
     const rows =
       registrations.map(
         (registration) => {
@@ -1330,6 +1354,7 @@ export class ResultsService {
               registration.id,
             ) ??
             this.emptyAggregate();
+          const adjustment = adjustmentsByEntry.get(registration.id);
 
           return {
             registrationId:
@@ -1373,6 +1398,12 @@ export class ResultsService {
               ),
 
             ...aggregate,
+            pointsAdjustment: adjustment?.pointsDelta ?? 0,
+            goalsForAdjustment: adjustment?.goalsForDelta ?? 0,
+            goalsAgainstAdjustment: adjustment?.goalsAgainstDelta ?? 0,
+            goalDifferenceAdjustment: adjustment?.goalDifferenceDelta ?? 0,
+            adjustmentCount: adjustment?.count ?? 0,
+            adjustmentLabels: formatStandingAdjustmentSummary(adjustment),
           };
         },
       );
@@ -1382,6 +1413,7 @@ export class ResultsService {
       standingsFixtures.filter(fixture => fixture.homeRegistrationId && fixture.awayRegistrationId && fixture.match?.confirmedResult)
         .map(fixture => ({ homeId: fixture.homeRegistrationId!, awayId: fixture.awayRegistrationId!,
           homeScore: fixture.match!.confirmedResult!.homeScore, awayScore: fixture.match!.confirmedResult!.awayScore })),
+      adjustmentsByEntry,
     ).map((entry, index) => [entry.id, index])) : null;
     const groupPositions = usesBestThirdPlayoffs(tournament) ? new Map(
       [...rankBestThirdGroups(tournamentId, registrations, standingsFixtures.flatMap(fixture => {
@@ -1391,7 +1423,7 @@ export class ResultsService {
           homeId: fixture.homeRegistrationId, awayId: fixture.awayRegistrationId,
           homeScore: result.homeScore, awayScore: result.awayScore,
         }];
-      }), await loadGroupFairPlay(this.prisma, tournament, registrations)).groups.values()]
+      }), await loadGroupFairPlay(this.prisma, tournament, registrations), adjustmentsByEntry).groups.values()]
         .flatMap(group => group.map((entry, index) => [entry.id, index] as const)),
     ) : null;
     const groupsByEntry = new Map(registrations.map(entry => [entry.id, entry.groupId]));
@@ -1433,6 +1465,7 @@ export class ResultsService {
           formatGuide: await loadTournamentFormatGuide(this.prisma, tournamentId),
         },
 
+        canManageAdjustments,
         standings:
           rows.map(
             (row, index) => ({
@@ -1441,6 +1474,258 @@ export class ResultsService {
               ...row,
             }),
           ),
+      },
+      error: null,
+    };
+  }
+
+  async getStandingAdjustments(userId: string, tournamentId: string) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, leagueId: true },
+    });
+    if (!tournament) {
+      throw new NotFoundException({
+        success: false,
+        data: null,
+        error: { code: 'TOURNAMENT_NOT_FOUND', message: 'Tournament could not be found.' },
+      });
+    }
+    await this.assertLeagueMember(userId, tournament.leagueId);
+    const [canManage, adjustments] = await Promise.all([
+      this.authorization.canManageStandings(userId, tournamentId),
+      this.prisma.tournamentStandingAdjustment.findMany({
+        where: { tournamentId },
+        orderBy: [{ issuedAt: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          registration: {
+            select: {
+              id: true,
+              entryName: true,
+              members: {
+                select: {
+                  user: {
+                    select: {
+                      fullName: true,
+                      player: { select: { identity: { select: { inGameName: true } } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          issuedBy: { select: { id: true, fullName: true } },
+          revokedBy: { select: { id: true, fullName: true } },
+        },
+      }),
+    ]);
+    return {
+      success: true,
+      data: {
+        canManage,
+        adjustments: adjustments.map((adj) => ({
+          id: adj.id,
+          tournamentId: adj.tournamentId,
+          registrationId: adj.registrationId,
+          entryName:
+            adj.registration.entryName ||
+            adj.registration.members
+              .map((m) => m.user.player?.identity?.inGameName || m.user.fullName)
+              .join(' + ') ||
+            'Tournament Entry',
+          pointsDelta: adj.pointsDelta,
+          goalsForDelta: adj.goalsForDelta,
+          goalsAgainstDelta: adj.goalsAgainstDelta,
+          labels: formatStandingAdjustmentSummary(adj),
+          reason: adj.reason,
+          issuedAt: adj.issuedAt.toISOString(),
+          issuedBy: adj.issuedBy,
+          revokedAt: adj.revokedAt ? adj.revokedAt.toISOString() : null,
+          revokedBy: adj.revokedBy,
+          revocationNote: adj.revocationNote,
+        })),
+      },
+      error: null,
+    };
+  }
+
+  async createStandingAdjustment(
+    adminUserId: string,
+    tournamentId: string,
+    dto: CreateStandingAdjustmentDto,
+  ) {
+    await this.authorization.assertCanManageStandings(adminUserId, tournamentId);
+    const pointsDelta = dto.pointsDelta ?? 0;
+    const goalsForDelta = dto.goalsForDelta ?? 0;
+    const goalsAgainstDelta = dto.goalsAgainstDelta ?? 0;
+    if (pointsDelta === 0 && goalsForDelta === 0 && goalsAgainstDelta === 0) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'EMPTY_ADJUSTMENT',
+          message: 'Provide at least one non-zero points, goals for, or goals against adjustment.',
+        },
+      });
+    }
+    const reason = dto.reason.trim();
+    if (reason.length < 3) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: { code: 'REASON_REQUIRED', message: 'A short reason is required for any penalty or adjustment.' },
+      });
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const registration = await tx.tournamentRegistration.findFirst({
+        where: { id: dto.registrationId, tournamentId, status: 'APPROVED' },
+        select: { id: true, entryName: true },
+      });
+      if (!registration) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_FOUND',
+            message: 'Approved tournament entry could not be found in this tournament.',
+          },
+        });
+      }
+      const adj = await tx.tournamentStandingAdjustment.create({
+        data: {
+          tournamentId,
+          registrationId: dto.registrationId,
+          pointsDelta,
+          goalsForDelta,
+          goalsAgainstDelta,
+          reason,
+          issuedByUserId: adminUserId,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: 'TOURNAMENT_STANDING_ADJUSTMENT_ISSUED',
+          targetType: 'TournamentStandingAdjustment',
+          targetId: adj.id,
+          scopeType: 'TOURNAMENT',
+          scopeId: tournamentId,
+          afterData: {
+            registrationId: dto.registrationId,
+            entryName: registration.entryName,
+            pointsDelta,
+            goalsForDelta,
+            goalsAgainstDelta,
+            reason,
+          },
+        },
+      });
+      await this.rebuildTournamentStatistics(tx, tournamentId);
+      return adj;
+    });
+
+    if (this.cache) {
+      await Promise.allSettled([
+        this.cache.delByPrefix('league-rankings:v1:'),
+        this.cache.delByPrefix('discover:featured:v1:'),
+      ]);
+    }
+    return {
+      success: true,
+      data: {
+        id: created.id,
+        registrationId: created.registrationId,
+        pointsDelta: created.pointsDelta,
+        goalsForDelta: created.goalsForDelta,
+        goalsAgainstDelta: created.goalsAgainstDelta,
+        labels: formatStandingAdjustmentSummary(created),
+        reason: created.reason,
+        issuedAt: created.issuedAt.toISOString(),
+      },
+      error: null,
+    };
+  }
+
+  async revokeStandingAdjustment(
+    adminUserId: string,
+    tournamentId: string,
+    adjustmentId: string,
+    dto: RevokeStandingAdjustmentDto,
+  ) {
+    await this.authorization.assertCanManageStandings(adminUserId, tournamentId);
+    const note = dto.note.trim();
+    if (note.length < 3) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: { code: 'REVOCATION_NOTE_REQUIRED', message: 'Provide a short note explaining why this adjustment is revoked.' },
+      });
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.tournamentStandingAdjustment.findFirst({
+        where: { id: adjustmentId, tournamentId },
+      });
+      if (!existing) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: { code: 'ADJUSTMENT_NOT_FOUND', message: 'Standing adjustment could not be found.' },
+        });
+      }
+      if (existing.revokedAt) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: { code: 'ADJUSTMENT_ALREADY_REVOKED', message: 'This standing adjustment has already been revoked.' },
+        });
+      }
+      const next = await tx.tournamentStandingAdjustment.update({
+        where: { id: adjustmentId },
+        data: {
+          revokedAt: new Date(),
+          revokedByUserId: adminUserId,
+          revocationNote: note,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: 'TOURNAMENT_STANDING_ADJUSTMENT_REVOKED',
+          targetType: 'TournamentStandingAdjustment',
+          targetId: adjustmentId,
+          scopeType: 'TOURNAMENT',
+          scopeId: tournamentId,
+          beforeData: {
+            registrationId: existing.registrationId,
+            pointsDelta: existing.pointsDelta,
+            goalsForDelta: existing.goalsForDelta,
+            goalsAgainstDelta: existing.goalsAgainstDelta,
+            reason: existing.reason,
+          },
+          afterData: {
+            revokedAt: next.revokedAt?.toISOString() ?? null,
+            revocationNote: note,
+          },
+        },
+      });
+      await this.rebuildTournamentStatistics(tx, tournamentId);
+      return next;
+    });
+
+    if (this.cache) {
+      await Promise.allSettled([
+        this.cache.delByPrefix('league-rankings:v1:'),
+        this.cache.delByPrefix('discover:featured:v1:'),
+      ]);
+    }
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        revokedAt: updated.revokedAt?.toISOString() ?? null,
+        revocationNote: updated.revocationNote,
       },
       error: null,
     };
@@ -1844,6 +2129,52 @@ export class ResultsService {
           playerId,
           awayDelta,
         );
+      }
+    }
+
+    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
+      ? await tx.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows)) {
+      const existing = await tx.tournamentStanding.findUnique({
+        where: { tournamentId_registrationId: { tournamentId, registrationId } },
+      });
+      if (existing) {
+        const nextGF = existing.goalsFor + adj.goalsForDelta;
+        const nextGA = existing.goalsAgainst + adj.goalsAgainstDelta;
+        await tx.tournamentStanding.update({
+          where: { tournamentId_registrationId: { tournamentId, registrationId } },
+          data: {
+            points: existing.points + adj.pointsDelta,
+            goalsFor: nextGF,
+            goalsAgainst: nextGA,
+            goalDifference: nextGF - nextGA,
+          },
+        });
+      } else {
+        await tx.tournamentStanding.create({
+          data: {
+            tournamentId,
+            registrationId,
+            played: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: adj.goalsForDelta,
+            goalsAgainst: adj.goalsAgainstDelta,
+            goalDifference: adj.goalsForDelta - adj.goalsAgainstDelta,
+            points: adj.pointsDelta,
+            form: '',
+          },
+        });
       }
     }
   }

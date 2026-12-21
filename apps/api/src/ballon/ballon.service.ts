@@ -2435,11 +2435,11 @@ export class BallonService {
         eventAt,
       } as const;
 
-      // New-format Duo fixtures persist every verified individual game.
-      // Keep the TEAM win/draw/loss, but never credit each player with
-      // their pair's aggregate goals, clean sheet or goal difference.
-      // Legacy Duo fixtures without individual-game data retain the
-      // existing team-level interpretation.
+      // New-format Duo and Team fixtures persist every verified individual game.
+      // Credit each player strictly with their own game goals, clean sheet,
+      // goal difference AND win/draw/loss outcome so a team tie loss never
+      // penalizes a player who won their personal match.
+      // Legacy fixtures without individual-game data retain the team-level fallback.
       let homeDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       let awayDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       if (['DUO', 'TEAM'].includes(tournament.mode) && tournament.duoAggregateEnabled) {
@@ -2466,23 +2466,27 @@ export class BallonService {
 
       for (const member of homeMembers) {
         const personalGoals = homeDuoGoals?.get(member.userId);
+        const goalsFor = personalGoals?.scored ?? result.homeScore;
+        const goalsAgainst = personalGoals?.conceded ?? result.awayScore;
         queue(member, {
           ...baseEvent,
-          goalsFor: personalGoals?.scored ?? result.homeScore,
-          goalsAgainst: personalGoals?.conceded ?? result.awayScore,
-          won: homeWon,
-          draw,
+          goalsFor,
+          goalsAgainst,
+          won: personalGoals ? goalsFor > goalsAgainst : homeWon,
+          draw: personalGoals ? goalsFor === goalsAgainst : draw,
         });
       }
 
       for (const member of awayMembers) {
         const personalGoals = awayDuoGoals?.get(member.userId);
+        const goalsFor = personalGoals?.scored ?? result.awayScore;
+        const goalsAgainst = personalGoals?.conceded ?? result.homeScore;
         queue(member, {
           ...baseEvent,
-          goalsFor: personalGoals?.scored ?? result.awayScore,
-          goalsAgainst: personalGoals?.conceded ?? result.homeScore,
-          won: awayWon,
-          draw,
+          goalsFor,
+          goalsAgainst,
+          won: personalGoals ? goalsFor > goalsAgainst : awayWon,
+          draw: personalGoals ? goalsFor === goalsAgainst : draw,
         });
       }
     }

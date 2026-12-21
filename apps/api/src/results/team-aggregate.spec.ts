@@ -286,9 +286,20 @@ describe('TEAM aggregate parity with DUO individual game logic', () => {
     expect(honours.goldenGlove.map(row => row.userId)).toEqual(['h1']);
     expect(honours.playerOfTournament?.userId).toBe('h1');
 
-    // Individual player career delta maps directly from team W/D/L outcome + individual goals
-    const delta = duoPlayerDelta({ wins: 1, goalsFor: 7, goalsAgainst: 2, goalDifference: 5 }, 4, 0);
-    expect(delta).toMatchObject({ wins: 1, goalsFor: 4, goalsAgainst: 0, goalDifference: 4 });
+    // Individual player career delta uses the player's own game W/D/L outcome, never the team tie loss
+    const winDelta = duoPlayerDelta(
+      { wins: 0, draws: 0, losses: 1, goalsFor: 5, goalsAgainst: 6, goalDifference: -1, points: 0, outcome: 'L' },
+      4,
+      0,
+    );
+    expect(winDelta).toMatchObject({ wins: 1, draws: 0, losses: 0, goalsFor: 4, goalsAgainst: 0, goalDifference: 4, points: 3, outcome: 'W' });
+
+    const lossDelta = duoPlayerDelta(
+      { wins: 1, draws: 0, losses: 0, goalsFor: 7, goalsAgainst: 2, goalDifference: 5, points: 3, outcome: 'W' },
+      1,
+      2,
+    );
+    expect(lossDelta).toMatchObject({ wins: 0, draws: 0, losses: 1, goalsFor: 1, goalsAgainst: 2, goalDifference: -1, points: 0, outcome: 'L' });
 
     // Fantasy normalized fixtureAssetPoints averages the 3 individual games in aggregate TEAM mode
     const scoringFixture: ScoringFixture = {

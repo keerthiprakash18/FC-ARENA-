@@ -406,6 +406,25 @@ export class AuthorizationService {
     }
   }
 
+  async canManageStandings(userId: string, tournamentId: string) {
+    if (await this.isSuperAdmin(userId)) return true;
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { createdByUserId: true, leagueId: true },
+    });
+    if (!tournament) return false;
+    if (tournament.createdByUserId === userId) return true;
+    if (await this.isLeagueOwner(userId, tournament.leagueId)) return true;
+    if (await this.hasLeaguePermission(userId, tournament.leagueId, 'MANAGE_STANDINGS')) return true;
+    return this.hasTournamentPermission(userId, tournamentId, 'MANAGE_RESULTS');
+  }
+
+  async assertCanManageStandings(userId: string, tournamentId: string) {
+    if (!(await this.canManageStandings(userId, tournamentId))) {
+      throw this.permissionDenied('Standings management permission is required.');
+    }
+  }
+
   async assertCanVerifyResult(
     userId: string,
     matchId: string,

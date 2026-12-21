@@ -21,6 +21,7 @@ import { ResultCorrectionService } from './result-correction.service.js';
 import { ResultsService } from './results.service.js';
 import { ResultReviewService } from './result-review.service.js';
 import { ResultQueueDto } from './dto/result-queue.dto.js';
+import { CreateStandingAdjustmentDto, RevokeStandingAdjustmentDto } from './dto/standing-adjustment.dto.js';
 import { SaveDuoGameDto } from './dto/save-duo-game.dto.js';
 
 type AuthenticatedRequest =
@@ -183,6 +184,67 @@ export class ResultsController {
     return this.resultsService.getStandings(
       request.user.sub,
       tournamentId,
+    );
+  }
+
+  @Get(
+    'tournaments/:tournamentId/standings/adjustments',
+  )
+  @Header('Cache-Control', 'private, no-store')
+  listStandingAdjustments(
+    @Req()
+    request: AuthenticatedRequest,
+
+    @Param('tournamentId')
+    tournamentId: string,
+  ) {
+    return this.resultsService.getStandingAdjustments(
+      request.user.sub,
+      tournamentId,
+    );
+  }
+
+  @Post(
+    'tournaments/:tournamentId/standings/adjustments',
+  )
+  createStandingAdjustment(
+    @Req()
+    request: AuthenticatedRequest,
+
+    @Param('tournamentId')
+    tournamentId: string,
+
+    @Body()
+    dto: CreateStandingAdjustmentDto,
+  ) {
+    return this.resultsService.createStandingAdjustment(
+      request.user.sub,
+      tournamentId,
+      dto,
+    );
+  }
+
+  @Post(
+    'tournaments/:tournamentId/standings/adjustments/:adjustmentId/revoke',
+  )
+  revokeStandingAdjustment(
+    @Req()
+    request: AuthenticatedRequest,
+
+    @Param('tournamentId')
+    tournamentId: string,
+
+    @Param('adjustmentId')
+    adjustmentId: string,
+
+    @Body()
+    dto: RevokeStandingAdjustmentDto,
+  ) {
+    return this.resultsService.revokeStandingAdjustment(
+      request.user.sub,
+      tournamentId,
+      adjustmentId,
+      dto,
     );
   }
 

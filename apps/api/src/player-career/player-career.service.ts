@@ -1,3 +1,4 @@
+import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 import { resultPlayerIds } from '../results/result-roster.js';
 import {
   BadRequestException,
@@ -591,6 +592,7 @@ export class PlayerCareerService {
               code: true,
               mode: true,
               format: true,
+              duoAggregateEnabled: true,
 
               league: {
                 select: {
@@ -606,6 +608,7 @@ export class PlayerCareerService {
               id: true,
               homeScore: true,
               awayScore: true,
+              duoGames: true,
               source: true,
               reviewedAt: true,
               updatedAt: true,
@@ -795,26 +798,45 @@ export class PlayerCareerService {
             return null;
           }
 
-          let outcome:
+          let teamOutcome:
             'W' | 'D' | 'L';
 
           if (
             result.homeScore ===
             result.awayScore
           ) {
-            outcome = 'D';
+            teamOutcome = 'D';
           } else if (isHome) {
-            outcome =
+            teamOutcome =
               result.homeScore >
               result.awayScore
                 ? 'W'
                 : 'L';
           } else {
-            outcome =
+            teamOutcome =
               result.awayScore >
               result.homeScore
                 ? 'W'
                 : 'L';
+          }
+
+          let outcome: 'W' | 'D' | 'L' = teamOutcome;
+          let personalGoalsFor: number | null = null;
+          let personalGoalsAgainst: number | null = null;
+          if (match.tournament.duoAggregateEnabled) {
+            const games = parseDuoGames(result.duoGames);
+            const personal = games
+              ? (isHome ? duoSideGoals(games, true) : duoSideGoals(games, false)).get(userId)
+              : undefined;
+            if (personal) {
+              personalGoalsFor = personal.scored;
+              personalGoalsAgainst = personal.conceded;
+              outcome = personal.scored === personal.conceded
+                ? 'D'
+                : personal.scored > personal.conceded
+                  ? 'W'
+                  : 'L';
+            }
           }
 
           return {
@@ -827,7 +849,10 @@ export class PlayerCareerService {
               match.status,
 
             outcome,
-            // Team-side score, not individual goals: SOLO/DUO/TEAM share this shape.
+            teamOutcome,
+            personalGoalsFor,
+            personalGoalsAgainst,
+            // Team-side score preserved for display; personal outcome/goals stay separate in DUO/TEAM.
             teamGoalsFor: isHome ? result.homeScore : result.awayScore,
             teamGoalsAgainst: isHome ? result.awayScore : result.homeScore,
             opponent: {

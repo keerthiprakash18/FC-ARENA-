@@ -92,9 +92,55 @@ CLUB_LOGO_MIGRATION_HASH='b5bd1c850c9bfa9444e40a87472c9f46ee4ea2b3130649df86ba51
 CLUB_LOGO_SCHEMA_FIELD=b'  logoUrl        String?\n'
 CLUB_LOGO_BASELINE_SCHEMA_HASH=FANTASY_SCHEMA_HASH
 CLUB_LOGO_SCHEMA_HASH='5624275590d62a12e2ab34bb298c27147c33957b29759a2aefc540a115491c2d'
+STANDING_ADJ_MIGRATION='migrations/20261221103000_tournament_standing_adjustments/migration.sql'
+STANDING_ADJ_MIGRATION_HASH='6bafb1b36a14c8a60cd071c28e7de8856b28613fccc6b68f0a124a62c3ef2b36'
+STANDING_ADJ_BASELINE_SCHEMA_HASH=CLUB_LOGO_SCHEMA_HASH
+STANDING_ADJ_SCHEMA_HASH='61ee278ef2d1aca5cb5b32a55b5e102d11810f33cae3ad511d0f5709769daa20'
+STANDING_ADJ_SCHEMA_LINES=[
+ b'  issuedStandingAdjustments  TournamentStandingAdjustment[] @relation("StandingAdjustmentIssuer")\n',
+ b'  revokedStandingAdjustments TournamentStandingAdjustment[] @relation("StandingAdjustmentRevoker")\n',
+ b'  standingAdjustments TournamentStandingAdjustment[]\n',
+]
+STANDING_ADJ_MODEL_BLOCK=(
+ b'\nmodel TournamentStandingAdjustment {\n'
+ b'  id                String    @id @default(uuid()) @db.Uuid\n'
+ b'  tournamentId      String    @db.Uuid\n'
+ b'  registrationId    String    @db.Uuid\n'
+ b'  pointsDelta       Int       @default(0)\n'
+ b'  goalsForDelta     Int       @default(0)\n'
+ b'  goalsAgainstDelta Int       @default(0)\n'
+ b'  reason            String    @db.VarChar(500)\n'
+ b'  issuedByUserId    String    @db.Uuid\n'
+ b'  issuedAt          DateTime  @default(now())\n'
+ b'  revokedAt         DateTime?\n'
+ b'  revokedByUserId   String?   @db.Uuid\n'
+ b'  revocationNote    String?   @db.VarChar(500)\n'
+ b'  createdAt         DateTime  @default(now())\n'
+ b'  updatedAt         DateTime  @updatedAt\n'
+ b'\n'
+ b'  tournament   Tournament             @relation(fields: [tournamentId], references: [id], onDelete: Cascade)\n'
+ b'  registration TournamentRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)\n'
+ b'  issuedBy     User                   @relation("StandingAdjustmentIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)\n'
+ b'  revokedBy    User?                  @relation("StandingAdjustmentRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)\n'
+ b'\n'
+ b'  @@index([tournamentId, revokedAt])\n'
+ b'  @@index([registrationId])\n'
+ b'  @@map("tournament_standing_adjustments")\n'
+ b'}\n'
+)
 REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
- CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH}
+ CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH}
+
+def standing_adjustment_baseline_schema(schema):
+    assert schema.count(STANDING_ADJ_MODEL_BLOCK)==1,'Standing adjustment model differs from review'
+    schema=schema.replace(STANDING_ADJ_MODEL_BLOCK,b'',1)
+    for line in STANDING_ADJ_SCHEMA_LINES[:2]:
+        assert schema.count(line)==1,'Standing adjustment user relation differs from review'
+        schema=schema.replace(line,b'',1)
+    rel=STANDING_ADJ_SCHEMA_LINES[2]
+    assert schema.count(rel)==2,'Standing adjustment tournament/registration relations differ from review'
+    return schema.replace(rel,b'',2)
 
 def announcement_baseline_schema(schema,migration):
     if migration==ANNOUNCEMENT_COMPAT_MIGRATION:
@@ -142,6 +188,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==CLUB_LOGO_BASELINE_SCHEMA_HASH,'Club logo baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==CLUB_LOGO_SCHEMA_HASH,'Club logo changed unrelated schema'
         assert new['schema.prisma'].count(CLUB_LOGO_SCHEMA_FIELD)==1 and new['schema.prisma'].replace(CLUB_LOGO_SCHEMA_FIELD,b'',1)==old['schema.prisma'],'Club logo migration may only add nullable logoUrl'
+    if migration==STANDING_ADJ_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==STANDING_ADJ_BASELINE_SCHEMA_HASH,'Standing adjustment baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==STANDING_ADJ_SCHEMA_HASH,'Standing adjustment changed unrelated schema'
+        assert standing_adjustment_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Standing adjustment migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

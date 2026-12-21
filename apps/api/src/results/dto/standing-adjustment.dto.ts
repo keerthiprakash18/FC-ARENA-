@@ -14,6 +14,10 @@ export class CreateStandingAdjustmentDto {
   registrationId!: string;
 
   @IsOptional()
+  @IsUUID()
+  matchId?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(-100)
   @Max(100)
@@ -35,6 +39,12 @@ export class CreateStandingAdjustmentDto {
   @MinLength(3)
   @MaxLength(500)
   reason!: string;
+}
+
+export class StandingAdjustmentQueryDto {
+  @IsOptional()
+  @IsUUID()
+  matchId?: string;
 }
 
 export class RevokeStandingAdjustmentDto {

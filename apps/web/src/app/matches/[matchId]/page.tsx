@@ -18,6 +18,7 @@ import { ShareCard } from "@/components/fc/share-card";
 import { MatchReminder } from "@/components/fc/match-reminder";
 import { formatFixtureDateLong } from "@/lib/matchday-dates";
 import { PenaltyInputs, readPenaltyScores } from "@/components/matches/penalty-inputs";
+import { StandingAdjustmentsPanel } from "@/components/tournaments/standing-adjustments-panel";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -1749,6 +1750,19 @@ function MatchRoom() {
               </div>
             </form>
           </details>
+        ) : null}
+
+        {match.fixture.home && match.fixture.away ? (
+          <StandingAdjustmentsPanel
+            tournamentId={match.tournament.id}
+            matchId={match.id}
+            matchLabel={match.matchCode || match.fixture.fixtureCode}
+            entries={[
+              { registrationId: match.fixture.home.id, entryName: home },
+              { registrationId: match.fixture.away.id, entryName: away },
+            ]}
+            onChanged={() => refreshMatchCenter()}
+          />
         ) : null}
 
         <section id="result-verification" className="theme-panel scroll-mt-24 rounded-[24px] border border-[var(--theme-border)] p-6">

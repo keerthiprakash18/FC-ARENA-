@@ -21,7 +21,7 @@ import { ResultCorrectionService } from './result-correction.service.js';
 import { ResultsService } from './results.service.js';
 import { ResultReviewService } from './result-review.service.js';
 import { ResultQueueDto } from './dto/result-queue.dto.js';
-import { CreateStandingAdjustmentDto, RevokeStandingAdjustmentDto } from './dto/standing-adjustment.dto.js';
+import { CreateStandingAdjustmentDto, RevokeStandingAdjustmentDto, StandingAdjustmentQueryDto } from './dto/standing-adjustment.dto.js';
 import { SaveDuoGameDto } from './dto/save-duo-game.dto.js';
 
 type AuthenticatedRequest =
@@ -197,10 +197,14 @@ export class ResultsController {
 
     @Param('tournamentId')
     tournamentId: string,
+
+    @Query()
+    query: StandingAdjustmentQueryDto,
   ) {
     return this.resultsService.getStandingAdjustments(
       request.user.sub,
       tournamentId,
+      query.matchId,
     );
   }
 

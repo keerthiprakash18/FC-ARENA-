@@ -1479,7 +1479,7 @@ export class ResultsService {
     };
   }
 
-  async getStandingAdjustments(userId: string, tournamentId: string) {
+  async getStandingAdjustments(userId: string, tournamentId: string, matchId?: string) {
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
       select: { id: true, leagueId: true },
@@ -1495,7 +1495,10 @@ export class ResultsService {
     const [canManage, adjustments] = await Promise.all([
       this.authorization.canManageStandings(userId, tournamentId),
       this.prisma.tournamentStandingAdjustment.findMany({
-        where: { tournamentId },
+        where: {
+          tournamentId,
+          ...(matchId ? { matchId } : {}),
+        },
         orderBy: [{ issuedAt: 'desc' }, { createdAt: 'desc' }],
         include: {
           registration: {
@@ -1514,6 +1517,19 @@ export class ResultsService {
               },
             },
           },
+          match: {
+            select: {
+              id: true,
+              matchCode: true,
+              fixture: {
+                select: {
+                  fixtureCode: true,
+                  roundName: true,
+                  matchday: true,
+                },
+              },
+            },
+          },
           issuedBy: { select: { id: true, fullName: true } },
           revokedBy: { select: { id: true, fullName: true } },
         },
@@ -1527,6 +1543,16 @@ export class ResultsService {
           id: adj.id,
           tournamentId: adj.tournamentId,
           registrationId: adj.registrationId,
+          matchId: adj.matchId,
+          match: adj.match
+            ? {
+                id: adj.match.id,
+                matchCode: adj.match.matchCode,
+                fixtureCode: adj.match.fixture.fixtureCode,
+                roundName: adj.match.fixture.roundName,
+                matchday: adj.match.fixture.matchday,
+              }
+            : null,
           entryName:
             adj.registration.entryName ||
             adj.registration.members
@@ -1592,10 +1618,53 @@ export class ResultsService {
           },
         });
       }
+      let verifiedMatch: { id: string; matchCode: string | null; fixtureCode: string } | null = null;
+      if (dto.matchId) {
+        const match = await tx.match.findFirst({
+          where: { id: dto.matchId, tournamentId },
+          select: {
+            id: true,
+            matchCode: true,
+            fixture: {
+              select: {
+                fixtureCode: true,
+                homeRegistrationId: true,
+                awayRegistrationId: true,
+              },
+            },
+          },
+        });
+        if (!match) {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: { code: 'MATCH_NOT_FOUND', message: 'Match could not be found in this tournament.' },
+          });
+        }
+        if (
+          match.fixture.homeRegistrationId !== dto.registrationId &&
+          match.fixture.awayRegistrationId !== dto.registrationId
+        ) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'MATCH_ENTRY_MISMATCH',
+              message: 'Select one of the two teams playing in this match.',
+            },
+          });
+        }
+        verifiedMatch = {
+          id: match.id,
+          matchCode: match.matchCode,
+          fixtureCode: match.fixture.fixtureCode,
+        };
+      }
       const adj = await tx.tournamentStandingAdjustment.create({
         data: {
           tournamentId,
           registrationId: dto.registrationId,
+          matchId: verifiedMatch?.id ?? null,
           pointsDelta,
           goalsForDelta,
           goalsAgainstDelta,
@@ -1614,6 +1683,8 @@ export class ResultsService {
           afterData: {
             registrationId: dto.registrationId,
             entryName: registration.entryName,
+            matchId: verifiedMatch?.id ?? null,
+            matchCode: verifiedMatch?.matchCode ?? verifiedMatch?.fixtureCode ?? null,
             pointsDelta,
             goalsForDelta,
             goalsAgainstDelta,
@@ -1636,6 +1707,7 @@ export class ResultsService {
       data: {
         id: created.id,
         registrationId: created.registrationId,
+        matchId: created.matchId,
         pointsDelta: created.pointsDelta,
         goalsForDelta: created.goalsForDelta,
         goalsAgainstDelta: created.goalsAgainstDelta,

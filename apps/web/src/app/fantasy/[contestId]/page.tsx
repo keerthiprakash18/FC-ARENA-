@@ -68,11 +68,21 @@ export default function FantasyContestPage() {
     {tab === 'rounds' && <div className={styles.stack}>
       <div><h2 className={styles.sectionTitle}>Every stage has its round.</h2><p className={styles.sectionCopy}>Rounds follow this tournament’s fixtures. Squad limits can change as the field narrows; always check before the next deadline.</p></div>
       {detail.rounds.length === 0 && <FcEmptyState title={closed ? 'No published rounds' : 'Rounds are on the way'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will publish the first round with its eligible fixtures and deadline.'} icon="calendar" />}
-      {detail.rounds.map(item => <FcPanel className={styles.panel} key={item.id}><div className={styles.row}><div><p className={styles.kicker}>Round {item.number}</p><h3 className={styles.sectionTitle}>{item.name}</h3></div><FcStatusBadge label={item.status} tone={item.status === 'OPEN' ? 'emerald' : 'slate'} /></div>
-        <p className={styles.sectionCopy}>{item.squadSize} selections · {item.fixtureCount} eligible fixtures · Deadline {fantasyDate(item.deadlineAt)}</p>
-        <details className={styles.details} style={{ marginTop: 16 }}><summary>View eligible fixtures</summary>{detail.fixtures.filter(fixture => item.fixtureIds.includes(fixture.id)).map(fixture => <p key={fixture.id}><strong>{fixture.name}</strong> · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</p>)}</details>
-        <a href="#squad" className={styles.textButton} onClick={() => setRoundId(item.id)}>View this round →</a>
-      </FcPanel>)}
+      {detail.rounds.map(item => {
+        const badge = item.status === 'OPEN'
+          ? { label: 'Open for picks', tone: 'emerald' as const }
+          : item.status === 'LOCKED'
+            ? { label: 'Live · Scoring', tone: 'amber' as const }
+            : item.status === 'FINALIZED'
+              ? { label: 'Completed', tone: 'emerald' as const }
+              : { label: 'Draft', tone: 'slate' as const };
+        const targetHref = item.status === 'LOCKED' || item.status === 'FINALIZED' ? '#points' : '#squad';
+        return <FcPanel className={styles.panel} key={item.id}><div className={styles.row}><div><p className={styles.kicker}>Round {item.number}</p><h3 className={styles.sectionTitle}>{item.name}</h3></div><FcStatusBadge label={badge.label} tone={badge.tone} /></div>
+          <p className={styles.sectionCopy}>{item.squadSize} selections · {item.fixtureCount} eligible fixtures · Deadline {fantasyDate(item.deadlineAt)}</p>
+          <details className={styles.details} style={{ marginTop: 16 }}><summary>View eligible fixtures</summary>{detail.fixtures.filter(fixture => item.fixtureIds.includes(fixture.id)).map(fixture => <p key={fixture.id}><strong>{fixture.name}</strong> · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</p>)}</details>
+          <a href={targetHref} className={styles.textButton} onClick={() => setRoundId(item.id)}>{targetHref === '#points' ? 'View points & matches →' : 'View this round →'}</a>
+        </FcPanel>;
+      })}
     </div>}
     {tab === 'admin' && (detail.permissions.canManage ? <FantasyAdminControls detail={detail} onChanged={load.reload} /> : <FcEmptyState title="Admin access is required" description="Contest controls are available to authorised tournament organisers." actionLabel="View my squad" actionHref="#squad" icon="shield" />)}
   </div>;

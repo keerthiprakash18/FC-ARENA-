@@ -31,4 +31,18 @@ describe('league form from confirmed chronological facts',()=>{
     ];
     expect(chronologicalLeagueForm([duo],new Set(['player','partner'])).get('player')).toBe('L');
   });
+  it('combines a player’s games in a 4-game cross-play DUO fixture into a single form result',()=>{
+    const duo=fixture('duo4','cup',1,5,5);duo.tournament.duoAggregateEnabled=true;
+    duo.match!.confirmedResult!.duoGames=[
+      {homePlayerId:'player',awayPlayerId:'opp1',homeGoals:2,awayGoals:0},
+      {homePlayerId:'player',awayPlayerId:'opp2',homeGoals:0,awayGoals:3},
+      {homePlayerId:'partner',awayPlayerId:'opp1',homeGoals:2,awayGoals:1},
+      {homePlayerId:'partner',awayPlayerId:'opp2',homeGoals:1,awayGoals:1},
+    ];
+    const forms=chronologicalLeagueForm([duo],new Set(['player','partner']));
+    // player: 2-3 aggregate across 2 own games -> 1 L (not 'WL')
+    expect(forms.get('player')).toBe('L');
+    // partner: 3-2 aggregate across 2 own games -> 1 W
+    expect(forms.get('partner')).toBe('W');
+  });
 });

@@ -3,6 +3,7 @@ export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELL
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
+export type FantasyRoundMode = 'MANUAL' | 'PER_MATCHDAY';
 export type FantasyPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type FantasyFormation = Record<FantasyPosition, { min: number; max: number }>;
 export interface FantasyRules {
@@ -11,6 +12,7 @@ export interface FantasyRules {
   normalization: 'AVERAGE_PER_FIXTURE'; duo: 'AVERAGE_INDIVIDUAL_PLUS_AGGREGATE';
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
+  autoCreateRounds?: FantasyRoundMode;
   selectionMode?: FantasySelectionMode;
   enforcePositions?: boolean;
   maxPlayersPerClub?: number;

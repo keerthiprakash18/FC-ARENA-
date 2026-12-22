@@ -846,7 +846,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const contest = {
       id: 'contest-pre', tournamentId: 'tournament', name: 'Pre-fixture Fantasy', status: 'OPEN',
       budget: 100, squadSize: 2, freeTransfers: 2, transferPenalty: 4, updatedAt: now,
-      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, maxPlayersPerClub: 2 },
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, autoCreateRounds: 'PER_MATCHDAY', maxPlayersPerClub: 2 },
       tournament: { mode: 'SOLO', competitionFormat: 'LEAGUE_ROUND_ROBIN', legType: 'SINGLE_LEG', league: { name: 'League' } },
       assets: [
         { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', registration: { members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }] } },
@@ -1004,7 +1004,7 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const contest = {
       id: 'contest-prog', tournamentId: 'tournament', name: 'Live Auto Fantasy', status: 'OPEN',
       budget: 30, squadSize: 2, freeTransfers: 2, transferPenalty: 4, updatedAt: now,
-      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, allowAdminParticipation: true, maxPlayersPerClub: 2 },
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, autoCreateRounds: 'PER_MATCHDAY', allowAdminParticipation: true, maxPlayersPerClub: 2 },
       tournament: { status: 'ACTIVE', mode: 'DUO', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 2, createdByUserId: 'admin-1' },
       assets: [
         { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', initialMemberIds: ['a1', 'a2'], registration: { id: 'reg-a', status: 'APPROVED', entryName: 'Club A', members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }, { userId: 'a2', user: { fullName: 'A2', player: null } }] } },
@@ -1058,6 +1058,65 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     // Both Round 1 completed AND Round 2 live duoGameProgress squads carried over and scored
     expect(updatedSquads.some(s => s.id === 'sq1' && s.points > 0)).toBe(true);
     expect(updatedSquads.some(s => s.id === 'sq2' && s.points > 0)).toBe(true);
+  });
+
+  it('does NOT auto-create or auto-finalize Matchday rounds by default (manual Week 1 -> Week 2 flow)', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2026-12-22T09:00:00Z');
+    const applyEvent = {
+      type: 'APPLY',
+      payload: { home: { registrationId: 'reg-a', userIds: ['a1', 'a2'] }, away: { registrationId: 'reg-b', userIds: ['b1', 'b2'] } },
+    };
+    const md1Completed = {
+      id: 'fx-md1', roundNumber: 1, roundName: 'Matchday 1', sequence: 1, publishedAt: now, scheduledAt: null, status: 'COMPLETED',
+      homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+      match: {
+        id: 'm1', status: 'COMPLETED', confirmedResultSubmissionId: 'res1', disputes: [], resultSubmissions: [], duoGameProgress: null,
+        confirmedResult: { id: 'res1', status: 'CONFIRMED', homeScore: 2, awayScore: 0, duoGames: [{ homePlayerId: 'a1', awayPlayerId: 'b1', homeGoals: 2, awayGoals: 0 }, { homePlayerId: 'a2', awayPlayerId: 'b2', homeGoals: 0, awayGoals: 0 }], statEvents: [applyEvent] },
+      },
+    };
+    const md2Completed = { ...md1Completed, id: 'fx-md2', roundNumber: 2, roundName: 'Matchday 2', sequence: 2 };
+    const r1 = {
+      id: 'r1', number: 1, name: 'Week 1', status: 'LOCKED', squadSize: 2,
+      deadlineAt: new Date(now.getTime() - 86_400_000), lockedAt: new Date(now.getTime() - 86_400_000), finalizedAt: null, lastScoredAt: null,
+      sourceHash: null, revision: 1,
+      fixtures: [{ contestId: 'contest-manual', roundId: 'r1', fixtureId: 'fx-md1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: md1Completed }],
+      valuations: [{ assetId: 'asset-a', memberIds: ['a1', 'a2'] }, { assetId: 'asset-b', memberIds: ['b1', 'b2'] }],
+    };
+    const contest = {
+      id: 'contest-manual', tournamentId: 'tournament', name: 'Manual Weekly Fantasy', status: 'OPEN',
+      budget: 30, squadSize: 2, freeTransfers: 2, transferPenalty: 4, updatedAt: now,
+      rules: { ...FANTASY_RULES, selectionMode: 'PLAYERS', allowPreFixtureRounds: true, allowAdminParticipation: true, maxPlayersPerClub: 2 },
+      tournament: { status: 'ACTIVE', mode: 'DUO', leagueId: 'league', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 2, createdByUserId: 'admin-1' },
+      assets: [
+        { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', initialMemberIds: ['a1', 'a2'], registration: { id: 'reg-a', status: 'APPROVED', entryName: 'Club A', members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }, { userId: 'a2', user: { fullName: 'A2', player: null } }] } },
+        { id: 'asset-b', registrationId: 'reg-b', name: 'Club B', initialMemberIds: ['b1', 'b2'], registration: { id: 'reg-b', status: 'APPROVED', entryName: 'Club B', members: [{ userId: 'b1', user: { fullName: 'B1', player: null } }, { userId: 'b2', user: { fullName: 'B2', player: null } }] } },
+      ],
+      rounds: [r1],
+      entries: [],
+    };
+    const roundCreate = vi.fn();
+    const prisma: Record<string, any> = {
+      fantasyContest: { findUnique: vi.fn().mockResolvedValue(contest), findFirst: vi.fn().mockResolvedValue(contest) },
+      tournamentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
+      tournament: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findMany: vi.fn().mockResolvedValue([]) },
+      fixture: { findMany: vi.fn().mockResolvedValue([md1Completed, md2Completed]) },
+      fantasyRound: { create: roundCreate, update: vi.fn().mockResolvedValue(r1) },
+      fantasyValuation: { create: vi.fn() },
+      fantasyRoundFixture: { createMany: vi.fn() },
+      fantasySquad: { create: vi.fn(), update: vi.fn() },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    const service = new FantasyService(prisma as unknown as PrismaService, { isSuperAdmin: vi.fn().mockResolvedValue(true), hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn().mockResolvedValue(false) } as unknown as AuthorizationService);
+    await service.resultsChanged('tournament');
+
+    expect(roundCreate).not.toHaveBeenCalled();
+    expect(r1.status).toBe('LOCKED');
   });
 
   it('backfills missing prior-round managers into existing rounds despite position/club shifts, preserves prior roles, and returns cumulative pick totalPoints in entrySquad', async () => {

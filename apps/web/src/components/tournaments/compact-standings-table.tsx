@@ -104,7 +104,7 @@ export function CompactStandingsTable({
                         {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
                           <div><dt>Penalties / adj.</dt><dd className="font-bold text-amber-700 dark:text-amber-300">{row.adjustmentLabels.join(' · ')}</dd></div>
                         ) : null}
-                        <div><dt>Recent form</dt><dd className="fc-compact-form">{row.form ? [...row.form.replace(/[^WDL]/g, '').slice(0, 5)].map((result, index) => <span key={index} data-result={result} title={result === 'W' ? 'Win' : result === 'D' ? 'Draw' : 'Loss'}>{result}</span>) : '—'}</dd></div>
+                        <div><dt>Recent form</dt><dd className="fc-compact-form">{row.form ? [...row.form.replace(/[^WDL]/g, '').slice(-5)].map((result, index) => <span key={index} data-result={result} title={result === 'W' ? 'Win' : result === 'D' ? 'Draw' : 'Loss'}>{result}</span>) : '—'}</dd></div>
                       </dl>
                     </td>
                   </tr>

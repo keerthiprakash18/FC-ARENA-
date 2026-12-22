@@ -199,6 +199,22 @@ interface OcrExtraction {
   } | null;
 }
 
+interface OfficialMatchScore {
+  rawHomeScore: number;
+  rawAwayScore: number;
+  homeScore: number;
+  awayScore: number;
+  homeGoalsDelta: number;
+  awayGoalsDelta: number;
+  homePointsDelta: number;
+  awayPointsDelta: number;
+  hasGoalAdjustment: boolean;
+  hasPointsAdjustment: boolean;
+  hasAdjustment: boolean;
+  adjustmentCount: number;
+  labels: string[];
+}
+
 function entryName(entry: MatchEntry | null, source: string | null) {
   if (entry?.entryName) {
     return entry.entryName;
@@ -312,6 +328,7 @@ function MatchRoom() {
   const [submissions, setSubmissions] = useState<ResultSubmission[]>([]);
 
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [officialScore, setOfficialScore] = useState<OfficialMatchScore | null>(null);
   const [duoContext, setDuoContext] = useState<DuoProgressContext | null>(null);
 
   const [isLeagueAdmin, setIsLeagueAdmin] = useState(false);
@@ -376,6 +393,8 @@ function MatchRoom() {
 
         confirmedResultSubmissionId: string | null;
 
+        officialScore?: OfficialMatchScore | null;
+
         submissions: ResultSubmission[];
         duoContext?: DuoProgressContext | null;
       };
@@ -385,6 +404,7 @@ function MatchRoom() {
     if (signal?.aborted || epoch !== readEpoch.current.results) return;
     setSubmissions(response.data.submissions);
     setDuoContext(response.data.duoContext ?? null);
+    setOfficialScore(response.data.officialScore ?? null);
 
     setConfirmedId(response.data.confirmedResultSubmissionId);
 
@@ -1007,6 +1027,8 @@ function MatchRoom() {
   const confirmed = submissions.find(
     (submission) => submission.id === confirmedId,
   );
+  const displayHomeScore = confirmed ? (officialScore?.hasGoalAdjustment ? officialScore.homeScore : confirmed.homeScore) : null;
+  const displayAwayScore = confirmed ? (officialScore?.hasGoalAdjustment ? officialScore.awayScore : confirmed.awayScore) : null;
 
   const canSubmit =
     !confirmedId &&
@@ -1125,7 +1147,7 @@ function MatchRoom() {
             </div>
           </div>
 
-          <div className="fc-match-room-score-grid relative mt-9 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5" aria-label={confirmed ? `Verified score: ${home} ${confirmed.homeScore}, ${away} ${confirmed.awayScore}` : "Teams and readiness"}>
+          <div className="fc-match-room-score-grid relative mt-9 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5" aria-label={confirmed ? `Verified score: ${home} ${displayHomeScore}, ${away} ${displayAwayScore}` : "Teams and readiness"}>
             <div className="min-w-0 text-center">
               <p className="theme-secondary-text mb-2 text-[10px] font-semibold uppercase tracking-wider">Home</p>
               <FcCrest name={home} imageUrl={match.fixture.home?.logoUrl ?? match.fixture.home?.members?.[0]?.profileImageUrl ?? null} size="lg" />
@@ -1144,8 +1166,8 @@ function MatchRoom() {
               </p> : null}
 
               {confirmed ? (
-                <p key={`home-${confirmed.id}-${confirmed.homeScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
-                  {confirmed.homeScore}
+                <p key={`home-${confirmed.id}-${displayHomeScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
+                  {displayHomeScore}
                 </p>
               ) : null}
             </div>
@@ -1175,12 +1197,27 @@ function MatchRoom() {
               </p> : null}
 
               {confirmed ? (
-                <p key={`away-${confirmed.id}-${confirmed.awayScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
-                  {confirmed.awayScore}
+                <p key={`away-${confirmed.id}-${displayAwayScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
+                  {displayAwayScore}
                 </p>
               ) : null}
             </div>
           </div>
+
+          {confirmed && officialScore?.hasAdjustment ? (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center" role="status">
+              <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                {officialScore.hasGoalAdjustment
+                  ? `Official score · On-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore}`
+                  : 'Match penalty active'}
+              </span>
+              {officialScore.labels.map(label => (
+                <span key={label} className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  {label}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           {showReadiness && match.readiness.bothReady ? (
             <p className="fc-signature-ready-summary text-center text-xs font-semibold text-[var(--theme-matchday-accent)]">
@@ -1271,7 +1308,7 @@ function MatchRoom() {
             <div className="flex flex-wrap gap-2">
               {!confirmed && (awaitingReview || canSubmit) ? <a className="theme-primary-button rounded-xl px-4 py-3 text-sm" href={awaitingReview ? "#result-verification" : "#result-entry"}>{awaitingReview ? "Review submissions" : "Enter score"}</a> : null}
               {confirmed?.homePenaltyScore != null && confirmed.awayPenaltyScore != null ? <p className="mt-3 text-sm font-bold text-sky-300">Penalties {confirmed.homePenaltyScore}–{confirmed.awayPenaltyScore} · {confirmed.homePenaltyScore > confirmed.awayPenaltyScore ? home : away} win</p> : null}
-              {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" title={`${home} ${confirmed.homeScore} – ${confirmed.awayScore} ${away}`} lines={[match.tournament.name, confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
+              {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" title={`${home} ${displayHomeScore} – ${displayAwayScore} ${away}`} lines={[match.tournament.name, officialScore?.hasGoalAdjustment ? `Official (on-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore})` : confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
               <MatchReminder title={`${home} vs ${away}`} scheduledAt={match.fixture.scheduledAt} matchId={String(params.matchId)} />
             </div>
           </div>
@@ -1757,6 +1794,7 @@ function MatchRoom() {
             tournamentId={match.tournament.id}
             matchId={match.id}
             matchLabel={match.matchCode || match.fixture.fixtureCode}
+            matchScore={confirmed ? { homeScore: displayHomeScore!, awayScore: displayAwayScore!, homeRegistrationId: match.fixture.home.id, awayRegistrationId: match.fixture.away.id } : undefined}
             entries={[
               { registrationId: match.fixture.home.id, entryName: home },
               { registrationId: match.fixture.away.id, entryName: away },

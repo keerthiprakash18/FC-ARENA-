@@ -40,12 +40,14 @@ export function StandingAdjustmentsPanel({
   tournamentId,
   matchId,
   matchLabel,
+  matchScore,
   entries,
   onChanged,
 }: {
   tournamentId: string;
   matchId?: string;
   matchLabel?: string;
+  matchScore?: { homeScore: number; awayScore: number; homeRegistrationId: string; awayRegistrationId: string };
   entries: AdjustmentEntryOption[];
   onChanged: () => Promise<void> | void;
 }) {
@@ -117,6 +119,15 @@ export function StandingAdjustmentsPanel({
   if (deltas.pointsDelta !== 0) previewLabels.push(`${deltas.pointsDelta > 0 ? '+' : ''}${deltas.pointsDelta} pts`);
   if (deltas.goalsForDelta !== 0) previewLabels.push(`${deltas.goalsForDelta > 0 ? '+' : ''}${deltas.goalsForDelta} GF`);
   if (deltas.goalsAgainstDelta !== 0) previewLabels.push(`${deltas.goalsAgainstDelta > 0 ? '+' : ''}${deltas.goalsAgainstDelta} GA`);
+  const scorePreview =
+    matchScore && (deltas.goalsForDelta !== 0 || deltas.goalsAgainstDelta !== 0) && registrationId
+      ? (() => {
+          const isHome = registrationId === matchScore.homeRegistrationId;
+          const nextHome = Math.max(0, matchScore.homeScore + (isHome ? deltas.goalsForDelta : deltas.goalsAgainstDelta));
+          const nextAway = Math.max(0, matchScore.awayScore + (isHome ? deltas.goalsAgainstDelta : deltas.goalsForDelta));
+          return `${matchScore.homeScore}–${matchScore.awayScore} → ${nextHome}–${nextAway}`;
+        })()
+      : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,7 +157,7 @@ export function StandingAdjustmentsPanel({
         }),
       });
       setReason('');
-      setMessage('Standings adjustment applied.');
+      setMessage(matchId ? 'Match penalty applied. Official match score and standings recalculated.' : 'Standings adjustment applied.');
       await Promise.all([loadAdjustments(), onChanged()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to apply standing adjustment.');
@@ -202,8 +213,8 @@ export function StandingAdjustmentsPanel({
           </h2>
           <p className="theme-muted mt-1 max-w-2xl text-xs leading-5">
             {matchId
-              ? 'Penalties issued here are linked specifically to this match and update only the team standings table — never the actual match score or personal player stats.'
-              : 'Team points and goal penalties affect only the standings table above. Individual players\' personal match stats stay separate.'}
+              ? 'Goal adjustments linked to this match update this match\'s official score (and recalculate team W/D/L, GF, GA, GD & points in standings). On-pitch submission history and personal player stats stay unchanged.'
+              : 'Overall penalties adjust the standings table totals. To adjust a specific match\'s scoreline, open that match and use Match Penalties.'}
           </p>
         </div>
         {activeAdjustments.length > 0 ? (
@@ -320,6 +331,11 @@ export function StandingAdjustmentsPanel({
               </label>
             )}
           </div>
+          {scorePreview ? (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              Match official score preview: <span className="font-black tabular-nums">{scorePreview}</span> (clamped at 0; updates team W/D/L &amp; standings)
+            </p>
+          ) : null}
 
           <label className="block space-y-1 text-xs font-semibold">
             <span className="theme-muted">Reason (required, shown in audit log)</span>

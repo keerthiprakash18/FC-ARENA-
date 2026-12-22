@@ -28,6 +28,8 @@ import { calculateResultDelta } from './result-outcome.js';
 import {
   applyStandingAdjustment,
   formatStandingAdjustmentSummary,
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
   summarizeStandingAdjustments,
 } from './standing-adjustments.js';
 import type { CreateStandingAdjustmentDto, RevokeStandingAdjustmentDto } from './dto/standing-adjustment.dto.js';
@@ -617,6 +619,31 @@ export class ResultsService {
         },
       });
 
+    const activeMatchAdjustments = this.prisma.tournamentStandingAdjustment?.findMany
+      ? await this.prisma.tournamentStandingAdjustment.findMany({
+          where: { tournamentId: match.tournamentId, matchId, revokedAt: null },
+          select: {
+            registrationId: true,
+            matchId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const confirmedSubmission = match.confirmedResultSubmissionId
+      ? submissions.find((item) => item.id === match.confirmedResultSubmissionId)
+      : undefined;
+    const officialScore = confirmedSubmission
+      ? resolveOfficialMatchScore(
+          confirmedSubmission.homeScore,
+          confirmedSubmission.awayScore,
+          match.fixture.homeRegistrationId,
+          match.fixture.awayRegistrationId,
+          activeMatchAdjustments,
+        )
+      : null;
+
     return {
       success: true,
       data: {
@@ -633,6 +660,8 @@ export class ResultsService {
 
         confirmedResultSubmissionId:
           match.confirmedResultSubmissionId,
+
+        officialScore,
 
         submissions,
         duoContext: match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? {
@@ -1261,6 +1290,22 @@ export class ResultsService {
         },
       );
 
+    const adjustmentRows = this.prisma.tournamentStandingAdjustment?.findMany
+      ? await this.prisma.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            matchId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+    const appliedMatchScoreIds = new Set<string>();
+    const officialMatchScores = new Map<string, { homeScore: number; awayScore: number }>();
+
     for (
       const fixture
       of standingsFixtures
@@ -1311,39 +1356,43 @@ export class ResultsService {
         continue;
       }
 
+      const matchId = (fixture.match as { id?: string } | null)?.id;
+      const official = resolveOfficialMatchScore(
+        result.homeScore,
+        result.awayScore,
+        homeId,
+        awayId,
+        matchId ? adjustmentsByMatch.get(matchId) : undefined,
+      );
+      if (matchId) {
+        appliedMatchScoreIds.add(matchId);
+        officialMatchScores.set(matchId, { homeScore: official.homeScore, awayScore: official.awayScore });
+      }
+
       this.applyAggregate(
         homeAggregate,
         this.calculateDelta(
-          result.homeScore,
-          result.awayScore,
+          official.homeScore,
+          official.awayScore,
         ),
       );
 
       this.applyAggregate(
         awayAggregate,
         this.calculateDelta(
-          result.awayScore,
-          result.homeScore,
+          official.awayScore,
+          official.homeScore,
         ),
       );
     }
 
-    const adjustmentRows = this.prisma.tournamentStandingAdjustment?.findMany
-      ? await this.prisma.tournamentStandingAdjustment.findMany({
-          where: { tournamentId, revokedAt: null },
-          select: {
-            registrationId: true,
-            pointsDelta: true,
-            goalsForDelta: true,
-            goalsAgainstDelta: true,
-          },
-        })
-      : [];
-    const adjustmentsByEntry = summarizeStandingAdjustments(adjustmentRows);
-    for (const [registrationId, adjustment] of adjustmentsByEntry) {
+    const displayAdjustmentsByEntry = summarizeStandingAdjustments(adjustmentRows);
+    const tableOffsetsByEntry = summarizeStandingAdjustments(adjustmentRows, appliedMatchScoreIds);
+    for (const [registrationId, adjustment] of tableOffsetsByEntry) {
       const aggregate = aggregates.get(registrationId);
       if (aggregate) applyStandingAdjustment(aggregate, adjustment);
     }
+    const adjustmentsByEntry = tableOffsetsByEntry;
     const canManageAdjustments = await this.authorization.canManageStandings(userId, tournamentId).catch(() => false);
 
     const rows =
@@ -1354,7 +1403,7 @@ export class ResultsService {
               registration.id,
             ) ??
             this.emptyAggregate();
-          const adjustment = adjustmentsByEntry.get(registration.id);
+          const adjustment = displayAdjustmentsByEntry.get(registration.id);
 
           return {
             registrationId:
@@ -1411,17 +1460,27 @@ export class ResultsService {
     const uclPositions = tournament.competitionFormat === 'UCL_CUP' ? new Map(rankUclEntries(
       registrations.map(registration => ({ id: registration.id, seed: registration.sortOrder })),
       standingsFixtures.filter(fixture => fixture.homeRegistrationId && fixture.awayRegistrationId && fixture.match?.confirmedResult)
-        .map(fixture => ({ homeId: fixture.homeRegistrationId!, awayId: fixture.awayRegistrationId!,
-          homeScore: fixture.match!.confirmedResult!.homeScore, awayScore: fixture.match!.confirmedResult!.awayScore })),
+        .map(fixture => {
+          const matchId = (fixture.match as { id?: string } | null)?.id;
+          const scored = matchId ? officialMatchScores.get(matchId) : undefined;
+          return {
+            homeId: fixture.homeRegistrationId!, awayId: fixture.awayRegistrationId!,
+            homeScore: scored?.homeScore ?? fixture.match!.confirmedResult!.homeScore,
+            awayScore: scored?.awayScore ?? fixture.match!.confirmedResult!.awayScore,
+          };
+        }),
       adjustmentsByEntry,
     ).map((entry, index) => [entry.id, index])) : null;
     const groupPositions = usesBestThirdPlayoffs(tournament) ? new Map(
       [...rankBestThirdGroups(tournamentId, registrations, standingsFixtures.flatMap(fixture => {
         const result = fixture.match?.confirmedResult;
         if (fixture.phase !== 'STAGE' || !fixture.homeRegistrationId || !fixture.awayRegistrationId || !result) return [];
+        const matchId = (fixture.match as { id?: string } | null)?.id;
+        const scored = matchId ? officialMatchScores.get(matchId) : undefined;
         return [{
           homeId: fixture.homeRegistrationId, awayId: fixture.awayRegistrationId,
-          homeScore: result.homeScore, awayScore: result.awayScore,
+          homeScore: scored?.homeScore ?? result.homeScore,
+          awayScore: scored?.awayScore ?? result.awayScore,
         }];
       }), await loadGroupFairPlay(this.prisma, tournament, registrations), adjustmentsByEntry).groups.values()]
         .flatMap(group => group.map((entry, index) => [entry.id, index] as const)),
@@ -2112,9 +2171,30 @@ export class ResultsService {
       },
     });
 
+    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
+      ? await tx.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            matchId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+    const appliedMatchScoreIds = new Set<string>();
+
+    const orderedCanonicalMatches = [...canonicalMatches].sort(
+      (a: any, b: any) =>
+        (a.fixture?.sequence ?? 0) - (b.fixture?.sequence ?? 0) ||
+        String(a.fixture?.id ?? a.id).localeCompare(String(b.fixture?.id ?? b.id)),
+    );
+
     for (
       const match of
-      canonicalMatches
+      orderedCanonicalMatches
     ) {
       const result =
         match.confirmedResult;
@@ -2152,18 +2232,26 @@ export class ResultsService {
           match.fixture.id,
         )
       ) {
+        const official = resolveOfficialMatchScore(
+          result.homeScore,
+          result.awayScore,
+          home.id,
+          away.id,
+          adjustmentsByMatch.get(match.id),
+        );
+        appliedMatchScoreIds.add(match.id);
         await this.applyStanding(
           tx,
           tournamentId,
           home.id,
-          homeDelta,
+          this.calculateDelta(official.homeScore, official.awayScore),
         );
 
         await this.applyStanding(
           tx,
           tournamentId,
           away.id,
-          awayDelta,
+          this.calculateDelta(official.awayScore, official.homeScore),
         );
       }
 
@@ -2204,18 +2292,7 @@ export class ResultsService {
       }
     }
 
-    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
-      ? await tx.tournamentStandingAdjustment.findMany({
-          where: { tournamentId, revokedAt: null },
-          select: {
-            registrationId: true,
-            pointsDelta: true,
-            goalsForDelta: true,
-            goalsAgainstDelta: true,
-          },
-        })
-      : [];
-    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows)) {
+    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows, appliedMatchScoreIds)) {
       const existing = await tx.tournamentStanding.findUnique({
         where: { tournamentId_registrationId: { tournamentId, registrationId } },
       });
@@ -2281,6 +2358,7 @@ export class ResultsService {
 
           match: {
             select: {
+              id: true,
               status: true,
               confirmedResultSubmissionId:
                 true,

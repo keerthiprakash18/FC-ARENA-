@@ -15,6 +15,7 @@ import { confirmAction, promptAction } from "@/components/fc/confirmation-provid
 import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcNotice } from "@/components/fc/fc-ui";
 import { PremiumPitch } from "@/components/fc/premium-ui";
 import { ShareCard } from "@/components/fc/share-card";
+import { FcScoreFlip } from "@/components/fc/fc-motion";
 import { MatchReminder } from "@/components/fc/match-reminder";
 import { formatFixtureDateLong } from "@/lib/matchday-dates";
 import { PenaltyInputs, readPenaltyScores } from "@/components/matches/penalty-inputs";
@@ -1167,7 +1168,7 @@ function MatchRoom() {
 
               {confirmed ? (
                 <p key={`home-${confirmed.id}-${displayHomeScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
-                  {displayHomeScore}
+                  <FcScoreFlip value={displayHomeScore ?? 0} />
                 </p>
               ) : null}
             </div>
@@ -1198,7 +1199,7 @@ function MatchRoom() {
 
               {confirmed ? (
                 <p key={`away-${confirmed.id}-${displayAwayScore}`} className="mt-5 fc-signature-score text-5xl font-black text-sky-400 md:text-6xl">
-                  {displayAwayScore}
+                  <FcScoreFlip value={displayAwayScore ?? 0} />
                 </p>
               ) : null}
             </div>
@@ -1308,7 +1309,7 @@ function MatchRoom() {
             <div className="flex flex-wrap gap-2">
               {!confirmed && (awaitingReview || canSubmit) ? <a className="theme-primary-button rounded-xl px-4 py-3 text-sm" href={awaitingReview ? "#result-verification" : "#result-entry"}>{awaitingReview ? "Review submissions" : "Enter score"}</a> : null}
               {confirmed?.homePenaltyScore != null && confirmed.awayPenaltyScore != null ? <p className="mt-3 text-sm font-bold text-sky-300">Penalties {confirmed.homePenaltyScore}–{confirmed.awayPenaltyScore} · {confirmed.homePenaltyScore > confirmed.awayPenaltyScore ? home : away} win</p> : null}
-              {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" title={`${home} ${displayHomeScore} – ${displayAwayScore} ${away}`} lines={[match.tournament.name, officialScore?.hasGoalAdjustment ? `Official (on-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore})` : confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
+              {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" eyebrow="MATCH RESULT" aspect="story" accent="cyan" shareUrl={`https://fcarena.in/matches/${params.matchId}`} title={`${home} ${displayHomeScore} – ${displayAwayScore} ${away}`} lines={[match.tournament.name, officialScore?.hasGoalAdjustment ? `Official (on-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore})` : confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
               <MatchReminder title={`${home} vs ${away}`} scheduledAt={match.fixture.scheduledAt} matchId={String(params.matchId)} />
             </div>
           </div>

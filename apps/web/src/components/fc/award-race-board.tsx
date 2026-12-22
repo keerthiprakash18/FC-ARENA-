@@ -6,6 +6,7 @@ import { FcShowMoreBar } from './fc-filter-bar';
 import { FcIcon } from './fc-icons';
 import { FcAnimatedBar, FcReveal } from './fc-motion';
 import { FcCrest } from './fc-ui';
+import { ShareCard } from './share-card';
 import styles from './award-race-board.module.css';
 
 export interface AwardRaceEntry {
@@ -77,6 +78,24 @@ export function AwardRaceBoard({
 
       {entries.length ? (
         <>
+          <div className="px-3 pt-2">
+            <ShareCard
+              label={`Share ${award} story`}
+              filename={`fc-arena-${kind}-race`}
+              eyebrow={title ? `${award} · ${title}` : `${award} Race`}
+              title={topLeader ? `${topLeader.name} leads` : `${award} Standings`}
+              aspect="story"
+              accent="gold"
+              shareUrl="https://fcarena.in/awards"
+              lines={[
+                `Top 5 · ${award}`,
+                ...entries.slice(0, 5).map(
+                  (e) =>
+                    `#${e.position} ${e.name} — ${boot ? `${e.goals} goals` : `${e.cleanSheets} clean sheets`}`,
+                ),
+              ]}
+            />
+          </div>
           {topLeader ? (
             <FcReveal className={styles.spotlight} y={8}>
               <div className={styles.spotlightIdentity}>

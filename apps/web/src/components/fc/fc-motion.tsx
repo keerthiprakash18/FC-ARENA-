@@ -81,3 +81,28 @@ export function FcAnimatedBar({
     />
   );
 }
+
+/**
+ * Lightweight GPU-only score flip animation for Match Room scorelines.
+ * Triggers whenever `value` changes without layout thrash.
+ */
+export function FcScoreFlip({
+  value,
+  className,
+}: {
+  value: number | string;
+  className?: string;
+}) {
+  return (
+    <motion.span
+      key={String(value)}
+      initial={{ opacity: 0.35, y: -12, scale: 0.92 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ ...FC_SPRING, duration: 0.32 }}
+      className={className}
+      style={{ display: 'inline-block' }}
+    >
+      {value}
+    </motion.span>
+  );
+}

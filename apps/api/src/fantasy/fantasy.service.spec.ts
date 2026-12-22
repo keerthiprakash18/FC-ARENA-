@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { AuthorizationService } from '../security/authorization.service.js';
 import { FantasyService } from './fantasy.service.js';
+import { FantasyNotificationsService } from './fantasy-notifications.service.js';
 import { FANTASY_RULES } from './fantasy.engine.js';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -1288,5 +1289,101 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const owned = internal.ownedPurchasePrices(entry, [r1, r2], 2);
     expect(owned.get('p1')).toBe(12);
     expect(owned.get('p2')).toBe(12);
+  });
+});
+
+describe('Fantasy smart notifications (rank jump, Top 3, deadline & transfer unlock)', () => {
+  it('emits Top-3 and rank-jump alerts inside recalculate when moving up the leaderboard', async () => {
+    const now = new Date();
+    const fixture = { id: 'f1', sequence: 1, status: 'COMPLETED', homeRegistrationId: 'a', awayRegistrationId: 'b',
+      match: { id: 'm1', status: 'COMPLETED', confirmedResultSubmissionId: 'res1', disputes: [],
+        confirmedResult: { id: 'res1', status: 'CONFIRMED', homeScore: 2, awayScore: 0, duoGames: null,
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'a', userIds: ['a'] }, away: { registrationId: 'b', userIds: ['b'] } } }] } } };
+    const round = { id: 'r1', status: 'LOCKED', sourceHash: null, revision: 1, name: 'Week 1',
+      fixtures: [{ fixtureId: 'f1', homeRegistrationId: 'a', awayRegistrationId: 'b', fixture }],
+      valuations: [{ assetId: 'asset-a', memberIds: ['a'] }, { assetId: 'asset-b', memberIds: ['b'] }] };
+    const mkEntry = (id: string, assetId: string, prevPts: number) => ({
+      id,
+      managerUserId: `u-${id}`,
+      squads: [{
+        id: `sq-${id}`, roundId: 'r1', lockedAt: now, points: prevPts, transferPenaltyPoints: 0,
+        captainAssetId: assetId, viceCaptainAssetId: null,
+        picks: [{ assetId, name: assetId, price: 20 }], breakdown: [],
+      }],
+    });
+    const contest = {
+      id: 'c1', tournamentId: 't1', status: 'OPEN',
+      tournament: { id: 't1', mode: 'SOLO', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' },
+      rules: FANTASY_RULES,
+      assets: [{ id: 'asset-a', registrationId: 'a', name: 'A' }, { id: 'asset-b', registrationId: 'b', name: 'B' }],
+      entries: [
+        mkEntry('e1', 'asset-b', 4000),
+        mkEntry('e2', 'asset-b', 3000),
+        mkEntry('e3', 'asset-b', 2000),
+        mkEntry('e4', 'asset-a', 1000),
+      ],
+    };
+    const upserts: Array<{ where: { dedupeKey: string }; create: { type: string; userId: string } }> = [];
+    const tx = {
+      user: { findMany: vi.fn() },
+      fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockImplementation(async (args) => { upserts.push(args); return {}; }) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as unknown as { recalculate(tx: unknown, contest: unknown, round: unknown, now: Date): Promise<void> };
+    await internal.recalculate(tx, contest, round, now);
+    expect(tx.user.findMany).not.toHaveBeenCalled();
+    expect(upserts.some(u => u.where.dedupeKey === 'fantasy:top3:e4:r1:r1' && u.create.type === 'ACHIEVEMENT_RECEIVED')).toBe(true);
+    expect(upserts.some(u => u.where.dedupeKey === 'fantasy:rank-jump:e4:r1:2' && u.create.type === 'STATISTICS_UPDATED')).toBe(true);
+  });
+
+  it('queues deduplicated deadline reminders (2h window) and weekly transfer unlock alerts', async () => {
+    const now = new Date('2026-12-23T11:00:00.000Z');
+    const deadlineAt = new Date('2026-12-23T12:30:00.000Z');
+    const r1Locked = new Date('2026-12-16T10:00:00.000Z'); // unlocked 1h before now
+    const createMany = vi.fn().mockResolvedValue({ count: 2 });
+    const prisma = {
+      fantasyContest: {
+        findMany: vi.fn().mockResolvedValue([{
+          id: 'c1',
+          name: 'Master Mind Fantasy',
+          rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+          rounds: [
+            { id: 'r1', number: 1, name: 'Week 1', status: 'FINALIZED', deadlineAt: r1Locked },
+            { id: 'r2', number: 2, name: 'Week 2', status: 'OPEN', deadlineAt },
+          ],
+          entries: [
+            {
+              id: 'e-active',
+              managerUserId: 'u1',
+              manager: { notificationPreferences: { matchReminders: true, tournamentActivity: true } },
+              squads: [{ roundId: 'r1', lockedAt: r1Locked, createdAt: r1Locked }],
+              transfers: [],
+            },
+            {
+              id: 'e-muted',
+              managerUserId: 'u2',
+              manager: { notificationPreferences: { matchReminders: false, tournamentActivity: false } },
+              squads: [{ roundId: 'r1', lockedAt: r1Locked, createdAt: r1Locked }],
+              transfers: [],
+            },
+          ],
+        }]),
+      },
+      notification: { createMany },
+    } as unknown as PrismaService;
+
+    const notifier = new FantasyNotificationsService(prisma);
+    const result = await notifier.tick(now);
+    expect(result).toEqual({ deadlineAlerts: 1, transferAlerts: 1 });
+    expect(createMany).toHaveBeenCalledTimes(1);
+    const batch = createMany.mock.calls[0][0];
+    expect(batch.skipDuplicates).toBe(true);
+    expect(batch.data.map((n: { dedupeKey: string }) => n.dedupeKey)).toEqual([
+      `fantasy:deadline:e-active:r2:${deadlineAt.getTime()}`,
+      `fantasy:transfers-open:e-active:r2:${r1Locked.getTime() + 7 * 86_400_000}`,
+    ]);
   });
 });

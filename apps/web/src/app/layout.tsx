@@ -51,6 +51,24 @@ export const metadata: Metadata = {
   manifest:
     '/manifest.webmanifest?v=7',
 
+  openGraph: {
+    type: 'website',
+    siteName: 'FC ARENA',
+    title: 'FC ARENA — Football & esports competitions',
+    description:
+      'Organize leagues and tournaments, follow fixtures, confirm match results and celebrate player achievements with FC ARENA.',
+    url: 'https://fcarena.in',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'FC ARENA — Football & esports competitions' }],
+  },
+
+  twitter: {
+    card: 'summary_large_image',
+    title: 'FC ARENA — Football & esports competitions',
+    description:
+      'Organize leagues and tournaments, follow fixtures, confirm match results and celebrate player achievements with FC ARENA.',
+    images: ['/opengraph-image'],
+  },
+
   appleWebApp: {
     capable: true,
     title: 'FC ARENA',
@@ -108,6 +126,10 @@ export default async function RootLayout({
     process.env.SENTRY_ENVIRONMENT?.trim() ||
     process.env.NODE_ENV ||
     'production';
+  const releaseSha =
+    process.env.FC_ARENA_RELEASE_SHA?.trim() ||
+    process.env.NEXT_PUBLIC_FC_ARENA_RELEASE_SHA?.trim() ||
+    '';
 
   const themeBootstrap = `
     (function () {
@@ -156,6 +178,9 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {releaseSha && releaseSha !== 'unknown' ? (
+          <meta name="fc-arena-release" content={releaseSha} />
+        ) : null}
         {sentryDsn ? (
           <>
             <meta name="fc-arena-sentry-dsn" content={sentryDsn} />

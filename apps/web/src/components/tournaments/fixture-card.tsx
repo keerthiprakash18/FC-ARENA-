@@ -336,11 +336,25 @@ export function FixtureCard({
 
       <div className="fc-fixture-score mt-5" data-incomplete={!fixture.match?.confirmedResult ? 'true' : 'false'}>
         {fixture.match?.confirmedResult ? (
-          <strong>{fixture.match.confirmedResult.homeScore} – {fixture.match.confirmedResult.awayScore}</strong>
+          <strong>
+            {fixture.match.officialScore?.hasGoalAdjustment
+              ? `${fixture.match.officialScore.homeScore} – ${fixture.match.officialScore.awayScore}`
+              : `${fixture.match.confirmedResult.homeScore} – ${fixture.match.confirmedResult.awayScore}`}
+          </strong>
         ) : (
           <strong>—</strong>
         )}
-        <span>{fixture.match?.confirmedResult ? 'Confirmed score' : fixture.status === 'COMPLETED' ? 'Completed · result pending' : 'Result not submitted'}</span>
+        <span>
+          {fixture.match?.officialScore?.hasGoalAdjustment
+            ? `Official score · On-pitch ${fixture.match.officialScore.rawHomeScore}–${fixture.match.officialScore.rawAwayScore}`
+            : fixture.match?.officialScore?.hasAdjustment
+              ? 'Confirmed score · Penalty active'
+              : fixture.match?.confirmedResult
+                ? 'Confirmed score'
+                : fixture.status === 'COMPLETED'
+                  ? 'Completed · result pending'
+                  : 'Result not submitted'}
+        </span>
       </div>
 
       <div className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]/60 px-4 py-3 text-center">

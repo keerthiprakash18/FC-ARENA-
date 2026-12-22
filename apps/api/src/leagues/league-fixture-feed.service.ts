@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { deduplicateVisibleFixtureRecords } from '../tournaments/fixture-deduplication.js';
+import { groupAdjustmentsByMatch, resolveOfficialMatchScore } from '../results/standing-adjustments.js';
 
 const entrySelect = {
   id: true, entryName: true, entryLogoUrl: true,
@@ -31,7 +32,7 @@ export class LeagueFixtureFeedService {
     if (!member) throw new ForbiddenException({ success: false, data: null, error: {
       code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a member of this League.',
     } });
-    const [tournaments, records] = await Promise.all([
+    const [tournaments, records, adjustmentRows] = await Promise.all([
       this.prisma.tournament.findMany({ where: { leagueId }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         select: { id: true, name: true, status: true, competitionFormat: true, legType: true } }),
       this.prisma.fixture.findMany({ where: { tournament: { leagueId } }, orderBy: [{ tournamentId: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],
@@ -44,7 +45,14 @@ export class LeagueFixtureFeedService {
           match: { select: { id: true, matchCode: true, status: true, confirmedResultSubmissionId: true,
             confirmedResult: { select: { id: true, status: true, homeScore: true, awayScore: true } } } },
         } }),
+      this.prisma.tournamentStandingAdjustment?.findMany
+        ? this.prisma.tournamentStandingAdjustment.findMany({
+            where: { tournament: { leagueId }, revokedAt: null },
+            select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
+          })
+        : Promise.resolve([]),
     ]);
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
     const byTournament = new Map<string, typeof records>();
     for (const record of records) {
       const list = byTournament.get(record.tournamentId) ?? [];
@@ -64,7 +72,16 @@ export class LeagueFixtureFeedService {
       if (record.group) groups[record.group.id] = record.group;
       const { homeRegistration: _home, awayRegistration: _away, group: _group, match, ...fixture } = record;
       return { ...fixture, match: match ? { id: match.id, matchCode: match.matchCode, status: match.status,
-        confirmedResult: match.confirmedResult ? { homeScore: match.confirmedResult.homeScore, awayScore: match.confirmedResult.awayScore, status: match.confirmedResult.status } : null } : null };
+        confirmedResult: match.confirmedResult ? { homeScore: match.confirmedResult.homeScore, awayScore: match.confirmedResult.awayScore, status: match.confirmedResult.status } : null,
+        officialScore: match.confirmedResult
+          ? resolveOfficialMatchScore(
+              match.confirmedResult.homeScore,
+              match.confirmedResult.awayScore,
+              record.homeRegistrationId,
+              record.awayRegistrationId,
+              adjustmentsByMatch.get(match.id),
+            )
+          : null } : null };
     }));
     // Send each roster once rather than repeating it for every home/away fixture.
     // This read never creates matches or modifies competition records.

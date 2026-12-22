@@ -40,6 +40,22 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     const target = futureTimes.length ? new Date(Math.min(...futureTimes) - 15 * 60_000) : new Date(Date.now() + 24 * 60 * 60_000);
     if (!deadline) setDeadline(localDateTime(target.toISOString()));
   }
+  function autoFillNextWeek() {
+    if (!selectableFixtures.length) return;
+    const roundNums = [...new Set(selectableFixtures.map(f => f.roundNumber ?? 1))].sort((a, b) => a - b);
+    const weekNums = roundNums.slice(0, 7);
+    const weekSet = new Set(weekNums);
+    const batch = selectableFixtures.filter(f => weekSet.has(f.roundNumber ?? 1));
+    setFixtures(batch.map(f => f.id));
+    if (!name.trim()) {
+      const label = weekNums.length > 1 ? `Week (MD ${weekNums[0]}–${weekNums[weekNums.length - 1]})` : (batch[0]?.roundName || `Week ${detail.rounds.length + 1}`);
+      setName(label);
+    }
+    const dated = batch.map(f => f.scheduledAt ? new Date(f.scheduledAt).getTime() : NaN).filter(Number.isFinite);
+    const futureTimes = dated.filter(ts => ts > Date.now() + 20 * 60_000);
+    const target = futureTimes.length ? new Date(Math.min(...futureTimes) - 15 * 60_000) : new Date(Date.now() + 24 * 60 * 60_000);
+    if (!deadline) setDeadline(localDateTime(target.toISOString()));
+  }
   function selectAllUnplayed() {
     if (!selectableFixtures.length) return;
     setFixtures(selectableFixtures.map(f => f.id));
@@ -59,7 +75,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save this round.'); }
     finally { setBusy(false); }
   }
-  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><div className={styles.actions}>{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={selectAllUnplayed}>Select all unplayed ({selectableFixtures.length})</button>}{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={autoFillNextRound}>Next matchday only</button>}<button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div></div>
+  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><div className={styles.actions}>{!round && selectableFixtures.length > 0 && <button type="button" className={styles.button} onClick={autoFillNextWeek}>Next 7 matchdays (1 week)</button>}{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={selectAllUnplayed}>All unplayed ({selectableFixtures.length})</button>}{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={autoFillNextRound}>1 matchday only</button>}<button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div></div>
     <p className={styles.sectionCopy}>Choose official fixtures and a deadline before any eligible fixture begins. Draft details can be edited; opening a round freezes its schedule and selection rules.</p>
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 20, gap: 16 }}>
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 16 }}>

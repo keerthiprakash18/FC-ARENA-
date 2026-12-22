@@ -37,6 +37,16 @@ interface MatchResultsResponse {
     confirmedResultSubmissionId:
       string | null;
 
+    officialScore?: {
+      rawHomeScore: number;
+      rawAwayScore: number;
+      homeScore: number;
+      awayScore: number;
+      hasGoalAdjustment: boolean;
+      hasAdjustment: boolean;
+      labels: string[];
+    } | null;
+
     submissions:
       ResultSubmission[];
     duoContext?: DuoProgressContext | null;
@@ -154,6 +164,7 @@ export function InlineResultPanel({
 
   const loadingRef = useRef(false);
   const [duoContext, setDuoContext] = useState<DuoProgressContext | null>(null);
+  const [officialScore, setOfficialScore] = useState<MatchResultsResponse['data']['officialScore']>(null);
 
 
   const loadResults =
@@ -177,6 +188,7 @@ export function InlineResultPanel({
 
           setError('');
           setDuoContext(response.data.duoContext ?? null);
+          setOfficialScore(response.data.officialScore ?? null);
 
           const confirmed =
             response.data.submissions.find(
@@ -420,7 +432,9 @@ export function InlineResultPanel({
       ) : confirmedResult ? (
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.14em] text-emerald-300">
-            Confirmed Result
+            {officialScore?.hasGoalAdjustment
+              ? `Official Score · On-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore}`
+              : 'Confirmed Result'}
           </p>
 
           <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -433,7 +447,9 @@ export function InlineResultPanel({
 
               <p className="mt-1 text-2xl font-black text-[#F8FAFC]">
                 {
-                  confirmedResult.homeScore
+                  officialScore?.hasGoalAdjustment
+                    ? officialScore.homeScore
+                    : confirmedResult.homeScore
                 }
               </p>
             </div>
@@ -451,11 +467,18 @@ export function InlineResultPanel({
 
               <p className="mt-1 text-2xl font-black text-[#F8FAFC]">
                 {
-                  confirmedResult.awayScore
+                  officialScore?.hasGoalAdjustment
+                    ? officialScore.awayScore
+                    : confirmedResult.awayScore
                 }
               </p>
             </div>
           </div>
+          {officialScore?.hasAdjustment && officialScore.labels.length > 0 ? (
+            <p className="mt-2 text-center text-[11px] font-semibold text-amber-300">
+              {officialScore.labels.join(' · ')}
+            </p>
+          ) : null}
 
           <div className="mt-4 flex justify-end">
             <Link

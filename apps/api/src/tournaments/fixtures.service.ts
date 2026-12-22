@@ -33,6 +33,10 @@ import {
 import {
   roundRobinRoundsPerLeg,
 } from '../results/standings-integrity.js';
+import {
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
+} from '../results/standing-adjustments.js';
 import { generateEliteCupSchedule } from './elite-cup-engine.js';
 import { generateUclLeaguePhase } from './ucl-engine.js';
 
@@ -518,6 +522,20 @@ export class FixturesService {
         },
       });
 
+    const adjustmentRows = this.prisma.tournamentStandingAdjustment?.findMany
+      ? await this.prisma.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            matchId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+
     const canonicalFixtures =
       deduplicateVisibleFixtureRecords(
         fixtures,
@@ -537,6 +555,7 @@ export class FixturesService {
             (fixture) =>
               this.mapFixture(
                 fixture,
+                adjustmentsByMatch,
               ),
           ),
       },
@@ -2076,6 +2095,7 @@ export class FixturesService {
 
   private mapFixture(
     fixture: any,
+    adjustmentsByMatch?: ReadonlyMap<string, import('../results/standing-adjustments.js').StandingAdjustmentRecord[]>,
   ) {
     const homeSource =
       fixture.previousFixtures.find(
@@ -2160,6 +2180,15 @@ export class FixturesService {
                   awayPenaltyScore: fixture.match.confirmedResult.awayPenaltyScore,
                   status: fixture.match.confirmedResult.status,
                 }
+              : null,
+            officialScore: fixture.match.confirmedResult && adjustmentsByMatch
+              ? resolveOfficialMatchScore(
+                  fixture.match.confirmedResult.homeScore,
+                  fixture.match.confirmedResult.awayScore,
+                  fixture.homeRegistrationId,
+                  fixture.awayRegistrationId,
+                  adjustmentsByMatch.get(fixture.match.id),
+                )
               : null,
           }
         : null,

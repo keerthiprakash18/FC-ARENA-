@@ -54,7 +54,10 @@ export default function FantasyContestPage() {
     <FcPageHeader eyebrow={`${detail.contest.mode} FANTASY · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={detail.contest.tournamentName}
       action={<div className={styles.actions}><FcStatusBadge label={detail.contest.status} tone={detail.contest.status === 'OPEN' ? 'emerald' : detail.contest.status === 'PAUSED' ? 'amber' : 'slate'} /><Link href={`/tournaments/${detail.contest.tournamentId}`} className={styles.secondary}>Official tournament →</Link></div>} />
     <div className={styles.row}><p className={styles.muted}>{detail.contest.managerCount} managers · {detail.contest.budget}M virtual budget · Free to play</p>
-      {detail.rounds.length > 0 && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={(tab === 'points' || tab === 'leaderboard' ? statsRound?.id : round?.id) ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.status.toLowerCase()}</option>)}</select></label>}
+      {detail.rounds.length > 0 && ['squad', 'points', 'leaderboard'].includes(tab) && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={(tab === 'points' || tab === 'leaderboard' ? statsRound?.id : round?.id) ?? ''} onChange={event => setRoundId(event.target.value)}>{detail.rounds.map(item => {
+        const label = item.status === 'OPEN' ? 'open for picks' : item.status === 'LOCKED' ? 'live · scoring' : item.status === 'FINALIZED' ? 'completed' : 'draft';
+        return <option key={item.id} value={item.id}>{item.name} · {label}</option>;
+      })}</select></label>}
     </div>
     <nav className={styles.tabs} aria-label="Contest views">{tabs.filter(value => value !== 'admin' || detail.permissions.canManage).map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{labels[value]}</a>)}</nav>
     {load.refreshError && <p className={styles.notice} role="status">{load.refreshError} <button type="button" className={styles.textButton} onClick={() => void load.reload()}>Retry refresh</button></p>}

@@ -43,6 +43,15 @@ export interface FixtureForUi {
       homePenaltyScore?: number | null;
       awayPenaltyScore?: number | null;
     } | null;
+    officialScore?: {
+      rawHomeScore: number;
+      rawAwayScore: number;
+      homeScore: number;
+      awayScore: number;
+      hasGoalAdjustment: boolean;
+      hasAdjustment: boolean;
+      labels: string[];
+    } | null;
   } | null;
 
   home:

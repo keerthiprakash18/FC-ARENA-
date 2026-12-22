@@ -1387,3 +1387,103 @@ describe('Fantasy smart notifications (rank jump, Top 3, deadline & transfer unl
     ]);
   });
 });
+
+describe('Fantasy squad save bugfixes (net transfers, skipped round, started fixture visibility)', () => {
+  const tournament = {
+    status: 'ACTIVE', id: 't1', createdByUserId: 'org', leagueId: 'l1', mode: 'SOLO',
+    competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG',
+  };
+  const mkAsset = (id: string) => ({
+    id, registrationId: id, name: id.toUpperCase(), initialMemberIds: [],
+    registration: { status: 'APPROVED', members: [{ userId: `u-${id}`, user: { fullName: id.toUpperCase(), player: null } }] },
+  });
+  const mkRound = (id: string, number: number, status: string, offsetDays: number, availableIds: string[]) => ({
+    id, number, name: `Round ${number}`, status, squadSize: 2,
+    deadlineAt: new Date(Date.now() + offsetDays * 86_400_000),
+    fixtures: [{ fixtureId: `fx-${number}`, fixture: { status: 'SCHEDULED', match: null, scheduledAt: null } }],
+    valuations: ['a', 'b', 'c'].map(assetId => ({ assetId, price: 20, available: availableIds.includes(assetId), memberIds: [`u-${assetId}`], stats: {} })),
+  });
+  const makeService = () => new FantasyService(
+    { tournament: { findUniqueOrThrow: vi.fn().mockResolvedValue({ leagueId: 'l1' }) } } as unknown as PrismaService,
+    { hasTournamentPermission: vi.fn().mockResolvedValue(false), hasScopedRole: vi.fn().mockResolvedValue(false) } as unknown as AuthorizationService,
+  );
+
+  it('counts net transfers against the latest prior round and does not double-charge undo swaps', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number; penalty: number }>;
+    };
+    const now = new Date();
+    const r1Locked = new Date(now.getTime() - 10 * 86_400_000);
+    const r1Squad = {
+      id: 'sq1', roundId: 'r1',
+      picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'b', name: 'B', price: 20 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'b', lockedAt: r1Locked, createdAt: r1Locked,
+      transfersUsed: 0, transferPenaltyPoints: 0, revision: 1,
+    };
+    const r3DraftSquad = {
+      id: 'sq3', roundId: 'r3',
+      picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'c', name: 'C', price: 20 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'c', lockedAt: null, createdAt: now,
+      transfersUsed: 1, transferPenaltyPoints: 0, revision: 1,
+    };
+    const contest = {
+      id: 'c1', tournamentId: 't1', status: 'OPEN', budget: 100, freeTransfers: 1, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'EVERY_ROUND' },
+      tournament,
+      assets: ['a', 'b', 'c'].map(mkAsset),
+      // Manager skipped r2: latest prior squad is r1
+      rounds: [mkRound('r1', 1, 'FINALIZED', -10, ['a', 'b', 'c']), mkRound('r2', 2, 'FINALIZED', -3, ['a', 'b', 'c']), mkRound('r3', 3, 'OPEN', 3, ['a', 'b', 'c'])],
+      entries: [{ id: 'e1', managerUserId: 'mgr', name: 'Net XI', squads: [r1Squad, r3DraftSquad], transfers: [] }],
+    };
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    // Undoing c -> b back to the R1 squad in R3 yields 0 transfers used and 0 penalty
+    const undone = await internal.prepareSquad(tx, contest, 'mgr', {
+      roundId: 'r3', name: 'Net XI', assetIds: ['a', 'b'], captainAssetId: 'a', viceCaptainAssetId: 'b', expectedRevision: 1,
+    }, now);
+    expect(undone.transfersUsed).toBe(0);
+    expect(undone.penalty).toBe(0);
+  });
+
+  it('re-checks started fixtures cleanly via hasStartedFixtureInRound', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      hasStartedFixtureInRound(tx: unknown, round: unknown, now: Date): Promise<boolean>;
+    };
+    const futureRound = mkRound('r1', 1, 'OPEN', 2, ['a', 'b', 'c']);
+    const txNoSub = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    expect(await internal.hasStartedFixtureInRound(txNoSub, futureRound, new Date())).toBe(false);
+
+    const txWithSub = { resultSubmission: { count: vi.fn().mockResolvedValue(1) } };
+    expect(await internal.hasStartedFixtureInRound(txWithSub, futureRound, new Date())).toBe(true);
+  });
+
+  it('allows free emergency replacement inside weekly lock when a prior pick left the tournament market', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number; penalty: number }>;
+    };
+    const now = new Date();
+    const r1Locked = new Date(now.getTime() - 2 * 86_400_000); // still inside 7-day weekly lock
+    const priorSquad = {
+      id: 'sq1', roundId: 'r1',
+      picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'departed', name: 'SANDY_1012', price: 9 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'departed', lockedAt: r1Locked, createdAt: r1Locked,
+      transfersUsed: 0, transferPenaltyPoints: 0, revision: 1,
+    };
+    const contest = {
+      id: 'c1', tournamentId: 't1', status: 'OPEN', budget: 100, freeTransfers: 1, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+      tournament,
+      assets: ['a', 'b', 'c'].map(mkAsset),
+      rounds: [mkRound('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), mkRound('r2', 2, 'OPEN', 5, ['a', 'b', 'c'])],
+      entries: [{ id: 'e1', managerUserId: 'mgr', name: 'Fire', squads: [priorSquad], transfers: [] }],
+    };
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    const result = await internal.prepareSquad(tx, contest, 'mgr', {
+      roundId: 'r2', name: 'Fire', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0,
+    }, now);
+    expect(result.transfersUsed).toBe(0);
+    expect(result.penalty).toBe(0);
+  });
+});

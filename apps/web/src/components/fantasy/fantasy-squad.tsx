@@ -78,6 +78,13 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const countdown = windowInfo?.nextChangeAt ? fantasyCountdown(windowInfo.nextChangeAt, now) : null;
   const visibleIds = locked && !current ? [] : ids;
   const selected = visibleIds.map(id => detail.market.find(asset => asset.id === id)).filter((asset): asset is FantasyMarketAsset => !!asset);
+  const missingPicks = visibleIds
+    .filter(id => !detail.market.some(asset => asset.id === id))
+    .map(id => {
+      const stored = current?.picks.find(p => p.assetId === id) ?? previous?.picks.find(p => p.assetId === id);
+      return { assetId: id, name: stored?.name ?? 'Unavailable player', price: stored?.price ?? 0 };
+    });
+  const missingSpent = missingPicks.reduce((sum, p) => sum + p.price, 0);
   const roundById = new Map(detail.rounds.map(item => [item.id, item]));
   const mySquadsOrdered = [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0));
   const ownedPriceByAsset = new Map<string, number>();
@@ -95,9 +102,9 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const effectivePrice = (asset: FantasyMarketAsset) => ownedPriceByAsset.has(asset.id)
     ? Math.min(asset.price, ownedPriceByAsset.get(asset.id)!)
     : asset.price;
-  const marketValue = selected.reduce((total, asset) => total + asset.price, 0);
-  const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + effectivePrice(asset), 0);
-  const unavailable = selected.some(asset => !asset.selectable);
+  const marketValue = selected.reduce((total, asset) => total + asset.price, 0) + missingSpent;
+  const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + effectivePrice(asset), 0) + missingSpent;
+  const unavailable = selected.some(asset => !asset.selectable) || missingPicks.length > 0;
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
   const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
   const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));
@@ -154,40 +161,75 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const presets = formation ? buildFormationPresets(round.squadSize, formation) : [];
   const formationKey = formation ? `${targetCounts.GK}-${targetCounts.DEF}-${targetCounts.MID}-${targetCounts.FWD}` : '';
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
-  const valid = eligible && !locked && (!windowLocked || windowInfo?.emergencyOnly || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
+  const hasMissingEmergency = missingPicks.length > 0 || selected.some(asset => !asset.selectable);
+  const emergencyAllowed = Boolean(windowInfo?.emergencyOnly || hasMissingEmergency);
+  const valid = eligible && !locked && (!windowLocked || emergencyAllowed || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
     positionValid && clubCapValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
   const selectionLabel = isPlayersMode ? 'player' : detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
   const input: SquadInput = { roundId: round.id, name: name.trim(), assetIds: ids, captainAssetId: captain, viceCaptainAssetId: vice, expectedRevision: current?.revision ?? 0 };
   const changed = !!current && (name.trim() !== detail.myEntry?.name || captain !== current.captainAssetId || vice !== current.viceCaptainAssetId || ids.join(',') !== current.assetIds.join(','));
   const selectionName = (id: string) => locked ? current?.picks.find(pick => pick.assetId === id)?.name : detail.market.find(asset => asset.id === id)?.name;
+  function removeMissingPick(id: string) {
+    setError(''); setSaved(''); setPreview(null);
+    setIds(prev => prev.filter(item => item !== id));
+    if (captain === id) setCaptain('');
+    if (vice === id) setVice('');
+  }
+  function removeAllMissing() {
+    const gone = new Set(missingPicks.map(p => p.assetId));
+    setError(''); setSaved(''); setPreview(null);
+    setIds(prev => prev.filter(item => !gone.has(item)));
+    if (gone.has(captain)) setCaptain('');
+    if (gone.has(vice)) setVice('');
+  }
   function toggle(asset: FantasyMarketAsset) {
     setError(''); setSaved(''); setPreview(null);
     if (windowLocked && baselineIds.includes(asset.id) && asset.selectable) {
       setError(windowInfo?.reason ?? 'Your weekly locked picks cannot be removed right now.');
       return;
     }
-    if (windowLocked && !windowInfo?.emergencyOnly) {
+    if (windowLocked && !emergencyAllowed) {
       setError(windowInfo?.reason ?? 'Team changes are locked for this cycle.');
       return;
     }
-    if (ids.includes(asset.id)) { setIds(ids.filter(id => id !== asset.id)); if (captain === asset.id) setCaptain(''); if (vice === asset.id) setVice(''); }
-    else if (formation && asset.position && roleCounts[asset.position] >= formation[asset.position].max) {
-      setError(`You can pick at most ${formation[asset.position].max} ${asset.position} player${formation[asset.position].max === 1 ? '' : 's'}.`);
-    } else if (maxPerClub && (clubCounts.get(asset.registrationId) ?? 0) >= maxPerClub) {
-      setError(`Max ${maxPerClub} player${maxPerClub === 1 ? '' : 's'} from ${asset.clubName ?? 'this club'}.`);
-    } else if (ids.length < round.squadSize && asset.selectable && spent + effectivePrice(asset) <= detail.contest.budget) {
-      if (formation && asset.position && roleCounts[asset.position] >= targetCounts[asset.position]) {
-        const donor = [...POSITIONS]
-          .filter(p => p !== asset.position && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]))
-          .sort((a, b) => (targetCounts[b] - Math.max(formation[b].min, roleCounts[b])) - (targetCounts[a] - Math.max(formation[a].min, roleCounts[a])))[0];
-        if (!donor) {
-          setError(`Your current formation has room for ${targetCounts[asset.position]} ${asset.position}. Remove a pick from another line or adjust formation.`);
-          return;
-        }
-        setCustomCounts({ ...targetCounts, [asset.position]: targetCounts[asset.position] + 1, [donor]: targetCounts[donor] - 1 });
-      }
-      setIds([...ids, asset.id]);
+    if (ids.includes(asset.id)) {
+      setIds(ids.filter(id => id !== asset.id));
+      if (captain === asset.id) setCaptain('');
+      if (vice === asset.id) setVice('');
+      return;
     }
+    if (!asset.selectable) {
+      setError(asset.unavailableReason ?? `${asset.name} is not available for this round.`);
+      return;
+    }
+    if (ids.length >= round.squadSize) {
+      setError(`Squad is full (${round.squadSize}/${round.squadSize}). Remove a pick first before adding ${asset.name}.`);
+      return;
+    }
+    if (formation && asset.position && roleCounts[asset.position] >= formation[asset.position].max) {
+      setError(`You can pick at most ${formation[asset.position].max} ${asset.position} player${formation[asset.position].max === 1 ? '' : 's'}.`);
+      return;
+    }
+    if (maxPerClub && (clubCounts.get(asset.registrationId) ?? 0) >= maxPerClub) {
+      setError(`Max ${maxPerClub} player${maxPerClub === 1 ? '' : 's'} from ${asset.clubName ?? 'this club'}.`);
+      return;
+    }
+    const needed = spent + effectivePrice(asset) - detail.contest.budget;
+    if (needed > 0) {
+      setError(`Not enough budget for ${asset.name} — free up ${needed}M more.`);
+      return;
+    }
+    if (formation && asset.position && roleCounts[asset.position] >= targetCounts[asset.position]) {
+      const donor = [...POSITIONS]
+        .filter(p => p !== asset.position && targetCounts[p] > Math.max(formation[p].min, roleCounts[p]))
+        .sort((a, b) => (targetCounts[b] - Math.max(formation[b].min, roleCounts[b])) - (targetCounts[a] - Math.max(formation[a].min, roleCounts[a])))[0];
+      if (!donor) {
+        setError(`Your current formation has room for ${targetCounts[asset.position]} ${asset.position}. Remove a pick from another line or adjust formation.`);
+        return;
+      }
+      setCustomCounts({ ...targetCounts, [asset.position]: targetCounts[asset.position] + 1, [donor]: targetCounts[donor] - 1 });
+    }
+    setIds([...ids, asset.id]);
   }
   function applyPreset(key: string) {
     const preset = presets.find(p => p.key === key);
@@ -236,12 +278,17 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
     if (!recipient) return;
     setCustomCounts({ ...targetCounts, [pos]: targetCounts[pos] - 1, [recipient]: targetCounts[recipient] + 1 });
   }
+  const prevCaptainAvailable = Boolean(previous?.captainAssetId && detail.market.find(a => a.id === previous.captainAssetId)?.selectable);
+  const prevViceAvailable = Boolean(previous?.viceCaptainAssetId && detail.market.find(a => a.id === previous.viceCaptainAssetId)?.selectable);
   function setArmband(id: string, role: 'captain' | 'vice') {
-    if (windowLocked && !windowInfo?.emergencyOnly) {
-      setError(windowInfo?.reason ?? 'Captain and vice-captain stay locked until the next change window.');
-      return;
+    if (windowLocked) {
+      const blockedRole = role === 'captain' ? prevCaptainAvailable : prevViceAvailable;
+      if (!emergencyAllowed || blockedRole) {
+        setError(windowInfo?.reason ?? 'Captain and vice-captain stay locked until the next change window.');
+        return;
+      }
     }
-    setSaved(''); setPreview(null);
+    setError(''); setSaved(''); setPreview(null);
     if (role === 'captain') { setCaptain(id); if (vice === id) setVice(captain); }
     else { setVice(id); if (captain === id) setCaptain(vice); }
   }
@@ -298,7 +345,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       ) : (
         <div className={styles.pickFace}>{face}</div>
       )}
-      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !windowInfo?.emergencyOnly)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
+      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
     </div>;
   }
   function emptyRoleSlot(label: string, targetPos: 'ALL' | FantasyPosition, key: string) {
@@ -338,6 +385,24 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Pick ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'} below, then tap C (2×) & VC on your pitch cards.`}</p>}
         <div className={styles.budget}><span>Virtual budget remaining{!locked && marketValue > spent ? ` · Value ${marketValue}M` : ''}</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
         <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, Math.max(0, spent / detail.contest.budget))})` }} /></div>
+        {!locked && missingPicks.length > 0 && (
+          <div role="alert" className={styles.notice} data-tone="error" style={{ marginBottom: 12 }}>
+            <div className={styles.stack} style={{ gap: 8, width: '100%' }}>
+              <strong>{missingPicks.length === 1 ? `${missingPicks[0].name} is no longer in this tournament` : `${missingPicks.length} picks are no longer in this tournament`}</strong>
+              <p className={styles.finePrint}>Remove unavailable pick{missingPicks.length === 1 ? '' : 's'} below to free {missingSpent}M and select a free replacement (no transfer penalty).</p>
+              <div className={styles.actions}>
+                {missingPicks.map(mp => (
+                  <button key={mp.assetId} type="button" className={styles.danger} onClick={() => removeMissingPick(mp.assetId)}>
+                    Remove {mp.name} ({mp.price}M) ×
+                  </button>
+                ))}
+                {missingPicks.length > 1 && (
+                  <button type="button" className={styles.secondary} onClick={removeAllMissing}>Remove all unavailable</button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
         <div className={styles.pitchHeading}>
           <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
           {formation && !locked && eligible && presets.length > 1 ? (
@@ -391,6 +456,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
             <li data-done={name.trim().length >= 3}><FcIcon name={name.trim().length >= 3 ? 'check' : 'document'} size={16} />Squad name · at least 3 characters</li>
           </ul>
           <button type="button" disabled={!valid || busy} className={styles.button} onClick={() => void review()}>{busy ? 'Reviewing…' : current ? 'Review changes' : 'Review & save squad'}<FcIcon name="chevronRight" size={18} /></button>
+          {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{/another session|Refresh|extended/i.test(error) && <button type="button" className={styles.textButton} onClick={() => { setError(''); void onSaved(); }}>Refresh squad</button>}</div>}
           <p className={styles.finePrint}>{current ? `${current.freeTransfersRemaining} free transfers remaining.` : previous ? `${detail.freeTransfers} free transfers for this round.` : 'Your first squad is free.'} Additional transfers cost {detail.transferPenalty} points each. Review the exact deduction before saving.</p>
         </div>}
         {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Selections are locked for this round. Tap any player card or view their points below.</p>}
@@ -445,14 +511,17 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
             </div>
           ))}
         </div>}
-        {!eligible && <p className={styles.notice} style={{ marginTop: 16 }}>{detail.permissions.joinBlockedReason ?? 'You cannot join this contest at the moment.'}</p>}
+        {!eligible && <div role="status" className={styles.notice} data-tone="error" style={{ marginTop: 16 }}>
+          <span>{detail.permissions.joinBlockedReason ?? 'You cannot join this contest at the moment.'}</span>
+          {detail.permissions.canManage && round.status === 'OPEN' && <a href="#admin" className={styles.textButton}>Extend deadline in Admin centre →</a>}
+        </div>}
         {unavailable && !locked && <p className={styles.notice} style={{ marginTop: 16 }}>Replace unavailable entries before saving this round.</p>}
-        {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 16 }}>{error}</p>}
+        {locked && error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 16 }}>{error}</p>}
         {saved && <p role="status" className={styles.notice} data-tone="success" style={{ marginTop: 16 }}>{saved}</p>}
       </FcPanel>
     </div>
     <div className={styles.marketCol}>
-      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !windowInfo?.emergencyOnly)} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} clubCounts={clubCounts} maxPerClub={maxPerClub} />
+      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !emergencyAllowed)} lockReason={windowLocked && !emergencyAllowed ? 'Weekly lock active' : 'Selections are locked'} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} clubCounts={clubCounts} maxPerClub={maxPerClub} />
       {!locked && eligible && <div className={styles.dreamBottomBar}>
         <a href="#dream-pitch-stage" className={styles.secondary}>Preview pitch</a>
         <a href="#dream-pitch-stage" className={styles.button} aria-disabled={visibleIds.length < round.squadSize}>{visibleIds.length < round.squadSize ? `Pick ${round.squadSize - visibleIds.length} more` : 'Next (C / VC) →'}</a>
@@ -464,6 +533,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       <div className={styles.stack} style={{ marginTop: 20, gap: 14 }}>
         <p className={styles.notice}>{selected.map(asset => `${asset.name}${asset.id === captain ? ' (C)' : asset.id === vice ? ' (VC)' : ''}`).join(' · ')}</p>
         <dl className={styles.metrics}><div className={styles.metric}><dt>Squad value</dt><dd>{preview?.budgetUsed ?? spent}M</dd></div><div className={styles.metric}><dt>Transfers</dt><dd>{preview?.incomingAssetIds.length ?? 0}</dd></div><div className={styles.metric}><dt>Points deduction</dt><dd>{preview?.transferPenalty ? `−${fantasyPoints(preview.transferPenalty)}` : '0'}</dd></div></dl>
+        {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         <p className={styles.finePrint}>Your squad remains editable until {fantasyDate(round.deadlineAt)}. If another save or the deadline changes eligibility, the server will ask you to reload.</p>
       </div>
     </FcDialog>

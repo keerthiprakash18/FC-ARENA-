@@ -13,9 +13,9 @@ export function FantasyForm({ value }: { value: string }) {
   const results = value.replace(/[^WDL]/gi, '').toUpperCase().slice(-5).split('');
   return results.length ? <span className={styles.form} aria-label={`Recent form: ${results.map(result => result === 'W' ? 'win' : result === 'D' ? 'draw' : 'loss').join(', ')}`}>{results.map((result, i) => <span data-result={result} key={i}>{result}</span>)}</span> : <span>No verified form yet</span>;
 }
-export function FantasyMarket({ assets, selected, onToggle, locked, remainingBudget, squadFull, selectionLabel, positionFilter, onPositionFilterChange, formation, roleCounts, clubCounts, maxPerClub }: {
+export function FantasyMarket({ assets, selected, onToggle, locked, lockReason, remainingBudget, squadFull, selectionLabel, positionFilter, onPositionFilterChange, formation, roleCounts, clubCounts, maxPerClub }: {
   assets: FantasyMarketAsset[]; selected: string[]; onToggle: (asset: FantasyMarketAsset) => void;
-  locked: boolean; remainingBudget: number; squadFull: boolean; selectionLabel: string;
+  locked: boolean; lockReason?: string; remainingBudget: number; squadFull: boolean; selectionLabel: string;
   positionFilter?: 'ALL' | FantasyPosition; onPositionFilterChange?: (pos: 'ALL' | FantasyPosition) => void;
   formation?: FantasyFormation | null; roleCounts?: Record<FantasyPosition, number>;
   clubCounts?: Map<string, number>; maxPerClub?: number | null;
@@ -42,7 +42,7 @@ export function FantasyMarket({ assets, selected, onToggle, locked, remainingBud
   const [availableOnly, setAvailableOnly] = useState(false);
   const filtered = availableOnly ? visible.filter(asset => asset.selectable) : visible;
   function disabledReason(asset: FantasyMarketAsset): string | null {
-    if (locked) return 'Selections are locked';
+    if (locked) return lockReason ?? 'Selections are locked';
     if (selected.includes(asset.id)) return null;
     if (!asset.selectable) return asset.unavailableReason ?? 'Unavailable for selection';
     if (squadFull) return 'Remove a pick to make space';

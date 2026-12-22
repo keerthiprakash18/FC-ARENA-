@@ -1457,4 +1457,33 @@ describe('Fantasy squad save bugfixes (net transfers, skipped round, started fix
     const txWithSub = { resultSubmission: { count: vi.fn().mockResolvedValue(1) } };
     expect(await internal.hasStartedFixtureInRound(txWithSub, futureRound, new Date())).toBe(true);
   });
+
+  it('allows free emergency replacement inside weekly lock when a prior pick left the tournament market', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number; penalty: number }>;
+    };
+    const now = new Date();
+    const r1Locked = new Date(now.getTime() - 2 * 86_400_000); // still inside 7-day weekly lock
+    const priorSquad = {
+      id: 'sq1', roundId: 'r1',
+      picks: [{ assetId: 'a', name: 'A', price: 20 }, { assetId: 'departed', name: 'SANDY_1012', price: 9 }],
+      captainAssetId: 'a', viceCaptainAssetId: 'departed', lockedAt: r1Locked, createdAt: r1Locked,
+      transfersUsed: 0, transferPenaltyPoints: 0, revision: 1,
+    };
+    const contest = {
+      id: 'c1', tournamentId: 't1', status: 'OPEN', budget: 100, freeTransfers: 1, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+      tournament,
+      assets: ['a', 'b', 'c'].map(mkAsset),
+      rounds: [mkRound('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), mkRound('r2', 2, 'OPEN', 5, ['a', 'b', 'c'])],
+      entries: [{ id: 'e1', managerUserId: 'mgr', name: 'Fire', squads: [priorSquad], transfers: [] }],
+    };
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    const result = await internal.prepareSquad(tx, contest, 'mgr', {
+      roundId: 'r2', name: 'Fire', assetIds: ['a', 'c'], captainAssetId: 'a', viceCaptainAssetId: 'c', expectedRevision: 0,
+    }, now);
+    expect(result.transfersUsed).toBe(0);
+    expect(result.penalty).toBe(0);
+  });
 });

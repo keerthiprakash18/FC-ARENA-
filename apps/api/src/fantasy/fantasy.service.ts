@@ -454,11 +454,12 @@ export class FantasyService {
             points: marketRound ? this.assetPoints(contest, marketRound, asset.id) : 0,
             upcomingOpponent: contest.assets.find(item => item.registrationId === opponentId)?.name ?? null };
         });
-    const unavailableMarketIds = new Set(market.filter(item => !item.available).map(item => item.id));
+    const availableMarketIds = new Set(market.filter(item => item.available).map(item => item.id));
     const windowTargetRound = editable ?? editableCandidate ?? marketRound;
     const priorForWindow = windowTargetRound ? this.latestPriorSquad(entry, contest.rounds, windowTargetRound.number) : undefined;
     const currentEditablePicks = windowTargetRound ? picksFrom(entry?.squads.find(sq => sq.roundId === windowTargetRound.id)?.picks ?? priorForWindow?.picks) : [];
-    const unavailableCurrentPicks = new Set(currentEditablePicks.map(p => p.assetId).filter(assetId => unavailableMarketIds.has(assetId)));
+    // Treat picks completely absent from the current market (e.g. departed/replaced players) as unavailable too.
+    const unavailableCurrentPicks = new Set(currentEditablePicks.map(p => p.assetId).filter(assetId => !availableMarketIds.has(assetId)));
     const transferWindow = this.transferWindowOf(contest, windowTargetRound, entry, unavailableCurrentPicks, new Date());
     const rules = resolveFantasyRules(contest.rules);
     const activeSquadSize = marketRound?.squadSize ?? contest.squadSize;

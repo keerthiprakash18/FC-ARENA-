@@ -1120,7 +1120,7 @@ export class PlayerCareerService {
         availableLeagues: [...leagues.values()],
         scope: { leagueId: leagueId ?? null, name: leagueId ? leagues.get(leagueId)!.name : 'Overall' },
 
-        matchHistory,
+        matchHistory: dashboard ? matchHistory.slice(0, 3) : matchHistory,
 
         tournamentHistory,
 

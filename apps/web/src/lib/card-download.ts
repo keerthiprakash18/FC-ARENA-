@@ -12,6 +12,7 @@ export interface CardDownload {
 export async function prepareCardDownload(
   blob: Blob,
   requestedName: string,
+  onProgress?: (progress: number) => void,
 ): Promise<CardDownload> {
   const base =
     requestedName
@@ -25,7 +26,7 @@ export async function prepareCardDownload(
   const { data } = await authenticatedUpload<{
     success: true;
     data: ExportTicket;
-  }>("/players/me/card-export", form);
+  }>("/players/me/card-export", form, onProgress);
   if (
     !data || typeof data.path !== "string" || typeof data.filename !== "string" ||
     !/^\/players\/card-exports\/[0-9a-f-]{36}\?grant=[\w.-]+$/.test(

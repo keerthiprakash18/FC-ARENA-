@@ -131,14 +131,16 @@ function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: Fan
 
 function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
   const [expectedVersion] = useState(detail.management?.version);
-  const [deadline, setDeadline] = useState(() => localDateTime(new Date(Date.now() + 2 * 3600_000).toISOString()));
+  const currentDeadlineMs = new Date(round.deadlineAt).getTime();
+  const futureBaseMs = Math.max(Date.now(), Number.isFinite(currentDeadlineMs) ? currentDeadlineMs : 0);
+  const [deadline, setDeadline] = useState(() => localDateTime(new Date(Math.max(Date.now() + 2 * 3600_000, Number.isFinite(currentDeadlineMs) ? currentDeadlineMs : 0)).toISOString()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const wasLocked = round.status === 'LOCKED';
   const hasStartedFixture = detail.fixtures.some(f => round.fixtureIds.includes(f.id) && ['LIVE', 'COMPLETED'].includes(f.status));
   function setOffsetHours(hours: number) {
     setError('');
-    setDeadline(localDateTime(new Date(Date.now() + hours * 3600_000).toISOString()));
+    setDeadline(localDateTime(new Date(futureBaseMs + hours * 3600_000).toISOString()));
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
@@ -164,6 +166,7 @@ function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: Fan
     </p>
     {hasStartedFixture && <p className={styles.notice} style={{ marginTop: 12 }}>Heads up: one or more fixtures in this round are already live or completed. Any new or updated picks will recalculate when the round locks again.</p>}
     <div className={styles.actions} style={{ marginTop: 14 }}>
+      {currentDeadlineMs > Date.now() && <button type="button" disabled={busy} className={styles.secondary} onClick={() => { setError(''); setDeadline(localDateTime(round.deadlineAt)); }}>Keep current ({fantasyDate(round.deadlineAt)})</button>}
       <button type="button" disabled={busy} className={styles.secondary} onClick={() => setOffsetHours(2)}>+2 hours</button>
       <button type="button" disabled={busy} className={styles.secondary} onClick={() => setOffsetHours(6)}>+6 hours</button>
       <button type="button" disabled={busy} className={styles.secondary} onClick={() => setOffsetHours(24)}>+24 hours</button>

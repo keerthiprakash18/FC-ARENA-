@@ -1251,9 +1251,10 @@ export class FantasyService {
       if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('This contest has finished.');
       const deadline = new Date(dto.deadlineAt);
       await this.validateRoundFixtures(tx, contest, dto.fixtureIds, deadline, now);
+      const effectiveTime = (item: Round) => (item.status === 'OPEN' || item.status === 'DRAFT' ? item.deadlineAt : (item.lockedAt ?? item.deadlineAt));
       const number = Math.max(0, ...contest.rounds.map(round => round.number)) + 1;
       const previous = contest.rounds.find(round => round.number === number - 1);
-      if (previous && previous.deadlineAt >= deadline) throw new BadRequestException('Round deadlines must follow their tournament order.');
+      if (previous && effectiveTime(previous) >= deadline) throw new BadRequestException('Round deadlines must follow their tournament order.');
       const round = await tx.fantasyRound.create({ data: { contestId: id, number, name: dto.name.trim(), deadlineAt: deadline,
         squadSize: dto.squadSize ?? contest.squadSize, fixtures: { create: dto.fixtureIds.map(fixtureId => ({ fixtureId })) } } });
       await this.log(tx, contest, 'ROUND_CREATED', userId, { roundId: round.id, name: dto.name, deadlineAt: dto.deadlineAt, fixtureIds: dto.fixtureIds, squadSize: round.squadSize });
@@ -1270,7 +1271,8 @@ export class FantasyService {
       const deadline = dto.deadlineAt ? new Date(dto.deadlineAt) : round.deadlineAt;
       const fixtureIds = dto.fixtureIds ?? round.fixtures.map(item => item.fixtureId);
       await this.validateRoundFixtures(tx, contest, fixtureIds, deadline, now, roundId);
-      if (contest.rounds.some(item => item.number < round.number && item.deadlineAt >= deadline || item.number > round.number && item.deadlineAt <= deadline)) throw new BadRequestException('Round deadlines must follow their tournament order.');
+      const effectiveTime = (item: Round) => (item.status === 'OPEN' || item.status === 'DRAFT' ? item.deadlineAt : (item.lockedAt ?? item.deadlineAt));
+      if (contest.rounds.some(item => (item.number < round.number && effectiveTime(item) >= deadline) || (item.number > round.number && effectiveTime(item) <= deadline))) throw new BadRequestException('Round deadlines must follow their tournament order.');
       if (dto.fixtureIds) await tx.fantasyRoundFixture.deleteMany({ where: { roundId } });
       await tx.fantasyRound.update({ where: { id: roundId }, data: { name: dto.name?.trim(), deadlineAt: deadline, squadSize: dto.squadSize,
         ...(dto.fixtureIds ? { fixtures: { create: fixtureIds.map(fixtureId => ({ fixtureId })) } } : {}) } });
@@ -1297,7 +1299,10 @@ export class FantasyService {
       if (!Number.isFinite(deadline.getTime()) || deadline <= now) {
         throw new BadRequestException('The new selection deadline must be in the future.');
       }
-      if (contest.rounds.some(item => (item.number < round.number && item.deadlineAt >= deadline) || (item.number > round.number && item.deadlineAt <= deadline))) {
+      // Historical LOCKED/FINALIZED rounds may carry auto-generated future deadlineAt values
+      // past their actual lockedAt; compare against lockedAt for closed rounds so admins are never blocked.
+      const effectiveTime = (item: Round) => (item.status === 'OPEN' || item.status === 'DRAFT' ? item.deadlineAt : (item.lockedAt ?? item.deadlineAt));
+      if (contest.rounds.some(item => (item.number < round.number && effectiveTime(item) >= deadline) || (item.number > round.number && effectiveTime(item) <= deadline))) {
         throw new BadRequestException('Round deadlines must follow their tournament order.');
       }
       const previousStatus = round.status;

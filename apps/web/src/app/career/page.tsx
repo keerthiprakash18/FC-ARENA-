@@ -310,6 +310,10 @@ export default function CareerPage() {
           </div>
           <ShareCard
             label="Share my career card"
+            eyebrow="PLAYER WRAPPED"
+            aspect="story"
+            accent="gold"
+            shareUrl="https://fcarena.in/career"
             title={`${ign} · Career`}
             filename="fc-arena-career-snapshot"
             lines={[

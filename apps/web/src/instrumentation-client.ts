@@ -23,11 +23,14 @@ const environment =
   process.env.NODE_ENV ||
   'production';
 
+const metaRelease = readMeta('fc-arena-release');
 const release =
   process.env.NEXT_PUBLIC_FC_ARENA_RELEASE_SHA &&
   process.env.NEXT_PUBLIC_FC_ARENA_RELEASE_SHA !== 'unknown'
     ? process.env.NEXT_PUBLIC_FC_ARENA_RELEASE_SHA
-    : undefined;
+    : metaRelease && metaRelease !== 'unknown'
+      ? metaRelease
+      : undefined;
 
 if (dsn && !Sentry.getClient()) {
   Sentry.init({

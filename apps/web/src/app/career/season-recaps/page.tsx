@@ -47,6 +47,10 @@ export default function SeasonRecapsPage() {
               <p className="theme-secondary-text mt-2 text-sm">{new Date(recap.startAt).toLocaleDateString()} – {new Date(recap.endAt).toLocaleDateString()}</p>
             </div>
             <ShareCard label={"Share season recap"} filename="fc-arena-season-recap"
+              eyebrow="SEASON WRAPPED"
+              aspect="story"
+              accent="gold"
+              shareUrl="https://fcarena.in/career/season-recaps"
               title={playerName + ' · ' + recap.name} lines={[
                 recap.status === 'LOCKED' || recap.status === 'ARCHIVED' ? 'Official completed season' : 'Season progress to date',
                 'Verified matches: ' + recap.matches,

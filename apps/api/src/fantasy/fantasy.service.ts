@@ -26,6 +26,69 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.Inp
 const ok = <T>(data: T) => ({ success: true as const, data, error: null });
 const nameOf = (user: { fullName: string; player?: { identity?: { inGameName: string } | null } | null }) => user.player?.identity?.inGameName || user.fullName;
 
+export function computeFantasyRankMap(
+  rows: Array<{ entryId: string; points: number }>,
+): Map<string, number> {
+  const sorted = [...rows].sort((a, b) => b.points - a.points || a.entryId.localeCompare(b.entryId));
+  const ranks = new Map<string, number>();
+  let currentRank = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    currentRank = i > 0 && sorted[i].points === sorted[i - 1].points ? currentRank : i + 1;
+    ranks.set(sorted[i].entryId, currentRank);
+  }
+  return ranks;
+}
+
+export function computeFantasyTransferWindow(
+  rulesInput: unknown,
+  rounds: Array<{ id: string; number: number; deadlineAt: Date }>,
+  round: { id: string; number: number; deadlineAt: Date } | undefined,
+  entry: {
+    squads?: Array<{ roundId: string; lockedAt: Date | null; createdAt: Date }>;
+    transfers?: Array<{ roundId: string; outgoingAssetIds: string[]; incomingAssetIds: string[]; createdAt: Date }>;
+  } | undefined,
+  unavailableCount: number,
+  now: Date,
+): FantasyTransferWindow {
+  const rules = resolveFantasyRules(rulesInput);
+  const cadence = rules.transferCadence ?? 'WEEKLY';
+  if (!round || !entry || cadence === 'EVERY_ROUND') {
+    return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
+  }
+  const roundNumberById = new Map((rounds ?? []).map(item => [item.id, item.number]));
+  const roundById = new Map((rounds ?? []).map(item => [item.id, item]));
+  const priorSquads = (entry.squads ?? []).filter(sq => (roundNumberById.get(sq.roundId) ?? Infinity) < round.number)
+    .sort((a, b) => (roundNumberById.get(a.roundId) ?? 0) - (roundNumberById.get(b.roundId) ?? 0));
+  if (!priorSquads.length) {
+    return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
+  }
+  const priorTransfers = (entry.transfers ?? []).filter(tr => (roundNumberById.get(tr.roundId) ?? Infinity) < round.number && (tr.outgoingAssetIds.length > 0 || tr.incomingAssetIds.length > 0))
+    .sort((a, b) => (roundNumberById.get(b.roundId) ?? 0) - (roundNumberById.get(a.roundId) ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+  const anchorSquad = priorTransfers.length ? (priorSquads.find(sq => sq.roundId === priorTransfers[0].roundId) ?? priorSquads[0]) : priorSquads[0];
+  const anchorRound = roundById.get(anchorSquad.roundId);
+  const anchorRoundNumber = anchorRound?.number ?? 1;
+  const anchorAt = priorTransfers[0]?.createdAt ?? anchorSquad.lockedAt ?? anchorRound?.deadlineAt ?? anchorSquad.createdAt ?? now;
+  if (cadence === 'EVERY_5_ROUNDS') {
+    const intervalRounds = rules.transferIntervalRounds ?? 5;
+    const nextChangeRoundNumber = anchorRoundNumber + intervalRounds;
+    const allowed = round.number >= nextChangeRoundNumber;
+    const emergencyOnly = !allowed && unavailableCount > 0;
+    const reason = allowed ? null : emergencyOnly
+      ? `Team changes unlock every ${intervalRounds} rounds (Round ${nextChangeRoundNumber}). You can still replace unavailable picks for free.`
+      : `Your squad is locked for ${intervalRounds} rounds. Next full team change opens in Round ${nextChangeRoundNumber}.`;
+    return { cadence, allowed, emergencyOnly, reason, nextChangeAt: null, nextChangeRoundNumber, lastChangedAt: anchorAt.toISOString(), lastChangedRoundNumber: anchorRoundNumber };
+  }
+  const intervalDays = rules.transferIntervalDays ?? 7;
+  const nextChangeDate = new Date(anchorAt.getTime() + intervalDays * 86_400_000);
+  const allowed = now.getTime() >= nextChangeDate.getTime();
+  const emergencyOnly = !allowed && unavailableCount > 0;
+  const readable = nextChangeDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const reason = allowed ? null : emergencyOnly
+    ? `Weekly team lock active until ${readable}. You can replace unavailable picks for free.`
+    : `Weekly team lock active. Your squad carries over automatically; next team change opens on ${readable}.`;
+  return { cadence, allowed, emergencyOnly, reason, nextChangeAt: nextChangeDate.toISOString(), nextChangeRoundNumber: null, lastChangedAt: anchorAt.toISOString(), lastChangedRoundNumber: anchorRoundNumber };
+}
+
 @Injectable()
 export class FantasyService {
   constructor(
@@ -88,43 +151,7 @@ export class FantasyService {
   }
   private transferWindowOf(contest: Pick<Contest, 'rules' | 'rounds'>, round: Round | undefined, entry: Contest['entries'][number] | undefined,
     unavailableIds: Set<string>, now: Date): FantasyTransferWindow {
-    const rules = resolveFantasyRules(contest.rules);
-    const cadence = rules.transferCadence ?? 'WEEKLY';
-    if (!round || !entry || cadence === 'EVERY_ROUND') {
-      return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
-    }
-    const roundNumberById = new Map((contest.rounds ?? []).map(item => [item.id, item.number]));
-    const roundById = new Map((contest.rounds ?? []).map(item => [item.id, item]));
-    const priorSquads = (entry.squads ?? []).filter(sq => (roundNumberById.get(sq.roundId) ?? Infinity) < round.number)
-      .sort((a, b) => (roundNumberById.get(a.roundId) ?? 0) - (roundNumberById.get(b.roundId) ?? 0));
-    if (!priorSquads.length) {
-      return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
-    }
-    const priorTransfers = (entry.transfers ?? []).filter(tr => (roundNumberById.get(tr.roundId) ?? Infinity) < round.number && (tr.outgoingAssetIds.length > 0 || tr.incomingAssetIds.length > 0))
-      .sort((a, b) => (roundNumberById.get(b.roundId) ?? 0) - (roundNumberById.get(a.roundId) ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
-    const anchorSquad = priorTransfers.length ? (priorSquads.find(sq => sq.roundId === priorTransfers[0].roundId) ?? priorSquads[0]) : priorSquads[0];
-    const anchorRound = roundById.get(anchorSquad.roundId);
-    const anchorRoundNumber = anchorRound?.number ?? 1;
-    const anchorAt = priorTransfers[0]?.createdAt ?? anchorSquad.lockedAt ?? anchorRound?.deadlineAt ?? anchorSquad.createdAt ?? now;
-    if (cadence === 'EVERY_5_ROUNDS') {
-      const intervalRounds = rules.transferIntervalRounds ?? 5;
-      const nextChangeRoundNumber = anchorRoundNumber + intervalRounds;
-      const allowed = round.number >= nextChangeRoundNumber;
-      const emergencyOnly = !allowed && unavailableIds.size > 0;
-      const reason = allowed ? null : emergencyOnly
-        ? `Team changes unlock every ${intervalRounds} rounds (Round ${nextChangeRoundNumber}). You can still replace unavailable picks for free.`
-        : `Your squad is locked for ${intervalRounds} rounds. Next full team change opens in Round ${nextChangeRoundNumber}.`;
-      return { cadence, allowed, emergencyOnly, reason, nextChangeAt: null, nextChangeRoundNumber, lastChangedAt: anchorAt.toISOString(), lastChangedRoundNumber: anchorRoundNumber };
-    }
-    const intervalDays = rules.transferIntervalDays ?? 7;
-    const nextChangeDate = new Date(anchorAt.getTime() + intervalDays * 86_400_000);
-    const allowed = now.getTime() >= nextChangeDate.getTime();
-    const emergencyOnly = !allowed && unavailableIds.size > 0;
-    const readable = nextChangeDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    const reason = allowed ? null : emergencyOnly
-      ? `Weekly team lock active until ${readable}. You can replace unavailable picks for free.`
-      : `Weekly team lock active. Your squad carries over automatically; next team change opens on ${readable}.`;
-    return { cadence, allowed, emergencyOnly, reason, nextChangeAt: nextChangeDate.toISOString(), nextChangeRoundNumber: null, lastChangedAt: anchorAt.toISOString(), lastChangedRoundNumber: anchorRoundNumber };
+    return computeFantasyTransferWindow(contest.rules, contest.rounds, round, entry, unavailableIds.size, now);
   }
   private squadView(squad: Squad, name: string, contest: Contest): FantasySquadView {
     const round = contest.rounds.find(item => item.id === squad.roundId)!;
@@ -1017,6 +1044,16 @@ export class FantasyService {
     if (source === round.sourceHash && !missingSquadBreakdown) return;
     const revision = round.revision + 1;
     const resolvedRules = resolveFantasyRules(contest.rules);
+    const prevRows: Array<{ entryId: string; points: number }> = [];
+    const newRows: Array<{ entryId: string; points: number }> = [];
+    const changedEntries = new Map<string, { managerUserId: string; newPoints: number }>();
+    if (!isOpenRound) {
+      for (const entry of contest.entries) {
+        const lockedSquad = entry.squads.find(item => item.roundId === round.id && Boolean(item.lockedAt));
+        if (lockedSquad) prevRows.push({ entryId: entry.id, points: lockedSquad.points });
+      }
+    }
+    const prevRanks = !isOpenRound ? computeFantasyRankMap(prevRows.filter(row => row.points > 0)) : new Map<string, number>();
     for (const entry of contest.entries) for (const squad of entry.squads.filter(item => item.roundId === round.id && (item.lockedAt || (isOpenRound && !administrators.has(entry.managerUserId))))) {
       const previousPoints = squad.points;
       const points = scoreSquad(picksFrom(squad.picks), squad.captainAssetId, squad.viceCaptainAssetId, scoring.assets, scoring.opportunities,
@@ -1024,11 +1061,41 @@ export class FantasyService {
       await tx.fantasySquad.update({ where: { id: squad.id }, data: { points: points.points, breakdown: json(points.breakdown) } });
       squad.points = points.points;
       squad.breakdown = json(points.breakdown) as never;
+      if (!isOpenRound) newRows.push({ entryId: entry.id, points: points.points });
       // Existing notification enum; no new push subsystem or monetary rewards.
-      if (!isOpenRound && points.points !== previousPoints) await tx.notification.upsert({ where: { dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}` },
-        create: { userId: entry.managerUserId, type: 'STATISTICS_UPDATED', title: 'Arena Fantasy points updated',
-          message: `${round.name}: ${(points.points / 100).toFixed(2)} points after official result reconciliation.`, href: `/fantasy/${contest.id}`,
-          entityType: 'FantasyRound', entityId: round.id, dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}`, eventAt: now }, update: {} });
+      if (!isOpenRound && points.points !== previousPoints) {
+        changedEntries.set(entry.id, { managerUserId: entry.managerUserId, newPoints: points.points });
+        await tx.notification.upsert({ where: { dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}` },
+          create: { userId: entry.managerUserId, type: 'STATISTICS_UPDATED', title: 'Arena Fantasy points updated',
+            message: `${round.name}: ${(points.points / 100).toFixed(2)} points after official result reconciliation.`, href: `/fantasy/${contest.id}`,
+            entityType: 'FantasyRound', entityId: round.id, dedupeKey: `fantasy:${entry.id}:${round.id}:${revision}`, eventAt: now }, update: {} });
+      }
+    }
+    if (!isOpenRound && changedEntries.size > 0) {
+      const newRankedRows = newRows.filter(row => row.points > 0);
+      const newRanks = computeFantasyRankMap(newRankedRows);
+      for (const [entryId, info] of changedEntries) {
+        if (info.newPoints <= 0) continue;
+        const prevRank = prevRanks.get(entryId) ?? null;
+        const newRank = newRanks.get(entryId) ?? null;
+        if (newRank === null) continue;
+        const enteredTop3 = newRank <= 3 && ((prevRank !== null && prevRank > 3) || (prevRank === null && newRankedRows.length >= 4));
+        if (enteredTop3) {
+          const dedupeKey = `fantasy:top3:${entryId}:${round.id}:r${newRank}`;
+          await tx.notification.upsert({ where: { dedupeKey },
+            create: { userId: info.managerUserId, type: 'ACHIEVEMENT_RECEIVED', title: `Arena Fantasy Top ${newRank}!`,
+              message: `You broke into #${newRank} in ${round.name} with ${(info.newPoints / 100).toFixed(2)} pts. Keep the momentum going!`,
+              href: `/fantasy/${contest.id}`, entityType: 'FantasyRound', entityId: round.id, dedupeKey, eventAt: now }, update: {} });
+        }
+        if (prevRank !== null && prevRank - newRank >= 2) {
+          const gain = prevRank - newRank;
+          const dedupeKey = `fantasy:rank-jump:${entryId}:${round.id}:${revision}`;
+          await tx.notification.upsert({ where: { dedupeKey },
+            create: { userId: info.managerUserId, type: 'STATISTICS_UPDATED', title: `Up ${gain} spots in ${round.name}`,
+              message: `You climbed from #${prevRank} to #${newRank} (${(info.newPoints / 100).toFixed(2)} pts).`,
+              href: `/fantasy/${contest.id}`, entityType: 'FantasyRound', entityId: round.id, dedupeKey, eventAt: now }, update: {} });
+        }
+      }
     }
     await tx.fantasyRound.update({ where: { id: round.id }, data: { sourceHash: source, revision, lastScoredAt: now } });
     await this.log(tx, contest, 'SCORES_RECALCULATED', actor, { roundId: round.id, revision, previousHash: round.sourceHash, sourceHash: source, verifiedResults: scoring.canonical.length, finalized: round.status === 'FINALIZED', previouslyFinalized: wasFinalized });

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyStandingAdjustment,
   formatStandingAdjustmentSummary,
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
   summarizeStandingAdjustments,
 } from './standing-adjustments.js';
 
@@ -68,5 +70,44 @@ describe('standing adjustments helpers', () => {
     ]).get('team-a');
     applyStandingAdjustment(row, adj);
     expect(row).toEqual({ points: -3, goalsFor: -2, goalsAgainst: 0, goalDifference: -2 });
+  });
+
+  it('applies match-linked goal penalties directly to that match official scoreline (clamped >= 0)', () => {
+    const adjustments = [
+      { registrationId: 'home', matchId: 'match-1', pointsDelta: 0, goalsForDelta: -3, goalsAgainstDelta: 0 },
+      { registrationId: 'away', matchId: 'match-1', pointsDelta: -4, goalsForDelta: 0, goalsAgainstDelta: 1 },
+      { registrationId: 'home', matchId: 'match-1', pointsDelta: 0, goalsForDelta: -5, goalsAgainstDelta: 0, revokedAt: new Date() },
+    ];
+    const byMatch = groupAdjustmentsByMatch(adjustments);
+    const official = resolveOfficialMatchScore(10, 5, 'home', 'away', byMatch.get('match-1'));
+    expect(official).toEqual({
+      rawHomeScore: 10,
+      rawAwayScore: 5,
+      homeScore: 8, // 10 - 3 (home GF) + 1 (away GA)
+      awayScore: 5,
+      homeGoalsDelta: -2,
+      awayGoalsDelta: 0,
+      homePointsDelta: 0,
+      awayPointsDelta: -4,
+      hasGoalAdjustment: true,
+      hasPointsAdjustment: true,
+      hasAdjustment: true,
+      adjustmentCount: 2,
+      labels: ['Home: -3 GF', 'Away: -4 pts, +1 GA'],
+    });
+
+    // When match-1 goals were already applied to the match scoreline, table summary keeps pointsDelta only (no double-count).
+    const tableOnly = summarizeStandingAdjustments(adjustments, new Set(['match-1']));
+    expect(tableOnly.get('home')).toEqual({ pointsDelta: 0, goalsForDelta: 0, goalsAgainstDelta: 0, goalDifferenceDelta: 0, count: 1 });
+    expect(tableOnly.get('away')).toEqual({ pointsDelta: -4, goalsForDelta: 0, goalsAgainstDelta: 0, goalDifferenceDelta: 0, count: 1 });
+  });
+
+  it('clamps match official scores at zero when penalty exceeds raw goals', () => {
+    const official = resolveOfficialMatchScore(2, 5, 'home', 'away', [
+      { registrationId: 'home', matchId: 'match-2', pointsDelta: 0, goalsForDelta: -4, goalsAgainstDelta: 0 },
+    ]);
+    expect(official.homeScore).toBe(0);
+    expect(official.awayScore).toBe(5);
+    expect(official.homeGoalsDelta).toBe(-2);
   });
 });

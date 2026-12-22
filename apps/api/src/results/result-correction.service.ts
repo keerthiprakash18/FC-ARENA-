@@ -11,6 +11,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MatchRealtimeService } from '../matches/match-realtime.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import {
   deduplicateFixtureRecords,
   isCanonicalCompletedFixture,
@@ -21,7 +22,11 @@ import {
 import type { CorrectResultDto } from './dto/correct-result.dto.js';
 import type { ReverseResultDto } from './dto/reverse-result.dto.js';
 import { calculateResultDelta } from './result-outcome.js';
-import { summarizeStandingAdjustments } from './standing-adjustments.js';
+import {
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
+  summarizeStandingAdjustments,
+} from './standing-adjustments.js';
 import { duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames, validateDuoAggregate } from './duo-aggregate.js';
 import { resultPlayerIds } from './result-roster.js';
 import { uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
@@ -50,6 +55,7 @@ export class ResultCorrectionService {
     private readonly realtime:
       MatchRealtimeService,
     @Optional() private readonly fantasy?: FantasyService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async correctResult(
@@ -510,6 +516,14 @@ export class ResultCorrectionService {
     );
 
     refreshFantasyAfterResult(this.fantasy, initialMatch.tournamentId);
+    if (this.cache) {
+      void Promise.all([
+        this.cache.delByPrefix('league-rankings:v1:'),
+        this.cache.delByPrefix('ballon:v1:'),
+        this.cache.delByPrefix('dashboard:v1:'),
+        this.cache.delByPrefix('discover:featured:v1:'),
+      ]).catch(() => {});
+    }
     this.realtime.publish(
       matchId,
       'result_corrected',
@@ -822,6 +836,14 @@ export class ResultCorrectionService {
     );
 
     refreshFantasyAfterResult(this.fantasy, initialMatch.tournamentId);
+    if (this.cache) {
+      void Promise.all([
+        this.cache.delByPrefix('league-rankings:v1:'),
+        this.cache.delByPrefix('ballon:v1:'),
+        this.cache.delByPrefix('dashboard:v1:'),
+        this.cache.delByPrefix('discover:featured:v1:'),
+      ]).catch(() => {});
+    }
     this.realtime.publish(
       matchId,
       'result_reversed',
@@ -1004,8 +1026,29 @@ export class ResultCorrectionService {
       },
     });
 
+    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
+      ? await tx.tournamentStandingAdjustment.findMany({
+          where: { tournamentId, revokedAt: null },
+          select: {
+            registrationId: true,
+            matchId: true,
+            pointsDelta: true,
+            goalsForDelta: true,
+            goalsAgainstDelta: true,
+          },
+        })
+      : [];
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+    const appliedMatchScoreIds = new Set<string>();
+
+    const orderedCanonicalMatches = [...canonicalMatches].sort(
+      (a: any, b: any) =>
+        (a.fixture?.sequence ?? 0) - (b.fixture?.sequence ?? 0) ||
+        String(a.fixture?.id ?? a.id).localeCompare(String(b.fixture?.id ?? b.id)),
+    );
+
     for (
-      const match of canonicalMatches
+      const match of orderedCanonicalMatches
     ) {
       const result =
         match.confirmedResult;
@@ -1046,18 +1089,26 @@ export class ResultCorrectionService {
       if (
         countsForStandings
       ) {
+        const official = resolveOfficialMatchScore(
+          result.homeScore,
+          result.awayScore,
+          home.id,
+          away.id,
+          adjustmentsByMatch.get(match.id),
+        );
+        appliedMatchScoreIds.add(match.id);
         await this.applyStanding(
           tx,
           tournamentId,
           home.id,
-          homeDelta,
+          this.calculateDelta(official.homeScore, official.awayScore),
         );
 
         await this.applyStanding(
           tx,
           tournamentId,
           away.id,
-          awayDelta,
+          this.calculateDelta(official.awayScore, official.homeScore),
         );
       }
 
@@ -1098,18 +1149,7 @@ export class ResultCorrectionService {
       }
     }
 
-    const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
-      ? await tx.tournamentStandingAdjustment.findMany({
-          where: { tournamentId, revokedAt: null },
-          select: {
-            registrationId: true,
-            pointsDelta: true,
-            goalsForDelta: true,
-            goalsAgainstDelta: true,
-          },
-        })
-      : [];
-    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows)) {
+    for (const [registrationId, adj] of summarizeStandingAdjustments(adjustmentRows, appliedMatchScoreIds)) {
       const existing = await tx.tournamentStanding.findUnique({
         where: { tournamentId_registrationId: { tournamentId, registrationId } },
       });

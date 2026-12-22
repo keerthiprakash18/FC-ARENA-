@@ -542,8 +542,14 @@ export class PlayerCareerService {
     const matches =
       await this.prisma.match.findMany({
         where: {
+          status: 'COMPLETED',
           confirmedResultSubmissionId: {
             not: null,
+          },
+          confirmedResult: {
+            is: {
+              status: 'CONFIRMED',
+            },
           },
           ...(leagueId ? { tournament: { leagueId } } : {}),
 
@@ -675,7 +681,7 @@ export class PlayerCareerService {
           updatedAt: 'desc',
         },
 
-        take: dashboard ? 3 : Math.min(5001, Math.max(1, historyLimit)),
+        take: dashboard ? 5 : Math.min(5001, Math.max(1, historyLimit)),
       });
 
     const achievements =
@@ -944,7 +950,8 @@ export class PlayerCareerService {
         .map(
           (match) =>
             match.outcome,
-        );
+        )
+        .reverse();
 
     const statisticsByTournament =
       new Map(
@@ -1113,7 +1120,7 @@ export class PlayerCareerService {
         availableLeagues: [...leagues.values()],
         scope: { leagueId: leagueId ?? null, name: leagueId ? leagues.get(leagueId)!.name : 'Overall' },
 
-        matchHistory,
+        matchHistory: dashboard ? matchHistory.slice(0, 3) : matchHistory,
 
         tournamentHistory,
 

@@ -27,7 +27,11 @@ import type { EnableLeaguePlayoffsDto } from './dto/enable-league-playoffs.dto.j
 import {
   buildPlayoffSeedPlan,
 } from './playoff-seeding.js';
-import { summarizeStandingAdjustments } from '../results/standing-adjustments.js';
+import {
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
+  summarizeStandingAdjustments,
+} from '../results/standing-adjustments.js';
 
 import {
   buildUniversalPlayoffPlan,
@@ -324,18 +328,31 @@ export class PlayoffsService {
       let qualifiers: string[] = [];
       let bestThird: string[] = [];
       if (stageComplete) {
-        const results = stageFixtures.map(fixture => ({
-          homeId: fixture.homeRegistrationId!, awayId: fixture.awayRegistrationId!,
-          homeScore: fixture.match!.confirmedResult!.homeScore, awayScore: fixture.match!.confirmedResult!.awayScore,
-        }));
-        const fairPlay = await loadGroupFairPlay(tx, tournament, entries);
         const adjustmentRows = tx.tournamentStandingAdjustment?.findMany
           ? await tx.tournamentStandingAdjustment.findMany({
               where: { tournamentId, revokedAt: null },
-              select: { registrationId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
+              select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
             })
           : [];
-        const adjustments = summarizeStandingAdjustments(adjustmentRows);
+        const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+        const appliedMatchIds = new Set<string>();
+        const results = stageFixtures.map(fixture => {
+          const matchId = fixture.match?.id;
+          if (matchId) appliedMatchIds.add(matchId);
+          const official = resolveOfficialMatchScore(
+            fixture.match!.confirmedResult!.homeScore,
+            fixture.match!.confirmedResult!.awayScore,
+            fixture.homeRegistrationId,
+            fixture.awayRegistrationId,
+            matchId ? adjustmentsByMatch.get(matchId) : undefined,
+          );
+          return {
+            homeId: fixture.homeRegistrationId!, awayId: fixture.awayRegistrationId!,
+            homeScore: official.homeScore, awayScore: official.awayScore,
+          };
+        });
+        const fairPlay = await loadGroupFairPlay(tx, tournament, entries);
+        const adjustments = summarizeStandingAdjustments(adjustmentRows, appliedMatchIds);
         const ranked = rankBestThirdGroups(tournamentId, entries, results, fairPlay, adjustments);
         bestThird = ranked.thirdPlace.slice(0, 2).map(entry => entry.id);
         qualifiers = [...ranked.groups.values()].flatMap(group => group.slice(0, 2).map(entry => entry.id)).concat(bestThird);
@@ -2332,15 +2349,29 @@ export class PlayoffsService {
       const adjustmentRows = client.tournamentStandingAdjustment?.findMany
         ? await client.tournamentStandingAdjustment.findMany({
             where: { tournamentId, revokedAt: null },
-            select: { registrationId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
+            select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
           })
         : [];
-      const adjustments = summarizeStandingAdjustments(adjustmentRows);
+      const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+      const appliedMatchIds = new Set<string>();
       const ranked = rankUclEntries(entries.map(entry => ({ id: entry.id, seed: entry.sortOrder })),
         fixtures.filter(isCanonicalCompletedFixture).filter((fixture: any) => fixture.homeRegistrationId && fixture.awayRegistrationId)
-          .map((fixture: any) => ({ homeId: fixture.homeRegistrationId, awayId: fixture.awayRegistrationId,
-            homeScore: fixture.match.confirmedResult.homeScore, awayScore: fixture.match.confirmedResult.awayScore })),
-        adjustments);
+          .map((fixture: any) => {
+            const matchId = fixture.match?.id;
+            if (matchId) appliedMatchIds.add(matchId);
+            const official = resolveOfficialMatchScore(
+              fixture.match.confirmedResult.homeScore,
+              fixture.match.confirmedResult.awayScore,
+              fixture.homeRegistrationId,
+              fixture.awayRegistrationId,
+              matchId ? adjustmentsByMatch.get(matchId) : undefined,
+            );
+            return {
+              homeId: fixture.homeRegistrationId, awayId: fixture.awayRegistrationId,
+              homeScore: official.homeScore, awayScore: official.awayScore,
+            };
+          }),
+        summarizeStandingAdjustments(adjustmentRows, appliedMatchIds));
       const positions = new Map(ranked.map((entry, index) => [entry.id, index]));
       entries.forEach(entry => { entry.uclRank = positions.get(entry.id); });
     }

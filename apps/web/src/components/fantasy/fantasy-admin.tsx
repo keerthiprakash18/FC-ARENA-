@@ -40,6 +40,15 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     const target = futureTimes.length ? new Date(Math.min(...futureTimes) - 15 * 60_000) : new Date(Date.now() + 24 * 60 * 60_000);
     if (!deadline) setDeadline(localDateTime(target.toISOString()));
   }
+  function selectAllUnplayed() {
+    if (!selectableFixtures.length) return;
+    setFixtures(selectableFixtures.map(f => f.id));
+    if (!name.trim()) setName(`Week ${detail.rounds.length + 1}`);
+    const dated = selectableFixtures.map(f => f.scheduledAt ? new Date(f.scheduledAt).getTime() : NaN).filter(Number.isFinite);
+    const futureTimes = dated.filter(ts => ts > Date.now() + 20 * 60_000);
+    const target = futureTimes.length ? new Date(Math.min(...futureTimes) - 15 * 60_000) : new Date(Date.now() + 24 * 60 * 60_000);
+    if (!deadline) setDeadline(localDateTime(target.toISOString()));
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
@@ -50,7 +59,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save this round.'); }
     finally { setBusy(false); }
   }
-  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><div className={styles.actions}>{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={autoFillNextRound}>Auto-fill next matchday</button>}<button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div></div>
+  return <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>{round ? 'Edit draft round' : 'Prepare a fantasy round'}</h2><div className={styles.actions}>{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={selectAllUnplayed}>Select all unplayed ({selectableFixtures.length})</button>}{!round && selectableFixtures.length > 0 && <button type="button" className={styles.secondary} onClick={autoFillNextRound}>Next matchday only</button>}<button type="button" disabled={busy} className={styles.textButton} onClick={onClose}>Close</button></div></div>
     <p className={styles.sectionCopy}>Choose official fixtures and a deadline before any eligible fixture begins. Draft details can be edited; opening a round freezes its schedule and selection rules.</p>
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 20, gap: 16 }}>
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 16 }}>
@@ -300,7 +309,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         <div className={styles.stack} style={{ gap: 10, marginTop: 10 }}>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowAdminParticipation} onChange={e => setLiveRules(prev => ({ ...prev, allowAdminParticipation: e.target.checked }))} /><span><strong>Allow admins &amp; officials to play</strong><small>Let organisers and match officials build squads in this contest.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowLateJoin} onChange={e => setLiveRules(prev => ({ ...prev, allowLateJoin: e.target.checked }))} /><span><strong>Allow joining after kickoff</strong><small>Let new managers join later rounds if they missed Round 1.</small></span></label>
-          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow pre-fixture rounds</strong><small>Prepare and open rounds before fixtures are drawn and attach fixtures later.</small></span></label>
+          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow opening Week 1 before fixtures</strong><small>Let managers save squads before fixtures are drawn. You still control when to add fixtures and publish Week 2 — no extra rounds are auto-created.</small></span></label>
           {detail.rules.selectionMode === 'PLAYERS' && (noLockedRounds || detail.rules.enforcePositions === true || !liveRules.enforcePositions) && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} disabled={!noLockedRounds && !liveRules.enforcePositions && detail.rules.enforcePositions !== true} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{noLockedRounds ? 'Optional: split players into GK/DEF/MID/FWD buckets instead of Normal Players.' : 'Uncheck to switch this contest to Normal Players immediately; reopen a locked round below to adjust club cap or prices.'}</small></span></label>}
           {noLockedRounds && <div className={styles.toolbar}>
             <label className={styles.field}><span>Team change cadence</span>
@@ -344,16 +353,28 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       const hasLaterOpenedRound = detail.rounds.some(later => later.number > round.number && later.status !== 'DRAFT');
       const canExtend = activeContest && ['OPEN', 'LOCKED'].includes(round.status) && !hasLaterOpenedRound;
       const titles: Record<string, string> = { OPEN: 'Open selections', LOCK: 'Lock round', RECALCULATE: 'Recalculate points', FINALIZE: 'Finalize round' };
-      return <FcPanel key={round.id} className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Round {round.number}</p><h3 className={styles.sectionTitle}>{round.name}</h3></div><FcStatusBadge label={round.status} /></div>
-        <p className={styles.sectionCopy}>Deadline {fantasyDate(round.deadlineAt)} · {round.squadSize} selections · {round.fixtureCount} fixtures</p>
-        <p className={styles.finePrint}>{round.lastScoredAt ? `Calculated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Schedule, deadline and size can be edited while this round is a draft.' : round.status === 'LOCKED' && canExtend ? 'Round locked. Click Reopen & extend deadline below to unlock selections until a new time.' : 'Deadline, eligible fixtures and market snapshots are frozen.'}</p>
+      const statusMeta: Record<string, { label: string; tone: 'emerald' | 'amber' | 'slate' }> = {
+        DRAFT: { label: 'Draft · Hidden', tone: 'slate' },
+        OPEN: { label: 'Open for picks', tone: 'emerald' },
+        LOCKED: { label: 'Live · Scoring', tone: 'amber' },
+        FINALIZED: { label: 'Completed', tone: 'emerald' },
+      };
+      const assignedFixtures = detail.fixtures.filter(fx => round.fixtureIds.includes(fx.id));
+      const verifiedCount = assignedFixtures.filter(fx => fx.status === 'COMPLETED').length;
+      const liveCount = assignedFixtures.filter(fx => fx.status === 'LIVE').length;
+      const upcomingCount = assignedFixtures.filter(fx => !['COMPLETED', 'LIVE', 'CANCELLED'].includes(fx.status)).length;
+      const badge = statusMeta[round.status] ?? { label: round.status, tone: 'slate' as const };
+      const canAddFixtures = ['OPEN', 'LOCKED'].includes(round.status) && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status);
+      return <FcPanel key={round.id} className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Round {round.number}</p><h3 className={styles.sectionTitle}>{round.name}</h3></div><FcStatusBadge label={badge.label} tone={badge.tone} /></div>
+        <p className={styles.sectionCopy}>Deadline {fantasyDate(round.deadlineAt)} · {round.squadSize} selections · {round.fixtureCount} fixtures{round.fixtureCount > 0 ? ` (${verifiedCount} verified · ${liveCount} live · ${upcomingCount} upcoming)` : ''}</p>
+        <p className={styles.finePrint}>{round.lastScoredAt ? `Updated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Draft only — edit name, deadline & fixtures before opening.' : round.status === 'OPEN' ? 'Players can edit squads until the deadline. Add all Week fixtures here so points score together.' : round.status === 'LOCKED' ? 'Squads locked — points auto-update from live & verified matches. Finalize when this week finishes, then prepare Week ' + (round.number + 1) + '.' : 'Finalized and verified. Create the next week above when ready.'}</p>
         {round.status === 'OPEN' && beforeDeadline && activeContest && <p id={`lock-deadline-${round.id}`} className={styles.finePrint}>Lock becomes available after the published selection deadline.</p>}
         <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}
-          {['OPEN', 'LOCKED'].includes(round.status) && round.fixtureCount === 0 && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setAttach(round)}>Attach fixtures</button>}
-          {canExtend && <button type="button" disabled={editing || busy} className={round.status === 'LOCKED' ? styles.button : styles.secondary} onClick={() => { setError(''); setSuccess(''); setExtendRound(round); }}>{round.status === 'LOCKED' ? 'Reopen & extend deadline' : 'Extend deadline'}</button>}
+          {canAddFixtures && <button type="button" disabled={editing || busy} className={round.fixtureCount === 0 ? styles.button : styles.secondary} onClick={() => setAttach(round)}>{round.fixtureCount === 0 ? 'Attach fixtures' : 'Add more fixtures'}</button>}
+          {canExtend && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => { setError(''); setSuccess(''); setExtendRound(round); }}>{round.status === 'LOCKED' ? 'Reopen & extend deadline' : 'Extend deadline'}</button>}
           {detail.management?.deletableRoundIds.includes(round.id) && <button type="button" disabled={editing || busy} className={styles.danger} onClick={() => request({ title: 'Delete draft round', action: 'DELETE', method: 'DELETE', path: `/contests/${detail.contest.id}/rounds/${round.id}`, confirmationName: round.name,
             description: `Delete ${round.name} and release its fixture assignments. Later unpublished rounds move up one number. Official matches and results are unchanged.` })}>Delete draft round</button>}
-          {actions.map(value => <button key={value} type="button" className={styles.secondary} disabled={editing || busy || (value === 'LOCK' && beforeDeadline)} aria-describedby={value === 'LOCK' && beforeDeadline ? `lock-deadline-${round.id}` : undefined} onClick={() => request({ title: titles[value], path: `/contests/${detail.contest.id}/rounds/${round.id}/actions`, action: value,
+          {actions.map(value => <button key={value} type="button" className={value === 'FINALIZE' && round.status === 'LOCKED' && upcomingCount === 0 && liveCount === 0 && round.fixtureCount > 0 ? styles.button : styles.secondary} disabled={editing || busy || (value === 'LOCK' && beforeDeadline)} aria-describedby={value === 'LOCK' && beforeDeadline ? `lock-deadline-${round.id}` : undefined} onClick={() => request({ title: titles[value], path: `/contests/${detail.contest.id}/rounds/${round.id}/actions`, action: value,
           description: value === 'FINALIZE' ? `Finalize ${round.name} after reviewing all eligible results and disputes, allowing the next round to open. Later official corrections can revise points; a reopened dispute requires another review.` : value === 'RECALCULATE' ? `Rebuild ${round.name} points from currently eligible verified official results. Duplicates are not added; corrections replace prior contributions.` : value === 'OPEN' ? `Open ${round.name} for squad selection. Its deadline, eligible fixtures, price snapshot and squad limit become fixed. The preceding round must be finalized.` : `Lock saved selections for ${round.name}. Further squad changes for this round will be blocked.` })}>{titles[value]}</button>)}</div>
       </FcPanel>;
     })}
@@ -361,8 +382,8 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       {auditLoad.error ? <p className={styles.notice} role="alert">{auditLoad.error}<button className={styles.textButton} type="button" onClick={auditLoad.retry}>Retry</button></p> : audit === null ? <p className={styles.sectionCopy} role="status">Loading audit events…</p> : audit.length === 0 ? <p className={styles.sectionCopy}>No recorded actions yet.</p> : audit.map(event => <details key={event.id} className={styles.details}><summary>{event.action.replaceAll('_', ' ')}</summary><p>{event.actorName} · {fantasyDate(event.createdAt)}</p>{Object.keys(event.metadata).length > 0 && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, marginTop: 12 }}>{JSON.stringify(event.metadata, null, 2)}</pre>}</details>)}
     </FcPanel>
     {detail.management && <FcPanel className={`${styles.panel} ${styles.maintenance}`}>
-      <p className={styles.kicker}>Contest maintenance</p><h2 className={styles.sectionTitle}>Remove an empty contest</h2>
-      <p className={styles.sectionCopy}>Use Delete contest now to remove this contest immediately at any time (even if squads or rounds exist). The official tournament and its results stay intact.</p>
+      <p className={styles.kicker}>Contest maintenance</p><h2 className={styles.sectionTitle}>Delete fantasy contest</h2>
+      <p className={styles.sectionCopy}>Remove this Fantasy contest if it was created by mistake or needs to be restarted. The official tournament, matches, and results stay intact.</p>
       {detail.management.deleteBlockedReason && <p id="fantasy-delete-blocked" className={styles.notice} style={{ marginTop: 16 }}>{detail.management.deleteBlockedReason}</p>}
       <div className={styles.actions} style={{ marginTop: 16 }}>
         <button type="button" className={styles.danger} disabled={busy || editing} onClick={() => { setError(''); setConfirmForceDelete(true); }}>Delete contest now</button>
@@ -379,7 +400,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       confirmLabel={busy ? 'Deleting…' : 'Confirm delete contest'} busy={busy} onCancel={() => setConfirmForceDelete(false)} onConfirm={() => void forceDeleteNow()} className={styles.guide} destructive>
       {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}
     </FcDialog>
-    <FcDialog open={!!action} title={action?.title ?? 'Confirm action'} description={action?.description ?? ''} confirmLabel={action?.title} confirmDisabled={reason.trim().length < 8 || (!!action?.confirmationName && confirmation.trim() !== action.confirmationName)} busy={busy} onCancel={() => setAction(null)} onConfirm={() => void perform()} className={styles.guide} destructive={['DELETE', 'CANCEL', 'COMPLETE', 'LOCK', 'FINALIZE'].includes(action?.action ?? '')}>
+    <FcDialog open={!!action} title={action?.title ?? 'Confirm action'} description={action?.description ?? ''} confirmLabel={action?.title} confirmDisabled={reason.trim().length < 8 || (!!action?.confirmationName && confirmation.trim() !== action.confirmationName)} busy={busy} onCancel={() => setAction(null)} onConfirm={() => void perform()} className={styles.guide} destructive={['DELETE', 'CANCEL', 'COMPLETE'].includes(action?.action ?? '')}>
       {action?.confirmationName && <label className={styles.field} style={{ marginTop: 20 }}><span>Type the exact name: {action.confirmationName}</span><input autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} maxLength={120} /></label>}
       <label className={styles.field} style={{ marginTop: 20 }}><span>Reason for the audit trail</span><textarea required minLength={8} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Explain why this action is being taken" /></label>
       {error && <p role="alert" className={styles.notice} data-tone="error" style={{ marginTop: 12 }}>{error}</p>}

@@ -1,6 +1,6 @@
 import { deduplicateFixtureRecords, isCanonicalCompletedFixture, type CanonicalFixtureLike } from '../tournaments/fixture-deduplication.js';
 import { resultPlayerIds } from '../results/result-roster.js';
-import { parseDuoGames } from '../results/duo-aggregate.js';
+import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 
 export interface FormFixture extends CanonicalFixtureLike {
   tournamentId: string;
@@ -34,9 +34,10 @@ export function chronologicalLeagueForm(fixtures: FormFixture[], members: Readon
   for (const fixture of canonical) {
     const result = fixture.match!.confirmedResult!;
     if (fixture.tournament.duoAggregateEnabled) {
-      for (const game of parseDuoGames(result.duoGames) ?? []) {
-        record(game.homePlayerId,game.homeGoals,game.awayGoals);record(game.awayPlayerId,game.awayGoals,game.homeGoals);
-      }
+      const games = parseDuoGames(result.duoGames);
+      if (!games) continue;
+      for (const [id, goals] of duoSideGoals(games, true)) record(id, goals.scored, goals.conceded);
+      for (const [id, goals] of duoSideGoals(games, false)) record(id, goals.scored, goals.conceded);
     } else {
       for (const id of resultPlayerIds(result,'home',fixture.homeRegistration?.members ?? [])) record(id,result.homeScore,result.awayScore);
       for (const id of resultPlayerIds(result,'away',fixture.awayRegistration?.members ?? [])) record(id,result.awayScore,result.homeScore);

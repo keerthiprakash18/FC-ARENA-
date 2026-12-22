@@ -2,6 +2,8 @@ export interface PerformanceMatch {
   id: string;
   confirmedAt: string;
   outcome: 'W' | 'D' | 'L';
+  personalGoalsFor?: number | null;
+  personalGoalsAgainst?: number | null;
   teamGoalsFor?: number;
   teamGoalsAgainst?: number;
   opponent?: { name: string };
@@ -46,8 +48,8 @@ export function performanceMatches(
     const window = verified.slice(Math.max(0, index - 4), index + 1);
     const wins = window.filter((item) => item.outcome === 'W').length;
     const draws = window.filter((item) => item.outcome === 'D').length;
-    const scored = match.teamGoalsFor,
-      conceded = match.teamGoalsAgainst;
+    const scored = match.personalGoalsFor ?? match.teamGoalsFor,
+      conceded = match.personalGoalsAgainst ?? match.teamGoalsAgainst;
     return {
       id: match.id,
       sequence: index + 1,
@@ -131,7 +133,8 @@ export function performanceDays(
     if (match.outcome === 'W') day.wins++;
     else if (match.outcome === 'D') day.draws++;
     else day.losses++;
-    const { teamGoalsFor: scored, teamGoalsAgainst: conceded } = match;
+    const scored = match.personalGoalsFor ?? match.teamGoalsFor;
+    const conceded = match.personalGoalsAgainst ?? match.teamGoalsAgainst;
     if (
       typeof scored !== 'number' ||
       typeof conceded !== 'number' ||

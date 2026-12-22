@@ -1486,4 +1486,43 @@ describe('Fantasy squad save bugfixes (net transfers, skipped round, started fix
     expect(result.transfersUsed).toBe(0);
     expect(result.penalty).toBe(0);
   });
+
+  it('extends an OPEN round deadline even when a prior FINALIZED round carries a stale future deadlineAt', async () => {
+    const now = new Date('2026-12-22T19:20:00.000Z');
+    const r7LockedAt = new Date('2026-12-21T08:08:50.000Z');
+    const r7StaleDeadline = new Date('2026-12-26T14:15:44.000Z');
+    const r8NewDeadline = new Date('2026-12-23T12:30:00.000Z');
+    const contest = {
+      id: 'c-order', tournamentId: 't1', status: 'OPEN', updatedAt: now,
+      tournament: { status: 'ACTIVE', mode: 'SOLO', leagueId: 'l1', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' },
+      rules: FANTASY_RULES, assets: [], entries: [],
+      rounds: [
+        { id: 'r7', number: 7, name: 'Week 1 · MD 7', status: 'FINALIZED', deadlineAt: r7StaleDeadline, lockedAt: r7LockedAt, fixtures: [] },
+        { id: 'r8', number: 8, name: 'Week 2 (MD 8–14)', status: 'OPEN', deadlineAt: r8NewDeadline, lockedAt: null, fixtures: [] },
+      ],
+    };
+    const roundUpdate = vi.fn().mockResolvedValue({});
+    const auditCreate = vi.fn().mockResolvedValue({});
+    const prisma = {
+      fantasyRound: { update: roundUpdate },
+      fantasySquad: { updateMany: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: auditCreate },
+    } as unknown as PrismaService;
+    const auth = { hasTournamentPermission: vi.fn().mockResolvedValue(true), hasScopedRole: vi.fn().mockResolvedValue(false) } as unknown as AuthorizationService;
+    const service = new FantasyService(prisma, auth);
+    const internal = service as unknown as {
+      access(): Promise<{ tournamentId: string }>;
+      locked(id: string, fn: (tx: unknown, c: unknown, n: Date) => Promise<unknown>): Promise<unknown>;
+    };
+    vi.spyOn(internal, 'access').mockResolvedValue({ tournamentId: 't1' });
+    vi.spyOn(internal, 'locked').mockImplementation(async (_id, fn) => fn(prisma, contest, now));
+
+    const res = await service.extendRoundDeadline('admin-1', 'c-order', 'r8', { deadlineAt: r8NewDeadline.toISOString() });
+    expect(res.data).toEqual({ roundId: 'r8', status: 'OPEN', deadlineAt: r8NewDeadline.toISOString(), reopened: false });
+    expect(roundUpdate).toHaveBeenCalledWith({
+      where: { id: 'r8' },
+      data: { status: 'OPEN', deadlineAt: r8NewDeadline, lockedAt: null, sourceHash: null },
+    });
+    expect(auditCreate).toHaveBeenCalledTimes(1);
+  });
 });

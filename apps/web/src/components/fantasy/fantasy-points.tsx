@@ -237,12 +237,13 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
                     const shared = inspectData.squad!.picks.filter(p => myIds.has(p.assetId));
                     const onlyThem = inspectData.squad!.picks.filter(p => !myIds.has(p.assetId));
                     const onlyMe = compareMe.squad!.picks.filter(p => !oppIds.has(p.assetId));
-                    const gap = compareMe.totalPoints - inspectData.totalPoints;
+                    const isRoundView = !inspectTotalsMode && Boolean(compareMe.squad && inspectData.squad);
+                    const gap = isRoundView ? (compareMe.squad!.points - inspectData.squad!.points) : (compareMe.totalPoints - inspectData.totalPoints);
                     return (
                       <div className={styles.notice} style={{ display: 'grid', gap: 8 }}>
                         <strong>Head-to-Head · You vs {inspectData.managerName}</strong>
                         <p className={styles.finePrint}>
-                          Points gap: <strong>{gap >= 0 ? `+${fantasyPoints(gap)}` : `−${fantasyPoints(Math.abs(gap))}`} pts</strong> · Shared picks: <strong>{shared.length}</strong> · Differentials: <strong>{onlyMe.length} vs {onlyThem.length}</strong>
+                          {isRoundView ? 'Round gap' : 'Tournament gap'}: <strong>{gap >= 0 ? `+${fantasyPoints(gap)}` : `−${fantasyPoints(Math.abs(gap))}`} pts</strong> · Shared picks: <strong>{shared.length}</strong> · Differentials: <strong>{onlyMe.length} vs {onlyThem.length}</strong>
                         </p>
                         {onlyMe.length > 0 && <p className={styles.finePrint}><strong>Only yours:</strong> {onlyMe.map(p => p.name).join(', ')}</p>}
                         {onlyThem.length > 0 && <p className={styles.finePrint}><strong>Only theirs:</strong> {onlyThem.map(p => p.name).join(', ')}</p>}

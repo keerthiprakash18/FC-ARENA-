@@ -385,6 +385,57 @@ export function minClubCapCost(
   return picked === size ? total : null;
 }
 
+/**
+ * Jointly computes the minimum valid squad cost respecting both formation limits
+ * and max-players-per-club caps (used to prevent impossible rounds from opening).
+ */
+export function minConstrainedSquadCost(
+  assets: Array<{ price: number; available: boolean; position?: FantasyPosition; registrationId?: string }>,
+  size: number,
+  formation?: FantasyFormation,
+  maxPerClub?: number,
+): number | null {
+  const usable = assets
+    .filter(a => a.available && (!formation || Boolean(a.position)))
+    .sort((a, b) => a.price - b.price);
+  if (usable.length < size) return null;
+  if (!formation) return maxPerClub && maxPerClub > 0 ? minClubCapCost(usable, size, maxPerClub) : usable.slice(0, size).reduce((s, a) => s + a.price, 0);
+  if (!maxPerClub || maxPerClub <= 0) return minFormationCost(usable, size, formation);
+  const posCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  const clubCounts = new Map<string, number>();
+  let best = Infinity;
+  const search = (idx: number, picked: number, cost: number) => {
+    if (cost >= best) return;
+    const need = size - picked;
+    if (need === 0) {
+      if (FANTASY_POSITIONS.every(p => posCounts[p] >= formation[p].min)) best = cost;
+      return;
+    }
+    if (usable.length - idx < need) return;
+    let minStill = 0;
+    for (const p of FANTASY_POSITIONS) if (posCounts[p] < formation[p].min) minStill += formation[p].min - posCounts[p];
+    if (minStill > need) return;
+    // Lower bound using cheapest remaining items.
+    let lb = cost;
+    for (let k = 0; k < need; k++) lb += usable[idx + k].price;
+    if (lb >= best) return;
+    const item = usable[idx];
+    const pos = item.position!;
+    const club = item.registrationId;
+    const clubOk = !club || (clubCounts.get(club) ?? 0) < maxPerClub;
+    if (posCounts[pos] < formation[pos].max && clubOk) {
+      posCounts[pos] += 1;
+      if (club) clubCounts.set(club, (clubCounts.get(club) ?? 0) + 1);
+      search(idx + 1, picked + 1, cost + item.price);
+      posCounts[pos] -= 1;
+      if (club) clubCounts.set(club, (clubCounts.get(club) ?? 1) - 1);
+    }
+    search(idx + 1, picked, cost);
+  };
+  search(0, 0, 0);
+  return Number.isFinite(best) ? best : null;
+}
+
 export function validateSelection(assetIds: string[], captain: string, vice: string, size: number,
   budget: number, assets: Array<{ id: string; price: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId?: string; clubName?: string | null }>,
   manager: string, formation?: FantasyFormation, maxPerClub?: number) {

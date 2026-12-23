@@ -18,7 +18,7 @@ function localDateTime(value: string) {
 }
 
 function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round?: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
-  const [expectedVersion] = useState(detail.management?.version);
+  const [expectedVersion, setExpectedVersion] = useState(detail.management?.version);
   const [name, setName] = useState(round?.name ?? '');
   const [deadline, setDeadline] = useState(round ? localDateTime(round.deadlineAt) : '');
   const [size, setSize] = useState(round?.squadSize ?? detail.contest.squadSize);
@@ -87,7 +87,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
         {available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.status.replaceAll('_', ' ')}</small></span></label>)}
       </fieldset>
       {unpublishedCount > 0 && <p className={styles.notice}>{unpublishedCount} selected {unpublishedCount === 1 ? 'fixture is' : 'fixtures are'} not published in the official tournament yet. Publish fixtures before opening this round.</p>}
-      {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
+      {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{detail.management?.version && detail.management.version !== expectedVersion && <button type="button" className={styles.textButton} onClick={() => { setExpectedVersion(detail.management?.version); setError(''); }}>Reload latest version</button>}</div>}
       <button type="submit" disabled={busy || (!fixtures.length && !allowEmpty)} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Saving round…' : 'Save draft round'}</button>
       </fieldset>
     </form>
@@ -95,7 +95,7 @@ function RoundForm({ detail, round, onChanged, onClose }: { detail: FantasyConte
 }
 
 function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
-  const [expectedVersion] = useState(detail.management?.version);
+  const [expectedVersion, setExpectedVersion] = useState(detail.management?.version);
   const available = detail.fixtures.filter(fixture => !fixture.assigned && fixture.status !== 'CANCELLED');
   const published = available.filter(f => f.published !== false);
   const minRound = published.length ? Math.min(...published.map(f => f.roundNumber ?? 1)) : 1;
@@ -122,7 +122,7 @@ function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: Fan
     <form onSubmit={event => void submit(event)} className={styles.stack} style={{ marginTop: 18, gap: 14 }}>
       <fieldset disabled={busy} className={styles.stack} style={{ gap: 10 }}>
         {available.length === 0 ? <p className={styles.notice}>No unassigned fixtures exist in the official tournament yet. Generate and publish fixtures in the tournament first.</p> : available.map(fixture => <label key={fixture.id} className={styles.fixtureCheck}><input type="checkbox" checked={fixtures.includes(fixture.id)} onChange={event => setFixtures(event.target.checked ? [...fixtures, fixture.id] : fixtures.filter(id => id !== fixture.id))} /><span><strong>{fixture.name}</strong><small>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)} · {fixture.published === false ? 'Unpublished' : fixture.status.replaceAll('_', ' ')}</small></span></label>)}
-        {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
+        {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{detail.management?.version && detail.management.version !== expectedVersion && <button type="button" className={styles.textButton} onClick={() => { setExpectedVersion(detail.management?.version); setError(''); }}>Reload latest version</button>}</div>}
         <button type="submit" disabled={busy || !fixtures.length} className={styles.button} style={{ justifySelf: 'start' }}>{busy ? 'Attaching…' : `Attach ${fixtures.length} fixtures`}</button>
       </fieldset>
     </form>
@@ -130,7 +130,7 @@ function AttachFixturesForm({ detail, round, onChanged, onClose }: { detail: Fan
 }
 
 function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: FantasyContestDetail; round: FantasyRoundView; onChanged: () => Promise<unknown>; onClose: () => void }) {
-  const [expectedVersion] = useState(detail.management?.version);
+  const [expectedVersion, setExpectedVersion] = useState(detail.management?.version);
   const currentDeadlineMs = new Date(round.deadlineAt).getTime();
   const futureBaseMs = Math.max(Date.now(), Number.isFinite(currentDeadlineMs) ? currentDeadlineMs : 0);
   const [deadline, setDeadline] = useState(() => localDateTime(new Date(Math.max(Date.now() + 2 * 3600_000, Number.isFinite(currentDeadlineMs) ? currentDeadlineMs : 0)).toISOString()));
@@ -176,7 +176,7 @@ function ExtendDeadlineForm({ detail, round, onChanged, onClose }: { detail: Fan
         <label className={styles.field}><span>New selection deadline · local time</span>
           <input required type="datetime-local" value={deadline} onChange={event => setDeadline(event.target.value)} />
         </label>
-        {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
+        {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{detail.management?.version && detail.management.version !== expectedVersion && <button type="button" className={styles.textButton} onClick={() => { setExpectedVersion(detail.management?.version); setError(''); }}>Reload latest version</button>}</div>}
         <button type="submit" disabled={busy} className={styles.button} style={{ justifySelf: 'start' }}>
           {busy ? 'Updating deadline…' : wasLocked ? 'Reopen & save deadline' : 'Save extended deadline'}
         </button>

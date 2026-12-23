@@ -29,6 +29,7 @@ import {
   duoSideGoals,
   validateDuoAggregate,
 } from '../results/duo-aggregate.js';
+import { resultPlayerIds } from '../results/result-roster.js';
 
 import type {
   CreateBallonSeasonDto,
@@ -1868,8 +1869,14 @@ export class BallonService {
         },
 
         include: {
-          confirmedResult:
-            true,
+          confirmedResult: {
+            include: {
+              statEvents: {
+                where: { type: 'APPLY' },
+                orderBy: { id: 'asc' },
+              },
+            },
+          },
 
           fixture: {
             include: {
@@ -2440,14 +2447,21 @@ export class BallonService {
       // goal difference AND win/draw/loss outcome so a team tie loss never
       // penalizes a player who won their personal match.
       // Legacy fixtures without individual-game data retain the team-level fallback.
+      const homeFrozenIds = resultPlayerIds(result, 'home', homeMembers);
+      const awayFrozenIds = resultPlayerIds(result, 'away', awayMembers);
+      const homeFrozenSet = new Set(homeFrozenIds);
+      const awayFrozenSet = new Set(awayFrozenIds);
+      const homeRoster = homeFrozenIds.map(userId => ({ userId }));
+      const awayRoster = awayFrozenIds.map(userId => ({ userId }));
+
       let homeDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       let awayDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       if (['DUO', 'TEAM'].includes(tournament.mode) && tournament.duoAggregateEnabled) {
         try {
           const games = validateDuoAggregate(
             tournament,
-            homeMembers,
-            awayMembers,
+            homeRoster,
+            awayRoster,
             {
               homeScore: result.homeScore,
               awayScore: result.awayScore,
@@ -2465,6 +2479,7 @@ export class BallonService {
       }
 
       for (const member of homeMembers) {
+        if (!homeFrozenSet.has(member.userId)) continue;
         const personalGoals = homeDuoGoals?.get(member.userId);
         const goalsFor = personalGoals?.scored ?? result.homeScore;
         const goalsAgainst = personalGoals?.conceded ?? result.awayScore;
@@ -2478,6 +2493,7 @@ export class BallonService {
       }
 
       for (const member of awayMembers) {
+        if (!awayFrozenSet.has(member.userId)) continue;
         const personalGoals = awayDuoGoals?.get(member.userId);
         const goalsFor = personalGoals?.scored ?? result.awayScore;
         const goalsAgainst = personalGoals?.conceded ?? result.homeScore;

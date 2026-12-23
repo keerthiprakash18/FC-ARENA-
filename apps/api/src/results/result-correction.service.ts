@@ -28,6 +28,7 @@ import {
   summarizeStandingAdjustments,
 } from './standing-adjustments.js';
 import { duoGamesJson, duoPlayerDelta, duoSideGoals, parseDuoGames, validateDuoAggregate } from './duo-aggregate.js';
+import { duoReplacementAliases, validateDuoFixtureResult } from './duo-progress.js';
 import { resultPlayerIds } from './result-roster.js';
 import { uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
 
@@ -183,7 +184,23 @@ export class ResultCorrectionService {
         if (match.tournament.mode !== 'TEAM' && (dto.homeScore > 99 || dto.awayScore > 99)) {
           throw new BadRequestException('Scores must be 99 or fewer goals per side.');
         }
-        const duoGames = validateDuoAggregate(match.tournament, home.members, away.members, dto);
+        const rawDuoGames = dto.duoGames ?? [];
+        const sideAliases = async (registration: typeof home, ids: string[]) => {
+          const historical = ids.filter(id => !registration.members.some(member => member.userId === id));
+          if (!historical.length) return new Map<string, string>();
+          const history = await tx.auditLog.findMany({
+            where: { action: 'TOURNAMENT_PLAYER_REPLACED', targetType: 'TournamentRegistration', targetId: registration.id },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { beforeData: true, afterData: true },
+          });
+          return duoReplacementAliases(registration.members, history, historical);
+        };
+        const duoGames = rawDuoGames.length && ['DUO', 'TEAM'].includes(match.tournament.mode) && match.tournament.duoAggregateEnabled
+          ? validateDuoFixtureResult(match.tournament, home.members, away.members, dto, { revision: 0, games: [] }, {
+              home: await sideAliases(home, rawDuoGames.map(game => game.homePlayerId)),
+              away: await sideAliases(away, rawDuoGames.map(game => game.awayPlayerId)),
+            }, true)
+          : validateDuoAggregate(match.tournament, home.members, away.members, dto);
 
         const isUclKnockout = match.tournament.competitionFormat === 'UCL_CUP' && fixture.phase === 'PLAYOFF';
         if (isUclKnockout) await assertUclFirstLegMutable(tx, fixture);

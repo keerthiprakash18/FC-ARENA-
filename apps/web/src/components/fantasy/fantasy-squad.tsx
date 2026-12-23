@@ -404,11 +404,13 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           </div>
         )}
         <div className={styles.pitchHeading}>
-          <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
-          {formation && !locked && eligible && presets.length > 1 ? (
-            <select aria-label="Custom formation" className={styles.formationSelect} value={formationKey} onChange={e => applyPreset(e.target.value)}>
+          <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · FREE PICK'}</span>
+          {formation && presets.length > 1 ? (
+            <select aria-label="Custom formation" className={styles.formationSelect} disabled={locked || !eligible} value={formationKey} onChange={e => applyPreset(e.target.value)}>
               {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
+          ) : isPlayersMode && !formation && detail.permissions.canManage && !locked ? (
+            <a href="#admin" className={styles.formationHintLink}>Enable formations →</a>
           ) : <span>C = 2× · VC = Cover</span>}
         </div>
         {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map(pos => {

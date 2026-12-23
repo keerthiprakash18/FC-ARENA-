@@ -1073,22 +1073,12 @@ export class FixturesService {
       );
     }
 
-    const dayStart =
-      new Date(scheduledAt);
-
-    dayStart.setUTCHours(
-      0,
-      0,
-      0,
-      0,
-    );
-
-    const dayEnd =
-      new Date(dayStart);
-
-    dayEnd.setUTCDate(
-      dayEnd.getUTCDate() + 1,
-    );
+    // Bucket daily scheduling limits in IST (UTC+05:30) rather than UTC midnight.
+    const istOffsetMs = 330 * 60_000;
+    const istShifted = new Date(scheduledAt.getTime() + istOffsetMs);
+    istShifted.setUTCHours(0, 0, 0, 0);
+    const dayStart = new Date(istShifted.getTime() - istOffsetMs);
+    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
 
     const dayFixtures =
       await this.prisma.fixture.findMany({

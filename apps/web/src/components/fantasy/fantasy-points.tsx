@@ -19,7 +19,7 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
   const verifiedCount = fixtures.filter(f => f.status === 'COMPLETED').length;
   const liveCount = fixtures.filter(f => f.status === 'LIVE').length;
   const upcomingCount = fixtures.filter(f => !['COMPLETED', 'LIVE', 'CANCELLED'].includes(f.status)).length;
-  const isLiveRound = round?.status === 'LOCKED' || round?.status === 'OPEN';
+  const isLiveRound = round?.status === 'LOCKED' || liveCount > 0;
   const roundBadge = round?.status === 'OPEN'
     ? { label: 'Open for picks', tone: 'emerald' as const }
     : round?.status === 'LOCKED'
@@ -35,11 +35,16 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
     </FcPanel></FcReveal>
     {!squad ? <FcEmptyState title="No saved squad for this round" description="Save your squad during an open selection window to earn points in that round." actionLabel="View my squad" actionHref="#squad" /> : <FcPanel className={styles.panel}><h2 className={styles.sectionTitle}>Your points breakdown</h2><p className={styles.sectionCopy}>Open a selection to see the verified fixture contributions. Captain multipliers apply after the base calculation.</p>
       {squad.breakdown.length === 0 && <p className={styles.notice} style={{ marginTop: 18 }}>Your squad is saved. Points appear automatically once fixtures are assigned and live or verified results arrive.</p>}
-      {squad.breakdown.map(line => <details key={line.assetId} className={styles.details}><summary><span className={styles.row}><span>{line.name}{line.multiplier > 1 ? ` · Captain ${line.multiplier}×` : ''}</span><strong>{fantasyPoints(line.points)} pts</strong></span></summary>
+      {squad.breakdown.map(line => {
+        const roleLabel = line.multiplier > 1
+          ? line.assetId === squad.viceCaptainAssetId ? ` · Vice-captain ${line.multiplier}×` : ` · Captain ${line.multiplier}×`
+          : '';
+        return <details key={line.assetId} className={styles.details}><summary><span className={styles.row}><span>{line.name}{roleLabel}</span><strong>{fantasyPoints(line.points)} pts</strong></span></summary>
         <p>{fantasyPoints(line.basePoints)} base points × {line.multiplier} multiplier · {line.appearances} eligible {line.appearances === 1 ? 'appearance' : 'appearances'}.</p>
         {line.fixtures.map(fixture => <div key={fixture.fixtureId} className={styles.marketRow}><div><strong>{detail.fixtures.find(item => item.id === fixture.fixtureId)?.name ?? 'Official fixture'}</strong><p>{fixture.explanation}</p></div><strong>{fantasyPoints(fixture.points)} pts</strong></div>)}
         {line.fixtures.length === 0 && <p>No eligible verified appearances in this round.</p>}
-      </details>)}
+      </details>;
+      })}
     </FcPanel>}
     <FcPanel className={styles.panel}><div className={styles.row}><h2 className={styles.sectionTitle}>The round’s official fixtures</h2><Link className={styles.textButton} href={`/tournaments/${detail.contest.tournamentId}/fixtures`}>Tournament fixtures →</Link></div>
       {fixtures.length === 0 ? <p className={styles.sectionCopy}>No fixtures have been assigned to this round yet.</p> : fixtures.map(fixture => <div key={fixture.id} className={styles.marketRow}><div><strong>{fixture.name}</strong><p className={styles.muted}>{fixture.roundName} · {fantasyDate(fixture.scheduledAt)}</p></div><FcStatusBadge label={fixture.status} /></div>)}
@@ -79,11 +84,12 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
     };
   }, [contestId, roundId]);
 
+  const inspectSeqRef = useRef(0);
   async function openTeam(entryId: string, preferredRoundId?: string | null, explicitRoundChange = false) {
+    const seq = ++inspectSeqRef.current;
     setInspectEntryId(entryId);
     setInspectRoundId(preferredRoundId ?? null);
-    if (!explicitRoundChange) setInspectTotalsMode(scope === 'tournament');
-    setInspectData(null);
+    if (!explicitRoundChange) { setInspectTotalsMode(scope === 'tournament'); setInspectData(null); }
     setInspectError('');
     setFocusPickId(null);
     setCompareOpen(false);
@@ -92,12 +98,14 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
     try {
       const qs = preferredRoundId ? `?roundId=${encodeURIComponent(preferredRoundId)}` : '';
       const result = await fantasyRead<FantasyEntrySquadView>(`/contests/${encodeURIComponent(contestId)}/entries/${encodeURIComponent(entryId)}/squad${qs}`);
+      if (seq !== inspectSeqRef.current) return;
       setInspectData(result);
       setInspectRoundId(result.roundId);
     } catch (err) {
+      if (seq !== inspectSeqRef.current) return;
       setInspectError(err instanceof Error ? err.message : 'Unable to load this manager’s team.');
     } finally {
-      setInspectLoading(false);
+      if (seq === inspectSeqRef.current) setInspectLoading(false);
     }
   }
 
@@ -146,6 +154,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   return <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>The manager standings</p><h2 className={styles.sectionTitle}>{scope === 'tournament' ? 'Tournament leaderboard' : rounds.find(round => round.id === roundId)?.name ?? 'Round leaderboard'}</h2></div>
     <div className={styles.actions}>{rounds.some(r => r.status === 'OPEN' || r.status === 'LOCKED') && <span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span>}<div className={styles.tabs} aria-label="Leaderboard scope"><button type="button" aria-pressed={scope === 'tournament'} onClick={() => setScope('tournament')}>Tournament</button><button type="button" disabled={!selectedRoundId} aria-pressed={scope === 'round'} onClick={() => setScope('round')}>This round</button></div><button type="button" className={styles.textButton} onClick={() => void load.reload()}>Refresh</button></div></div>
     <p className={styles.sectionCopy}>Live verified points, including transfer deductions. Joined squads appear immediately once saved; tied managers share rank.</p>
+    {load.refreshError && <p role="status" className={styles.notice} style={{ marginTop: 12 }}>{load.refreshError} <button type="button" className={styles.textButton} onClick={() => void load.reload()}>Retry</button></p>}
     {load.error ? <FcErrorState message={load.error} onRetry={load.retry} /> : !ready ? <FcLoadingScreen embedded label="Updating the manager standings…" /> : board.rows.length === 0 ? <div style={{ marginTop: 20 }}><FcEmptyState title="The table is waiting for its managers" description={rounds.some(r => r.status === 'OPEN') ? 'Save your first squad in the open round to appear live on the table. Verified results then earn points.' : 'Eligible saved squads appear once joined. Verified performances then earn points.'} icon="leaderboard" /></div> : <>
       {me && <button type="button" className={styles.myRankStripBtn} onClick={() => void openTeam(me.entryId, roundId)}><div><span className={styles.kicker}>Your current standing · Tap to view player points</span><p><strong>#{me.rank}</strong> · {me.squadName}</p></div><div className={styles.myRankPoints}><strong>{fantasyPoints(me.points)} pts</strong><span>{me.rank === 1 ? 'Leading the table' : `${fantasyPoints(Math.max(0, leaderPoints - me.points))} pts behind #1`}</span></div></button>}
       <FantasyLeadingManagers rows={board.rows} onViewTeam={entryId => void openTeam(entryId, roundId)} />

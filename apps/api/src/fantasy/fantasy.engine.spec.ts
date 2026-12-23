@@ -212,4 +212,21 @@ describe('virtual market and selection integrity', () => {
     expect(avg).toBeLessThanOrEqual(13.5);
     expect(scaled.filter(p => p.price <= 9).length).toBeGreaterThanOrEqual(2);
   });
+
+  it('handles tied ratings and low budgets in calibratePlayerPrices without exceeding budget per slot', () => {
+    const tied = [
+      { id: 't1', rating: 70, price: 19 },
+      { id: 't2', rating: 70, price: 19 },
+      { id: 't3', rating: 70, price: 19 },
+    ];
+    const scaledTied = calibratePlayerPrices(tied, 100, 7);
+    expect(scaledTied.every(p => p.price <= Math.floor(100 / 7))).toBe(true);
+
+    const lowBudget = calibratePlayerPrices(
+      [{ id: 'a', rating: 50, price: 10 }, { id: 'b', rating: 60, price: 12 }],
+      20,
+      5,
+    );
+    expect(lowBudget.every(p => p.price <= 4)).toBe(true);
+  });
 });

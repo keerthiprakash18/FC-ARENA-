@@ -1663,6 +1663,20 @@ export class ResultsService {
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const tournament = await tx.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { status: true },
+      });
+      if (!tournament || ['COMPLETED', 'CANCELLED'].includes(tournament.status)) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'TOURNAMENT_CLOSED',
+            message: 'Standing adjustments cannot be added after a tournament is completed or cancelled.',
+          },
+        });
+      }
       const registration = await tx.tournamentRegistration.findFirst({
         where: { id: dto.registrationId, tournamentId, status: 'APPROVED' },
         select: { id: true, entryName: true },
@@ -1684,9 +1698,11 @@ export class ResultsService {
           select: {
             id: true,
             matchCode: true,
+            confirmedResultSubmissionId: true,
             fixture: {
               select: {
                 fixtureCode: true,
+                stage: true,
                 homeRegistrationId: true,
                 awayRegistrationId: true,
               },
@@ -1698,6 +1714,16 @@ export class ResultsService {
             success: false,
             data: null,
             error: { code: 'MATCH_NOT_FOUND', message: 'Match could not be found in this tournament.' },
+          });
+        }
+        if ((goalsForDelta !== 0 || goalsAgainstDelta !== 0) && (!match.confirmedResultSubmissionId || match.fixture.stage === 'PLAYOFF')) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'MATCH_GOAL_ADJUSTMENT_INVALID',
+              message: 'Goal adjustments can only be attached to confirmed league/group-stage matches.',
+            },
           });
         }
         if (
@@ -1759,6 +1785,8 @@ export class ResultsService {
       await Promise.allSettled([
         this.cache.delByPrefix('league-rankings:v1:'),
         this.cache.delByPrefix('discover:featured:v1:'),
+        this.cache.delByPrefix('ballon:v1:'),
+        this.cache.delByPrefix('dashboard:v1:'),
       ]);
     }
     return {
@@ -1795,6 +1823,20 @@ export class ResultsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      const tournament = await tx.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { status: true },
+      });
+      if (!tournament || ['COMPLETED', 'CANCELLED'].includes(tournament.status)) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'TOURNAMENT_CLOSED',
+            message: 'Standing adjustments cannot be revoked after a tournament is completed or cancelled.',
+          },
+        });
+      }
       const existing = await tx.tournamentStandingAdjustment.findFirst({
         where: { id: adjustmentId, tournamentId },
       });
@@ -1849,6 +1891,8 @@ export class ResultsService {
       await Promise.allSettled([
         this.cache.delByPrefix('league-rankings:v1:'),
         this.cache.delByPrefix('discover:featured:v1:'),
+        this.cache.delByPrefix('ballon:v1:'),
+        this.cache.delByPrefix('dashboard:v1:'),
       ]);
     }
     return {

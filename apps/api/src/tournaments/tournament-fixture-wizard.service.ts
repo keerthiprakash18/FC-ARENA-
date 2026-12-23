@@ -1336,12 +1336,11 @@ export class TournamentFixtureWizardService {
             Number,
           );
 
-      value.setUTCHours(
-        hour,
-        minute,
-        0,
-        0,
-      );
+      // Interpret defaultMatchTime as IST (UTC+05:30) and convert cleanly to UTC.
+      const istOffsetMs = 330 * 60_000;
+      const istDate = new Date(value.getTime() + istOffsetMs);
+      istDate.setUTCHours(hour, minute, 0, 0);
+      value.setTime(istDate.getTime() - istOffsetMs);
     }
 
     return value;

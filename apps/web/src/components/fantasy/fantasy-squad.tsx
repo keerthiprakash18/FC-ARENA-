@@ -348,7 +348,9 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
       setPreview(null); setSaved(`Squad saved for ${round.name}. ${fantasyPoints(result.squad.points)} points so far.`);
       await onSaved();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to save your squad. Please retry.');
+      const msg = caught instanceof Error ? caught.message : 'Unable to save your squad. Please retry.';
+      if (/another save|review again|another session|refresh|extended|deadline/i.test(msg)) setPreview(null);
+      setError(msg);
     }
     finally { setBusy(false); }
   }
@@ -508,7 +510,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
             <li data-done={name.trim().length >= 3}><FcIcon name={name.trim().length >= 3 ? 'check' : 'document'} size={16} />Squad name · at least 3 characters</li>
           </ul>
           <button type="button" disabled={!valid || busy} className={styles.button} onClick={() => void review()}>{busy ? 'Reviewing…' : current ? 'Review changes' : 'Review & save squad'}<FcIcon name="chevronRight" size={18} /></button>
-          {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{/another session|Refresh|extended/i.test(error) && <button type="button" className={styles.textButton} onClick={() => { setError(''); void (onRefresh ?? onSaved)(); }}>Refresh squad</button>}</div>}
+          {error && !preview && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{/another session|Refresh|extended/i.test(error) && <button type="button" className={styles.textButton} onClick={() => { setError(''); void (onRefresh ?? onSaved)(); }}>Refresh squad</button>}</div>}
           <p className={styles.finePrint}>{current ? `${current.freeTransfersRemaining} free transfers remaining.` : previous ? `${detail.freeTransfers} free transfers for this round.` : 'Your first squad is free.'} Additional transfers cost {detail.transferPenalty} points each. Review the exact deduction before saving.</p>
         </div>}
         {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Selections are locked for this round. Tap any player card or view their points below.</p>}

@@ -84,3 +84,7 @@ export class DeleteFantasyDto {
   @IsString() @MinLength(2) @MaxLength(120) confirmationName!: string;
   @IsString() @MinLength(8) @MaxLength(500) reason!: string;
 }
+export class ForceDeleteFantasyDto {
+  @IsString() @MinLength(2) @MaxLength(120) confirmationName!: string;
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(500) reason?: string;
+}

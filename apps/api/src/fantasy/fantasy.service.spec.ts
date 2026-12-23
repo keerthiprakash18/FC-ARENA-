@@ -557,8 +557,10 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
     const authorization = { isSuperAdmin: vi.fn().mockResolvedValue(false), assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined) };
     const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
-    const res = await service.forceDeleteContest('owner', 'contest-del');
-    expect(authorization.assertCanManageTournamentPermission).toHaveBeenCalledWith('owner', 'tournament', 'MANAGE_SETTINGS');
+    await expect(service.forceDeleteContest('owner', 'contest-del', { confirmationName: 'Delete Me' })).rejects.toThrow(/super admin/i);
+    authorization.isSuperAdmin.mockResolvedValue(true);
+    await expect(service.forceDeleteContest('owner', 'contest-del', { confirmationName: 'Wrong Name' })).rejects.toThrow(/exact contest name/i);
+    const res = await service.forceDeleteContest('owner', 'contest-del', { confirmationName: contest.name });
     expect((prisma.fantasyContest as { delete: ReturnType<typeof vi.fn> }).delete).toHaveBeenCalledWith({ where: { id: 'contest-del' } });
     expect(res.data).toEqual({ contestId: 'contest-del', tournamentId: 'tournament', deleted: true });
   });
@@ -678,6 +680,9 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const switched = await service.enablePlayersMode('admin-1', 'contest-existing');
     expect(switched.data).toMatchObject({ contestId: 'contest-existing', selectionMode: 'PLAYERS', playerCount: 1, resetEntries: 1 });
     expect(prisma.fantasyEntry.deleteMany).toHaveBeenCalledWith({ where: { contestId: 'contest-existing' } });
+    // Calling enablePlayersMode a second time must never wipe entries.
+    await expect(service.enablePlayersMode('admin-1', 'contest-existing')).rejects.toThrow(/already using Individual Player Picks/i);
+    expect(prisma.fantasyEntry.deleteMany).toHaveBeenCalledTimes(1);
 
     const liveUpdated = await service.updateLiveRules('admin-1', 'contest-existing', {
       allowAdminParticipation: false,

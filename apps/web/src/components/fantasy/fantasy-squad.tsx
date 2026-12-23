@@ -161,16 +161,32 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const presets = formation ? buildFormationPresets(round.squadSize, formation) : [];
   const formationKey = formation ? `${targetCounts.GK}-${targetCounts.DEF}-${targetCounts.MID}-${targetCounts.FWD}` : '';
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
-  const hasMissingEmergency = missingPicks.length > 0 || selected.some(asset => !asset.selectable);
-  const emergencyAllowed = Boolean(windowInfo?.emergencyOnly || hasMissingEmergency);
-  const cheapestReplacement = detail.market
-    .filter(asset => asset.selectable && !visibleIds.includes(asset.id))
-    .reduce((min, asset) => Math.min(min, effectivePrice(asset)), Infinity);
-  const openSlots = Math.max(0, round.squadSize - visibleIds.length);
-  const needsBudgetRelief = windowLocked && emergencyAllowed && (
-    (openSlots > 0 && spent + cheapestReplacement > detail.contest.budget) ||
-    spent > detail.contest.budget
+  const lockedUnavailableIds = new Set(
+    (previous?.picks ?? [])
+      .filter(p => {
+        const m = detail.market.find(a => a.id === p.assetId);
+        return !m || !m.selectable;
+      })
+      .map(p => p.assetId),
   );
+  const healthyBaselinePicks = (previous?.picks ?? []).filter(p => !lockedUnavailableIds.has(p.assetId));
+  const healthyBaselineIds = new Set(healthyBaselinePicks.map(p => p.assetId));
+  const healthyBaselineCost = healthyBaselinePicks.reduce((sum, p) => {
+    const m = detail.market.find(a => a.id === p.assetId);
+    return sum + (m ? effectivePrice(m) : p.price);
+  }, 0);
+  const candidateReplacementPrices = detail.market
+    .filter(asset => asset.selectable && !healthyBaselineIds.has(asset.id))
+    .map(asset => effectivePrice(asset))
+    .sort((a, b) => a - b);
+  const neededSlots = Math.max(0, round.squadSize - healthyBaselinePicks.length);
+  const cheapestReplacement = candidateReplacementPrices[0] ?? Infinity;
+  const minCompletionCost = candidateReplacementPrices.length >= neededSlots
+    ? healthyBaselineCost + candidateReplacementPrices.slice(0, neededSlots).reduce((sum, price) => sum + price, 0)
+    : Infinity;
+  const hasMissingEmergency = missingPicks.length > 0 || lockedUnavailableIds.size > 0 || selected.some(asset => !asset.selectable);
+  const emergencyAllowed = Boolean(windowInfo?.emergencyOnly || hasMissingEmergency);
+  const needsBudgetRelief = windowLocked && emergencyAllowed && lockedUnavailableIds.size > 0 && minCompletionCost > detail.contest.budget;
   const valid = eligible && !locked && (!windowLocked || emergencyAllowed || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
     positionValid && clubCapValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
   const selectionLabel = isPlayersMode ? 'player' : detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
@@ -289,16 +305,25 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const prevCaptainAvailable = Boolean(previous?.captainAssetId && detail.market.find(a => a.id === previous.captainAssetId)?.selectable);
   const prevViceAvailable = Boolean(previous?.viceCaptainAssetId && detail.market.find(a => a.id === previous.viceCaptainAssetId)?.selectable);
   function setArmband(id: string, role: 'captain' | 'vice') {
-    if (windowLocked) {
+    if (windowLocked && !needsBudgetRelief) {
       const blockedRole = role === 'captain' ? prevCaptainAvailable : prevViceAvailable;
       if (!emergencyAllowed || blockedRole) {
         setError(windowInfo?.reason ?? 'Captain and vice-captain stay locked until the next change window.');
         return;
       }
+      if ((role === 'captain' && vice === id && prevViceAvailable) || (role === 'vice' && captain === id && prevCaptainAvailable)) {
+        setError('Your other armband holder is locked for this cycle and cannot be swapped right now.');
+        return;
+      }
     }
     setError(''); setSaved(''); setPreview(null);
-    if (role === 'captain') { setCaptain(id); if (vice === id) setVice(captain); }
-    else { setVice(id); if (captain === id) setCaptain(vice); }
+    if (role === 'captain') {
+      if (vice === id) setVice(captain && captain !== id && ids.includes(captain) ? captain : '');
+      setCaptain(id);
+    } else {
+      if (captain === id) setCaptain(vice && vice !== id && ids.includes(vice) ? vice : '');
+      setVice(id);
+    }
   }
   async function review() {
     if (!valid || busy) return;
@@ -353,7 +378,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       ) : (
         <div className={styles.pickFace}>{face}</div>
       )}
-      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || needsBudgetRelief || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
+      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !needsBudgetRelief && (!emergencyAllowed || prevCaptainAvailable))} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !needsBudgetRelief && (!emergencyAllowed || prevViceAvailable))} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || needsBudgetRelief || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
     </div>;
   }
   function emptyRoleSlot(label: string, targetPos: 'ALL' | FantasyPosition, key: string) {

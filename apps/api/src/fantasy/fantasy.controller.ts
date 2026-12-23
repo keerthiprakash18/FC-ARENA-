@@ -4,7 +4,7 @@ import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CommunityExceptionFilter } from '../arena/community-exception.filter.js';
 import { FantasyService } from './fantasy.service.js';
-import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, FantasyContestActionDto, FantasyRoundActionDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
+import { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, FantasyContestActionDto, FantasyRoundActionDto, ForceDeleteFantasyDto, SaveFantasySquadDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 
 type AuthRequest = Request & { user: AccessTokenPayload };
 @Controller('fantasy')
@@ -31,7 +31,7 @@ export class FantasyController {
     @Body() dto: UpdateFantasyContestDto) { return this.fantasy.updateContest(request.user.sub, id, dto); }
   @Delete('contests/:id') remove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteContest(request.user.sub, id, dto); }
-  @Post('contests/:id/force-delete') forceRemove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) { return this.fantasy.forceDeleteContest(request.user.sub, id); }
+  @Post('contests/:id/force-delete') forceRemove(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ForceDeleteFantasyDto) { return this.fantasy.forceDeleteContest(request.user.sub, id, dto); }
   @Delete('contests/:id/rounds/:roundId') removeRound(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,
     @Param('roundId', new ParseUUIDPipe()) roundId: string, @Body() dto: DeleteFantasyDto) { return this.fantasy.deleteRound(request.user.sub, id, roundId, dto); }
   @Patch('contests/:id/rounds/:roundId') update(@Req() request: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string,

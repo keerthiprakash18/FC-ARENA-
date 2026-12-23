@@ -129,9 +129,10 @@ export function summarizeStandingAdjustments(
   const totals = new Map<string, StandingAdjustmentTotals>();
   for (const adj of adjustments) {
     if (adj.revokedAt) continue;
-    const goalAlreadyInMatch = Boolean(adj.matchId && appliedMatchScoreIds?.has(adj.matchId));
-    const gf = goalAlreadyInMatch ? 0 : adj.goalsForDelta;
-    const ga = goalAlreadyInMatch ? 0 : adj.goalsAgainstDelta;
+    // Match-linked goal adjustments belong strictly to that match's official scoreline, never table-level offsets.
+    const skipGoalOffset = Boolean(adj.matchId);
+    const gf = skipGoalOffset ? 0 : adj.goalsForDelta;
+    const ga = skipGoalOffset ? 0 : adj.goalsAgainstDelta;
     const current = totals.get(adj.registrationId) ?? { ...EMPTY_STANDING_ADJUSTMENT };
     current.pointsDelta += adj.pointsDelta;
     current.goalsForDelta += gf;

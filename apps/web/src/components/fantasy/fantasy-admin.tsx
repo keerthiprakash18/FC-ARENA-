@@ -247,17 +247,17 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     if (busy) return;
     setBusy(true); setError(''); setSuccess('');
     try {
-      await fantasyWrite(`/contests/${detail.contest.id}/live-rules`, {
+      const res = await fantasyWrite<{ warning?: string | null }>(`/contests/${detail.contest.id}/live-rules`, {
         allowAdminParticipation: liveRules.allowAdminParticipation,
         allowLateJoin: liveRules.allowLateJoin,
         allowPreFixtureRounds: liveRules.allowPreFixtureRounds,
-        ...(detail.rules.selectionMode === 'PLAYERS' && (noLockedRounds || !liveRules.enforcePositions) ? { enforcePositions: liveRules.enforcePositions } : {}),
+        ...(detail.rules.selectionMode === 'PLAYERS' ? { enforcePositions: liveRules.enforcePositions } : {}),
         ...(noLockedRounds ? {
           transferCadence: liveRules.transferCadence,
           ...(detail.rules.selectionMode === 'PLAYERS' ? { maxPlayersPerClub: liveRules.maxPlayersPerClub } : {}),
         } : {}),
       }, 'POST');
-      setSuccess('Live contest rules updated.');
+      setSuccess(res.warning ? `Live contest rules updated. ${res.warning}` : 'Live contest rules updated.');
       await refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to update live contest rules.'); }
     finally { setBusy(false); }
@@ -329,7 +329,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowAdminParticipation} onChange={e => setLiveRules(prev => ({ ...prev, allowAdminParticipation: e.target.checked }))} /><span><strong>Allow admins &amp; officials to play</strong><small>Let organisers and match officials build squads in this contest.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowLateJoin} onChange={e => setLiveRules(prev => ({ ...prev, allowLateJoin: e.target.checked }))} /><span><strong>Allow joining after kickoff</strong><small>Let new managers join later rounds if they missed Round 1.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow opening Week 1 before fixtures</strong><small>Let managers save squads before fixtures are drawn. You still control when to add fixtures and publish Week 2 — no extra rounds are auto-created.</small></span></label>
-          {detail.rules.selectionMode === 'PLAYERS' && (noLockedRounds || detail.rules.enforcePositions === true || !liveRules.enforcePositions) && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} disabled={!noLockedRounds && !liveRules.enforcePositions && detail.rules.enforcePositions !== true} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{noLockedRounds ? 'Optional: split players into GK/DEF/MID/FWD buckets instead of Normal Players.' : 'Uncheck to switch this contest to Normal Players immediately; reopen a locked round below to adjust club cap or prices.'}</small></span></label>}
+          {detail.rules.selectionMode === 'PLAYERS' && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{liveRules.enforcePositions ? 'Enforces GK / DEF / MID / FWD formation limits (e.g. 1-2-2-2). Uncheck to switch back to Normal Players.' : 'Normal Players (free pick). Check to re-enable GK / DEF / MID / FWD formations — open-round squads outside the formation will need to adjust on their next save.'}</small></span></label>}
           {noLockedRounds && <div className={styles.toolbar}>
             <label className={styles.field}><span>Team change cadence</span>
               <select value={liveRules.transferCadence} onChange={e => setLiveRules(prev => ({ ...prev, transferCadence: e.target.value as typeof prev.transferCadence }))}>

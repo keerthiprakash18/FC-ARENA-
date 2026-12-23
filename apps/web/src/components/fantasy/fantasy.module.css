@@ -227,8 +227,9 @@
 .details summary { cursor: pointer; font-size: .9rem; font-weight: 650; min-height: 32px; }
 .details p { font-size: .85rem; line-height: 1.7; color: var(--theme-text-secondary); margin-top: 9px; }
 .fixtureCheck { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--theme-border); border-radius: 10px; cursor: pointer; min-height: 48px; }
-.fixtureCheck input { width: 20px; height: 20px; accent-color: var(--theme-primary); }
-.fixtureCheck small { display: block; color: var(--theme-text-secondary); margin-top: 4px; }
+.fixtureCheck input { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--theme-primary); }
+.fixtureCheck > span { min-width: 0; flex: 1; }
+.fixtureCheck small { display: block; color: var(--theme-text-secondary); margin-top: 4px; line-height: 1.45; }
 .guide { width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: clamp(22px, 4vw, 32px); }
 .guideTop { display: flex; align-items: center; gap: 14px; margin: 22px 0 18px; font-size: .75rem; color: var(--theme-text-secondary); }
 .guideIcon { display: grid; place-items: center; flex-shrink: 0; width: 52px; height: 52px; border-radius: 14px; color: var(--theme-primary); background: var(--theme-primary-soft); }

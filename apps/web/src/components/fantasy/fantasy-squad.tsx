@@ -163,6 +163,14 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
   const hasMissingEmergency = missingPicks.length > 0 || selected.some(asset => !asset.selectable);
   const emergencyAllowed = Boolean(windowInfo?.emergencyOnly || hasMissingEmergency);
+  const cheapestReplacement = detail.market
+    .filter(asset => asset.selectable && !visibleIds.includes(asset.id))
+    .reduce((min, asset) => Math.min(min, effectivePrice(asset)), Infinity);
+  const openSlots = Math.max(0, round.squadSize - visibleIds.length);
+  const needsBudgetRelief = windowLocked && emergencyAllowed && (
+    (openSlots > 0 && spent + cheapestReplacement > detail.contest.budget) ||
+    spent > detail.contest.budget
+  );
   const valid = eligible && !locked && (!windowLocked || emergencyAllowed || !unavailable) && ids.length === round.squadSize && selected.length === ids.length && spent <= detail.contest.budget &&
     positionValid && clubCapValid && ids.includes(captain) && ids.includes(vice) && captain !== vice && name.trim().length >= 3 && !unavailable;
   const selectionLabel = isPlayersMode ? 'player' : detail.contest.mode === 'SOLO' ? 'player' : detail.contest.mode === 'DUO' ? 'partnership' : 'team';
@@ -184,7 +192,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   }
   function toggle(asset: FantasyMarketAsset) {
     setError(''); setSaved(''); setPreview(null);
-    if (windowLocked && baselineIds.includes(asset.id) && asset.selectable) {
+    if (windowLocked && baselineIds.includes(asset.id) && asset.selectable && !needsBudgetRelief) {
       setError(windowInfo?.reason ?? 'Your weekly locked picks cannot be removed right now.');
       return;
     }
@@ -345,7 +353,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       ) : (
         <div className={styles.pickFace}>{face}</div>
       )}
-      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
+      <div className={styles.armbands}><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`C 2× · Make ${asset.name} captain`} aria-pressed={captain === asset.id} onClick={() => setArmband(asset.id, 'captain')}>C {captain === asset.id ? '2×' : ''}</button><button type="button" disabled={locked || (windowLocked && !emergencyAllowed)} aria-label={`VC · Make ${asset.name} vice-captain`} aria-pressed={vice === asset.id} onClick={() => setArmband(asset.id, 'vice')}>VC</button>{!locked && (!windowLocked || needsBudgetRelief || !asset.selectable || !baselineIds.includes(asset.id)) && <button type="button" aria-label={`Remove ${asset.name}`} onClick={() => toggle(asset)}>×</button>}</div>
     </div>;
   }
   function emptyRoleSlot(label: string, targetPos: 'ALL' | FantasyPosition, key: string) {
@@ -385,6 +393,13 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         {!locked && <p className={styles.sectionCopy}>{previous && !current ? 'Your previous picks are carried into this draft. Review their availability and save for the new round.' : `Pick ${round.squadSize} ${selectionLabel}${round.squadSize === 1 ? '' : 's'} below, then tap C (2×) & VC on your pitch cards.`}</p>}
         <div className={styles.budget}><span>Virtual budget remaining{!locked && marketValue > spent ? ` · Value ${marketValue}M` : ''}</span><strong>{detail.contest.budget - spent}M <small className={styles.muted}>/ {detail.contest.budget}M</small></strong></div>
         <div className={styles.budgetTrack} aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, Math.max(0, spent / detail.contest.budget))})` }} /></div>
+        {!locked && needsBudgetRelief && (
+          <div role="status" className={styles.notice} data-tone="error" style={{ marginBottom: 12 }}>
+            {Number.isFinite(cheapestReplacement)
+              ? <>Not enough remaining budget ({detail.contest.budget - spent}M) for the cheapest replacement ({cheapestReplacement}M). Tap <strong>×</strong> on any squad player below to free up budget.</>
+              : <>No eligible replacement fits right now. Tap <strong>×</strong> on any squad player below to adjust your squad.</>}
+          </div>
+        )}
         {!locked && missingPicks.length > 0 && (
           <div role="alert" className={styles.notice} data-tone="error" style={{ marginBottom: 12 }}>
             <div className={styles.stack} style={{ gap: 8, width: '100%' }}>
@@ -404,11 +419,13 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
           </div>
         )}
         <div className={styles.pitchHeading}>
-          <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · PITCH VIEW'}</span>
-          {formation && !locked && eligible && presets.length > 1 ? (
-            <select aria-label="Custom formation" className={styles.formationSelect} value={formationKey} onChange={e => applyPreset(e.target.value)}>
+          <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · FREE PICK'}</span>
+          {formation && presets.length > 1 ? (
+            <select aria-label="Custom formation" className={styles.formationSelect} disabled={locked || !eligible} value={formationKey} onChange={e => applyPreset(e.target.value)}>
               {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
+          ) : isPlayersMode && !formation && detail.permissions.canManage && !locked ? (
+            <a href="#admin" className={styles.formationHintLink}>Enable formations →</a>
           ) : <span>C = 2× · VC = Cover</span>}
         </div>
         {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map(pos => {

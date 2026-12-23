@@ -1525,4 +1525,47 @@ describe('Fantasy squad save bugfixes (net transfers, skipped round, started fix
     });
     expect(auditCreate).toHaveBeenCalledTimes(1);
   });
+
+  it('allows removing a healthy pick to free budget when a departed pick cannot be replaced inside remaining budget', async () => {
+    const service = makeService();
+    const internal = service as unknown as {
+      prepareSquad(tx: unknown, contest: unknown, userId: string, dto: unknown, now: Date): Promise<{ transfersUsed: number; penalty: number }>;
+    };
+    const now = new Date();
+    const r1Locked = new Date(now.getTime() - 2 * 86_400_000);
+    const priorSquad = {
+      id: 'sq1', roundId: 'r1',
+      picks: [
+        { assetId: 'a', name: 'A', price: 20 },
+        { assetId: 'departed', name: 'SANDY_1012', price: 9 },
+      ],
+      captainAssetId: 'a', viceCaptainAssetId: 'departed', lockedAt: r1Locked, createdAt: r1Locked,
+      transfersUsed: 0, transferPenaltyPoints: 0, revision: 1,
+    };
+    const r2 = {
+      id: 'r2', number: 2, name: 'Round 2', status: 'OPEN', squadSize: 2,
+      deadlineAt: new Date(now.getTime() + 5 * 86_400_000),
+      fixtures: [{ fixtureId: 'fx-2', fixture: { status: 'SCHEDULED', match: null, scheduledAt: null } }],
+      valuations: [
+        { assetId: 'a', price: 20, available: true, memberIds: ['u-a'], stats: {} },
+        { assetId: 'b', price: 11, available: true, memberIds: ['u-b'], stats: {} },
+        { assetId: 'c', price: 12, available: true, memberIds: ['u-c'], stats: {} },
+      ],
+    };
+    const contest = {
+      id: 'c-relief', tournamentId: 't1', status: 'OPEN', budget: 29, freeTransfers: 1, transferPenalty: 4,
+      rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+      tournament,
+      assets: ['a', 'b', 'c'].map(mkAsset),
+      rounds: [mkRound('r1', 1, 'FINALIZED', -2, ['a', 'b', 'c']), r2],
+      entries: [{ id: 'e1', managerUserId: 'mgr', name: 'Relief XI', squads: [priorSquad], transfers: [] }],
+    };
+    const tx = { resultSubmission: { count: vi.fn().mockResolvedValue(0) } };
+    // Remaining after removing departed (9M) = 9M, but cheapest healthy pick is 11M.
+    // Swapping healthy 'a' (20M) + departed (9M) -> 'b' (11M) + 'c' (12M) = 23M <= 29M must succeed.
+    const saved = await internal.prepareSquad(tx, contest, 'mgr', {
+      roundId: 'r2', name: 'Relief XI', assetIds: ['b', 'c'], captainAssetId: 'b', viceCaptainAssetId: 'c', expectedRevision: 0,
+    }, now);
+    expect(saved.penalty).toBe(0);
+  });
 });

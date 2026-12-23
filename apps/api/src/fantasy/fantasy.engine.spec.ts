@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FANTASY_RULES, assignClubPositions, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
+import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -189,5 +189,27 @@ describe('virtual market and selection integrity', () => {
     expect(liveScore.breakdown[0]).toMatchObject({ assetId: 'p1', points: 52, appearances: 1 });
     expect(liveScore.breakdown[0].fixtures[0].resultId).toBe('live:fx-live');
     expect(liveScore.breakdown[1]).toMatchObject({ assetId: 'p3', points: 0, appearances: 1 });
+  });
+
+  it('calibrates expensive player pools comfortably inside 100M for 7-player squads while preserving rank order', () => {
+    const raw = [
+      { id: 'p1', rating: 45, price: 10 },
+      { id: 'p2', rating: 47, price: 11 },
+      { id: 'p3', rating: 52, price: 12 },
+      { id: 'p4', rating: 56, price: 14 },
+      { id: 'p5', rating: 60, price: 15 },
+      { id: 'p6', rating: 65, price: 17 },
+      { id: 'p7', rating: 70, price: 19 },
+      { id: 'p8', rating: 75, price: 21 },
+    ];
+    const scaled = calibratePlayerPrices(raw, 100, 7);
+    expect(scaled[0].price).toBe(6);
+    expect(scaled[scaled.length - 1].price).toBe(20);
+    for (let i = 1; i < scaled.length; i++) {
+      expect(scaled[i].price).toBeGreaterThanOrEqual(scaled[i - 1].price);
+    }
+    const avg = scaled.reduce((sum, p) => sum + p.price, 0) / scaled.length;
+    expect(avg).toBeLessThanOrEqual(13.5);
+    expect(scaled.filter(p => p.price <= 9).length).toBeGreaterThanOrEqual(2);
   });
 });

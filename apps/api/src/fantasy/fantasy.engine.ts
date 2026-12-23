@@ -250,6 +250,33 @@ export function valuePlayer(history: HistoryGame[], previousPrice?: number) {
   return { price, rating, provisional: n < 5, stats: base.stats };
 }
 
+/**
+ * Calibrates a round's individual player prices so the market fits comfortably inside
+ * the contest budget (average squad ≈ 86–90% of budget) while strictly preserving
+ * performance ranking from budget enablers (6M–9M) to superstars (up to 20% of budget).
+ */
+export function calibratePlayerPrices<T extends { price: number; rating: number }>(
+  players: T[],
+  budget: number,
+  squadSize: number,
+): T[] {
+  if (!players.length || budget <= 0 || squadSize <= 0) return players;
+  const targetAvg = (budget * 0.88) / squadSize;
+  const currentAvg = players.reduce((sum, p) => sum + p.price, 0) / players.length;
+  if (currentAvg <= targetAvg * 1.04) return players;
+  const floor = 6;
+  const ceil = Math.max(floor + 6, Math.min(28, Math.round(budget * 0.2)));
+  const minR = Math.min(...players.map(p => p.rating));
+  const maxR = Math.max(...players.map(p => p.rating));
+  const span = Math.max(1, maxR - minR);
+  return players.map(p => {
+    const norm = (p.rating - minR) / span;
+    // Slight curve concentrates enablers in 6–10M and keeps top stars distinctly premium.
+    const scaled = Math.round(floor + (ceil - floor) * Math.pow(norm, 1.1));
+    return { ...p, price: Math.max(floor, Math.min(ceil, scaled)) };
+  });
+}
+
 export function assignClubPositions<T extends { userId: string; price: number; stats: ReturnType<typeof valueAsset>['stats'] }>(
   players: T[], overrides?: Record<string, FantasyPosition>,
 ): Map<string, FantasyPosition> {

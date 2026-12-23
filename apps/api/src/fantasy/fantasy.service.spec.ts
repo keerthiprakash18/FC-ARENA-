@@ -703,6 +703,20 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     const partialLive = await service.updateLiveRules('admin-1', 'contest-existing', { allowLateJoin: false, enforcePositions: false });
     expect(partialLive.data.rules.allowLateJoin).toBe(false);
     expect(partialLive.data.rules.enforcePositions).toBe(false);
+
+    // Re-enabling formations on a contest with locked history is allowed (no permanent one-way lock).
+    contest.rounds.push({
+      id: 'round-open', number: 2, status: 'OPEN', deadlineAt: new Date(now.getTime() + 86_400_000), squadSize: 7, revision: 0, lastScoredAt: null, sourceHash: null, fixtures: [],
+      valuations: [{ id: 'v2', assetId: 'asset-1', price: 12, rating: 60, available: true, memberIds: ['u1'], stats: { players: [{ userId: 'u1', position: 'FWD', price: 12, rating: 60 }] } }],
+    } as never);
+    (contest.entries as unknown as Array<Record<string, unknown>>).push({
+      id: 'entry-open', userId: 'mgr-1',
+      squads: [{ roundId: 'round-open', picks: [{ assetId: 'u1', price: 12 }] }],
+    });
+    const reenabled = await service.updateLiveRules('admin-1', 'contest-existing', { enforcePositions: true });
+    expect(reenabled.data.rules.enforcePositions).toBe(true);
+    expect(reenabled.data.nonFormationSquadCount).toBe(1);
+    expect(reenabled.data.warning).toMatch(/1 saved squad\(s\)/i);
   });
 
   it('defaults PLAYERS mode to Normal Players (no GK/DEF/MID/FWD split) and enforces maxPlayersPerClub across clubs', async () => {

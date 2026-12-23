@@ -1629,12 +1629,36 @@ export class FantasyService {
       if (dto.transferCadence !== undefined && dto.transferCadence !== current.transferCadence && hasLockedRound) {
         throw new ConflictException('Transfer cadence stays frozen once a round has locked or finalized.');
       }
-      if (dto.enforcePositions === true && current.enforcePositions !== true && hasLockedRound) {
-        throw new ConflictException('Formation rules stay frozen once a round has locked or finalized.');
-      }
       if (dto.maxPlayersPerClub !== undefined && dto.maxPlayersPerClub !== current.maxPlayersPerClub && hasLockedRound) {
         throw new ConflictException('Club selection limit stays frozen once a round has locked or finalized.');
       }
+      const enablingFormations = current.selectionMode === 'PLAYERS' && dto.enforcePositions === true && current.enforcePositions !== true;
+      let nonFormationSquadCount = 0;
+      if (enablingFormations) {
+        for (const round of contest.rounds.filter(item => item.status === 'OPEN')) {
+          const formation = squadFormation(round.squadSize);
+          const posByUser = new Map<string, FantasyPosition>();
+          for (const val of round.valuations ?? []) {
+            for (const snap of playerSnapshotsFrom(val.stats)) {
+              if (snap.position) posByUser.set(snap.userId, snap.position);
+            }
+          }
+          for (const entry of contest.entries ?? []) {
+            const squad = entry.squads?.find(item => item.roundId === round.id);
+            if (!squad) continue;
+            const counts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+            for (const pick of picksFrom(squad.picks)) {
+              const pos = posByUser.get(pick.assetId);
+              if (pos) counts[pos] += 1;
+            }
+            const fits = (Object.keys(formation) as FantasyPosition[]).every(pos => counts[pos] >= formation[pos].min && counts[pos] <= formation[pos].max);
+            if (!fits) nonFormationSquadCount += 1;
+          }
+        }
+      }
+      const warning = nonFormationSquadCount > 0
+        ? `${nonFormationSquadCount} saved squad(s) in the open round do not match GK / DEF / MID / FWD limits yet; managers will be prompted to adjust them on their next save.`
+        : null;
       const nextRules: FantasyRules = {
         ...current,
         ...(dto.transferCadence !== undefined ? { transferCadence: dto.transferCadence } : {}),
@@ -1645,8 +1669,8 @@ export class FantasyService {
         ...(dto.maxPlayersPerClub !== undefined ? { maxPlayersPerClub: current.selectionMode === 'PLAYERS' ? dto.maxPlayersPerClub : 0 } : {}),
       };
       await tx.fantasyContest.update({ where: { id }, data: { rules: json(nextRules) } });
-      await this.log(tx, contest, 'LIVE_RULES_UPDATED', userId, { before: current, after: nextRules });
-      return ok({ contestId: id, rules: nextRules });
+      await this.log(tx, contest, 'LIVE_RULES_UPDATED', userId, { before: current, after: nextRules, nonFormationSquadCount });
+      return ok({ contestId: id, rules: nextRules, nonFormationSquadCount, warning });
     });
   }
 

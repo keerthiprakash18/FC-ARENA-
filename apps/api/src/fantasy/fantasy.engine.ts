@@ -261,20 +261,28 @@ export function calibratePlayerPrices<T extends { price: number; rating: number 
   squadSize: number,
 ): T[] {
   if (!players.length || budget <= 0 || squadSize <= 0) return players;
+  const maxAllowedAvg = budget / squadSize;
   const targetAvg = (budget * 0.88) / squadSize;
   const currentAvg = players.reduce((sum, p) => sum + p.price, 0) / players.length;
   if (currentAvg <= targetAvg * 1.04) return players;
-  const floor = 6;
-  const ceil = Math.max(floor + 6, Math.min(28, Math.round(budget * 0.2)));
+  const floor = Math.max(1, Math.min(6, Math.floor(maxAllowedAvg)));
+  const ceil = Math.max(floor + 2, Math.min(28, Math.round(budget * 0.2)));
   const minR = Math.min(...players.map(p => p.rating));
   const maxR = Math.max(...players.map(p => p.rating));
-  const span = Math.max(1, maxR - minR);
-  return players.map(p => {
+  if (maxR === minR) {
+    const flat = Math.max(floor, Math.min(ceil, Math.floor(targetAvg)));
+    return players.map(p => ({ ...p, price: flat }));
+  }
+  const span = maxR - minR;
+  const mapped = players.map(p => {
     const norm = (p.rating - minR) / span;
-    // Slight curve concentrates enablers in 6–10M and keeps top stars distinctly premium.
     const scaled = Math.round(floor + (ceil - floor) * Math.pow(norm, 1.1));
     return { ...p, price: Math.max(floor, Math.min(ceil, scaled)) };
   });
+  const mappedAvg = mapped.reduce((sum, p) => sum + p.price, 0) / mapped.length;
+  if (mappedAvg <= maxAllowedAvg) return mapped;
+  const shrink = targetAvg / mappedAvg;
+  return mapped.map(p => ({ ...p, price: Math.max(floor, Math.min(ceil, Math.round(p.price * shrink))) }));
 }
 
 export function assignClubPositions<T extends { userId: string; price: number; stats: ReturnType<typeof valueAsset>['stats'] }>(

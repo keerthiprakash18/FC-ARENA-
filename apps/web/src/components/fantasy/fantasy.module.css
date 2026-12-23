@@ -251,10 +251,10 @@
 @media (max-width: 600px) {
   .root { --fantasy-gap: 10px; }
   .squadColumn { gap: 8px; }
-  .squadColumn > * { order: 2; }
-  .squadColumn > .pitchPanel { order: 1; }
-  .squadColumn > .deadline { order: 3; }
-  .squadColumn > .windowBanner { order: 4; }
+  .squadColumn > * { order: 4; }
+  .squadColumn > .deadline { order: 1; }
+  .squadColumn > .windowBanner { order: 2; }
+  .squadColumn > .pitchPanel { order: 3; }
   .panel { padding: 10px; }
   .grid { grid-template-columns: 1fr; }
   .hero { grid-template-columns: 1fr; }
@@ -291,10 +291,10 @@
   .pitch[data-formation="true"] { grid-template-columns: 1fr; gap: 12px; padding: 14px 8px; }
   .formationRow { gap: 6px; }
   .formationLabel { font-size: .62rem; padding: 3px 10px; gap: 6px; }
-  .formationStep button { min-width: 26px; min-height: 26px; width: 26px; height: 26px; font-size: .78rem; }
+  .formationStep button { min-width: 30px; min-height: 30px; width: 30px; height: 30px; font-size: .82rem; }
   .formationStep b { min-width: 14px; font-size: .68rem; }
   .formationSlots { gap: 8px; }
-  .formationSlots > .pick { flex: 1 1 94px; max-width: 132px; }
+  .formationSlots > .pick { flex: 1 1 0; min-width: 82px; max-width: 132px; }
   .pick { gap: 4px; width: 100%; }
   .pickFace { min-height: 112px; max-width: 100%; padding: 8px 5px 9px; gap: 4px; border-radius: 12px 12px 15px 15px; }
   .pickFace :global(.theme-crest) { width: 38px; height: 38px; font-size: .78rem; }
@@ -305,7 +305,7 @@
   .pickPrice { font-size: .64rem; line-height: 1.15; }
   .pickFixture { display: block; font-size: .56rem; padding: 1px 5px; max-width: 100%; }
   .armbands { flex-wrap: nowrap; gap: 4px; width: 100%; }
-  .armbands button { flex: 1 1 auto; min-width: 28px; min-height: 28px; height: 28px; padding: 0 4px; font-size: .64rem; border-radius: 7px; white-space: nowrap; }
+  .armbands button { flex: 1 1 auto; min-width: 28px; min-height: 34px; height: 34px; padding: 0 4px; font-size: .66rem; border-radius: 7px; white-space: nowrap; }
   .marketRow { gap: 8px; }
   .table td,.table th { padding-inline: 12px; }
   .statGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }

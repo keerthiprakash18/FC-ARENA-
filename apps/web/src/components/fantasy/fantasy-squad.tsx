@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FcCrest, FcPanel } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { FcDialog } from '@/components/fc/fc-dialog';
@@ -52,7 +52,7 @@ function buildFormationPresets(size: number, formation: FantasyFormation) {
 }
 
 interface SquadPreview { budgetUsed: number; transfersUsed: number; freeTransfersRemaining: number; transferPenalty: number; outgoingAssetIds: string[]; incomingAssetIds: string[] }
-export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContestDetail; round: FantasyRoundView; onSaved: () => Promise<unknown> }) {
+export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: FantasyContestDetail; round: FantasyRoundView; onSaved: () => Promise<unknown>; onRefresh?: () => Promise<unknown> }) {
   const { user } = useFantasy();
   const current = detail.myEntry?.squads.find(squad => squad.roundId === round.id);
   const previous = detail.myEntry?.squads.filter(squad => (detail.rounds.find(item => item.id === squad.roundId)?.number ?? Infinity) < round.number)
@@ -106,6 +106,14 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
   const spent = locked ? current?.budgetUsed ?? 0 : selected.reduce((total, asset) => total + effectivePrice(asset), 0) + missingSpent;
   const unavailable = selected.some(asset => !asset.selectable) || missingPicks.length > 0;
   const isPlayersMode = detail.rules.selectionMode === 'PLAYERS';
+  const marketAssets = useMemo(
+    () => detail.market.map(asset => {
+      const eff = ownedPriceByAsset.has(asset.id) ? Math.min(asset.price, ownedPriceByAsset.get(asset.id)!) : asset.price;
+      return eff !== asset.price ? { ...asset, price: eff } : asset;
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [detail.market, current?.id, previous?.id, round.number],
+  );
   const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
   const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));
   const hasRoundScoreData = (squad: FantasySquadView) => squad.breakdown.length > 0 && (squad.locked || roundById.get(squad.roundId)?.status !== 'OPEN' || squad.breakdown.some(line => line.appearances > 0 || line.points !== 0));
@@ -339,7 +347,9 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       const result = await fantasyWrite<{ squad: FantasySquadView }>(`/contests/${detail.contest.id}/squad`, input, 'PUT');
       setPreview(null); setSaved(`Squad saved for ${round.name}. ${fantasyPoints(result.squad.points)} points so far.`);
       await onSaved();
-    } catch (caught) { setPreview(null); setError(caught instanceof Error ? caught.message : 'Unable to save your squad. Please retry.'); }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to save your squad. Please retry.');
+    }
     finally { setBusy(false); }
   }
   function pickRoleCard(asset: FantasyMarketAsset, idxKey: string) {
@@ -446,7 +456,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
         <div className={styles.pitchHeading}>
           <span>{formation ? `FORMATION · ${selected.length >= round.squadSize ? `${roleCounts.GK}-${roleCounts.DEF}-${roleCounts.MID}-${roleCounts.FWD}` : formationKey}` : 'STARTING SQUAD · FREE PICK'}</span>
           {formation && presets.length > 1 ? (
-            <select aria-label="Custom formation" className={styles.formationSelect} disabled={locked || !eligible} value={formationKey} onChange={e => applyPreset(e.target.value)}>
+            <select aria-label="Custom formation" className={styles.formationSelect} disabled={locked || !eligible || (windowLocked && !needsBudgetRelief)} value={formationKey} onChange={e => applyPreset(e.target.value)}>
               {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
           ) : isPlayersMode && !formation && detail.permissions.canManage && !locked ? (
@@ -498,7 +508,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
             <li data-done={name.trim().length >= 3}><FcIcon name={name.trim().length >= 3 ? 'check' : 'document'} size={16} />Squad name · at least 3 characters</li>
           </ul>
           <button type="button" disabled={!valid || busy} className={styles.button} onClick={() => void review()}>{busy ? 'Reviewing…' : current ? 'Review changes' : 'Review & save squad'}<FcIcon name="chevronRight" size={18} /></button>
-          {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{/another session|Refresh|extended/i.test(error) && <button type="button" className={styles.textButton} onClick={() => { setError(''); void onSaved(); }}>Refresh squad</button>}</div>}
+          {error && <div role="alert" className={styles.notice} data-tone="error"><span>{error}</span>{/another session|Refresh|extended/i.test(error) && <button type="button" className={styles.textButton} onClick={() => { setError(''); void (onRefresh ?? onSaved)(); }}>Refresh squad</button>}</div>}
           <p className={styles.finePrint}>{current ? `${current.freeTransfersRemaining} free transfers remaining.` : previous ? `${detail.freeTransfers} free transfers for this round.` : 'Your first squad is free.'} Additional transfers cost {detail.transferPenalty} points each. Review the exact deduction before saving.</p>
         </div>}
         {locked && <p className={styles.notice} style={{ marginTop: 18 }}><FcIcon name="lock" size={16} /> Selections are locked for this round. Tap any player card or view their points below.</p>}
@@ -563,7 +573,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       </FcPanel>
     </div>
     <div className={styles.marketCol}>
-      <FantasyMarket assets={detail.market} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !emergencyAllowed)} lockReason={windowLocked && !emergencyAllowed ? 'Weekly lock active' : 'Selections are locked'} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} clubCounts={clubCounts} maxPerClub={maxPerClub} />
+      <FantasyMarket assets={marketAssets} selected={visibleIds} onToggle={toggle} locked={locked || !eligible || (windowLocked && !emergencyAllowed)} lockReason={windowLocked && !emergencyAllowed ? 'Weekly lock active' : 'Selections are locked'} remainingBudget={detail.contest.budget - spent} squadFull={visibleIds.length >= round.squadSize} selectionLabel={selectionLabel} positionFilter={posFilter} onPositionFilterChange={setPosFilter} formation={formation} roleCounts={roleCounts} clubCounts={clubCounts} maxPerClub={maxPerClub} />
       {!locked && eligible && <div className={styles.dreamBottomBar}>
         <a href="#dream-pitch-stage" className={styles.secondary}>Preview pitch</a>
         <a href="#dream-pitch-stage" className={styles.button} aria-disabled={visibleIds.length < round.squadSize}>{visibleIds.length < round.squadSize ? `Pick ${round.squadSize - visibleIds.length} more` : 'Next (C / VC) →'}</a>
@@ -574,7 +584,7 @@ export function FantasySquad({ detail, round, onSaved }: { detail: FantasyContes
       confirmLabel={busy ? 'Saving…' : 'Save squad'} busy={busy} confirmDisabled={!valid} onCancel={() => setPreview(null)} onConfirm={() => void save()} className={styles.guide}>
       <div className={styles.stack} style={{ marginTop: 20, gap: 14 }}>
         <p className={styles.notice}>{selected.map(asset => `${asset.name}${asset.id === captain ? ' (C)' : asset.id === vice ? ' (VC)' : ''}`).join(' · ')}</p>
-        <dl className={styles.metrics}><div className={styles.metric}><dt>Squad value</dt><dd>{preview?.budgetUsed ?? spent}M</dd></div><div className={styles.metric}><dt>Transfers</dt><dd>{preview?.incomingAssetIds.length ?? 0}</dd></div><div className={styles.metric}><dt>Points deduction</dt><dd>{preview?.transferPenalty ? `−${fantasyPoints(preview.transferPenalty)}` : '0'}</dd></div></dl>
+        <dl className={styles.metrics}><div className={styles.metric}><dt>Squad value</dt><dd>{preview?.budgetUsed ?? spent}M</dd></div><div className={styles.metric}><dt>Transfers</dt><dd>{preview?.transfersUsed ?? 0}</dd></div><div className={styles.metric}><dt>Points deduction</dt><dd>{preview?.transferPenalty ? `−${fantasyPoints(preview.transferPenalty)}` : '0'}</dd></div></dl>
         {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         <p className={styles.finePrint}>Your squad remains editable until {fantasyDate(round.deadlineAt)}. If another save or the deadline changes eligibility, the server will ask you to reload.</p>
       </div>

@@ -21,6 +21,7 @@ export default function FantasyContestPage() {
   const [roundId, setRoundId] = useState<string | null>(null);
   const [savedRound, setSavedRound] = useState('');
   const tab = useFantasyTab(tabs, 'squad');
+  useEffect(() => { setSavedRound(''); }, [tab]);
   const load = useRecoverableLoad(async signal => {
     const result = await fantasyRead<FantasyContestDetail>(`/contests/${encodeURIComponent(contestId)}`, signal);
     if (!signal.aborted) setDetail(result);
@@ -64,7 +65,7 @@ export default function FantasyContestPage() {
     {savedRound && <p className={styles.notice} data-tone="success" role="status">Squad saved for {savedRound}. Your selections can be edited until the round deadline.</p>}
     {detail.contest.status === 'PAUSED' && <p className={styles.notice}>This contest is paused. Squad changes are unavailable until the organiser resumes it.</p>}
     {closed && <p className={styles.notice}>{detail.contest.status === 'CANCELLED' ? 'This contest was cancelled.' : 'This contest is complete.'} Selections are closed. Saved squads, points and round history remain available.</p>}
-    {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} /> : <FcEmptyState title={closed ? 'No published rounds' : 'The opening round is being prepared'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here.'} icon="calendar" />)}
+    {tab === 'squad' && (round ? <FantasySquad key={`${round.id}:${squad?.revision ?? 0}`} detail={detail} round={round} onSaved={async () => { setSavedRound(round.name); return load.reload(); }} onRefresh={load.reload} /> : <FcEmptyState title={closed ? 'No published rounds' : 'The opening round is being prepared'} description={closed ? 'This contest closed before a round was published.' : 'The organiser will confirm eligible fixtures and the selection deadline. Once a round opens, you can build your squad here.'} icon="calendar" />)}
     {tab === 'points' && <FantasyPoints detail={detail} round={statsRound} onRefresh={load.reload} />}
     {tab === 'leaderboard' && <FantasyBoard contestId={contestId} rounds={detail.rounds} selectedRoundId={statsRound?.id ?? null} fixtures={detail.fixtures} />}
     {tab === 'help' && <FantasyHelp rules={detail.rules} />}

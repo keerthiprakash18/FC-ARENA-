@@ -82,7 +82,7 @@ export function computeFantasyTransferWindow(
   const nextChangeDate = new Date(anchorAt.getTime() + intervalDays * 86_400_000);
   const allowed = now.getTime() >= nextChangeDate.getTime();
   const emergencyOnly = !allowed && unavailableCount > 0;
-  const readable = nextChangeDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const readable = `${nextChangeDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} IST`;
   const reason = allowed ? null : emergencyOnly
     ? `Weekly team lock active until ${readable}. You can replace unavailable picks for free.`
     : `Weekly team lock active. Your squad carries over automatically; next team change opens on ${readable}.`;
@@ -329,9 +329,11 @@ export class FantasyService {
     const visible: FantasyContestCard[] = [];
     for (const contest of contests) if (contest.status !== 'DRAFT' || await this.authorization.hasTournamentPermission(userId, contest.tournamentId, 'MANAGE_SETTINGS')) {
       const round = contest.rounds.find(item => item.status === 'OPEN' || item.status === 'LOCKED') ?? contest.rounds[contest.rounds.length - 1];
+      const contestRules = resolveFantasyRules(contest.rules);
       visible.push({ id: contest.id, tournamentId: contest.tournamentId, name: contest.name, status: contest.status, mode: contest.tournament.mode,
         tournamentName: contest.tournament.name, tournamentLogoUrl: contest.tournament.logoUrl, leagueName: contest.tournament.league.name,
         budget: contest.budget, squadSize: contest.squadSize, managerCount: contest._count.entries, joined: contest.entries.length > 0,
+        transferCadence: contestRules.transferCadence, selectionMode: contestRules.selectionMode,
         currentRound: round ? { id: round.id, number: round.number, name: round.name, deadlineAt: round.deadlineAt.toISOString(),
           status: round.status, squadSize: round.squadSize, fixtureIds: round.fixtures.map(item => item.fixtureId), fixtureCount: round.fixtures.length,
           revision: round.revision, lastScoredAt: round.lastScoredAt?.toISOString() ?? null, lockedAt: round.lockedAt?.toISOString() ?? null } : null });
@@ -363,8 +365,7 @@ export class FantasyService {
     const entry = contest.entries.find(item => item.managerUserId === userId);
     const contestRules = resolveFantasyRules(contest.rules);
     const editableCandidate = contest.status === 'OPEN' && this.tournamentPlayable(contest)
-      ? contest.rounds.find(round => round.status === 'OPEN' && round.deadlineAt.getTime() > Date.now()
-          && (contestRules.autoCreateRounds !== 'PER_MATCHDAY' || !round.fixtures.some(item => this.isFixtureStarted(item.fixture))))
+      ? contest.rounds.find(round => round.status === 'OPEN' && round.deadlineAt.getTime() > Date.now())
       : undefined;
     let startedBlocked = false;
     if (editableCandidate) {
@@ -1091,7 +1092,7 @@ export class FantasyService {
     }
     const isOpenRound = round.status === 'OPEN';
     const openHasLiveOrScored = isOpenRound && (scoring.canonical.length > 0 || scoring.live.length > 0);
-    if (isOpenRound && !openHasLiveOrScored) return;
+    if (isOpenRound && !openHasLiveOrScored && round.sourceHash === null) return;
     const administrators = isOpenRound ? await this.administratorManagers(tx, contest) : new Set<string>();
     const hasScores = scoring.canonical.length > 0 || scoring.live.length > 0;
     const missingSquadBreakdown = hasScores && contest.entries.some(entry =>
@@ -1355,6 +1356,7 @@ export class FantasyService {
     if (round.status !== 'DRAFT') throw new ConflictException('Only draft rounds can open.');
     if (contest.rounds.some(item => item.number < round.number && item.status !== 'FINALIZED') ||
       contest.rounds.some(item => item.id !== round.id && ['OPEN', 'LOCKED'].includes(item.status))) throw new ConflictException('Finalize the previous round before opening the next one.');
+    if (!Number.isFinite(round.deadlineAt.getTime()) || round.deadlineAt <= now) throw new BadRequestException('Set a selection deadline in the future before opening this round.');
     const rawFixtureIds = round.fixtures.map(item => item.fixtureId);
     if (!rawFixtureIds.length && resolveFantasyRules(contest.rules).allowPreFixtureRounds !== true) throw new BadRequestException('Assign tournament fixtures before opening this round.');
     const fixtures = rawFixtureIds.length ? await this.validateRoundFixtures(tx, contest, rawFixtureIds, round.deadlineAt, now, round.id) : [];
@@ -1548,7 +1550,7 @@ export class FantasyService {
     const roundNumById = new Map(rounds.map(r => [r.id, r.number]));
     const ordered = entry.squads
       .map(squad => ({ squad, num: roundNumById.get(squad.roundId) ?? Infinity }))
-      .filter(item => item.num <= roundNumber)
+      .filter(item => item.num < roundNumber)
       .sort((a, b) => a.num - b.num);
     for (const { squad } of ordered) {
       const picks = picksFrom(squad.picks);
@@ -1796,14 +1798,18 @@ export class FantasyService {
     const ownedPrices = this.ownedPurchasePrices(entry, contest.rounds, round.number);
     const effectiveSelection = selection.map(item => ownedPrices.has(item.id) ? { ...item, price: Math.min(item.price, ownedPrices.get(item.id)!) } : item);
     const budgetUsed = validateSelection(dto.assetIds, dto.captainAssetId, dto.viceCaptainAssetId, round.squadSize, contest.budget, effectiveSelection, userId, useFormation, useClubCap);
-    const unavailableBaselineIds = new Set(picksFrom(previous?.picks ?? current?.picks).map(p => p.assetId).filter(id => !selection.find(item => item.id === id)?.available));
+    const isBaselineUnavailable = (id: string) => {
+      const found = selection.find(item => item.id === id);
+      return !found || !found.available || found.memberIds.includes(userId);
+    };
+    const unavailableBaselineIds = new Set(picksFrom(previous?.picks ?? current?.picks).map(p => p.assetId).filter(isBaselineUnavailable));
     const window = this.transferWindowOf(contest, round, entry, unavailableBaselineIds, now);
     const lockedBaseline = picksFrom(previous?.picks);
     if (!window.allowed && previous && lockedBaseline.length) {
       const removed = lockedBaseline.filter(p => !dto.assetIds.includes(p.assetId)).map(p => p.assetId);
       const added = dto.assetIds.filter(id => !lockedBaseline.some(p => p.assetId === id));
-      const allRemovedUnavailable = removed.every(id => !selection.find(item => item.id === id)?.available);
-      const healthyKept = lockedBaseline.filter(p => !unavailableBaselineIds.has(p.assetId));
+      const allRemovedUnavailable = removed.every(isBaselineUnavailable);
+      const healthyKept = lockedBaseline.filter(p => !isBaselineUnavailable(p.assetId));
       const healthyKeptCost = healthyKept.reduce((sum, p) => sum + (effectiveSelection.find(item => item.id === p.assetId)?.price ?? p.price), 0);
       const candidateReplacements = effectiveSelection
         .filter(item => item.available && !item.memberIds.includes(userId) && !healthyKept.some(p => p.assetId === item.id))
@@ -1813,10 +1819,15 @@ export class FantasyService {
         candidateReplacements.length < neededSlots ||
         healthyKeptCost + candidateReplacements.slice(0, neededSlots).reduce((sum, item) => sum + item.price, 0) > contest.budget
       );
-      const captainStillAvailable = Boolean(selection.find(item => item.id === previous.captainAssetId)?.available && dto.assetIds.includes(previous.captainAssetId));
-      const viceStillAvailable = Boolean(selection.find(item => item.id === previous.viceCaptainAssetId)?.available && dto.assetIds.includes(previous.viceCaptainAssetId));
-      const illegalArmband = !needsBudgetRelief && ((captainStillAvailable && dto.captainAssetId !== previous.captainAssetId) || (viceStillAvailable && dto.viceCaptainAssetId !== previous.viceCaptainAssetId));
-      if (!needsBudgetRelief && (!allRemovedUnavailable || added.length !== removed.length || illegalArmband)) throw new ConflictException(window.reason!);
+      const captainStillAvailable = Boolean(!isBaselineUnavailable(previous.captainAssetId) && dto.assetIds.includes(previous.captainAssetId));
+      const viceStillAvailable = Boolean(!isBaselineUnavailable(previous.viceCaptainAssetId) && dto.assetIds.includes(previous.viceCaptainAssetId));
+      const vicePromotedToCaptain = !captainStillAvailable && viceStillAvailable && dto.captainAssetId === previous.viceCaptainAssetId;
+      const illegalArmband = !needsBudgetRelief && (
+        (captainStillAvailable && dto.captainAssetId !== previous.captainAssetId) ||
+        (viceStillAvailable && !vicePromotedToCaptain && dto.viceCaptainAssetId !== previous.viceCaptainAssetId)
+      );
+      const sizeDeltaOk = added.length - removed.length === round.squadSize - lockedBaseline.length;
+      if (!needsBudgetRelief && (!allRemovedUnavailable || !sizeDeltaOk || illegalArmband)) throw new ConflictException(window.reason!);
     }
     const baseline = picksFrom(current?.picks ?? previous?.picks);
     const outgoingAssetIds = baseline.filter(pick => !dto.assetIds.includes(pick.assetId)).map(pick => pick.assetId);

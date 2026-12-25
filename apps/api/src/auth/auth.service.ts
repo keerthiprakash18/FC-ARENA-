@@ -1270,7 +1270,7 @@ export class AuthService {
     return linked ? this.socialSession(linked.userId) : null;
   }
 
-  async registerSocial(identity: VerifiedSocialIdentity, profile: {fullName:string;inGameName:string;dateOfBirth:string;phoneNumber:string}) {
+  async registerSocial(identity: VerifiedSocialIdentity, profile: {fullName:string;inGameName:string;dateOfBirth:string;phoneNumber:string;referralCode?:string;utmSource?:string;utmMedium?:string;utmCampaign?:string}) {
     if(!identity.email)throw new BadRequestException('This provider did not share an email. Use another sign-in option.');
     const password=randomBytes(48).toString('base64url');
     const registered=await this.register({...profile,email:identity.email,password,confirmPassword:password},identity);

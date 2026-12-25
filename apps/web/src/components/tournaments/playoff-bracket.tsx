@@ -6,6 +6,8 @@ import type { CSSProperties } from 'react';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { FcCrest } from '@/components/fc/fc-ui';
 import { BRACKET_CARD, bracketEntryName, buildPlayoffBracket, layoutPlayoffBracket } from '@/lib/playoff-bracket';
+import { exportPlayoffBracketPng } from '@/lib/bracket-export';
+import { trackGrowthEvent } from '@/lib/growth-attribution';
 import type { BracketTie } from '@/lib/playoff-bracket';
 import type { FixtureForUi } from './fixture-card';
 import styles from './playoff-bracket.module.css';
@@ -16,6 +18,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
   const graph = useMemo(() => layoutPlayoffBracket(buildPlayoffBracket(fixtures)), [fixtures]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [exporting, setExporting] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const selected = graph.nodes.find(node => node.id === selectedId);
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
@@ -56,6 +59,36 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
     viewport.current?.scrollTo({ left: 0, top: 0 });
   }
 
+  async function downloadBracketPng() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://fcarena.in';
+      const subtitle = format === 'UCL_CUP'
+        ? 'Two legs · aggregate winner advances · single-match final'
+        : format === 'DOUBLE_CHANCE'
+          ? 'Qualifying, elimination and second-chance paths'
+          : 'Verified knockout progression on FC ARENA';
+      const blob = await exportPlayoffBracketPng({
+        graph,
+        tournamentName,
+        subtitle,
+        championName: winner ? bracketEntryName(winner) : null,
+        shareUrl,
+      });
+      const slug = tournamentName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tournament';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fc-arena-bracket-${slug}.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      trackGrowthEvent('SHARE_CARD_DOWNLOAD');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section className={styles.bracket} aria-label="Tournament championship bracket" data-bracket-layout={graph.mirrored ? 'mirrored' : 'progression'}>
       <div className={styles.heading}>
@@ -69,7 +102,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
           <button type="button" onClick={() => setZoom(value => Math.max(.15, +(value - .15).toFixed(2)))} aria-label="Zoom out" disabled={zoom <= .15}>−</button>
           <output aria-label="Bracket zoom">{Math.round(zoom * 100)}%</output>
           <button type="button" onClick={() => setZoom(value => Math.min(1.5, +(value + .15).toFixed(2)))} aria-label="Zoom in" disabled={zoom >= 1.5}>+</button>
-          <button type="button" onClick={fit}>Fit bracket</button>{graph.finalId && <button type="button" onClick={showFinal}>Go to final</button>}<button type="button" onClick={() => setZoom(1)}>Reset</button>
+          <button type="button" onClick={fit}>Fit bracket</button>{graph.finalId && <button type="button" onClick={showFinal}>Go to final</button>}<button type="button" onClick={() => setZoom(1)}>Reset</button><button type="button" disabled={exporting} onClick={() => void downloadBracketPng()}>{exporting ? 'Exporting…' : 'Export PNG'}</button>
         </div>
       </div>
       <p className={styles.hint}>Select a tie to highlight its path and open match details.</p>

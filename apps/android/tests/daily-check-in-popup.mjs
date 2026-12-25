@@ -10,6 +10,7 @@ async function fixture({ambiguous=false,unavailable=false}={}){
  const state=dailyFixture();let posts=0,reads=0,rewardUnavailable=unavailable;
  const ui=await createUiContext(browser,{width:390,mode:'DARK',native:true,overrides:{
   '/api/experience/me/check-in':(route,headers)=>{reads++;return rewardUnavailable?route.fulfill({status:503,headers,json:{success:false,data:null,error:{code:'UNAVAILABLE',message:'Rewards temporarily unavailable.'}}}):route.fulfill({headers,json:{success:true,data:state,error:null}});},
+  '/api/experience/referrals/me':(route,headers)=>route.fulfill({headers,json:{success:true,data:{referralCode:null,shareUrl:null,totalReferred:0,rewardedCount:0,coinsEarned:0,bonusPerReferral:50,welcomeBonus:25,referrals:[]},error:null}}),
  },onMutation:(route,headers)=>{
   if(new URL(route.request().url()).pathname==='/api/telemetry/web-vitals')return route.fulfill({status:204,headers});
   assert.equal(new URL(route.request().url()).pathname,'/api/experience/me/check-in');posts++;

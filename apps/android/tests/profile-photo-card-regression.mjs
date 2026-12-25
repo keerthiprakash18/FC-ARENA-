@@ -19,6 +19,7 @@ try {
     const snapshot = () => ({ ...career, profile: { ...career.profile, fullName: user.fullName, email: user.email, phoneNumber: null, profileImageUrl: avatar, joinedAt: '2026-01-01T00:00:00Z' } });
     const { context, page, errors } = await createUiContext(browser, { width, native, mode: native ? 'DARK' : 'LIGHT', overrides: {
       '/api/experience/me': progress,
+      '/api/experience/referrals/me': { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] },
       '/api/players/me/career': (route, headers) => route.fulfill({ headers, json: { success: true, data: snapshot(), error: null } }),
       [`/api/players/card-exports/${id}`]: (route, headers) => route.fulfill({ headers: { ...headers, 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="FC-ARENA-P3.png"', 'Cache-Control': 'private, no-store' }, body: cardPng }),
     }, onMutation: async (route, headers) => {

@@ -22,7 +22,7 @@ let count = 0;
 try {
   for (const theme of themes) for (const mode of ['LIGHT','DARK']) {
     const f = await createUiContext(browser, { width: 390, native: true, direct: true, theme, mode,
-      overrides: { '/api/players/me/career': populatedCareer, '/api/admin/ops/overview': overview, '/api/admin/ops/player-activity': activity } });
+      overrides: { '/api/players/me/career': populatedCareer, '/api/admin/ops/overview': overview, '/api/admin/ops/player-activity': activity, '/api/admin/ops/growth-summary': { windowDays: 30, totalEvents: 0, totalReferrals: 0, attributedSignups: 0, byEvent: {}, bySource: {}, topReferrers: [] } } });
     try {
       await f.page.goto(origin + '/career');
       const identity = f.page.locator('.fc-career-identity');
@@ -80,6 +80,7 @@ try {
         ? route.fulfill({ status: 503, headers, json: { success: false, data: null, error: { message: 'Analytics temporarily unavailable' } } })
         : route.fulfill({ headers, json: { success: true, data: overview, error: null } }),
       '/api/admin/ops/player-activity': activity,
+      '/api/admin/ops/growth-summary': { windowDays: 30, totalEvents: 0, totalReferrals: 0, attributedSignups: 0, byEvent: {}, bySource: {}, topReferrers: [] },
     } });
     try {
       await f.page.goto(origin + '/admin/analytics');

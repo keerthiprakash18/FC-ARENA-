@@ -15,6 +15,7 @@ import { confirmAction, promptAction } from "@/components/fc/confirmation-provid
 import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcNotice } from "@/components/fc/fc-ui";
 import { PremiumPitch } from "@/components/fc/premium-ui";
 import { ShareCard } from "@/components/fc/share-card";
+import { ShareCardModal } from "@/components/share/share-card-modal";
 import { FcScoreFlip } from "@/components/fc/fc-motion";
 import { MatchReminder } from "@/components/fc/match-reminder";
 import { formatFixtureDateLong } from "@/lib/matchday-dates";
@@ -356,6 +357,7 @@ function MatchRoom() {
   const [busy, setBusy] = useState(false);
 
   const [message, setMessage] = useState("");
+  const [showSharePoster, setShowSharePoster] = useState(false);
 
   const [error, setError] = useState("");
 
@@ -1218,6 +1220,36 @@ function MatchRoom() {
                 </span>
               ))}
             </div>
+          ) : null}
+
+          {confirmed ? (
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowSharePoster(true)}
+                className="min-h-10 rounded-xl border border-[#e5c77f]/50 bg-[#e5c77f]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] transition hover:bg-[#e5c77f]/20"
+              >
+                Share Result Story Card
+              </button>
+            </div>
+          ) : null}
+
+          {showSharePoster && confirmed ? (
+            <ShareCardModal
+              filename={`fc-arena-${(match.matchCode || match.fixture.fixtureCode).toLowerCase()}`}
+              onClose={() => setShowSharePoster(false)}
+              spec={{
+                kind: 'MATCH_RESULT',
+                title: match.tournament.name,
+                subtitle: `${match.fixture.roundName} · ${match.matchCode || match.fixture.fixtureCode}`,
+                homeName: home,
+                awayName: away,
+                homeScore: displayHomeScore ?? 0,
+                awayScore: displayAwayScore ?? 0,
+                badge: 'VERIFIED RESULT',
+                shareUrl: `https://fcarena.in/matches/${encodeURIComponent(match.id)}`,
+              }}
+            />
           ) : null}
 
           {showReadiness && match.readiness.bothReady ? (

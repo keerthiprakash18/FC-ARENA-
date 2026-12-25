@@ -4,6 +4,7 @@ import { confirmAction } from "@/components/fc/confirmation-provider";
 import { FcNotice, FcPageHeader, FcStatusBadge } from "@/components/fc/fc-ui";
 import { ProfilePhotoEditor } from "@/components/profile/profile-photo-editor";
 import { PlayerJourney } from "@/components/experience/player-journey";
+import { ReferralInviteCard } from "@/components/experience/referral-invite-card";
 import Link from "next/link";
 
 import { useRouter } from "next/navigation";
@@ -761,6 +762,8 @@ export default function ProfilePage() {
             {journeyExpanded ? <PlayerJourney player={{ name: playerName, code: career.profile.playerCode, avatar: career.profile.profileImageUrl, verified: identity?.isVerified || false, matches: career.lifetimeStatistics.matches, wins: career.lifetimeStatistics.wins, goals: career.lifetimeStatistics.goalsFor, winRate: career.lifetimeStatistics.winRate }} /> : null}
           </div>
         </details>
+
+        <ReferralInviteCard />
       </div>
     </AppShell>
   );

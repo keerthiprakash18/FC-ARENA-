@@ -1,0 +1,185 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { trackGrowthEvent } from '@/lib/growth-attribution';
+import {
+  renderShareCardBlob,
+  type ShareCardAspect,
+  type ShareCardSpec,
+} from '@/lib/share-cards';
+
+export function ShareCardModal({
+  spec,
+  filename,
+  onClose,
+}: {
+  spec: ShareCardSpec;
+  filename: string;
+  onClose: () => void;
+}) {
+  const [aspect, setAspect] = useState<ShareCardAspect>('STORY');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    setBusy(true);
+    setStatusMessage('');
+
+    void renderShareCardBlob(spec, aspect)
+      .then((nextBlob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(nextBlob);
+        setBlob(nextBlob);
+        setPreviewUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setStatusMessage('Could not generate the share card. Please try again.');
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [spec, aspect]);
+
+  function download() {
+    if (!previewUrl) return;
+    const link = document.createElement('a');
+    link.href = previewUrl;
+    link.download = `${filename}-${aspect.toLowerCase()}.png`;
+    link.click();
+    trackGrowthEvent('SHARE_CARD_DOWNLOAD');
+    setStatusMessage('Poster downloaded.');
+  }
+
+  async function shareNative() {
+    if (!blob) return;
+    const file = new File([blob], `${filename}-${aspect.toLowerCase()}.png`, { type: 'image/png' });
+    try {
+      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'FC ARENA',
+          text: spec.shareUrl,
+        });
+        trackGrowthEvent('SHARE_CARD_SHARE');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'FC ARENA', url: spec.shareUrl });
+        trackGrowthEvent('SHARE_CARD_SHARE');
+        return;
+      }
+      download();
+    } catch {
+      // User dismissed native share sheet.
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(spec.shareUrl);
+      trackGrowthEvent('PROMO_COPY');
+      setStatusMessage('Share link copied.');
+    } catch {
+      setStatusMessage('Could not copy automatically. Copy the link from your browser.');
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Share card preview"
+    >
+      <div className="w-full max-w-lg rounded-2xl border border-[#e5c77f]/30 bg-[#081320] p-5 text-white shadow-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+              1-TAP SHARE CARD
+            </p>
+            <h2 className="mt-1 text-lg font-bold">Ready for Story, Status &amp; Feed</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-10 rounded-xl border border-white/15 px-3 text-sm font-semibold text-[#cbd5e1] hover:border-white/35"
+          >
+            Close
+          </button>
+        </div>
+
+        <div className="mt-4 flex gap-2">
+          {(['STORY', 'SQUARE'] as const).map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              onClick={() => setAspect(choice)}
+              className={`min-h-10 flex-1 rounded-xl border text-xs font-bold uppercase tracking-[0.12em] transition ${
+                aspect === choice
+                  ? 'border-[#e5c77f] bg-[#e5c77f]/15 text-[#f5d77a]'
+                  : 'border-white/12 text-[#9fb1c2] hover:border-white/30'
+              }`}
+            >
+              {choice === 'STORY' ? 'Story (9:16)' : 'Square (1:1)'}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 flex max-h-[52vh] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#040a12] p-3">
+          {busy ? (
+            <p className="py-12 text-sm text-[#9fb1c2]">Generating high-res card…</p>
+          ) : previewUrl ? (
+            <img
+              src={previewUrl}
+              alt="FC ARENA share card preview"
+              className="max-h-[48vh] w-auto rounded-lg object-contain"
+            />
+          ) : (
+            <p className="py-12 text-sm text-rose-300">Preview unavailable.</p>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            disabled={!blob}
+            onClick={() => void shareNative()}
+            className="min-h-11 rounded-xl bg-[#e5c77f] px-4 text-sm font-bold text-[#050c14] transition hover:bg-[#f5d77a] disabled:opacity-50"
+          >
+            Share Now
+          </button>
+          <button
+            type="button"
+            disabled={!previewUrl}
+            onClick={download}
+            className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:border-[#e5c77f]/50 disabled:opacity-50"
+          >
+            Download PNG
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyLink()}
+            className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#cbd5e1] hover:border-white/35"
+          >
+            Copy Link
+          </button>
+        </div>
+
+        {statusMessage ? (
+          <p className="mt-3 text-center text-xs font-medium text-[#e5c77f]" role="status">
+            {statusMessage}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

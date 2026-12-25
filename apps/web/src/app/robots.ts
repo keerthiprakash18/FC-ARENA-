@@ -1,23 +1,21 @@
-import type {
-  MetadataRoute,
-} from 'next';
+import type { MetadataRoute } from 'next';
 
+const BASE_URL = 'https://fcarena.in';
 
-const BASE_URL =
-  'https://fcarena.in';
-
-
-export default function robots():
-  MetadataRoute.Robots {
+export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
-        userAgent:
-          '*',
-
-        allow:
+        userAgent: '*',
+        allow: [
           '/',
-
+          '/about',
+          '/help',
+          '/privacy',
+          '/terms',
+          '/public/',
+          '/watch/',
+        ],
         disallow: [
           '/api/',
           '/dashboard',
@@ -35,7 +33,6 @@ export default function robots():
           '/leagues',
           '/tournaments',
           '/fixtures',
-          '/about',
           '/login',
           '/register',
           '/forgot-password',
@@ -47,11 +44,7 @@ export default function robots():
         ],
       },
     ],
-
-    sitemap:
-      `${BASE_URL}/sitemap.xml`,
-
-    host:
-      BASE_URL,
+    sitemap: `${BASE_URL}/sitemap.xml`,
+    host: BASE_URL,
   };
 }

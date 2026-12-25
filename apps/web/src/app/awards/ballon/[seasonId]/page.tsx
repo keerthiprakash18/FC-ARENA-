@@ -17,6 +17,7 @@ import {
 import {
   FcPanel,
 } from '@/components/fc/fc-ui';
+import { ShareCardModal } from '@/components/share/share-card-modal';
 import {
   SecondaryFeaturePage,
 } from '@/components/fc/secondary-feature-page';
@@ -221,6 +222,7 @@ export default function BallonRankingsPage() {
     useState<Date | null>(
       null,
     );
+  const [showRaceCard, setShowRaceCard] = useState(false);
 
   useEffect(() => {
     let active =
@@ -407,6 +409,16 @@ export default function BallonRankingsPage() {
         >
           ← Hall of Honours
         </Link>
+
+        {rows.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setShowRaceCard(true)}
+            className="min-h-10 rounded-xl border border-[#e5c77f]/50 bg-[#e5c77f]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] transition hover:bg-[#e5c77f]/20"
+          >
+            Share Top 5 Race Card
+          </button>
+        ) : null}
 
         <span className={
           live
@@ -760,6 +772,25 @@ export default function BallonRankingsPage() {
             error
           }
         </FcPanel>
+      ) : null}
+      {showRaceCard ? (
+        <ShareCardModal
+          filename={`fc-arena-ballon-${seasonId}`}
+          onClose={() => setShowRaceCard(false)}
+          spec={{
+            kind: 'LEADERBOARD',
+            title: season?.name ? `${season.name} · Ballon d'Or` : "Ballon d'Or Race",
+            subtitle: 'Top 5 Official Rankings',
+            metricLabel: 'PTS',
+            rows: rows.slice(0, 5).map((row) => ({
+              position: row.position,
+              name: row.inGameName || row.fullName,
+              primary: `${Math.round(row.rating * 10) / 10} PTS`,
+              secondary: `${row.matches ?? row.statistics?.matches ?? 0}M · ${row.wins ?? row.statistics?.wins ?? 0}W`,
+            })),
+            shareUrl: `https://fcarena.in/awards/ballon/${encodeURIComponent(seasonId)}`,
+          }}
+        />
       ) : null}
     </SecondaryFeaturePage>
   );

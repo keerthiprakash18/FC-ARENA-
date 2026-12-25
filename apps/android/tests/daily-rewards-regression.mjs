@@ -14,6 +14,7 @@ try{
   const {context,page,errors}=await createUiContext(browser,{width,mode,overrides:{
    '/api/experience/me/check-in':(route,headers)=>{const month=new URL(route.request().url()).searchParams.get('month');return response(route,headers,{...state,calendar:{...state.calendar,month:month||'2026-11'}});},
    '/api/experience/me':(route,headers)=>response(route,headers,{...emptyExperience,cosmetics:state.cosmetics}),
+   '/api/experience/referrals/me':(route,headers)=>response(route,headers,{referralCode:null,shareUrl:null,totalReferred:0,rewardedCount:0,coinsEarned:0,bonusPerReferral:50,welcomeBonus:25,referrals:[]}),
    ['/api/players/card-exports/'+cardId]:(route,headers)=>route.fulfill({headers:{...headers,'content-type':'image/png','content-disposition':'attachment; filename="reward-card.png"'},body:png}),
   },onMutation:async(route,headers)=>{
    const p=new URL(route.request().url()).pathname;

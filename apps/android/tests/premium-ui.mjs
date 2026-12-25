@@ -48,6 +48,7 @@ const publicData = {
 };
 const overrides = {
   '/api/experience/players/phase3': emptyExperience,
+  '/api/admin/ops/growth-summary': { windowDays: 30, totalEvents: 0, totalReferrals: 0, attributedSignups: 0, byEvent: {}, bySource: {}, topReferrers: [] },
   '/api/admin/ops/player-activity': {
     daily: 18, weekly: 34, signups: 12, day1Eligible: 10, day1Returned: 5,
     day7Eligible: 6, day7Returned: 3, inviteApplications: 8, inviteApprovals: 6,

@@ -31,6 +31,7 @@ import {
 
 import { TournamentNavigation } from "@/components/tournaments/tournament-navigation";
 import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixture-start';
+import { AdminPromoKit } from '@/components/share/admin-promo-kit';
 import type { EntryLimitTournament } from '@/components/tournaments/tournament-entry-limit';
 
 import {
@@ -439,6 +440,19 @@ export default function TournamentOverviewPage() {
         </section>
 
         <TournamentFixtureStart tournament={tournament} />
+
+        {(tournament.canManageSettings ?? tournament.isLeagueAdmin) ? (
+          <AdminPromoKit
+            tournamentId={tournamentId}
+            tournamentCode={tournament.code}
+            tournamentName={tournament.name}
+            leagueName={tournament.league.name}
+            approvedEntries={tournament.approvedEntries}
+            maxEntries={tournament.maxEntries}
+            mode={tournament.mode}
+            visibility={tournament.visibility}
+          />
+        ) : null}
 
         {nextFixture ? (
           <PremiumMatch home={entryName(nextFixture.home)} away={entryName(nextFixture.away)} label={`Next Match · ${nextFixture.roundName}`} status={<FcStatusBadge label={nextFixture.match?.status || nextFixture.status} />} href={nextFixture.match?.id ? `/matches/${nextFixture.match.id}` : `/tournaments/${tournamentId}/fixtures`}>

@@ -27,6 +27,7 @@ import type {
   RefreshTokenPayload,
 } from './auth.types.js';
 import { OtpMailService } from './mail.service.js';
+import { linkAndRewardReferralInTx } from '../experience/referrals.service.js';
 import { normalizeLoginIdentifier } from './login-identifier.js';
 import { getBirthdayMatch, parseDateOfBirth } from './date-of-birth.service.js';
 import { normalizeWhatsAppNumber, phoneAliases } from './whatsapp-number.js';
@@ -168,6 +169,13 @@ export class AuthService {
         });
 
         if (social) await tx.socialIdentity.create({data:{provider:social.provider,subject:social.subject,userId:user.id}});
+
+        await linkAndRewardReferralInTx(tx, user.id, user.status, {
+          referralCode: dto.referralCode,
+          utmSource: dto.utmSource,
+          utmMedium: dto.utmMedium,
+          utmCampaign: dto.utmCampaign,
+        });
 
         return {
           user,

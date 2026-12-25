@@ -51,9 +51,8 @@ export async function generateMetadata({
   const description = tournament?.name
     ? `Follow ${tournament.name}${league} fixtures, standings, and verified results on FC ARENA.`
     : FALLBACK_DESC;
-  const images = tournament?.logoUrl
-    ? [{ url: tournament.logoUrl, alt: title }]
-    : [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'FC ARENA' }];
+  const dynamicOgPath = `/public/tournaments/${encodeURIComponent(code)}/opengraph-image`;
+  const images = [{ url: dynamicOgPath, width: 1200, height: 630, alt: `${title} — FC ARENA` }];
 
   return {
     title,

@@ -14,6 +14,7 @@ import { OtpMailService } from '../src/auth/mail.service.js';
 import { DateOfBirthService } from '../src/auth/date-of-birth.service.js';
 import { PublicController } from '../src/public/public.controller.js';
 import { PublicService } from '../src/public/public.service.js';
+import { PublicGrowthService } from '../src/public/public-growth.service.js';
 import { configureHttpSecurity } from '../src/security/http-security.js';
 
 describe('Birth dates: authenticated HTTP, registration, privacy and deletion', () => {
@@ -48,7 +49,7 @@ describe('Birth dates: authenticated HTTP, registration, privacy and deletion', 
     const module = await Test.createTestingModule({
       imports: [PrismaModule, SecurityModule, AuthModule],
       controllers: [PublicController],
-      providers: [PublicService],
+      providers: [PublicService, PublicGrowthService],
     })
       .overrideProvider(OtpMailService)
       .useValue({

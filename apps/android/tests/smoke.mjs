@@ -61,6 +61,7 @@ async function prepare(page) {
         case '/api/auth/preferences/dashboard': data = { preferences: { hiddenSections: [] } }; break;
         case '/api/experience/me/check-in': data = collectedDailyFixture(); break;
         case '/api/experience/me': data = emptyExperience; break;
+        case '/api/experience/referrals/me': data = { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] }; break;
         case '/api/mobile/android/version': data = { updateAvailable: false, latest: null }; break;
         case '/api/players/me/career': data = career; break;
         case '/api/players/me/dashboard': data = { career, memberships: [], tournaments: [], fixtures: [] }; break;

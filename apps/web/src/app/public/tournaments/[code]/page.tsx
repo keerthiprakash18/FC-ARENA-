@@ -9,6 +9,9 @@ import { FcCrest, FcStatusBadge } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { PremiumHero, PremiumMatch, PremiumSection } from '@/components/fc/premium-ui';
 import { CompactStandingsTable } from '@/components/tournaments/compact-standings-table';
+import { ShareCardModal } from '@/components/share/share-card-modal';
+import type { ShareCardSpec } from '@/lib/share-cards';
+import { trackGrowthEvent } from '@/lib/growth-attribution';
 
 import {
   useParams,
@@ -162,6 +165,7 @@ function PublicTournamentView() {
     setExporting,
   ] =
     useState(false);
+  const [shareCard, setShareCard] = useState<{ spec: ShareCardSpec; filename: string } | null>(null);
 
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [refreshError, setRefreshError] = useState('');
@@ -627,7 +631,37 @@ function PublicTournamentView() {
           </section>
         ) : null}
 
-        {data.fixtures.some(fixture => fixture.result) ? <div id="results"><PremiumSection label="Verified competition results" title="Results"><div className="premium-ledger">{data.fixtures.filter(fixture => fixture.result).map(fixture => <article key={fixture.id} className="premium-ledger-row"><div><p>{fixture.home} <span className="theme-muted">vs</span> {fixture.away}</p><small>{fixture.roundName} · {formatCompetition(fixture.status)}</small></div><span className="premium-ledger-score">{fixture.result!.homeScore} : {fixture.result!.awayScore}</span></article>)}</div></PremiumSection></div> : null}
+        {data.fixtures.some(fixture => fixture.result) ? <div id="results"><PremiumSection label="Verified competition results" title="Results"><div className="premium-ledger">{data.fixtures.filter(fixture => fixture.result).map(fixture => <article key={fixture.id} className="premium-ledger-row"><div><p>{fixture.home} <span className="theme-muted">vs</span> {fixture.away}</p><small>{fixture.roundName} · {formatCompetition(fixture.status)}</small></div><div className="flex items-center gap-2"><span className="premium-ledger-score">{fixture.result!.homeScore} : {fixture.result!.awayScore}</span><button type="button" onClick={() => setShareCard({ filename: `fc-arena-${fixture.fixtureCode.toLowerCase()}`, spec: { kind: 'MATCH_RESULT', title: tournament.name, subtitle: `${fixture.roundName} · ${tournament.league.name}`, homeName: fixture.home, awayName: fixture.away, homeScore: fixture.result!.homeScore, awayScore: fixture.result!.awayScore, badge: 'VERIFIED RESULT', shareUrl: `https://fcarena.in/public/tournaments/${encodeURIComponent(tournament.code)}` } })} className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-bold text-[#e5c77f] hover:border-[#e5c77f]/60">Share</button></div></article>)}</div></PremiumSection></div> : null}
+
+        {data.standings.length > 0 ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                trackGrowthEvent('PUBLIC_TOURNAMENT_VIEW', `/public/tournaments/${tournament.code}`);
+                setShareCard({
+                  filename: `fc-arena-standings-${tournament.code.toLowerCase()}`,
+                  spec: {
+                    kind: 'LEADERBOARD',
+                    title: `${tournament.name} · Standings`,
+                    subtitle: tournament.league.name,
+                    metricLabel: 'PTS',
+                    rows: data.standings.slice(0, 5).map((row) => ({
+                      position: row.position,
+                      name: row.name,
+                      primary: `${row.points} PTS`,
+                      secondary: `${row.played}P · ${row.wins}W · GD ${row.goalDifference >= 0 ? '+' : ''}${row.goalDifference}`,
+                    })),
+                    shareUrl: `https://fcarena.in/public/tournaments/${encodeURIComponent(tournament.code)}`,
+                  },
+                });
+              }}
+              className="min-h-10 rounded-xl border border-[#e5c77f]/45 bg-[#e5c77f]/10 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] hover:bg-[#e5c77f]/20"
+            >
+              Share Standings Card
+            </button>
+          </div>
+        ) : null}
 
         {data.topPlayers.length >
         0 ? (
@@ -665,10 +699,13 @@ function PublicTournamentView() {
                         </span>
 
                         <span className="text-xs font-semibold text-[#60708A]">
-                          {
-                            player.playerCode ||
+                          {player.playerCode ? (
+                            <Link href={`/public/players/${encodeURIComponent(player.playerCode)}`} className="hover:underline">
+                              {player.playerCode}
+                            </Link>
+                          ) : (
                             'FC Player'
-                          }
+                          )}
                         </span>
                       </div>
 
@@ -712,6 +749,13 @@ function PublicTournamentView() {
         <footer className="py-6 text-center text-xs text-[#60708A]">
           Live competition data powered by FC ARENA.
         </footer>
+        {shareCard ? (
+          <ShareCardModal
+            spec={shareCard.spec}
+            filename={shareCard.filename}
+            onClose={() => setShareCard(null)}
+          />
+        ) : null}
       </div>
     </main>
   );

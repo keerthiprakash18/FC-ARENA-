@@ -104,6 +104,57 @@ interface PlayerActivityData {
   inviteApprovals: number;
 }
 
+interface GrowthSummaryData {
+  windowDays: number;
+  totalEvents: number;
+  totalReferrals: number;
+  attributedSignups: number;
+  byEvent: Record<string, number>;
+  bySource: Record<string, number>;
+  topReferrers: Array<{ referralCode: string; count: number }>;
+}
+
+function GrowthAttributionPanel() {
+  const [growth, setGrowth] = useState<GrowthSummaryData | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void authenticatedRequest<{ data: GrowthSummaryData }>('/admin/ops/growth-summary', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setGrowth(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!growth) return null;
+  const topSources = Object.entries(growth.bySource).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return (
+    <section aria-labelledby="growth-attribution-heading" className="mt-5">
+      <h2 id="growth-attribution-heading" className="theme-text text-lg font-bold">
+        Growth &amp; referral attribution ({growth.windowDays} days)
+      </h2>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+        {[
+          ['Tracked share/promo events', growth.totalEvents],
+          ['Referrals linked', growth.totalReferrals],
+          ['Attributed signups', growth.attributedSignups],
+        ].map(([label, value]) => (
+          <FcPanel key={String(label)} className="p-4">
+            <dt className="theme-secondary-text text-sm">{label}</dt>
+            <dd className="theme-text mt-2 text-xl font-bold">{value}</dd>
+          </FcPanel>
+        ))}
+      </dl>
+      {topSources.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {topSources.map(([source, count]) => (
+            <span key={source} className="theme-panel rounded-full border px-3 py-1 text-xs font-semibold">
+              {source}: {count}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function PlayerActivity() {
   const [activity, setActivity] = useState<PlayerActivityData | null>(null);
   const [error, setError] = useState(false);
@@ -488,6 +539,7 @@ export default function AdminAnalyticsPage() {
           </section>
 
            {data.scope.global ? <PlayerActivity /> : null}
+           {data.scope.global ? <GrowthAttributionPanel /> : null}
            <section aria-labelledby="ops-quality-title" className="mt-5">
              <h2 id="ops-quality-title" className="theme-text text-lg font-bold">Competition quality · operational ratios</h2>
              <p className="theme-secondary-text mt-1 text-xs leading-5">

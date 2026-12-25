@@ -50,6 +50,7 @@ export async function createUiContext(browser, { width, native = false, direct =
         '/api/matches/phase3/scheduling': { enabled: false, proposals: [] },
         '/api/experience/me/check-in': collectedDailyFixture(),
         '/api/experience/me': emptyExperience,
+        '/api/experience/referrals/me': { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] },
         '/api/auth/preferences/dashboard': { preferences: {} },
         '/api/leagues/phase3/fixture-feed': makeFixtureFeed('phase3', phaseData['/api/leagues/phase3/tournaments'].tournaments,
           { phase3: phaseData['/api/tournaments/phase3/fixtures'].fixtures }),

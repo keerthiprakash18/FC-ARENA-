@@ -63,6 +63,78 @@ export class AdminOpsService {
     }
   }
 
+  async growthSummary(userId: string) {
+    await this.assertSuperAdmin(userId);
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const [events, referrals, signups] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: { action: 'GROWTH_EVENT', createdAt: { gte: since } },
+        select: { targetId: true, metadata: true },
+        take: 2000,
+      }),
+      this.prisma.auditLog.findMany({
+        where: { action: 'GROWTH_REFERRAL_LINKED', createdAt: { gte: since } },
+        select: { targetId: true, metadata: true },
+        take: 500,
+      }),
+      this.prisma.auditLog.findMany({
+        where: { action: 'GROWTH_SIGNUP_ATTRIBUTION', createdAt: { gte: since } },
+        select: { metadata: true },
+        take: 500,
+      }),
+    ]);
+
+    const byEvent: Record<string, number> = {};
+    const bySource: Record<string, number> = {};
+    const readSource = (meta: unknown) => {
+      if (meta && typeof meta === 'object' && 'source' in meta && typeof meta.source === 'string') {
+        return meta.source;
+      }
+      return 'direct';
+    };
+
+    for (const row of events) {
+      byEvent[row.targetId] = (byEvent[row.targetId] ?? 0) + 1;
+      const source = readSource(row.metadata);
+      bySource[source] = (bySource[source] ?? 0) + 1;
+    }
+
+    const signupBySource: Record<string, number> = {};
+    for (const row of signups) {
+      const source = readSource(row.metadata);
+      signupBySource[source] = (signupBySource[source] ?? 0) + 1;
+    }
+
+    const referrerCounts: Record<string, number> = {};
+    for (const row of referrals) {
+      const code =
+        row.metadata && typeof row.metadata === 'object' && 'referralCode' in row.metadata && typeof row.metadata.referralCode === 'string'
+          ? row.metadata.referralCode
+          : row.targetId;
+      referrerCounts[code] = (referrerCounts[code] ?? 0) + 1;
+    }
+
+    const topReferrers = Object.entries(referrerCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([referralCode, count]) => ({ referralCode, count }));
+
+    return {
+      success: true,
+      data: {
+        windowDays: 30,
+        totalEvents: events.length,
+        totalReferrals: referrals.length,
+        attributedSignups: signups.length,
+        byEvent,
+        bySource,
+        signupBySource,
+        topReferrers,
+      },
+      error: null,
+    };
+  }
+
   async playerActivity(userId: string, now = new Date()) {
     await this.assertSuperAdmin(userId);
     const day = 86_400_000;

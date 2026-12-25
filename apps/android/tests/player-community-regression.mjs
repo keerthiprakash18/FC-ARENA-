@@ -43,6 +43,7 @@ try {
   const { context, page, errors } = await createUiContext(browser, { width: 390, mode: 'DARK', overrides: {
     ['/api/players/card-exports/' + cardId]: (route, headers) => route.fulfill({ headers: { ...headers, 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename=FC-ARENA-P3.png' }, body: cardBytes }),
     '/api/experience/me': (route, headers) => route.fulfill({ headers, json: { success: true, data: { ...experience, frame: selectedFrame }, error: null } }),
+    '/api/experience/referrals/me': (route, headers) => route.fulfill({ headers, json: { success: true, data: { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] }, error: null } }),
     '/api/arena-talk/context': contextData,
     '/api/arena-talk/posts': (route, headers) => { const privateFeed = new URL(route.request().url()).searchParams.get('audience') === 'LEAGUE'; return route.fulfill({ headers, json: { success: true, data: { posts: [privateFeed ? fixturePost(true) : currentPost, ...(published && !privateFeed ? [{ ...fixturePost(), id: 'created', body: 'My new football post', poll: null, canEdit: true }] : [])], nextCursor: null }, error: null } }); },
     '/api/arena-talk/posts/football-post': (route, headers) => route.fulfill({ headers, json: { success: true, data: { post: currentPost }, error: null } }),
@@ -85,6 +86,7 @@ try {
   for (const width of [320, 1280]) {
     const extra = await createUiContext(browser, { width, mode: 'LIGHT', overrides: {
       '/api/experience/me': experience,
+      '/api/experience/referrals/me': { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] },
       '/api/players/me/career': profile,
       '/api/experience/players/public-player': experience,
       '/api/discover/players/public-player': { player: { userId: 'public-player', fullName: 'Public captain', inGameName: 'LongPlayerNameWithoutSpacesThatStillFitsTheSmallestPhoneDisplay', playerCode: 'FC101', verified: true, profileImageUrl: null, joinedAt: '2026-01-01T00:00:00Z' }, lifetimeStatistics: career.lifetimeStatistics, leagues: [], achievements: [], seasonalAwards: [], ballonHistory: [] },

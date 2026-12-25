@@ -78,6 +78,11 @@ export class AdminOpsController {
     return this.adminOps.playerActivity(request.user.sub);
   }
 
+  @Get('growth-summary')
+  growthSummary(@Req() request: AuthenticatedRequest) {
+    return this.adminOps.growthSummary(request.user.sub);
+  }
+
   @Get('system')
   system(
     @Req()

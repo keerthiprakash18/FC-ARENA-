@@ -1,10 +1,11 @@
 'use client';
 
 import { leagueInviteQuery } from '@/lib/league-invite';
+import { captureGrowthAttributionFromSearch } from '@/lib/growth-attribution';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
 import { FcNotice } from '@/components/fc/fc-ui';
 import { apiRequest, ApiError } from '@/lib/api';
@@ -35,6 +36,18 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+  const [utm, setUtm] = useState<{ utmSource?: string; utmMedium?: string; utmCampaign?: string }>({});
+
+  useEffect(() => {
+    const captured = captureGrowthAttributionFromSearch(window.location.search);
+    if (captured.referralCode) setReferralCode(captured.referralCode);
+    setUtm({
+      utmSource: captured.utmSource,
+      utmMedium: captured.utmMedium,
+      utmCampaign: captured.utmCampaign,
+    });
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +67,8 @@ export default function RegisterPage() {
       gameUid: String(form.get('gameUid') ?? '').trim() || undefined,
       password: String(form.get('password') ?? ''),
       confirmPassword: String(form.get('confirmPassword') ?? ''),
+      referralCode: referralCode.trim().toUpperCase() || undefined,
+      ...utm,
     };
 
     if (payload.password !== payload.confirmPassword) {
@@ -130,6 +145,28 @@ export default function RegisterPage() {
             <label htmlFor="auth-gameUid">Game UID</label>
             <input id="auth-gameUid" name="gameUid" />
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="auth-referralCode">Referral Code (optional)</label>
+          <input
+            id="auth-referralCode"
+            name="referralCode"
+            value={referralCode}
+            onChange={(event) => setReferralCode(event.target.value.toUpperCase())}
+            placeholder="e.g. FCA-0001"
+            maxLength={32}
+            autoCapitalize="characters"
+          />
+          {referralCode.trim() ? (
+            <p className="text-xs font-semibold text-emerald-400">
+              Referral code applied — you&apos;ll earn 25 welcome Arena Coins on signup!
+            </p>
+          ) : (
+            <p className="theme-muted text-sm">
+              Have a friend&apos;s player code? Enter it to claim welcome Arena Coins.
+            </p>
+          )}
         </div>
 
         <div className="form-grid">

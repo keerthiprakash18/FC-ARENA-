@@ -49,4 +49,28 @@ export class RegisterDto {
   @IsString()
   @MaxLength(100)
   gameUid?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  @Matches(/^[a-zA-Z0-9_-]+$/)
+  referralCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  utmSource?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  utmMedium?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  utmCampaign?: string;
 }

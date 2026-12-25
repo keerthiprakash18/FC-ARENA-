@@ -203,6 +203,7 @@
 .marketRow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--theme-border); align-items: center; }
 .marketRow[data-selected="true"] { border-inline-start: 3px solid var(--theme-primary); padding-inline-start: 10px; }
 .assetIdentity { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.assetIdentity > div { min-width: 0; flex: 1; }
 .assetIdentity button { text-align: start; font-weight: 700; color: var(--theme-text); background: transparent; border: 0; min-height: 44px; overflow-wrap: anywhere; }
 .assetMeta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 5px; font-size: .73rem; color: var(--theme-text-secondary); }
 .assetPrice { font-size: 1rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: end; }

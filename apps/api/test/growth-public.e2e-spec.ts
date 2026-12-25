@@ -170,7 +170,7 @@ describe('Public growth APIs & referrals with real PostgreSQL 17', () => {
 
   it('lists public tournaments and excludes private ones', async () => {
     const res = await request(app.getHttpServer())
-      .get('/public/tournaments')
+      .get('/api/public/tournaments')
       .query({ q: run })
       .expect(200);
 
@@ -181,7 +181,7 @@ describe('Public growth APIs & referrals with real PostgreSQL 17', () => {
 
   it('returns public player profile without PII', async () => {
     const res = await request(app.getHttpServer())
-      .get(`/public/players/${codeA}`)
+      .get(`/api/public/players/${codeA}`)
       .expect(200);
 
     expect(res.body.data.player.playerCode).toBe(codeA);
@@ -194,7 +194,7 @@ describe('Public growth APIs & referrals with real PostgreSQL 17', () => {
 
   it('returns head-to-head rivalry cleanly from PG17 SQL query', async () => {
     const res = await request(app.getHttpServer())
-      .get(`/public/h2h/${codeA}/${codeB}`)
+      .get(`/api/public/h2h/${codeA}/${codeB}`)
       .expect(200);
 
     expect(res.body.data.playerA.playerCode).toBe(codeA);
@@ -209,7 +209,7 @@ describe('Public growth APIs & referrals with real PostgreSQL 17', () => {
 
   it('records growth event without PII', async () => {
     const res = await request(app.getHttpServer())
-      .post('/public/growth-event')
+      .post('/api/public/growth-event')
       .send({ event: 'PLAY_STORE_CLICK', source: 'web', refCode: codeA, path: '/' })
       .expect(201);
 
@@ -218,7 +218,7 @@ describe('Public growth APIs & referrals with real PostgreSQL 17', () => {
 
   it('returns referral summary and idempotent Arena Coin rewards', async () => {
     const res = await request(app.getHttpServer())
-      .get('/experience/referrals/me')
+      .get('/api/experience/referrals/me')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 

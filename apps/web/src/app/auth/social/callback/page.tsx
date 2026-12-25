@@ -9,6 +9,7 @@ import { applyThemePreference } from '@/lib/theme';
 import { signedInDestination } from '@/lib/required-profile';
 import { takeSocialAttempt, nativeSocialReturn } from '@/lib/social-auth';
 import { todayForBirthDate } from '@/lib/date-of-birth';
+import { readGrowthAttribution } from '@/lib/growth-attribution';
 
 type Session = {
   kind: 'session';
@@ -70,6 +71,18 @@ export default function SocialCallbackPage() {
     [external, setExternal] = useState(''),
     [invite, setInvite] = useState(''),
     [busy, setBusy] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+  const [utm, setUtm] = useState<{ utmSource?: string; utmMedium?: string; utmCampaign?: string }>({});
+
+  useEffect(() => {
+    const captured = readGrowthAttribution();
+    if (captured.referralCode) setReferralCode(captured.referralCode);
+    setUtm({
+      utmSource: captured.utmSource,
+      utmMedium: captured.utmMedium,
+      utmCampaign: captured.utmCampaign,
+    });
+  }, []);
   function finish(data: Session, search: string) {
     establishLoginSession(data.accessToken, data.expiresIn);
     applyThemePreference(data.user.themePreference);
@@ -119,6 +132,8 @@ export default function SocialCallbackPage() {
             inGameName: form.get('inGameName'),
             dateOfBirth: form.get('dateOfBirth'),
             phoneNumber: form.get('phoneNumber'),
+            referralCode: referralCode.trim().toUpperCase() || undefined,
+            ...utm,
           };
     try {
       const response = await apiRequest<{ data: Session }>(
@@ -233,6 +248,23 @@ export default function SocialCallbackPage() {
                   maxLength={30}
                   required
                 />
+              </div>
+              <div className="field">
+                <label htmlFor="social-referral">Referral code (optional)</label>
+                <input
+                  id="social-referral"
+                  name="referralCode"
+                  value={referralCode}
+                  onChange={(event) => setReferralCode(event.target.value.toUpperCase())}
+                  placeholder="e.g. FCA-0001"
+                  maxLength={32}
+                  autoCapitalize="characters"
+                />
+                {referralCode.trim() ? (
+                  <p className="text-xs font-semibold text-emerald-400">
+                    Referral code applied — you&apos;ll earn 25 welcome Arena Coins!
+                  </p>
+                ) : null}
               </div>
               <p className="theme-muted text-xs leading-5">
                 Your date of birth is used for birthday wishes and stays private. Sharing a

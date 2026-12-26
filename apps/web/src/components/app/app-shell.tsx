@@ -698,9 +698,15 @@ export function AppShell({
 
 
 
+  const resolvedPlayerName =
+    playerName ||
+    currentUser?.player?.identity?.inGameName ||
+    currentUser?.fullName ||
+    null;
+
   const initials =
     (
-      playerName ||
+      resolvedPlayerName ||
       'FC'
     )
       .slice(
@@ -843,7 +849,7 @@ export function AppShell({
 
             <span className="min-w-0 flex-1">
               <span className="theme-sidebar-user-name block truncate text-[14px] font-semibold">
-                {playerName ||
+                {resolvedPlayerName ||
                   'FC ARENA Player'}
               </span>
 
@@ -901,7 +907,7 @@ export function AppShell({
       <div className="premium-shell-content lg:pl-[270px]">
         <AppHeader
           playerName={
-            playerName
+            resolvedPlayerName
           }
           playerRole={
             leagueRole
@@ -925,7 +931,7 @@ export function AppShell({
           <BirthdayCelebration
             variant="banner"
             currentUser={currentUser}
-            playerName={playerName}
+            playerName={resolvedPlayerName}
             playerImageUrl={playerImageUrl}
           />
           <RequiredProfileGate currentUser={currentUser}>

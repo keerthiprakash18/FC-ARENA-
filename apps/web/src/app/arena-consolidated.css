@@ -3197,7 +3197,7 @@ html[data-native-app="android"] .theme-bottom-item {
     min-height: 44px;
   }
 
-  .fc-premium .fc-main :is(input, select, textarea) {
+  .fc-premium .fc-main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
     min-height: 44px;
   }
 }

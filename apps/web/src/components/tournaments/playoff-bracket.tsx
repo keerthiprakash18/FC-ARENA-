@@ -19,6 +19,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const viewport = useRef<HTMLDivElement>(null);
   const selected = graph.nodes.find(node => node.id === selectedId);
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
@@ -62,6 +63,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
   async function downloadBracketPng() {
     if (exporting) return;
     setExporting(true);
+    setExportError('');
     try {
       const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://fcarena.in';
       const subtitle = format === 'UCL_CUP'
@@ -84,6 +86,8 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       trackGrowthEvent('SHARE_CARD_DOWNLOAD');
+    } catch {
+      setExportError('Unable to export bracket image right now. Please try again.');
     } finally {
       setExporting(false);
     }
@@ -106,6 +110,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
         </div>
       </div>
       <p className={styles.hint}>Select a tie to highlight its path and open match details.</p>
+      {exportError ? <p role="alert" className={styles.hint} style={{ color: 'var(--theme-danger)' }}>{exportError}</p> : null}
       <div ref={viewport} className={styles.viewport} tabIndex={0} role="region" aria-label="Interactive playoff bracket">
         <div style={{ width: graph.width * zoom, height: graph.height * zoom }} className={styles.scaledBoard}>
           <div className={styles.board} style={{ width: graph.width, height: graph.height, transform: `scale(${zoom})` }}>

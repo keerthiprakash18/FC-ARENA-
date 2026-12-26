@@ -1702,7 +1702,7 @@ export class ResultsService {
             fixture: {
               select: {
                 fixtureCode: true,
-                stage: true,
+                phase: true,
                 homeRegistrationId: true,
                 awayRegistrationId: true,
               },
@@ -1716,7 +1716,7 @@ export class ResultsService {
             error: { code: 'MATCH_NOT_FOUND', message: 'Match could not be found in this tournament.' },
           });
         }
-        if ((goalsForDelta !== 0 || goalsAgainstDelta !== 0) && (!match.confirmedResultSubmissionId || match.fixture.stage === 'PLAYOFF')) {
+        if ((goalsForDelta !== 0 || goalsAgainstDelta !== 0) && (!match.confirmedResultSubmissionId || match.fixture.phase === 'PLAYOFF')) {
           throw new BadRequestException({
             success: false,
             data: null,

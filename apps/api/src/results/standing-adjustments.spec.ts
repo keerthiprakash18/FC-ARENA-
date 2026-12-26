@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { ResultsService } from './results.service.js';
 import {
   applyStandingAdjustment,
   formatStandingAdjustmentSummary,
@@ -109,5 +111,79 @@ describe('standing adjustments helpers', () => {
     expect(official.homeScore).toBe(0);
     expect(official.awayScore).toBe(5);
     expect(official.homeGoalsDelta).toBe(-2);
+  });
+});
+
+describe('createStandingAdjustment match fixture.phase regression', () => {
+  function makeService(matchFixturePhase: 'STAGE' | 'PLAYOFF', confirmedResultSubmissionId: string | null) {
+    const matchFindFirst = vi.fn().mockResolvedValue({
+      id: 'match-1',
+      matchCode: 'FCA-M-1',
+      confirmedResultSubmissionId,
+      fixture: {
+        fixtureCode: 'FCA-F-1',
+        phase: matchFixturePhase,
+        homeRegistrationId: 'home-reg',
+        awayRegistrationId: 'away-reg',
+      },
+    });
+    const adjCreate = vi.fn().mockResolvedValue({
+      id: 'adj-1',
+      registrationId: 'away-reg',
+      matchId: 'match-1',
+      pointsDelta: 0,
+      goalsForDelta: 0,
+      goalsAgainstDelta: 4,
+      reason: 'Penalty',
+      issuedAt: new Date('2026-12-27T00:00:00Z'),
+    });
+    const auditCreate = vi.fn().mockResolvedValue({});
+    const tx = {
+      tournament: { findUnique: vi.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+      tournamentRegistration: { findFirst: vi.fn().mockResolvedValue({ id: 'away-reg', entryName: 'AC Milan' }) },
+      match: { findFirst: matchFindFirst },
+      tournamentStandingAdjustment: { create: adjCreate },
+      auditLog: { create: auditCreate },
+    };
+    const prisma = { $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)) };
+    const authorization = { assertCanManageStandings: vi.fn().mockResolvedValue(undefined) };
+    const rebuildTournamentStatistics = vi.fn().mockResolvedValue(undefined);
+    const service = Object.assign(Object.create(ResultsService.prototype), {
+      prisma,
+      authorization,
+      rebuildTournamentStatistics,
+      cache: null,
+    });
+    return { service, matchFindFirst, adjCreate, auditCreate, rebuildTournamentStatistics };
+  }
+
+  it('selects fixture.phase (not removed fixture.stage) and applies +GA penalty on confirmed STAGE match', async () => {
+    const { service, matchFindFirst, adjCreate, rebuildTournamentStatistics } = makeService('STAGE', 'res-1');
+    const res = await service.createStandingAdjustment('admin-1', 't-1', {
+      registrationId: 'away-reg',
+      matchId: 'match-1',
+      goalsAgainstDelta: 4,
+      reason: 'Penalty',
+    });
+
+    const selectArg = matchFindFirst.mock.calls[0][0].select.fixture.select;
+    expect(selectArg).toHaveProperty('phase', true);
+    expect(selectArg).not.toHaveProperty('stage');
+    expect(adjCreate).toHaveBeenCalledTimes(1);
+    expect(rebuildTournamentStatistics).toHaveBeenCalledTimes(1);
+    expect(res.data.labels).toEqual(['+4 GA']);
+  });
+
+  it('rejects match-linked goal penalty on PLAYOFF fixtures with MATCH_GOAL_ADJUSTMENT_INVALID', async () => {
+    const { service, adjCreate } = makeService('PLAYOFF', 'res-1');
+    await expect(
+      service.createStandingAdjustment('admin-1', 't-1', {
+        registrationId: 'away-reg',
+        matchId: 'match-1',
+        goalsAgainstDelta: 4,
+        reason: 'Penalty',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(adjCreate).not.toHaveBeenCalled();
   });
 });

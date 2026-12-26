@@ -5,6 +5,7 @@
 .root :global(.theme-crest.premium-crest), .guide :global(.theme-crest.premium-crest) { background: var(--theme-primary); color: var(--theme-on-primary); }
 .stack { display: grid; gap: var(--fantasy-gap); min-width: 0; }
 .root button, .root a, .guide button { -webkit-tap-highlight-color: transparent; }
+.root :is(button, a, input, select, textarea) { scroll-margin-block: 92px 96px; }
 .root :is(button, a, input, select, textarea):focus-visible, .guide :is(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 .button, .secondary, .textButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: var(--fc-control-radius); padding: 10px 16px; font-size: .875rem; font-weight: 650; text-decoration: none; cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
 .button { color: var(--theme-on-primary); background: var(--theme-primary); border: 1px solid transparent; }
@@ -205,7 +206,7 @@
 .assetIdentity { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .assetIdentity :global(.theme-crest) { flex: 0 0 auto; }
 .assetCopy { min-width: 0; flex: 1; }
-.assetIdentity button { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; text-align: start; font-weight: 700; color: var(--theme-text); background: transparent; border: 0; padding: 4px 0; min-height: 36px; cursor: pointer; overflow-wrap: anywhere; }
+.assetIdentity button { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; text-align: start; font-weight: 700; color: var(--theme-text); background: transparent; border: 0; padding: 4px 0; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
 .assetIdentity button :global(svg) { flex-shrink: 0; }
 .assetMeta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 5px; font-size: .73rem; color: var(--theme-text-secondary); }
 .assetPrice { font-size: 1rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: end; }

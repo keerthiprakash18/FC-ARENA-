@@ -675,7 +675,7 @@ export class AiService {
           )
           .join(', ');
 
-      return `Your current FC ARENA Leagues: ${leagues}. A player can belong to a maximum of two Leagues: Primary and Secondary.`;
+      return `Your current FC ARENA Leagues: ${leagues}. A player can belong to a maximum of 4 Leagues (1 Primary and up to 3 Secondary).`;
     }
 
     if (
@@ -838,7 +838,7 @@ export class AiService {
         'You may explain how the user can perform supported actions in the app.',
         'Use only the supplied FC ARENA context for personal match, league, tournament and statistics facts. If data is absent, say it is not currently available instead of guessing.',
         'Reply in concise, clear English.',
-        'Core FC ARENA rules: a player can belong to at most two leagues (Primary and Secondary); tournament setup uses separate setup/teams/groups/fixture settings/preview/review steps; fixtures are previewed before save; confirmed results drive standings/statistics; OCR result submissions require the normal verification flow.',
+        'Core FC ARENA rules: a player can belong to at most 4 leagues (1 Primary and up to 3 Secondary); tournament setup uses separate setup/teams/groups/fixture settings/preview/review steps; fixtures are previewed before save; confirmed results drive standings/statistics; OCR result submissions require the normal verification flow.',
         'Do not expose internal IDs unless they are directly useful for navigation or support.',
         'Current authenticated user context follows as JSON:',
         JSON.stringify(

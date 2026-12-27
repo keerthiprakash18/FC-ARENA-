@@ -16,7 +16,7 @@ import type { DeleteLeagueDto } from './dto/delete-league.dto.js';
 import type { DiscoverLeaguesDto } from './dto/discover-leagues.dto.js';
 
 const LEAGUE_MEMBER_LIMIT = 100;
-const PLAYER_LEAGUE_LIMIT = 2;
+const PLAYER_LEAGUE_LIMIT = 4;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 @Injectable()
@@ -1136,7 +1136,7 @@ export class LeaguesService {
       error: {
         code: 'LEAGUE_LIMIT_REACHED',
         message:
-          'You can join a maximum of 2 leagues. Leave one of your current leagues before joining another.',
+          'You can join a maximum of 4 leagues. Leave one of your current leagues before joining another.',
       },
     });
   }

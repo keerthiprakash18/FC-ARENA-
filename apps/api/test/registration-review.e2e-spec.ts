@@ -114,7 +114,7 @@ describe('Registration lists and scoped league-manager review over authenticated
       expect((await get(id,`/leagues/${leagues[1]}/applications`)).status).toBe(canManageMembers?200:403);
     }
   });
-  it('allows a member manager to approve an actual join request and retains the two-league limit',async()=>{
+  it('allows a member manager to approve an actual join request and enforces the four-league limit',async()=>{
     const applicant=randomUUID();await db.user.create({data:{id:applicant,email:`join-${run}@example.invalid`,fullName:'New league applicant',passwordHash:'not-a-login-hash',status:'ACTIVE'}});
     const pending=await db.leagueApplication.create({data:{leagueId:leagues[1],userId:applicant,status:'PENDING'}});
     expect((await get(limited,`/leagues/${leagues[1]}`)).body.data.league.pendingApplications).toBe(1);
@@ -123,11 +123,20 @@ describe('Registration lists and scoped league-manager review over authenticated
     expect(await db.leagueMember.count({where:{leagueId:leagues[1],userId:applicant}})).toBe(1);
     expect((await get(limited,`/leagues/${leagues[1]}/applications`)).body.data.applications).toHaveLength(0);
     expect((await post(limited,`/leagues/${leagues[1]}/applications/${pending.id}/approve`)).status).toBe(409);
-    const third=await db.league.create({data:{name:'Third limit test',code:'LIM'+run,creatorUserId:owner}});
-    const blocked=await db.leagueApplication.create({data:{leagueId:third.id,userId:player,status:'PENDING'}});
+    const third=await db.league.create({data:{name:'Third limit test',code:'L3'+run,creatorUserId:owner}});
+    const thirdApp=await db.leagueApplication.create({data:{leagueId:third.id,userId:player,status:'PENDING'}});
     await db.leagueAdmin.create({data:{leagueId:third.id,userId:owner,role:'OWNER'}});
-    expect((await post(owner,`/leagues/${third.id}/applications/${blocked.id}/approve`)).status).toBe(409);
-    expect(await db.leagueMember.count({where:{userId:player}})).toBe(2);
+    expect((await post(owner,`/leagues/${third.id}/applications/${thirdApp.id}/approve`)).status).toBe(201);
+    const fourth=await db.league.create({data:{name:'Fourth limit test',code:'L4'+run,creatorUserId:owner}});
+    const fourthApp=await db.leagueApplication.create({data:{leagueId:fourth.id,userId:player,status:'PENDING'}});
+    await db.leagueAdmin.create({data:{leagueId:fourth.id,userId:owner,role:'OWNER'}});
+    expect((await post(owner,`/leagues/${fourth.id}/applications/${fourthApp.id}/approve`)).status).toBe(201);
+    expect(await db.leagueMember.count({where:{userId:player}})).toBe(4);
+    const fifth=await db.league.create({data:{name:'Fifth limit test',code:'L5'+run,creatorUserId:owner}});
+    const blocked=await db.leagueApplication.create({data:{leagueId:fifth.id,userId:player,status:'PENDING'}});
+    await db.leagueAdmin.create({data:{leagueId:fifth.id,userId:owner,role:'OWNER'}});
+    expect((await post(owner,`/leagues/${fifth.id}/applications/${blocked.id}/approve`)).status).toBe(409);
+    expect(await db.leagueMember.count({where:{userId:player}})).toBe(4);
     expect((await db.leagueApplication.findUniqueOrThrow({where:{id:blocked.id}})).status).toBe('PENDING');
   });
 });

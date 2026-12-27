@@ -194,7 +194,7 @@ export default function LeaguesPage() {
   }
 
   async function requestJoin() {
-    if (!preview || leagues.length >= 2) {
+    if (!preview || leagues.length >= 4) {
       return;
     }
 
@@ -307,7 +307,7 @@ export default function LeaguesPage() {
     return <AppShell><FcLoadingScreen label="Loading Leagues..." embedded /></AppShell>;
   }
 
-  const atLimit = leagues.length >= 2;
+  const atLimit = leagues.length >= 4;
 
   return (
     <AppShell playerName={user.player?.identity?.inGameName}>
@@ -343,7 +343,7 @@ export default function LeaguesPage() {
             action={
               <span className="text-xs font-black theme-muted">
                 {leagues.length}
-                /2
+                /4
               </span>
             }
           />
@@ -466,7 +466,7 @@ export default function LeaguesPage() {
             {atLimit ? (
               <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-400/[0.05] p-4">
                 <p className="font-semibold text-[var(--theme-warning)]">
-                  Two-League limit reached
+                  Four-League limit reached
                 </p>
 
                 <p className="mt-2 text-sm leading-6 theme-secondary-text">

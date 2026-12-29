@@ -264,7 +264,14 @@ export default function ArenaStorePage() {
         )}
 
         {!user || !career || !rewards ? (
-          <p role="status">Loading Arena Store…</p>
+          <div className={styles.skeletonLayout} role="status" aria-label="Loading Arena Store">
+            <div className={`${styles.skeletonBlock} ${styles.skeletonPreview}`} />
+            <div className={styles.skeletonGrid}>
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <div key={idx} className={`${styles.skeletonBlock} ${styles.skeletonCard}`} />
+              ))}
+            </div>
+          </div>
         ) : (
           <div className={styles.layout}>
             <aside className={styles.previewColumn} aria-label="Live player card preview">
@@ -334,6 +341,21 @@ export default function ArenaStorePage() {
                   {rewards.cosmetics.title && (
                     <button type="button" disabled={busy} onClick={() => void act("equip", "NONE_TITLE")}>
                       Clear title
+                    </button>
+                  )}
+                  {rewards.cosmetics.shareTheme && rewards.cosmetics.shareTheme !== "CLASSIC" && (
+                    <button type="button" disabled={busy} onClick={() => void act("equip", "CLASSIC_SHARE")}>
+                      Classic story
+                    </button>
+                  )}
+                  {rewards.cosmetics.chatFlair && (
+                    <button type="button" disabled={busy} onClick={() => void act("equip", "NONE_FLAIR")}>
+                      Clear flair
+                    </button>
+                  )}
+                  {rewards.cosmetics.pitchTheme && rewards.cosmetics.pitchTheme !== "CLASSIC" && (
+                    <button type="button" disabled={busy} onClick={() => void act("equip", "CLASSIC_PITCH")}>
+                      Classic pitch
                     </button>
                   )}
                 </div>
@@ -501,6 +523,7 @@ export default function ArenaStorePage() {
                     return (
                       <article
                         key={item.id}
+                        data-rarity={rarity}
                         className={`${styles.card} ${isItemPreviewing ? styles.cardPreviewing : ""}`}
                       >
                         <div className={styles.cardTop}>

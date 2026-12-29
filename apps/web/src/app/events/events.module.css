@@ -34,6 +34,13 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.tab:active,
+.btn:active:not(:disabled),
+.portalLink:active {
+  transform: scale(0.97);
 }
 
 .tab[aria-pressed='true'] {
@@ -49,13 +56,18 @@
   min-height: 44px;
   padding: 9px 15px;
   border-radius: 12px;
-  border: 1px solid rgb(246 206 122 / 65%);
-  background: rgb(61 44 16 / 40%);
-  color: var(--theme-text);
+  border: 1px solid #d4a644;
+  background: #3d2b09;
+  color: #fef3c7;
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
+  transition: transform 0.12s ease, box-shadow 0.2s ease;
+}
+
+.portalLink:hover {
+  box-shadow: 0 8px 20px rgb(212 166 68 / 28%);
 }
 
 .syncMeta {
@@ -79,14 +91,21 @@
   border: 1px solid var(--theme-border);
   background: var(--theme-surface);
   min-width: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+  animation: eventsCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgb(0 0 0 / 16%);
 }
 
 .cardConfirmed {
-  border-color: rgb(52 211 153 / 55%);
+  border-color: rgb(16 185 129 / 58%);
 }
 
 .cardLikely {
-  border-color: rgb(251 191 36 / 55%);
+  border-color: rgb(245 158 11 / 58%);
 }
 
 .badgeRow {
@@ -99,6 +118,7 @@
 .badge {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 10px;
@@ -110,22 +130,31 @@
   background: var(--theme-secondary-background);
 }
 
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 0 2px rgb(52 211 153 / 28%);
+  animation: eventsPulse 1.4s ease-in-out 3;
+}
+
 .badgeCONFIRMED {
-  color: #6ee7b7;
-  border-color: rgb(52 211 153 / 55%);
-  background: rgb(15 59 44 / 65%);
+  color: #d1fae5;
+  border-color: rgb(52 211 153 / 70%);
+  background: #0d3a2a;
 }
 
 .badgeLIKELY {
-  color: #fcd34d;
-  border-color: rgb(251 191 36 / 55%);
-  background: rgb(69 40 12 / 65%);
+  color: #fef3c7;
+  border-color: rgb(251 191 36 / 70%);
+  background: #472909;
 }
 
 .badgeRUMOR {
-  color: #cbd5e1;
-  border-color: rgb(148 163 184 / 45%);
-  background: rgb(30 41 59 / 65%);
+  color: #e2e8f0;
+  border-color: rgb(148 163 184 / 65%);
+  background: #1e293b;
 }
 
 .card h3 {
@@ -150,15 +179,15 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px dashed rgb(246 206 122 / 65%);
-  background: rgb(42 30 10 / 45%);
+  border: 1px dashed #d4a644;
+  background: #2b1e07;
 }
 
 .codeBox code {
   font-size: 15px;
   font-weight: 900;
   letter-spacing: 0.08em;
-  color: #fde68a;
+  color: #fef3c7;
   overflow-wrap: anywhere;
 }
 
@@ -200,6 +229,7 @@
   font-weight: 750;
   cursor: pointer;
   text-decoration: none;
+  transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .btnPrimary {
@@ -209,9 +239,15 @@
 }
 
 .btnActive {
-  border-color: rgb(52 211 153 / 65%);
-  background: rgb(15 59 44 / 65%);
-  color: #a7f3d0;
+  border-color: #10b981;
+  background: #0d3a2a;
+  color: #d1fae5;
+}
+
+.btnExpiredActive {
+  border-color: #ef4444;
+  background: #451214;
+  color: #fee2e2;
 }
 
 .metaRow {
@@ -257,8 +293,66 @@
   color: var(--theme-text-secondary);
 }
 
+.skeletonCard {
+  height: 196px;
+  border-radius: 18px;
+  border: 1px solid var(--theme-border);
+  background: linear-gradient(
+    90deg,
+    var(--theme-surface) 25%,
+    var(--theme-secondary-background) 50%,
+    var(--theme-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: eventsShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes eventsCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eventsPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes eventsShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @media (max-width: 480px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .portalLink,
+  .card,
+  .btn,
+  .liveDot,
+  .skeletonCard {
+    transition: none;
+    animation: none;
   }
 }

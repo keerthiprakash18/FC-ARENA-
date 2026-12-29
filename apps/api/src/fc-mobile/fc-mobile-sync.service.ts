@@ -46,7 +46,14 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
 
   private configuredFeeds(): ConfiguredFeed[] {
     const feeds: ConfiguredFeed[] = [
-      { label: 'Reddit r/FUTMobile', url: 'https://www.reddit.com/r/FUTMobile.rss' },
+      {
+        label: 'Google News',
+        url: 'https://news.google.com/rss/search?q=EA+FC+Mobile&hl=en-IN&gl=IN&ceid=IN:en',
+      },
+      {
+        label: 'Bing News',
+        url: 'https://www.bing.com/news/search?q=EA+FC+Mobile&format=rss',
+      },
     ];
     const channelIds = (process.env.FC_MOBILE_YOUTUBE_CHANNEL_IDS ?? '')
       .split(',')

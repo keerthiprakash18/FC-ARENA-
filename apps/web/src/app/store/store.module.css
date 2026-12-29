@@ -208,6 +208,8 @@
 }
 
 .card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -216,16 +218,50 @@
   border: 1px solid var(--theme-border);
   background: var(--theme-surface);
   min-width: 0;
-  transition: border-color 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  animation: storeCardIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--theme-primary) 55%, var(--theme-border));
+  box-shadow: 0 12px 26px rgb(0 0 0 / 16%);
+}
+
+.card[data-rarity='LEGENDARY'] {
+  border-color: rgb(217 167 60 / 55%);
+}
+
+.card[data-rarity='EPIC'] {
+  border-color: rgb(168 85 247 / 42%);
+}
+
+.card[data-rarity='LEGENDARY']::after,
+.cardPrestige::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 0%, rgb(255 234 176 / 22%) 48%, transparent 100%);
+  transform: translateX(-20%) rotate(16deg);
+  opacity: 0;
+  animation: storeFoilSheen 2.4s ease-in-out 1;
+}
+
+.card[data-rarity='LEGENDARY']:hover::after,
+.cardPrestige:hover::after {
+  animation: storeFoilSheen 1.4s ease-in-out 1;
 }
 
 .cardPreviewing {
   border-color: var(--theme-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 28%, transparent);
 }
 
 .cardPrestige {
-  border-color: rgb(246 210 114 / 65%);
-  background: linear-gradient(160deg, rgb(66 49 18 / 32%), var(--theme-surface) 60%);
+  border-color: rgb(246 210 114 / 68%);
+  background: linear-gradient(160deg, rgb(66 49 18 / 26%), var(--theme-surface) 60%);
 }
 
 .cardTop {
@@ -263,27 +299,27 @@
 }
 
 .rarityRARE {
-  color: #7dd3fc;
-  border-color: rgb(125 211 252 / 55%);
-  background: rgb(17 34 85 / 60%);
+  color: #e0f2fe;
+  border-color: rgb(56 189 248 / 70%);
+  background: #0f294a;
 }
 
 .rarityEPIC {
-  color: #d8b4fe;
-  border-color: rgb(216 180 254 / 55%);
-  background: rgb(46 21 66 / 60%);
+  color: #f3e8ff;
+  border-color: rgb(192 132 252 / 70%);
+  background: #36194f;
 }
 
 .rarityLEGENDARY {
-  color: #fde68a;
-  border-color: rgb(246 206 122 / 65%);
-  background: rgb(56 41 12 / 75%);
+  color: #fef3c7;
+  border-color: rgb(245 190 79 / 80%);
+  background: #422b08;
 }
 
 .rarityEARNED {
   color: #fef0c2;
   border-color: #f6d272;
-  background: rgb(72 52 16 / 85%);
+  background: #463109;
 }
 
 .cardCopy h3 {
@@ -318,6 +354,13 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.previewButton:active,
+.primaryButton:active:not(:disabled),
+.filterPill:active {
+  transform: scale(0.97);
 }
 
 .primaryButton {
@@ -331,6 +374,7 @@
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.16s ease, box-shadow 0.16s ease;
 }
 
 .primaryButton:disabled {
@@ -434,12 +478,92 @@
   gap: 14px;
   padding: 16px 18px;
   border-radius: 18px;
-  border: 1px solid rgb(246 206 122 / 60%);
-  background: linear-gradient(135deg, rgb(61 44 16 / 40%), var(--theme-surface) 70%);
+  border: 1px solid rgb(246 206 122 / 65%);
+  background: linear-gradient(135deg, rgb(61 44 16 / 26%), var(--theme-surface) 70%);
+  animation: storeDropGlow 2s ease-in-out 2;
+}
+
+.skeletonLayout {
+  display: grid;
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  gap: 24px;
+}
+
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.skeletonBlock {
+  border-radius: 16px;
+  border: 1px solid var(--theme-border);
+  background: linear-gradient(
+    90deg,
+    var(--theme-surface) 25%,
+    var(--theme-secondary-background) 50%,
+    var(--theme-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: storeShimmer 1.3s ease-in-out infinite;
+}
+
+.skeletonPreview {
+  height: 410px;
+}
+
+.skeletonCard {
+  height: 168px;
+}
+
+@keyframes storeCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes storeFoilSheen {
+  0%,
+  72% {
+    transform: translateX(-20%) rotate(16deg);
+    opacity: 0;
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(480%) rotate(16deg);
+    opacity: 0;
+  }
+}
+
+@keyframes storeDropGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(246 206 122 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(246 206 122 / 14%);
+  }
+}
+
+@keyframes storeShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @media (max-width: 960px) {
-  .layout {
+  .layout,
+  .skeletonLayout {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
@@ -451,13 +575,22 @@
 
 @media (max-width: 480px) {
   .grid,
-  .prestigeGrid {
+  .prestigeGrid,
+  .skeletonGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .card[data-rarity='LEGENDARY']::after,
+  .cardPrestige::after,
+  .dropBanner,
+  .skeletonBlock,
+  .previewButton,
+  .primaryButton,
+  .filterPill {
     transition: none;
+    animation: none;
   }
 }

@@ -50,6 +50,7 @@ export async function createUiContext(browser, { width, native = false, direct =
         '/api/matches/phase3/scheduling': { enabled: false, proposals: [] },
         '/api/experience/me/check-in': collectedDailyFixture(),
         '/api/experience/me': emptyExperience,
+        '/api/fc-mobile/items': { tab: 'ALL', counts: { live: 0, upcoming: 0, leaks: 0, codes: 0 }, officialRedeemUrl: 'https://redeem.fcm.ea.com/', disclaimer: 'Unofficial community hub.', lastSync: null, items: [] },
         '/api/experience/referrals/me': { referralCode: null, shareUrl: null, totalReferred: 0, rewardedCount: 0, coinsEarned: 0, bonusPerReferral: 50, welcomeBonus: 25, referrals: [] },
         '/api/auth/preferences/dashboard': { preferences: {} },
         '/api/leagues/phase3/fixture-feed': makeFixtureFeed('phase3', phaseData['/api/leagues/phase3/tournaments'].tournaments,

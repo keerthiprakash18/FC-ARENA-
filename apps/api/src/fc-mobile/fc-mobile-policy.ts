@@ -195,12 +195,13 @@ export function parseAtomOrRssItems(xml: string, sourceLabel: string, limit = 12
       readTag(block, 'content') ||
       readTag(block, 'summary') ||
       title;
+    const rawSource = readTag(block, 'source') || readTag(block, 'News:Source') || sourceLabel;
     const rawDate = readTag(block, 'published') || readTag(block, 'pubDate') || readTag(block, 'updated');
     const parsedDate = rawDate ? new Date(rawDate) : null;
     items.push({
       title,
       summary: rawDesc.slice(0, 280),
-      sourceLabel: sourceLabel.slice(0, 80),
+      sourceLabel: (rawSource || sourceLabel).slice(0, 80),
       sourceUrl: link,
       publishedAt: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null,
     });

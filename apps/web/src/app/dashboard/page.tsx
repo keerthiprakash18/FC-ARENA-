@@ -1,5 +1,6 @@
 "use client";
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
+import { ArenaHubStrip } from '@/components/fc/arena-hub-strip';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
 import { PersonalAwardRanks, type PersonalAwardRankMetric } from "@/components/fc/personal-award-ranks";
@@ -1190,6 +1191,9 @@ export default function DashboardPage() {
             ) : null}
           </section>
         ) : null}
+
+        {/* 4. Arena Store, FC Mobile Hub & Live Headlines Strip */}
+        <ArenaHubStrip />
 
         {/* 5. Animated Personal Honours Rank Showcase (Your Golden Boot + Your Golden Glove) */}
         <PersonalAwardRanks

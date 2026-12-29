@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from "@/lib/auth-client";
@@ -31,6 +31,7 @@ interface FcMobileItemView {
 
 interface EventsPayload {
   tab: EventsTab;
+  counts?: { live: number; upcoming: number; leaks: number; codes: number };
   officialRedeemUrl: string;
   disclaimer: string;
   lastSync: { startedAt: string; finishedAt: string | null; status: string; publishedCount: number } | null;
@@ -52,11 +53,45 @@ function formatIst(iso: string | null) {
 
 export default function FcMobileEventsPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [tab, setTab] = useState<EventsTab>("LIVE");
+  const [tab, setTab] = useState<EventsTab>(() => {
+    if (typeof window === "undefined") return "LIVE";
+    const param = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
+    return param === "UPCOMING" || param === "LEAKS" || param === "CODES" ? param : "LIVE";
+  });
   const [data, setData] = useState<EventsPayload | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [tipBusy, setTipBusy] = useState(false);
+  const [tipMsg, setTipMsg] = useState("");
+  const [tipErr, setTipErr] = useState("");
+
+  const submitTip = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
+    setTipBusy(true);
+    setTipErr("");
+    setTipMsg("");
+    try {
+      await authenticatedRequest("/fc-mobile/suggest", {
+        method: "POST",
+        body: JSON.stringify({
+          title: String(form.get("title") ?? "").trim(),
+          type: String(form.get("type") ?? "RUMOR"),
+          summary: String(form.get("summary") ?? "").trim(),
+          redeemCode: String(form.get("redeemCode") ?? "").trim() || undefined,
+          sourceUrl: String(form.get("sourceUrl") ?? "").trim() || undefined,
+        }),
+      });
+      formEl.reset();
+      setTipMsg("Thanks! Your suggestion was sent for quick review before publishing.");
+    } catch (err) {
+      setTipErr(errorMessage(err));
+    } finally {
+      setTipBusy(false);
+    }
+  };
 
   const load = useCallback(async (activeTab: EventsTab) => {
     setError("");
@@ -77,13 +112,35 @@ export default function FcMobileEventsPage() {
   }, [load, tab]);
 
   async function copyCode(id: string, code: string) {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(code);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
     } catch {
-      setCopiedId(null);
+      copied = false;
     }
+    if (!copied) {
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = code;
+        helper.setAttribute("readonly", "true");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(helper);
+      } catch {
+        copied = false;
+      }
+    }
+    setCopiedId(copied ? id : `err:${id}`);
+    window.setTimeout(
+      () => setCopiedId((prev) => (prev === id || prev === `err:${id}` ? null : prev)),
+      2200,
+    );
   }
 
   async function vote(itemId: string, value: "WORKED" | "EXPIRED") {
@@ -142,10 +199,10 @@ export default function FcMobileEventsPage() {
           <div className={styles.tabs} role="group" aria-label="FC Mobile Hub sections">
             {(
               [
-                ["LIVE", "Live Now"],
-                ["UPCOMING", "Upcoming"],
-                ["LEAKS", "Leaks & Rumors"],
-                ["CODES", "Redeem Codes"],
+                ["LIVE", `Live Now${data?.counts ? ` (${data.counts.live})` : ""}`],
+                ["UPCOMING", `Upcoming${data?.counts ? ` (${data.counts.upcoming})` : ""}`],
+                ["LEAKS", `Leaks & Rumors${data?.counts ? ` (${data.counts.leaks})` : ""}`],
+                ["CODES", `Redeem Codes${data?.counts ? ` (${data.counts.codes})` : ""}`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -182,7 +239,11 @@ export default function FcMobileEventsPage() {
         )}
 
         {!data ? (
-          <p role="status">Loading FC Mobile Hub…</p>
+          <div className={styles.grid} role="status" aria-label="Loading FC Mobile Hub">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className={styles.skeletonCard} />
+            ))}
+          </div>
         ) : data.items.length === 0 ? (
           <div className={styles.empty}>
             No {tab === "CODES" ? "active redeem codes" : tab === "LEAKS" ? "leaks or rumors" : tab === "UPCOMING" ? "upcoming events" : "live events"} posted right now. Check back after the next 6-hour sync.
@@ -208,6 +269,7 @@ export default function FcMobileEventsPage() {
                 <article key={item.id} className={cardClass}>
                   <div className={styles.badgeRow}>
                     <span className={`${styles.badge} ${badgeClass}`}>
+                      {item.confidence === "CONFIRMED" && <span className={styles.liveDot} aria-hidden="true" />}
                       {item.confidence === "RUMOR" ? "Rumor · Unverified" : item.confidence}
                     </span>
                     <span className={styles.badge}>{item.type.replace("_", " ")}</span>
@@ -222,7 +284,7 @@ export default function FcMobileEventsPage() {
                         className={`${styles.btn} ${styles.btnPrimary}`}
                         onClick={() => void copyCode(item.id, item.redeemCode!)}
                       >
-                        {copiedId === item.id ? "Copied ✓" : "Copy"}
+                        {copiedId === item.id ? "Copied ✓" : copiedId === `err:${item.id}` ? "Copy failed" : "Copy"}
                       </button>
                     </div>
                   )}
@@ -249,7 +311,7 @@ export default function FcMobileEventsPage() {
                         <button
                           type="button"
                           disabled={busyId === item.id}
-                          className={styles.btn}
+                          className={`${styles.btn} ${item.myVote === "EXPIRED" ? styles.btnExpiredActive : ""}`}
                           onClick={() => void vote(item.id, "EXPIRED")}
                         >
                           Expired ✗ ({item.votesExpired})
@@ -290,6 +352,42 @@ export default function FcMobileEventsPage() {
             })}
           </div>
         )}
+
+        <section id="suggest-tip" className={styles.card} aria-label="Player suggestions and tips">
+          <div className={styles.badgeRow}>
+            <span className={`${styles.badge} ${styles.badgeLIKELY}`}>Community Tips</span>
+          </div>
+          <h3>Suggest an Event, Rumor, or Redeem Code</h3>
+          <p className={styles.summary}>
+            Spotted a new FC Mobile event, teaser, or working code? Send it here — admins review every tip before it goes live.
+          </p>
+          {tipErr && <div role="alert" className={styles.disclaimer} style={{ borderColor: "var(--theme-danger)" }}>{tipErr}</div>}
+          {tipMsg && <div role="status" className={styles.disclaimer} style={{ borderColor: "var(--theme-success)" }}>{tipMsg}</div>}
+          <form onSubmit={(e) => void submitTip(e)} style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+              <input name="title" required maxLength={180} placeholder="Title (e.g. TOTY Reveal Rumor)" className="theme-input min-h-11 rounded-xl border px-3" />
+              <select name="type" defaultValue="RUMOR" className="theme-input min-h-11 rounded-xl border px-3">
+                <option value="RUMOR">Rumor</option>
+                <option value="LEAK">Leak</option>
+                <option value="UPCOMING">Upcoming Event</option>
+                <option value="REDEEM_CODE">Redeem Code</option>
+                <option value="LIVE">Live Event</option>
+                <option value="GUIDE">Guide / Tip</option>
+              </select>
+              <input name="redeemCode" maxLength={24} placeholder="Redeem code (optional)" className="theme-input min-h-11 rounded-xl border px-3" />
+              <input name="sourceUrl" type="url" placeholder="https:// source link (optional)" className="theme-input min-h-11 rounded-xl border px-3" />
+            </div>
+            <textarea name="summary" required maxLength={280} rows={2} placeholder="Short note about the event, leak, or code…" className="theme-input rounded-xl border p-3" />
+            <div className={styles.actions}>
+              <button type="submit" disabled={tipBusy} className={`${styles.btn} ${styles.btnPrimary}`}>
+                {tipBusy ? "Sending…" : "Submit Suggestion"}
+              </button>
+              <Link href="/support" className={styles.btn}>
+                App Feature Feedback →
+              </Link>
+            </div>
+          </form>
+        </section>
 
         <p className={styles.disclaimer}>
           {data?.disclaimer ||

@@ -382,7 +382,7 @@ export default function FcMobileEventsPage() {
               <button type="submit" disabled={tipBusy} className={`${styles.btn} ${styles.btnPrimary}`}>
                 {tipBusy ? "Sending…" : "Submit Suggestion"}
               </button>
-              <Link href="/support" className={styles.btn}>
+              <Link href="/help" className={styles.btn}>
                 App Feature Feedback →
               </Link>
             </div>

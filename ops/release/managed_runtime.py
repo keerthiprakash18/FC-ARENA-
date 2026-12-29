@@ -187,6 +187,45 @@ def fc_mobile_baseline_schema(schema):
     assert schema.count(FC_MOBILE_USER_LINES)==1,'FC Mobile user relations differ from review'
     assert schema.count(FC_MOBILE_MODELS_BLOCK)==1,'FC Mobile models differ from review'
     return schema.replace(FC_MOBILE_USER_LINES,b'',1).replace(FC_MOBILE_MODELS_BLOCK,b'',1)
+MATCH_CHAT_MIGRATION='migrations/20261230010000_match_chat_messages/migration.sql'
+MATCH_CHAT_MIGRATION_HASH='4613dda8d3eaf8449c0267364ae3cb10a7afcebb30f1ff6ddb90104b38a20c1d'
+MATCH_CHAT_BASELINE_SCHEMA_HASH=FC_MOBILE_SCHEMA_HASH
+MATCH_CHAT_SCHEMA_HASH='70eeb17b66641a8b0315b581ec49861b8fc48733c50f196fc1e71db5897b1b18'
+MATCH_CHAT_USER_LINES=(
+ b'  matchChatMessages      MatchChatMessage[]   @relation("MatchChatSender")\n'
+ b'  deletedMatchChatMsgs   MatchChatMessage[]   @relation("MatchChatDeleter")\n'
+ b'  reportedMatchChatMsgs  MatchChatMessage[]   @relation("MatchChatReporter")\n'
+)
+MATCH_CHAT_MATCH_LINE=b'  chatMessages      MatchChatMessage[]\n'
+MATCH_CHAT_MODEL_BLOCK=(
+ b'\nmodel MatchChatMessage {\n'
+ b'  id               String    @id @default(uuid()) @db.Uuid\n'
+ b'  matchId          String    @db.Uuid\n'
+ b'  senderUserId     String    @db.Uuid\n'
+ b'  senderSide       String    @db.VarChar(8)\n'
+ b'  body             String    @db.VarChar(400)\n'
+ b'  reportedAt       DateTime?\n'
+ b'  reportedByUserId String?   @db.Uuid\n'
+ b'  reportReason     String?   @db.VarChar(240)\n'
+ b'  deletedAt        DateTime?\n'
+ b'  deletedByUserId  String?   @db.Uuid\n'
+ b'  createdAt        DateTime  @default(now())\n'
+ b'\n'
+ b'  match      Match @relation(fields: [matchId], references: [id], onDelete: Cascade)\n'
+ b'  sender     User  @relation("MatchChatSender", fields: [senderUserId], references: [id], onDelete: Cascade)\n'
+ b'  deletedBy  User? @relation("MatchChatDeleter", fields: [deletedByUserId], references: [id], onDelete: SetNull)\n'
+ b'  reportedBy User? @relation("MatchChatReporter", fields: [reportedByUserId], references: [id], onDelete: SetNull)\n'
+ b'\n'
+ b'  @@index([matchId, createdAt])\n'
+ b'  @@index([matchId, senderUserId, createdAt])\n'
+ b'  @@map("match_chat_messages")\n'
+ b'}\n'
+)
+def match_chat_baseline_schema(schema):
+    assert schema.count(MATCH_CHAT_USER_LINES)==1,'Match chat user relations differ from review'
+    assert schema.count(MATCH_CHAT_MATCH_LINE)==1,'Match chat match relation differs from review'
+    assert schema.count(MATCH_CHAT_MODEL_BLOCK)==1,'Match chat model differs from review'
+    return schema.replace(MATCH_CHAT_USER_LINES,b'',1).replace(MATCH_CHAT_MATCH_LINE,b'',1).replace(MATCH_CHAT_MODEL_BLOCK,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -229,7 +268,7 @@ REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:S
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
  CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
  STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH,
- FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH}
+ FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -318,6 +357,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==FC_MOBILE_BASELINE_SCHEMA_HASH,'FC Mobile baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==FC_MOBILE_SCHEMA_HASH,'FC Mobile changed unrelated schema'
         assert fc_mobile_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'FC Mobile migration changed unrelated schema'
+    if migration==MATCH_CHAT_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==MATCH_CHAT_BASELINE_SCHEMA_HASH,'Match chat baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==MATCH_CHAT_SCHEMA_HASH,'Match chat changed unrelated schema'
+        assert match_chat_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Match chat migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

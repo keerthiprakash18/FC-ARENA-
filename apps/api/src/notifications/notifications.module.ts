@@ -10,6 +10,7 @@ import {
 import {
   AuthModule,
 } from '../auth/auth.module.js';
+import { SecurityModule } from '../security/security.module.js';
 
 import {
   NotificationsController,
@@ -22,6 +23,7 @@ import {
 @Module({
   imports: [
     AuthModule,
+    SecurityModule,
   ],
 
   controllers: [

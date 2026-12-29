@@ -99,7 +99,12 @@ function pickBannerTheme(item: FcMobileItemView): BannerTheme {
 }
 
 function pickCategoryTag(item: FcMobileItemView): string {
-  if (item.confidence === "CONFIRMED") return "OFFICIAL EA";
+  if (item.confidence === "CONFIRMED") {
+    if (/patch notes|update/i.test(item.title)) return "PATCH NOTES";
+    if (/deep dive/i.test(item.title)) return "DEEP DIVE";
+    if (/season|event|week|toty|ucl|fc mobile/i.test(item.title)) return "OFFICIAL EA";
+    return "OFFICIAL EA";
+  }
   if (item.keyRewards.includes("Player Drop")) return "PLAYER DROP";
   if (item.keyRewards.some((k) => /^draft$/i.test(k))) return "DRAFT";
   if (item.keyRewards.some((k) => /box/i.test(k))) return "BOX DRAW";
@@ -108,6 +113,18 @@ function pickCategoryTag(item: FcMobileItemView): string {
   if (item.type === "RUMOR") return "RUMOR";
   if (item.type === "GUIDE") return "GUIDE";
   return "LIVE EVENT";
+}
+
+function smartEventSummary(item: FcMobileItemView): string {
+  const generic = /official ea sports fc mobile announcement\. open ea news for full patch notes and details\./i;
+  if (!generic.test(item.summary.trim())) return item.summary;
+  if (/patch notes|update/i.test(item.title)) {
+    return "Gameplay tuning, fixes & balance changes — view full patch notes on EA News.";
+  }
+  if (/deep dive/i.test(item.title)) {
+    return "Inside look at features, rewards & mechanics from the EA FC Mobile team.";
+  }
+  return "Read the official announcement, schedule & reward details on EA News.";
 }
 
 type PositionGroup = "gk" | "def" | "mid" | "fwd";
@@ -239,21 +256,37 @@ function playerMonogram(name: string): string {
   return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 }
 
-function EventArtGlyph({ theme }: { theme: BannerTheme }) {
+function EventArtGlyph({ theme, title }: { theme: BannerTheme; title?: string }) {
+  if (theme === "gold") {
+    const isPatch = Boolean(title && /patch notes|update/i.test(title));
+    const isDeepDive = Boolean(title && /deep dive/i.test(title));
+    return (
+      <span className={styles.bannerIconBox} aria-hidden="true">
+        {isPatch ? (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6M8 13h8M8 17h5" />
+          </svg>
+        ) : isDeepDive ? (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z" />
+            <path d="M9.5 12l1.8 1.8 3.7-3.8" />
+          </svg>
+        )}
+      </span>
+    );
+  }
   if (theme === "frost") {
     return (
       <svg className={styles.bannerGlyph} viewBox="0 0 120 72" fill="none" aria-hidden="true">
         <circle cx="92" cy="36" r="34" fill="currentColor" opacity="0.1" />
         <path d="M92 14v44M70 36h44M77 21l30 30M107 21L77 51" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" opacity="0.55" />
         <circle cx="92" cy="36" r="5" fill="currentColor" opacity="0.85" />
-      </svg>
-    );
-  }
-  if (theme === "gold") {
-    return (
-      <svg className={styles.bannerGlyph} viewBox="0 0 120 72" fill="none" aria-hidden="true">
-        <circle cx="92" cy="36" r="34" fill="currentColor" opacity="0.12" />
-        <path d="M92 16l5.4 11 12.1 1.8-8.8 8.5 2.1 12-10.8-5.7-10.8 5.7 2.1-12-8.8-8.5 12.1-1.8L92 16z" stroke="currentColor" strokeWidth="2.2" fill="currentColor" fillOpacity="0.22" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -797,7 +830,7 @@ export default function FcMobileEventsPage() {
                   return (
                     <article key={item.id} className={`${styles.eventCard} ${styles[`theme_${theme}`]}`}>
                       <div className={`${styles.eventBanner} ${styles[`banner_${theme}`]}`}>
-                        <EventArtGlyph theme={theme} />
+                        <EventArtGlyph theme={theme} title={item.title} />
                         <div className={styles.bannerTop}>
                           <span className={styles.bannerTag}>
                             {item.confidence === "CONFIRMED" && <span className={styles.liveDot} aria-hidden="true" />}
@@ -826,7 +859,7 @@ export default function FcMobileEventsPage() {
                           </div>
                         )}
 
-                        <p className={styles.summary}>{item.summary}</p>
+                        <p className={styles.summary}>{smartEventSummary(item)}</p>
 
                         {detailChips.length > 0 && (
                           <div className={styles.rewards}>

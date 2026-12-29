@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { authenticatedRequest, subscribeAuthenticatedEvents } from '@/lib/auth-client';
+import { authenticatedRequest } from '@/lib/auth-client';
 import styles from './match-room-chat.module.css';
 
 interface ChatMessage {
@@ -47,9 +47,11 @@ function formatTime(iso: string) {
 export function MatchRoomChat({
   matchId,
   enabled,
+  refreshKey = 0,
 }: {
   matchId: string;
   enabled: boolean;
+  refreshKey?: number;
 }) {
   const [data, setData] = useState<ChatPayload | null>(null);
   const [open, setOpen] = useState(true);
@@ -81,18 +83,10 @@ export function MatchRoomChat({
     if (!enabled) return;
     const controller = new AbortController();
     void load(controller.signal);
-    const stop = subscribeAuthenticatedEvents(
-      `/matches/${encodeURIComponent(matchId)}/events`,
-      () => {
-        void load();
-      },
-      () => {},
-    );
     return () => {
       controller.abort();
-      stop();
     };
-  }, [enabled, matchId, load]);
+  }, [enabled, matchId, refreshKey, load]);
 
   useEffect(() => {
     if (open && listRef.current) {

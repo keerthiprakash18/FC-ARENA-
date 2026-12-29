@@ -194,13 +194,16 @@
 .chipRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .chipLink {
   display: inline-flex;
   align-items: center;
-  padding: 2.5px 6.5px;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 7px;
   border-radius: 7px;
   border: 1px solid rgb(255 255 255 / 20%);
   background: rgb(255 255 255 / 10%);
@@ -212,6 +215,9 @@
 }
 
 .ctaGold {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   margin-top: auto;
   font-size: 11.5px;
   font-weight: 850;
@@ -220,6 +226,9 @@
 }
 
 .ctaCyan {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   margin-top: auto;
   font-size: 11.5px;
   font-weight: 850;
@@ -291,12 +300,15 @@
   }
 
   .chipLink {
-    padding: 2px 5px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 2px 6px;
     font-size: 9.5px;
   }
 
   .ctaGold,
   .ctaCyan {
+    min-height: 24px;
     font-size: 11px;
   }
 }

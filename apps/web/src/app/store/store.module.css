@@ -1,0 +1,446 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding-bottom: 32px;
+}
+
+.walletBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+}
+
+.walletMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.walletStat {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.walletCoin {
+  color: #f6ce7a;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.walletStat strong {
+  color: var(--theme-text);
+  font-size: 24px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.walletStat span {
+  color: var(--theme-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.earnLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--theme-primary);
+  background: var(--theme-primary-soft);
+  color: var(--theme-text);
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.earnLink:hover {
+  background: var(--theme-primary);
+  color: var(--theme-on-primary);
+}
+
+.notice {
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-secondary-background);
+  color: var(--theme-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.noticeError {
+  border-color: var(--theme-danger);
+  background: var(--theme-danger-soft);
+}
+
+.noticeSuccess {
+  border-color: var(--theme-success);
+  background: var(--theme-success-soft);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.previewColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 84px;
+  min-width: 0;
+}
+
+.previewPanel {
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.previewEyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--theme-primary);
+}
+
+.previewTitle {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--theme-text);
+  margin: 2px 0 0;
+}
+
+.resetPreview {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-secondary-background);
+  color: var(--theme-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.resetPreview:hover {
+  color: var(--theme-text);
+  border-color: var(--theme-primary);
+}
+
+.previewFrame {
+  max-width: 310px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.previewMeta {
+  color: var(--theme-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.catalogColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  min-height: 44px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+  color: var(--theme-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.filterPill[aria-pressed='true'] {
+  border-color: var(--theme-primary);
+  background: var(--theme-primary);
+  color: var(--theme-on-primary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+  min-width: 0;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.cardPreviewing {
+  border-color: var(--theme-primary);
+}
+
+.cardPrestige {
+  border-color: rgb(246 210 114 / 65%);
+  background: linear-gradient(160deg, rgb(66 49 18 / 32%), var(--theme-surface) 60%);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cardCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rarityRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.rarityBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--theme-border);
+  color: var(--theme-text-secondary);
+  background: var(--theme-secondary-background);
+}
+
+.rarityRARE {
+  color: #7dd3fc;
+  border-color: rgb(125 211 252 / 55%);
+  background: rgb(17 34 85 / 60%);
+}
+
+.rarityEPIC {
+  color: #d8b4fe;
+  border-color: rgb(216 180 254 / 55%);
+  background: rgb(46 21 66 / 60%);
+}
+
+.rarityLEGENDARY {
+  color: #fde68a;
+  border-color: rgb(246 206 122 / 65%);
+  background: rgb(56 41 12 / 75%);
+}
+
+.rarityEARNED {
+  color: #fef0c2;
+  border-color: #f6d272;
+  background: rgb(72 52 16 / 85%);
+}
+
+.cardCopy h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--theme-text);
+  overflow-wrap: anywhere;
+}
+
+.cardCopy p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--theme-text-secondary);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.previewButton {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-secondary-background);
+  color: var(--theme-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primaryButton {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--theme-primary);
+  background: var(--theme-primary);
+  color: var(--theme-on-primary);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.primaryButton:disabled {
+  border-color: var(--theme-border);
+  background: var(--theme-secondary-background);
+  color: var(--theme-text-secondary);
+  cursor: default;
+}
+
+.prestigeSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgb(246 210 114 / 45%);
+  background: linear-gradient(155deg, rgb(61 44 16 / 26%), var(--theme-surface) 65%);
+}
+
+.prestigeSection h2 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 850;
+  color: var(--theme-text);
+}
+
+.prestigeSection > p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--theme-text-secondary);
+  line-height: 1.55;
+}
+
+.prestigeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.prestigeRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-secondary-background);
+}
+
+.prestigeRowEarned {
+  border-color: rgb(246 210 114 / 65%);
+  background: rgb(52 38 14 / 45%);
+}
+
+.prestigeRow strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--theme-text);
+}
+
+.prestigeRow span {
+  font-size: 12px;
+  color: var(--theme-text-secondary);
+  line-height: 1.45;
+}
+
+.shortHint {
+  font-size: 11px;
+  color: var(--theme-text-secondary);
+  margin: 0;
+}
+
+.resetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resetRow button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--theme-border);
+  background: transparent;
+  color: var(--theme-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .previewColumn {
+    position: static;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid,
+  .prestigeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

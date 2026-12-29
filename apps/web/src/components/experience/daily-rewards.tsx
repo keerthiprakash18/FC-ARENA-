@@ -1,8 +1,9 @@
 "use client";
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { FcDialog } from '@/components/fc/fc-dialog';
 import { authenticatedRequest } from '@/lib/auth-client';
-import { adjacentMonth, monthCells, type DailyRewardsData } from '@/lib/daily-rewards';
+import { adjacentMonth, cosmeticGlyph, monthCells, type DailyRewardsData } from '@/lib/daily-rewards';
 import { errorMessage, type ApiData } from '@/lib/player-experience';
 
 export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
@@ -119,8 +120,9 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
             })}</tr>)}</tbody></table>
           <p className="daily-note">Check-ins reset at 00:00 IST. Missing a day starts a new streak; your collected coins stay with you.</p>
         </div>
-        <div className="daily-studio"><span className="daily-eyebrow">CARD STUDIO</span><h3>Earn it. Style it.</h3><p className="daily-note">Cosmetics appear on your profile and downloaded player card. Your match XP and rankings stay based on verified results.</p>
-          {data.catalog.map(item=><article className="daily-cosmetic" key={item.id}><div className={`daily-swatch cosmetic-${item.id}`} aria-hidden="true">{item.kind==='BADGE'?'✦':'FC'}</div><div><h4>{item.name}</h4><p>{item.description}</p>
+        <div className="daily-studio"><span className="daily-eyebrow">ARENA STORE</span><h3>Earn it. Style it.</h3><p className="daily-note">Spend Arena Coins on original card themes and badges. Trophies and 24K Arena Gold can only be earned by winning.</p>
+          <Link href="/store" className="daily-store-cta">Open Arena Store · {data.catalog.length} items →</Link>
+          {data.catalog.slice(0, 4).map(item=><article className="daily-cosmetic" key={item.id}><div className={`daily-swatch cosmetic-${item.id}`} aria-hidden="true">{item.kind==='BADGE'?cosmeticGlyph(item.id):'FC'}</div><div><h4>{item.name}</h4><p>{item.description}</p>
             <button type="button" aria-label={item.equipped?`${item.name} equipped`:item.owned?`Use ${item.name}`:`Unlock ${item.name} for ${item.price} coins`}
               disabled={busy||item.equipped||(!item.owned&&data.balance<item.price)} onClick={()=>void act(item.owned?'equip':'purchase',item.id)}>
               {item.equipped?'Equipped ✓':item.owned?'Use':`Unlock · ${item.price} coins`}</button></div></article>)}

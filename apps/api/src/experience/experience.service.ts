@@ -8,6 +8,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SafetyService } from '../security/safety.service.js';
 import { cosmeticSelection } from './daily-reward-policy.js';
+import { computePlayerPrestige } from './prestige-policy.js';
 import {
   PLAYER_FRAMES,
   summarizeExperience,
@@ -114,13 +115,16 @@ export class ExperienceService {
       }),
       db.playerExperiencePreferences.findUnique({ where: { userId } }),
     ]);
-    const wallet = await db.playerRewardWallet.findUnique({where:{userId},select:{background:true,badge:true}});
+    const [wallet, prestige] = await Promise.all([
+      db.playerRewardWallet.findUnique({where:{userId},select:{background:true,badge:true}}),
+      computePlayerPrestige(db, userId),
+    ]);
     return { ...summarizeExperience(
       weeks,
       completedTournaments,
       hasTeam > 0,
       preferences?.frame,
-    ), cosmetics: cosmeticSelection(wallet?.background,wallet?.badge) };
+    ), cosmetics: cosmeticSelection(wallet?.background, wallet?.badge, prestige.canEquipLegendGold), prestige };
   }
 
   async getMine(userId: string) {
@@ -154,6 +158,7 @@ export class ExperienceService {
       verifiedMatches,
       completedTournaments,
       cosmetics,
+      prestige,
     } = summary;
     return {
       success: true,
@@ -168,6 +173,7 @@ export class ExperienceService {
         verifiedMatches,
         completedTournaments,
         cosmetics,
+        prestige,
       },
       error: null,
     };

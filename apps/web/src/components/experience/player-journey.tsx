@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { authenticatedRequest } from "@/lib/auth-client";
-import { cosmeticPalette, cosmeticBadge } from '@/lib/daily-rewards';
+import { cosmeticAccent, cosmeticBadge, cosmeticGlyph, cosmeticPalette } from '@/lib/daily-rewards';
 import {
   errorMessage,
   type ApiData,
@@ -79,22 +79,23 @@ export function PlayerJourney({
       canvas.height = 1350;
       const c = canvas.getContext("2d");
       if (!c) throw new Error("Your browser could not create the player card.");
-      const accent =
-        data.frame === "SKY"
+      const bgId = data.cosmetics?.background;
+      const accent = cosmeticAccent(bgId) ??
+        (data.frame === "SKY"
           ? "#7dd3fc"
           : data.frame === "GOLD"
             ? "#f6ce7a"
             : data.frame === "CHAMPION"
               ? "#d8b4fe"
-              : "#a6e9d6";
+              : "#a6e9d6");
       const bg = c.createLinearGradient(0, 0, 1080, 1350);
-      const palette=cosmeticPalette(data.cosmetics?.background);
+      const palette = cosmeticPalette(bgId);
       bg.addColorStop(0, palette[0]);
       bg.addColorStop(1, palette[1]);
       c.fillStyle = bg;
       c.fillRect(0, 0, 1080, 1350);
       c.strokeStyle = accent;
-      c.lineWidth = 4;
+      c.lineWidth = bgId === "PRESTIGE_GOLD" ? 8 : 4;
       c.strokeRect(35, 35, 1010, 1280);
       c.globalAlpha = 0.12;
       c.lineWidth = 3;
@@ -106,7 +107,13 @@ export function PlayerJourney({
       c.textAlign = "left";
       c.fillStyle = accent;
       c.font = "bold 27px sans-serif";
-      c.fillText("FC ARENA  /  PLAYER EDITION", 85, 110);
+      c.fillText(
+        bgId === "PRESTIGE_GOLD"
+          ? "FC ARENA  /  24K LEGEND EDITION"
+          : "FC ARENA  /  PLAYER EDITION",
+        85,
+        110,
+      );
       c.textAlign = "center";
       let avatar: HTMLImageElement | null = null;
       if (player.avatar) {
@@ -199,7 +206,21 @@ export function PlayerJourney({
       c.font = "24px sans-serif";
       c.fillText("Verified participation. Your football journey.", 540, 1200);
       c.fillText("fcarena.in", 540, 1260);
-      if(cosmeticBadge(data.cosmetics?.badge)){c.fillStyle=accent;c.font='bold 25px sans-serif';c.fillText(`✦ ${cosmeticBadge(data.cosmetics?.badge)}`,540,1110);}
+      const badgeText = cosmeticBadge(data.cosmetics?.badge);
+      if (badgeText) {
+        c.fillStyle = accent;
+        c.font = 'bold 25px sans-serif';
+        c.fillText(`${cosmeticGlyph(data.cosmetics?.badge)} ${badgeText}`, 540, 1110);
+      }
+      if (data.prestige?.badges && data.prestige.badges.length > 0) {
+        c.fillStyle = '#f6d272';
+        c.font = 'bold 22px sans-serif';
+        c.fillText(
+          data.prestige.badges.slice(0, 3).map((b) => b.shortLabel.toUpperCase()).join('  ·  '),
+          540,
+          1068,
+        );
+      }
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (value) =>

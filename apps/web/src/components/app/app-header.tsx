@@ -109,6 +109,11 @@ const quickSearchItems = [
     href: '/experience#daily-check-in',
   },
   {
+    label: 'Arena Store',
+    keywords: 'store shop coins themes badges cosmetics prestige gold',
+    href: '/store',
+  },
+  {
     label: 'Notifications',
     keywords: 'notifications alerts',
     href: '/notifications',

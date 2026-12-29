@@ -85,7 +85,7 @@ async function fetchWithTimeout(
   };
   const timedOut = () => {
     const reason = new ApiError({ code: 'REQUEST_TIMEOUT',
-      message: 'FC ARENA is taking longer than expected. Please retry shortly.', status: 408 });
+      message: 'FC ARENA is taking longer than expected. Check your connection and retry.', status: 408 });
     rejectCancellation(reason);
     controller.abort(reason);
   };

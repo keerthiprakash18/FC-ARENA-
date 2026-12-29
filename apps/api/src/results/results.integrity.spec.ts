@@ -26,6 +26,15 @@ const correctionServiceSource =
     'utf8',
   );
 
+const rebuildStatsSource =
+  readFileSync(
+    new URL(
+      './rebuild-tournament-statistics.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+
 function extractMethod(
   source: string,
   methodName: string,
@@ -234,11 +243,23 @@ describe(
         expect(
           correctionServiceSource,
         ).toContain(
+          'rebuildTournamentStatisticsInTransaction',
+        );
+
+        expect(
+          resultsServiceSource,
+        ).toContain(
+          'rebuildTournamentStatisticsInTransaction',
+        );
+
+        expect(
+          rebuildStatsSource,
+        ).toContain(
           'isCanonicalCompletedFixture',
         );
 
         expect(
-          correctionServiceSource,
+          rebuildStatsSource,
         ).toMatch(
           /canonicalMatches[\s\S]*deduplicateFixtureRecords\([\s\S]*\.filter\([\s\S]*isCanonicalCompletedFixture/,
         );

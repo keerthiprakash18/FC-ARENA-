@@ -145,7 +145,7 @@ describe('createStandingAdjustment match fixture.phase regression', () => {
       tournamentStandingAdjustment: { create: adjCreate },
       auditLog: { create: auditCreate },
     };
-    const prisma = { $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)) };
+    const prisma = { $transactionWithRetry: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)) };
     const authorization = { assertCanManageStandings: vi.fn().mockResolvedValue(undefined) };
     const rebuildTournamentStatistics = vi.fn().mockResolvedValue(undefined);
     const service = Object.assign(Object.create(ResultsService.prototype), {
@@ -154,11 +154,11 @@ describe('createStandingAdjustment match fixture.phase regression', () => {
       rebuildTournamentStatistics,
       cache: null,
     });
-    return { service, matchFindFirst, adjCreate, auditCreate, rebuildTournamentStatistics };
+    return { service, prisma, matchFindFirst, adjCreate, auditCreate, rebuildTournamentStatistics };
   }
 
   it('selects fixture.phase (not removed fixture.stage) and applies +GA penalty on confirmed STAGE match', async () => {
-    const { service, matchFindFirst, adjCreate, rebuildTournamentStatistics } = makeService('STAGE', 'res-1');
+    const { service, prisma, matchFindFirst, adjCreate, rebuildTournamentStatistics } = makeService('STAGE', 'res-1');
     const res = await service.createStandingAdjustment('admin-1', 't-1', {
       registrationId: 'away-reg',
       matchId: 'match-1',
@@ -169,6 +169,10 @@ describe('createStandingAdjustment match fixture.phase regression', () => {
     const selectArg = matchFindFirst.mock.calls[0][0].select.fixture.select;
     expect(selectArg).toHaveProperty('phase', true);
     expect(selectArg).not.toHaveProperty('stage');
+    expect(prisma.$transactionWithRetry).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'Serializable',
+      timeout: 30000,
+    });
     expect(adjCreate).toHaveBeenCalledTimes(1);
     expect(rebuildTournamentStatistics).toHaveBeenCalledTimes(1);
     expect(res.data.labels).toEqual(['+4 GA']);

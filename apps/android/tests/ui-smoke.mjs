@@ -179,6 +179,7 @@ async function prepare(page) {
           }}],
         }; break;
         case '/api/matches/result-test/scheduling': data = { enabled: false, proposals: [] }; break;
+        case '/api/matches/result-test/chat': data = { myUserId: 'smoke', mySide: 'HOME', isAdmin: false, canSend: true, messages: [] }; break;
         case '/api/telemetry/web-vitals': data = { accepted: true }; break;
         default:
           data = phaseData[url.pathname];

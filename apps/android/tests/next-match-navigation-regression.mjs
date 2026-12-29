@@ -39,6 +39,7 @@ try {
         '/api/matches/second/results': { isLeagueAdmin: false, canVerifyResult: false, confirmedResultSubmissionId: null, submissions: [] },
         '/api/matches/second/ocr/latest': { extraction: null },
         '/api/matches/second/scheduling': { enabled: false, proposals: [] },
+        '/api/matches/second/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
         '/api/matches/second/events': (route, headers) => route.fulfill({ headers: { ...headers, 'content-type': 'text/event-stream' },
           body: 'event: connected\ndata: {"type":"connected"}\n\n' }),
       }, onMutation: (route, headers) => {

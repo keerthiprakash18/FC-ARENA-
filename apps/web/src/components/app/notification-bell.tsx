@@ -35,7 +35,7 @@ export function NotificationBell() {
             ? `${unreadCount} unread notifications`
             : 'Notifications'
         }
-        className="theme-header-icon relative grid h-11 w-11 place-items-center rounded-xl border border-transparent transition duration-200"
+        className="theme-header-icon relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 sm:h-11 sm:w-11"
       >
         <svg
           viewBox="0 0 24 24"

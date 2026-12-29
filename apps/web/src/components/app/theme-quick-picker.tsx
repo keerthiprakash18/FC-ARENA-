@@ -150,7 +150,7 @@ export function ThemeQuickPicker() {
               !current,
           );
         }}
-        className="theme-profile-chip theme-text relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] shadow-[0_4px_14px_rgba(11,37,69,0.08)] transition duration-200 hover:border-[var(--theme-primary)] hover:bg-[var(--theme-primary-soft)]"
+        className="theme-profile-chip theme-text relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] shadow-[0_4px_14px_rgba(11,37,69,0.08)] transition duration-200 hover:border-[var(--theme-primary)] hover:bg-[var(--theme-primary-soft)] sm:h-10 sm:w-10"
       >
         <FcIcon
           name="football"

@@ -8,14 +8,16 @@
 .ticker {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border-radius: 13px;
-  border: 1px solid rgb(212 166 68 / 42%);
-  background: linear-gradient(90deg, #0b1220 0%, #131c2e 65%, #1d180a 100%);
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  border: 1px solid rgb(239 68 68 / 48%);
+  background: linear-gradient(95deg, #1b0b10 0%, #101827 55%, #0c1424 100%);
   color: #f8fafc;
   min-width: 0;
   overflow: hidden;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 24%);
   contain: layout style paint;
 }
 
@@ -24,23 +26,24 @@
   align-items: center;
   gap: 5px;
   flex-shrink: 0;
-  padding: 3px 8px;
+  padding: 5px 10px;
   border-radius: 999px;
-  background: #0d3a2a;
-  border: 1px solid rgb(52 211 153 / 72%);
-  color: #d1fae5 !important;
-  font-size: 9.5px;
-  font-weight: 900;
+  background: #dc2626;
+  border: 1px solid #f87171;
+  color: #ffffff !important;
+  font-size: 10.5px;
+  font-weight: 950;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  box-shadow: 0 0 12px rgb(220 38 38 / 42%);
 }
 
 .pulseDot {
-  width: 6px;
-  height: 6px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 999px;
-  background: #34d399;
-  animation: hubPulse 1.4s ease-in-out 2;
+  background: #ffffff;
+  animation: hubPulse 1.2s ease-in-out 2;
 }
 
 .tickerLink {
@@ -48,23 +51,44 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   text-decoration: none;
   color: #ffffff !important;
-  animation: hubSlideIn 0.24s ease-out;
+  animation: hubSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tickerTopRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tickerTag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 12%);
+  color: #fde68a !important;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
 .tickerTitle {
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #fef3c7 !important;
+  font-size: 13.5px;
+  font-weight: 850;
+  line-height: 1.22;
+  color: #ffffff !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tickerMeta {
-  font-size: 10.5px;
+  font-size: 10px;
+  font-weight: 600;
   color: #94a3b8 !important;
   white-space: nowrap;
   overflow: hidden;
@@ -77,12 +101,12 @@
   min-height: 34px;
   display: inline-grid;
   place-items: center;
-  border-radius: 9px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  background: rgb(255 255 255 / 8%);
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 10%);
   color: #ffffff !important;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 900;
 }
 
@@ -251,7 +275,7 @@
 @keyframes hubSlideIn {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -265,16 +289,22 @@
   }
 
   .ticker {
-    padding: 6px 8px;
-    gap: 6px;
+    min-height: 48px;
+    padding: 7px 9px;
+    gap: 8px;
+  }
+
+  .tickerBadge {
+    padding: 4px 8px;
+    font-size: 10px;
   }
 
   .tickerTitle {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .tickerMeta {
-    display: none;
+    font-size: 9.5px;
   }
 
   .cards {

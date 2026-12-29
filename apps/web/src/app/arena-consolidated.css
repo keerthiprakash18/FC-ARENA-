@@ -2880,8 +2880,8 @@ html[data-native-app="android"] :where(.fc-busy-indicator, .theme-search-menu, .
 .player-edition[data-background="AURORA_STADIUM"] { background:radial-gradient(circle at 18% 20%,rgb(165 243 252 / 18%),transparent 50%),radial-gradient(circle at 82% 80%,rgb(99 102 241 / 18%),transparent 52%),linear-gradient(145deg,#17274d,#091f26); --frame:#a5f3fc; }
 .player-edition[data-background="PRESTIGE_GOLD"] { background:linear-gradient(132deg,#664c18 0%,#2d2007 38%,#f6d27236 48%,#120c04 58%,#33240a 100%); --frame:#f6d272; border-color:#f6d272; box-shadow:0 18px 48px rgb(246 210 114 / 24%); }
 .player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"]) { overflow:hidden; }
-.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"])::after { content:""; position:absolute; inset:-30% auto -30% -70%; width:48%; pointer-events:none; background:linear-gradient(105deg,transparent 0%,rgb(255 236 184 / 24%) 50%,transparent 100%); opacity:0; animation:edition-foil 2.4s ease-in-out 1; }
-.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"]):hover::after { animation:edition-foil 1.5s ease-in-out 1; }
+.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"])::after { content:""; position:absolute; inset:-30% auto -30% -70%; width:42%; pointer-events:none; background:linear-gradient(105deg,transparent 0%,rgb(255 255 255 / 14%) 50%,transparent 100%); opacity:0; animation:edition-foil 2.8s cubic-bezier(.22,1,.36,1) 1; }
+.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"]):hover::after { animation:edition-foil 1.8s cubic-bezier(.22,1,.36,1) 1; }
 @keyframes edition-foil { 0%,68% { transform:translateX(-15%) rotate(16deg); opacity:0; } 80% { opacity:1; } 100% { transform:translateX(460%) rotate(16deg); opacity:0; } }
 .player-edition[data-prestige-tier="LEGEND"] .edition-portrait { box-shadow:0 0 0 3px #f6d272,0 0 22px rgb(246 210 114 / 38%); }
 .player-edition[data-prestige-tier="PODIUM"] .edition-portrait { box-shadow:0 0 0 3px #cbd5e1,0 0 18px rgb(203 213 225 / 26%); }

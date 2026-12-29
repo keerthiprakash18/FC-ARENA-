@@ -52,7 +52,7 @@ export function NotificationBell() {
         </svg>
 
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 grid min-h-[19px] min-w-[19px] place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-white">
+          <span className="absolute -right-0.5 -top-0.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-1 ring-white">
             {unreadCount > 99
               ? '99+'
               : unreadCount}

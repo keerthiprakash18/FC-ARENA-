@@ -1,6 +1,7 @@
 "use client";
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 import { ArenaHubCards, ArenaHubTicker } from '@/components/fc/arena-hub-strip';
+import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from '@/lib/daily-rewards';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
 import { PersonalAwardRanks, type PersonalAwardRankMetric } from "@/components/fc/personal-award-ranks";
@@ -468,6 +469,7 @@ export default function DashboardPage() {
     glove: PersonalAwardRankMetric | null;
   } | null>(null);
   const [awardsLoading, setAwardsLoading] = useState(false);
+  const [equippedCosmetics, setEquippedCosmetics] = useState<{ badge: string | null; title: string | null } | null>(null);
   const [fantasySummary, setFantasySummary] = useState<{
     pts: number;
     contestName: string;
@@ -480,6 +482,26 @@ export default function DashboardPage() {
     const interval = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const loadCosmetics = () => {
+      authenticatedRequest<{ data?: { cosmetics?: { badge?: string | null; title?: string | null } } }>('/experience/me')
+        .then((res) => {
+          if (!active) return;
+          const c = res.data?.cosmetics;
+          if (c) setEquippedCosmetics({ badge: c.badge ?? null, title: c.title ?? null });
+        })
+        .catch(() => {});
+    };
+    loadCosmetics();
+    window.addEventListener('fc-arena:cosmetics-changed', loadCosmetics);
+    return () => {
+      active = false;
+      window.removeEventListener('fc-arena:cosmetics-changed', loadCosmetics);
+    };
+  }, [user?.id]);
 
   const initialLoad = useRecoverableLoad(async signal => {
     if (!career) setLoading(true);
@@ -948,6 +970,20 @@ export default function DashboardPage() {
                     <p className="theme-secondary-text mt-0.5 truncate text-xs font-medium">
                       {selectedMembership?.league.name ? `${selectedMembership.league.name} · ${playerCode}` : `Player ID · ${playerCode}`}
                     </p>
+                    {equippedCosmetics && (cosmeticTitle(equippedCosmetics.title) || cosmeticBadge(equippedCosmetics.badge)) ? (
+                      <Link
+                        href="/experience"
+                        style={{ color: "#fde68a", backgroundColor: "rgba(45, 33, 9, 0.85)", borderColor: "rgba(212, 166, 68, 0.65)" }}
+                        className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold no-underline"
+                      >
+                        {cosmeticBadge(equippedCosmetics.badge) ? (
+                          <span>{cosmeticGlyph(equippedCosmetics.badge)} {cosmeticBadge(equippedCosmetics.badge)}</span>
+                        ) : null}
+                        {cosmeticTitle(equippedCosmetics.title) ? (
+                          <span>{cosmeticTitle(equippedCosmetics.title)}</span>
+                        ) : null}
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
                 {isVisible("stats") ? (

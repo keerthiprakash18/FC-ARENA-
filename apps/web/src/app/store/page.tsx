@@ -74,6 +74,48 @@ const HONOUR_VAULT = [
   },
 ] as const;
 
+function perkDestination(kind: CosmeticKind | "FREEZE"): { label: string; short: string; href: string; cta: string } {
+  switch (kind) {
+    case "BACKGROUND":
+    case "BADGE":
+    case "TITLE":
+      return {
+        label: "Profile & Public Player Card",
+        short: "Profile Card",
+        href: "/experience",
+        cta: "View on Card →",
+      };
+    case "SHARE_THEME":
+      return {
+        label: "Player & Match Share Cards",
+        short: "Share Cards",
+        href: "/experience",
+        cta: "Open Share →",
+      };
+    case "CHAT_FLAIR":
+      return {
+        label: "Arena Talk Posts & Replies",
+        short: "Arena Talk",
+        href: "/arena-talk",
+        cta: "See in Talk →",
+      };
+    case "PITCH_THEME":
+      return {
+        label: "Fantasy Squad Pitch",
+        short: "Fantasy Pitch",
+        href: "/fantasy",
+        cta: "Open Pitch →",
+      };
+    case "FREEZE":
+      return {
+        label: "Daily Check-in Streak Shield",
+        short: "Check-in Streak",
+        href: "/experience#daily-check-in",
+        cta: "View Streak →",
+      };
+  }
+}
+
 function rarityClassName(rarity?: CosmeticRarity) {
   if (rarity === "LEGENDARY") return styles.rarityLEGENDARY;
   if (rarity === "EPIC") return styles.rarityEPIC;
@@ -209,7 +251,7 @@ export default function ArenaStorePage() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; href?: string; cta?: string } | null>(null);
   const pendingRef = useRef(false);
 
   const loadAll = useCallback(async () => {
@@ -257,8 +299,21 @@ export default function ArenaStorePage() {
     pendingRef.current = true;
     setBusy(true);
     setError("");
-    setNotice("");
+    setNotice(null);
     try {
+      const targetItem =
+        kind === "streak-freeze"
+          ? null
+          : rewards.catalog.find((i) => i.id === itemId) ??
+            rewards.prestigeCatalog?.find((i) => i.id === itemId) ??
+            null;
+      const dest =
+        kind === "streak-freeze"
+          ? perkDestination("FREEZE")
+          : targetItem
+            ? perkDestination(targetItem.kind)
+            : { label: "Profile Card", short: "Profile", href: "/experience", cta: "View Card →" };
+
       const url =
         kind === "streak-freeze"
           ? "/experience/me/perks/streak-freeze"
@@ -283,17 +338,28 @@ export default function ArenaStorePage() {
         setPreviewBackground(null);
         setPreviewBadge(null);
         setPreviewTitle(null);
+        if (targetItem && canPreview(targetItem.kind)) setPreviewOpen(true);
         window.dispatchEvent(new Event("fc-arena:cosmetics-changed"));
       }
       const receipt = response.data.receipt;
       setNotice(
         kind === "streak-freeze"
-          ? "Streak Freeze added! Your next missed day is protected."
+          ? {
+              text: `Streak Freeze added! Auto-protects your Daily Check-in streak (${dest.label}).`,
+              href: dest.href,
+              cta: dest.cta,
+            }
           : kind === "purchase"
             ? receipt?.alreadyApplied
-              ? "You already own this item."
-              : "Unlocked! Tap Equip to wear it."
-            : "Equipped on your profile!",
+              ? { text: `You already own this item — shown on ${dest.label}.`, href: dest.href, cta: dest.cta }
+              : {
+                  text: `Unlocked${targetItem ? ` ${targetItem.name}` : ""}! Tap Equip to show it on ${dest.label}.`,
+                }
+            : {
+                text: `Equipped${targetItem ? ` ${targetItem.name}` : ""}! Live on your ${dest.label}.`,
+                href: dest.href,
+                cta: dest.cta,
+              },
       );
       window.dispatchEvent(new Event("fc-arena:rewards-changed"));
       if (typeof BroadcastChannel !== "undefined") {
@@ -425,10 +491,32 @@ export default function ArenaStorePage() {
           </div>
         )}
         {notice && (
-          <div role="status" className={`${styles.notice} ${styles.noticeSuccess}`}>
-            {notice}
+          <div role="status" className={`${styles.notice} ${styles.noticeSuccess} ${styles.noticeRow}`}>
+            <span>{notice.text}</span>
+            {notice.href && notice.cta && (
+              <Link href={notice.href} className={styles.noticeCta}>
+                {notice.cta}
+              </Link>
+            )}
           </div>
         )}
+
+        {/* Where your claimed perks actually appear */}
+        <div className={styles.perkMap} aria-label="Where equipped Store items appear">
+          <span className={styles.perkMapLabel}>See equipped items:</span>
+          <Link href="/experience" className={styles.perkMapLink}>
+            Profile Card ↗
+          </Link>
+          <Link href="/arena-talk" className={styles.perkMapLink}>
+            Arena Talk Flair ↗
+          </Link>
+          <Link href="/fantasy" className={styles.perkMapLink}>
+            Fantasy Pitch ↗
+          </Link>
+          <Link href="/experience#daily-check-in" className={styles.perkMapLink}>
+            Check-in Streak ↗
+          </Link>
+        </div>
 
         {!user || !career || !rewards ? (
           <div className={styles.packGrid} role="status" aria-label="Loading Arena Store">
@@ -638,6 +726,7 @@ export default function ArenaStorePage() {
                       </div>
                       <h3 className={styles.packTitle}>Streak Freeze</h3>
                       <p className={styles.packDesc}>Auto-saves your daily check-in streak if you miss 1 day.</p>
+                      <span className={styles.wherePill}>Shown on: Check-in Streak</span>
                       <div className={styles.packActions}>
                         <button
                           type="button"
@@ -689,6 +778,7 @@ export default function ArenaStorePage() {
                         </div>
                         <h3 className={styles.packTitle}>{item.name}</h3>
                         <p className={styles.packDesc}>{item.description}</p>
+                        <span className={styles.wherePill}>Shown on: {perkDestination(item.kind).short}</span>
                         <div className={styles.packActions}>
                           {canPreview(item.kind) && (
                             <button

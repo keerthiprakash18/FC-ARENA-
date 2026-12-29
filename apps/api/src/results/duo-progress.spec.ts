@@ -93,4 +93,60 @@ describe('persisted unfinished Duo games', () => {
   it.each([[], { revision: -1, games: [] }, { revision: 0, games: [{}] }])('rejects corrupt saved data rather than silently losing it', value => {
     expect(() => readDuoProgress(value)).toThrow();
   });
+
+  it('recovers cleanly when repeated 4v4 Team permutation swaps collide a departed player alias onto an active player', () => {
+    const teamTournament = { mode: 'TEAM', teamSize: 4, duoAggregateEnabled: true, duoGamesPerFixture: 4 };
+    const currentHome = [{ userId: 'shakeel' }, { userId: 'harish' }, { userId: 'alwin' }, { userId: 'shrikajon' }];
+    const away4 = [{ userId: 'mari' }, { userId: 'daniel' }, { userId: 'aswan' }, { userId: 'yamunesh' }];
+    // Historical deleted user chained through repeated manual rotations onto 'alwin',
+    // who already played a separate saved game in the same match.
+    const history = [
+      change('deleted-user', 'temp1'),
+      change('temp1', 'alwin'),
+      change('alwin', 'temp2'),
+      change('temp2', 'alwin'),
+    ];
+    const progress4 = readDuoProgress({
+      revision: 4,
+      games: [
+        { homePlayerId: 'deleted-user', awayPlayerId: 'mari', homeGoals: 1, awayGoals: 2, version: 1 },
+        { homePlayerId: 'shakeel', awayPlayerId: 'yamunesh', homeGoals: 2, awayGoals: 1, version: 1 },
+        { homePlayerId: 'harish', awayPlayerId: 'aswan', homeGoals: 0, awayGoals: 2, version: 1 },
+        { homePlayerId: 'alwin', awayPlayerId: 'daniel', homeGoals: 0, awayGoals: 0, version: 1 },
+      ],
+    });
+    const aliases = {
+      home: duoReplacementAliases(currentHome, history, ['deleted-user']),
+      away: new Map<string, string>(),
+    };
+    const plan4 = duoFixturePlan(progress4, currentHome, away4, 4, aliases);
+    expect(plan4.pairings).toHaveLength(4);
+    expect(plan4.pairings).toContainEqual({ homePlayerId: 'deleted-user', awayPlayerId: 'mari' });
+    // Validation succeeds while preserving the exact original saved player IDs.
+    const validated = validateDuoFixtureResult(
+      teamTournament,
+      currentHome,
+      away4,
+      { ...duoProgressSummary(progress4, 4), duoGames: progress4.games },
+      progress4,
+      aliases,
+    );
+    expect(validated?.map(g => g.homePlayerId)).toContain('deleted-user');
+
+    // Partial 3/4 match: saving the 4th game with the unused teammate works smoothly.
+    const progress3 = readDuoProgress({ revision: 3, games: progress4.games.slice(0, 3) });
+    const plan3 = duoFixturePlan(progress3, currentHome, away4, 4, aliases);
+    expect(plan3.pairings).toHaveLength(4);
+    expect(plan3.usedHomeIds.size).toBe(3);
+    const remainingHome = currentHome.find(m => !plan3.usedHomeIds.has(m.userId))!;
+    const saved4 = saveDuoGameProgress(
+      teamTournament,
+      currentHome,
+      away4,
+      progress3,
+      { homePlayerId: remainingHome.userId, awayPlayerId: 'daniel', homeGoals: 1, awayGoals: 0, expectedVersion: 0 },
+      aliases,
+    );
+    expect(saved4.games).toHaveLength(4);
+  });
 });

@@ -114,6 +114,11 @@ const quickSearchItems = [
     href: '/store',
   },
   {
+    label: 'FC Mobile Hub',
+    keywords: 'fc mobile events leaks rumors redeem codes promos',
+    href: '/events',
+  },
+  {
     label: 'Notifications',
     keywords: 'notifications alerts',
     href: '/notifications',

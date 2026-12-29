@@ -24,6 +24,7 @@ const baseMenuGroups: DrawerItem[][] = [
   [
     { href: '/experience', label: 'Player Journey', icon: 'calendar' },
     { href: '/store', label: 'Arena Store', icon: 'sparkle' },
+    { href: '/events', label: 'FC Mobile Hub', icon: 'announcement' },
     { href: '/awards', label: 'Awards', icon: 'trophy' },
     { href: '/arena-talk', label: 'Arena Talk', icon: 'announcement' },
     { href: '/notifications', label: 'Notifications', icon: 'bell' },

@@ -17,7 +17,7 @@ MANAGED=Path('/etc/fcarena/managed-release')
 LIVE_CWD=Path('/opt/fcarena/apps/api')
 SECONDARY_FLAGS=['PUSH_ENABLED','FIXTURE_DAY_REMINDERS_ENABLED','REGISTRATION_NOTIFICATIONS_ENABLED',
  'AUTH_RATE_LIMIT_CLEANUP_ENABLED','TOURNAMENT_REPORT_EXPORT_CLEANUP_ENABLED','CARD_EXPORT_CLEANUP_ENABLED',
- 'ARENA_MEDIA_CLEANUP_ENABLED','OCR_RETENTION_CLEANUP_ENABLED','OCR_WORKER_ENABLED']
+ 'ARENA_MEDIA_CLEANUP_ENABLED','OCR_RETENTION_CLEANUP_ENABLED','OCR_WORKER_ENABLED','FC_MOBILE_SYNC_ENABLED']
 PORTS={'api':{'primary':4000,'secondary':4001},'web':{'primary':3000,'secondary':3001}}
 UNITS=['fcarena-api','fcarena-api-secondary','fcarena-web','fcarena-web-secondary']
 def command(args,timeout=180):return subprocess.check_output(args,stderr=subprocess.PIPE,timeout=timeout).decode().strip()
@@ -111,6 +111,82 @@ COIN_ECONOMY_WALLET_LINES=(
  b'  pitchTheme String @default("CLASSIC") @db.VarChar(32)\n'
  b'  streakFreezes Int @default(0)\n'
 )
+FC_MOBILE_MIGRATION='migrations/20261229150000_fc_mobile_events_hub/migration.sql'
+FC_MOBILE_MIGRATION_HASH='86b5806b5a2d89d19d67248470cf81de289eee61c56ea38413ecb893aab2b1fd'
+FC_MOBILE_BASELINE_SCHEMA_HASH=COIN_ECONOMY_SCHEMA_HASH
+FC_MOBILE_SCHEMA_HASH='5266cd7f2c61372c6fcac4001f5dfaff3365d83f1dbfdf5d4f42f5cc7b0dc293'
+FC_MOBILE_USER_LINES=(
+ b'  fcMobileItemVotes      FcMobileItemVote[]\n'
+ b'  fcMobileReminders      FcMobileReminder[]\n'
+)
+FC_MOBILE_MODELS_BLOCK=(
+ b'\nmodel FcMobileItem {\n'
+ b'  id           String    @id @default(uuid()) @db.Uuid\n'
+ b'  sourceHash   String    @unique @db.VarChar(64)\n'
+ b'  title        String    @db.VarChar(180)\n'
+ b'  type         String    @db.VarChar(24)\n'
+ b'  confidence   String    @db.VarChar(16)\n'
+ b'  status       String    @default("PUBLISHED") @db.VarChar(16)\n'
+ b'  summary      String    @db.VarChar(320)\n'
+ b'  keyRewards   Json      @default("[]")\n'
+ b'  redeemCode   String?   @db.VarChar(32)\n'
+ b'  startsAt     DateTime?\n'
+ b'  endsAt       DateTime?\n'
+ b'  sourceLabel  String    @db.VarChar(80)\n'
+ b'  sourceUrl    String    @db.VarChar(500)\n'
+ b'  votesWorked  Int       @default(0)\n'
+ b'  votesExpired Int       @default(0)\n'
+ b'  createdAt    DateTime  @default(now())\n'
+ b'  updatedAt    DateTime  @updatedAt\n'
+ b'  votes        FcMobileItemVote[]\n'
+ b'  reminders    FcMobileReminder[]\n'
+ b'\n'
+ b'  @@index([status, type])\n'
+ b'  @@index([createdAt])\n'
+ b'  @@map("fc_mobile_items")\n'
+ b'}\n'
+ b'\nmodel FcMobileItemVote {\n'
+ b'  itemId    String   @db.Uuid\n'
+ b'  userId    String   @db.Uuid\n'
+ b'  vote      String   @db.VarChar(16)\n'
+ b'  createdAt DateTime @default(now())\n'
+ b'  item      FcMobileItem @relation(fields: [itemId], references: [id], onDelete: Cascade)\n'
+ b'  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)\n'
+ b'\n'
+ b'  @@id([itemId, userId])\n'
+ b'  @@index([userId])\n'
+ b'  @@map("fc_mobile_item_votes")\n'
+ b'}\n'
+ b'\nmodel FcMobileReminder {\n'
+ b'  itemId     String    @db.Uuid\n'
+ b'  userId     String    @db.Uuid\n'
+ b'  notifiedAt DateTime?\n'
+ b'  createdAt  DateTime  @default(now())\n'
+ b'  item       FcMobileItem @relation(fields: [itemId], references: [id], onDelete: Cascade)\n'
+ b'  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)\n'
+ b'\n'
+ b'  @@id([itemId, userId])\n'
+ b'  @@index([notifiedAt])\n'
+ b'  @@map("fc_mobile_reminders")\n'
+ b'}\n'
+ b'\nmodel FcMobileSyncRun {\n'
+ b'  id             String    @id @default(uuid()) @db.Uuid\n'
+ b'  startedAt      DateTime  @default(now())\n'
+ b'  finishedAt     DateTime?\n'
+ b'  status         String    @db.VarChar(16)\n'
+ b'  fetchedCount   Int       @default(0)\n'
+ b'  publishedCount Int       @default(0)\n'
+ b'  rejectedCount  Int       @default(0)\n'
+ b'  errorSummary   String?   @db.VarChar(500)\n'
+ b'\n'
+ b'  @@index([startedAt])\n'
+ b'  @@map("fc_mobile_sync_runs")\n'
+ b'}\n'
+)
+def fc_mobile_baseline_schema(schema):
+    assert schema.count(FC_MOBILE_USER_LINES)==1,'FC Mobile user relations differ from review'
+    assert schema.count(FC_MOBILE_MODELS_BLOCK)==1,'FC Mobile models differ from review'
+    return schema.replace(FC_MOBILE_USER_LINES,b'',1).replace(FC_MOBILE_MODELS_BLOCK,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -152,7 +228,8 @@ STANDING_ADJ_MODEL_BLOCK=(
 REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
  CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
- STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH}
+ STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH,
+ FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -237,6 +314,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==COIN_ECONOMY_BASELINE_SCHEMA_HASH,'Coin economy baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==COIN_ECONOMY_SCHEMA_HASH,'Coin economy changed unrelated schema'
         assert new['schema.prisma'].count(COIN_ECONOMY_WALLET_LINES)==1 and new['schema.prisma'].replace(COIN_ECONOMY_WALLET_LINES,b'',1)==old['schema.prisma'],'Coin economy migration changed unrelated schema'
+    if migration==FC_MOBILE_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==FC_MOBILE_BASELINE_SCHEMA_HASH,'FC Mobile baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==FC_MOBILE_SCHEMA_HASH,'FC Mobile changed unrelated schema'
+        assert fc_mobile_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'FC Mobile migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

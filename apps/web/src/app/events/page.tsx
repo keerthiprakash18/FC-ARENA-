@@ -110,11 +110,123 @@ function pickCategoryTag(item: FcMobileItemView): string {
   return "LIVE EVENT";
 }
 
-function cardTier(rating: number): "prime" | "icon" | "frost" | "emerald" {
-  if (rating >= 123) return "prime";
-  if (rating >= 120) return "icon";
-  if (rating >= 116) return "frost";
-  return "emerald";
+type PositionGroup = "gk" | "def" | "mid" | "fwd";
+
+function positionGroup(pos: string): PositionGroup {
+  const p = pos.toUpperCase();
+  if (p === "GK") return "gk";
+  if (["CB", "LB", "RB", "LWB", "RWB"].includes(p)) return "def";
+  if (["CDM", "CM", "CAM", "LM", "RM"].includes(p)) return "mid";
+  return "fwd";
+}
+
+function positionGroupLabel(group: PositionGroup): string {
+  if (group === "gk") return "KEEPER";
+  if (group === "def") return "DEFENDER";
+  if (group === "mid") return "MIDFIELD";
+  return "ATTACK";
+}
+
+function cardTierLabel(rating: number): string {
+  if (rating >= 123) return "PRIME";
+  if (rating >= 120) return "ICON";
+  if (rating >= 116) return "HERO";
+  return "LIVE";
+}
+
+function PositionArt({ group, monogram }: { group: PositionGroup; monogram: string }) {
+  if (group === "gk") {
+    return (
+      <div className={styles.futCrest} aria-hidden="true">
+        <svg viewBox="0 0 88 80" className={styles.futArtSvg} fill="none">
+          <path
+            d="M44 4 74 21v34L44 72 14 55V21L44 4Z"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            fill="currentColor"
+            fillOpacity="0.1"
+          />
+          <circle cx="44" cy="39" r="17" stroke="currentColor" strokeWidth="1.4" strokeDasharray="3 3" opacity="0.55" />
+          {/* Left glove silhouette */}
+          <path
+            d="M27 49V34c0-2 3-2 3 0v5h1.5V28c0-2 3-2 3 0v10H36V26.5c0-2 3-2 3 0v12h1.5V31c0-2 3-2 3 0v13c0 5-3.2 8.5-7.8 8.5H31c-2.5 0-4-1.4-4-3.5Z"
+            fill="currentColor"
+            fillOpacity="0.22"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          {/* Right glove silhouette (mirrored) */}
+          <path
+            d="M61 49V34c0-2-3-2-3 0v5h-1.5V28c0-2-3-2-3 0v10H52V26.5c0-2-3-2-3 0v12h-1.5V31c0-2-3-2-3 0v13c0 5 3.2 8.5 7.8 8.5H57c2.5 0 4-1.4 4-3.5Z"
+            fill="currentColor"
+            fillOpacity="0.22"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className={styles.futMonogram}>{monogram}</span>
+      </div>
+    );
+  }
+  if (group === "def") {
+    return (
+      <div className={styles.futCrest} aria-hidden="true">
+        <svg viewBox="0 0 88 80" className={styles.futArtSvg} fill="none">
+          <path
+            d="M44 5 72 15v23c0 17-12 28.5-28 35C28 66.5 16 55 16 38V15L44 5Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            fill="currentColor"
+            fillOpacity="0.14"
+          />
+          <path
+            d="M44 13 64 20.5v17c0 12.2-8.4 20.6-20 26-11.6-5.4-20-13.8-20-26v-17L44 13Z"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            opacity="0.55"
+          />
+          <path d="M24 44 64 24" stroke="currentColor" strokeWidth="1.4" opacity="0.4" />
+          <path d="M44 13v50.5" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
+        </svg>
+        <span className={styles.futMonogram}>{monogram}</span>
+      </div>
+    );
+  }
+  if (group === "mid") {
+    return (
+      <div className={styles.futCrest} aria-hidden="true">
+        <svg viewBox="0 0 88 80" className={styles.futArtSvg} fill="none">
+          <circle cx="44" cy="40" r="30" stroke="currentColor" strokeWidth="1.6" fill="currentColor" fillOpacity="0.1" />
+          <circle cx="44" cy="40" r="21" stroke="currentColor" strokeWidth="1.2" strokeDasharray="4 4" opacity="0.6" />
+          {/* Playmaker tactical arrows */}
+          <path d="M44 7v9M44 64v9M11 40h9M68 40h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+          <path d="M44 15 51 33 69 40 51 47 44 65 37 47 19 40 37 33 44 15Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+        </svg>
+        <span className={styles.futMonogram}>{monogram}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.futCrest} aria-hidden="true">
+      <svg viewBox="0 0 88 80" className={styles.futArtSvg} fill="none">
+        {/* Winged striker jersey silhouette */}
+        <path
+          d="M14 26 28 14h9l7 7 7-7h9l14 12-8 12-7-4v32H29V34l-7 4-8-12Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          fill="currentColor"
+          fillOpacity="0.16"
+          strokeLinejoin="round"
+        />
+        <path d="M37 14c1.8 4.2 12.2 4.2 14 0" stroke="currentColor" strokeWidth="1.4" opacity="0.6" />
+        <path d="M32 58h24" stroke="currentColor" strokeWidth="1.4" opacity="0.5" />
+        <path d="M44 7 46 11l4.5.6-3.2 3 .8 4.4L44 16.8 39.9 19l.8-4.4-3.2-3 4.5-.6L44 7Z" fill="currentColor" opacity="0.65" />
+      </svg>
+      <span className={styles.futMonogram}>{monogram}</span>
+    </div>
+  );
 }
 
 function playerMonogram(name: string): string {
@@ -518,43 +630,36 @@ export default function FcMobileEventsPage() {
             ) : (
               <>
                 <p className={styles.playerMeta}>
-                  Showing {filteredPlayers.length} of {playersData.total} live featured cards · Tap any card for full stats on RenderZ.
+                  Showing {filteredPlayers.length} of {playersData.total} live cards · Original role artwork (tap for real card &amp; stats on RenderZ).
                 </p>
                 <div className={styles.playerGrid}>
                   {filteredPlayers.map((player) => {
-                    const tier = cardTier(player.rating);
+                    const group = positionGroup(player.position);
+                    const tierLabel = cardTierLabel(player.rating);
                     return (
                       <a
                         key={`${player.id}:${player.programSlug}`}
                         href={player.playerUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${styles.futCard} ${styles[`tier_${tier}`]}`}
+                        data-pos-group={group}
+                        className={`${styles.futCard} ${styles[`pos_${group}`]}`}
                       >
                         <div className={styles.futTop}>
                           <div className={styles.futRatingWrap}>
                             <span className={styles.futOvr}>{player.rating}</span>
                             <span className={styles.futPos}>{player.position}</span>
                           </div>
-                          <span className={styles.futOvrTag}>OVR</span>
+                          <div className={styles.futTopRight}>
+                            <span className={styles.futTierTag}>{tierLabel}</span>
+                            <span className={styles.futGroupTag}>{positionGroupLabel(group)}</span>
+                          </div>
                         </div>
-                        <div className={styles.futCrest} aria-hidden="true">
-                          <svg viewBox="0 0 64 64" className={styles.futCrestSvg} fill="none">
-                            <path
-                              d="M32 4 54 13v19c0 14-9.5 23.5-22 28C19.5 55.5 10 46 10 32V13L32 4Z"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              fill="currentColor"
-                              fillOpacity="0.14"
-                            />
-                            <path d="M18 22h28M32 10v44" stroke="currentColor" strokeWidth="1" opacity="0.28" />
-                          </svg>
-                          <span className={styles.futMonogram}>{playerMonogram(player.name)}</span>
-                        </div>
+                        <PositionArt group={group} monogram={playerMonogram(player.name)} />
                         <div className={styles.futFooter}>
                           <strong className={styles.futName}>{player.name}</strong>
                           <span className={styles.futProgram}>{player.program}</span>
-                          <span className={styles.futCta}>RenderZ Stats ↗</span>
+                          <span className={styles.futCta}>Real Card &amp; Stats ↗</span>
                         </div>
                       </a>
                     );

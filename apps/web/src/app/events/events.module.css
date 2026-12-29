@@ -865,37 +865,41 @@
   transform: scale(0.98);
 }
 
-/* Comfortable luxury metallic tiers — zero harsh yellow wash */
-.tier_prime {
-  border-color: rgb(226 196 128 / 72%);
+/* Position-based metallic card themes — zero harsh yellow, Play Store safe */
+.pos_gk {
+  border-color: rgb(45 212 191 / 68%);
   background:
-    radial-gradient(circle at 50% 14%, rgb(226 196 128 / 22%), transparent 54%),
-    linear-gradient(160deg, #1f2433 0%, #141926 54%, #0b0f18 100%);
-  color: #f3e4bd !important;
+    repeating-linear-gradient(135deg, rgb(45 212 191 / 5%) 0 10px, transparent 10px 22px),
+    radial-gradient(circle at 50% 22%, rgb(45 212 191 / 24%), transparent 56%),
+    linear-gradient(160deg, #0b2d33 0%, #09181f 58%, #070d12 100%);
+  color: #5eead4 !important;
 }
 
-.tier_icon {
-  border-color: rgb(167 139 250 / 72%);
+.pos_def {
+  border-color: rgb(52 211 153 / 68%);
   background:
-    radial-gradient(circle at 50% 16%, rgb(167 139 250 / 26%), transparent 54%),
-    linear-gradient(160deg, #21163d 0%, #130f26 56%, #0a0d17 100%);
-  color: #ddd6fe !important;
+    repeating-linear-gradient(135deg, rgb(52 211 153 / 5%) 0 10px, transparent 10px 22px),
+    radial-gradient(circle at 50% 22%, rgb(52 211 153 / 24%), transparent 56%),
+    linear-gradient(160deg, #0c2e24 0%, #081a15 58%, #070e0d 100%);
+  color: #6ee7b7 !important;
 }
 
-.tier_frost {
-  border-color: rgb(56 189 248 / 68%);
+.pos_mid {
+  border-color: rgb(96 165 250 / 70%);
   background:
-    radial-gradient(circle at 50% 16%, rgb(56 189 248 / 24%), transparent 54%),
-    linear-gradient(160deg, #0f2947 0%, #0b192c 56%, #070d16 100%);
-  color: #bae6fd !important;
+    repeating-linear-gradient(135deg, rgb(96 165 250 / 6%) 0 10px, transparent 10px 22px),
+    radial-gradient(circle at 50% 22%, rgb(96 165 250 / 26%), transparent 56%),
+    linear-gradient(160deg, #0f254a 0%, #0a162b 58%, #070c16 100%);
+  color: #93c5fd !important;
 }
 
-.tier_emerald {
-  border-color: rgb(52 211 153 / 64%);
+.pos_fwd {
+  border-color: rgb(251 113 133 / 68%);
   background:
-    radial-gradient(circle at 50% 16%, rgb(52 211 153 / 22%), transparent 54%),
-    linear-gradient(160deg, #0b2f26 0%, #081a16 56%, #070e10 100%);
-  color: #a7f3d0 !important;
+    repeating-linear-gradient(135deg, rgb(251 113 133 / 5%) 0 10px, transparent 10px 22px),
+    radial-gradient(circle at 50% 22%, rgb(251 113 133 / 24%), transparent 56%),
+    linear-gradient(160deg, #321222 0%, #1a0d19 58%, #0a0912 100%);
+  color: #fda4af !important;
 }
 
 .futTop {
@@ -927,36 +931,52 @@
   color: currentColor;
 }
 
-.futOvrTag {
+.futTopRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.futTierTag {
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid rgb(255 255 255 / 26%);
-  background: rgb(0 0 0 / 28%);
-  font-size: 9px;
+  border: 1px solid rgb(226 196 128 / 55%);
+  background: rgb(20 18 14 / 62%);
+  font-size: 8.5px;
   font-weight: 900;
   letter-spacing: 0.1em;
-  color: #f8fafc !important;
+  color: #f3e4bd !important;
+}
+
+.futGroupTag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: currentColor;
+  opacity: 0.9;
 }
 
 .futCrest {
   position: relative;
   display: grid;
   place-items: center;
-  height: 68px;
+  height: 78px;
   color: currentColor;
 }
 
-.futCrestSvg {
-  width: 64px;
-  height: 64px;
+.futArtSvg {
+  width: 86px;
+  height: 78px;
 }
 
 .futMonogram {
   position: absolute;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 950;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #ffffff !important;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 70%);
 }
 
 .futFooter {
@@ -964,8 +984,8 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 2px;
-  padding-bottom: 6px;
+  gap: 3px;
+  padding-bottom: 2px;
 }
 
 .futName {
@@ -991,9 +1011,14 @@
 
 .futCta {
   margin-top: 3px;
-  font-size: 10px;
-  font-weight: 850;
-  color: #93c5fd !important;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 8%);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f8fafc !important;
+  white-space: nowrap;
 }
 
 @media (max-width: 480px) {

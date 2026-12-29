@@ -507,17 +507,20 @@ export class ResultsService {
     const slotByAwayId = new Map(orderedAwayMembers.map((member, index) => [member.userId, index]));
     const lineupLabels = (members: { userId: string }[], side?: 'home' | 'away') => members.map((member, index) => {
       const user = lineupUsers.find(user => user.id === member.userId);
-      const resolvedSlot = side === 'home'
-        ? (slotByHomeId.get(member.userId) ?? index)
+      const exactSlot = side === 'home'
+        ? slotByHomeId.get(member.userId)
         : side === 'away'
-          ? (slotByAwayId.get(member.userId) ?? index)
+          ? slotByAwayId.get(member.userId)
           : index;
+      const isHistorical = (side === 'home' || side === 'away') && exactSlot === undefined;
+      const resolvedSlot = isHistorical ? -1 : (exactSlot ?? index);
       return {
         id: member.userId,
         fullName: user?.fullName ?? 'Player',
         inGameName: user?.player?.identity?.inGameName ?? null,
         slotIndex: resolvedSlot,
-        roleLabel: squadSlotLabel(resolvedSlot, match.tournament.mode),
+        roleLabel: isHistorical ? 'Former player' : squadSlotLabel(resolvedSlot, match.tournament.mode),
+        isHistorical,
       };
     });
 
@@ -671,15 +674,35 @@ export class ResultsService {
           penaltiesAllowed: match.tournament.competitionFormat === 'UCL_CUP' && match.fixture.phase === 'PLAYOFF' && !(match.fixture.roundName.startsWith('UCL ') && match.fixture.matchday === 1),
           home: match.fixture.homeRegistration ? { id: match.fixture.homeRegistration.id, members: lineupLabels(duoLineup!.home, 'home') } : null,
           away: match.fixture.awayRegistration ? { id: match.fixture.awayRegistration.id, members: lineupLabels(duoLineup!.away, 'away') } : null,
+          aliasFallback: {
+            home: duoLineup!.homeAliasFallback,
+            away: duoLineup!.awayAliasFallback,
+          },
+          homeCandidates: lineupLabels(
+            duoLineup!.home.filter(member => !duoLineup!.directUsedHomeIds.has(member.userId)),
+            'home',
+          ),
+          awayCandidates: lineupLabels(
+            duoLineup!.away.filter(member => !duoLineup!.directUsedAwayIds.has(member.userId)),
+            'away',
+          ),
           pairings: duoLineup!.pairings.map((pair, index) => {
             const player = lineupLabels([{ userId: pair.homePlayerId }], 'home')[0]!;
             const opponent = lineupLabels([{ userId: pair.awayPlayerId }], 'away')[0]!;
-            const roleIndex = player.slotIndex ?? index;
+            const homeRole = player.roleLabel;
+            const awayRole = opponent.roleLabel;
+            const roleIndex = player.slotIndex >= 0 ? player.slotIndex : (opponent.slotIndex >= 0 ? opponent.slotIndex : index);
             return {
               player,
               opponent,
               slotIndex: roleIndex,
-              roleLabel: squadSlotLabel(roleIndex, match.tournament.mode),
+              homeSlotIndex: player.slotIndex,
+              awaySlotIndex: opponent.slotIndex,
+              homeRoleLabel: homeRole,
+              awayRoleLabel: awayRole,
+              isHistoricalHome: player.isHistorical,
+              isHistoricalAway: opponent.isHistorical,
+              roleLabel: `${homeRole} vs ${awayRole}`,
             };
           }),
           progress: duoProgressSummary(savedProgress!, expectedGames),

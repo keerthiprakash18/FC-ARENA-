@@ -29,7 +29,7 @@ function tabForType(type: string) {
 }
 
 function shortTag(item: HeadlineItem): string {
-  if (item.redeemCode) return "CODE";
+  if (item.redeemCode) return "REDEEM CODE";
   if (item.confidence === "CONFIRMED") return "EA NEWS";
   if (item.type === "UPCOMING") return "SOON";
   if (item.type === "LEAK" || item.type === "RUMOR") return "LEAK";
@@ -37,15 +37,35 @@ function shortTag(item: HeadlineItem): string {
   return "EVENT";
 }
 
+// Share one in-flight request + short cache so Ticker & Cards never double-fetch.
+const PREVIEW_TTL_MS = 30_000;
+let cachedPreview: { data: EventsPreviewPayload; at: number } | null = null;
+let inflightPreview: Promise<EventsPreviewPayload | null> | null = null;
+
+function fetchEventsPreview(): Promise<EventsPreviewPayload | null> {
+  if (cachedPreview && Date.now() - cachedPreview.at < PREVIEW_TTL_MS) {
+    return Promise.resolve(cachedPreview.data);
+  }
+  if (inflightPreview) return inflightPreview;
+  inflightPreview = authenticatedRequest<ApiData<EventsPreviewPayload>>("/fc-mobile/items?tab=ALL")
+    .then((res) => {
+      cachedPreview = { data: res.data, at: Date.now() };
+      return res.data;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightPreview = null;
+    });
+  return inflightPreview;
+}
+
 function useEventsPreview() {
-  const [hub, setHub] = useState<EventsPreviewPayload | null>(null);
+  const [hub, setHub] = useState<EventsPreviewPayload | null>(() => cachedPreview?.data ?? null);
   useEffect(() => {
     let active = true;
-    authenticatedRequest<ApiData<EventsPreviewPayload>>("/fc-mobile/items?tab=ALL")
-      .then((res) => {
-        if (active) setHub(res.data);
-      })
-      .catch(() => {});
+    void fetchEventsPreview().then((data) => {
+      if (active && data) setHub(data);
+    });
     return () => {
       active = false;
     };
@@ -61,7 +81,13 @@ export function ArenaHubTicker() {
   const headlines = useMemo(
     () =>
       [...(hub?.items ?? [])].sort((a, b) => {
-        const score = (x: HeadlineItem) => (x.redeemCode ? 3 : x.confidence === "CONFIRMED" ? 2 : 1);
+        const score = (x: HeadlineItem) => {
+          if (x.redeemCode && x.confidence === "CONFIRMED") return 5;
+          if (x.redeemCode) return 4;
+          if (x.confidence === "CONFIRMED") return 3;
+          if (x.type === "UPCOMING") return 2;
+          return 1;
+        };
         return score(b) - score(a);
       }),
     [hub?.items],
@@ -78,19 +104,20 @@ export function ArenaHubTicker() {
 
   const activeIndex = headlines.length > 0 ? idx % headlines.length : 0;
   const activeHeadline = headlines.length > 0 ? headlines[activeIndex] : null;
+  const isCode = Boolean(activeHeadline?.redeemCode);
 
   return (
     <section
-      className={styles.ticker}
-      aria-label="FC Mobile Live Headlines"
+      className={`${styles.ticker} ${isCode ? styles.tickerCodeMode : ""}`}
+      aria-label="FC Mobile Live Headlines and Redeem Codes"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      <span className={styles.tickerBadge}>
+      <span className={`${styles.tickerBadge} ${isCode ? styles.tickerBadgeCode : ""}`}>
         <span className={styles.pulseDot} aria-hidden="true" />
-        LIVE
+        {isCode ? "CODE" : "LIVE"}
       </span>
       {activeHeadline ? (
         <Link
@@ -99,25 +126,31 @@ export function ArenaHubTicker() {
           className={styles.tickerLink}
         >
           <span className={styles.tickerTopRow}>
-            <span className={styles.tickerTag}>{shortTag(activeHeadline)}</span>
+            <span className={`${styles.tickerTag} ${isCode ? styles.tickerTagCode : ""}`}>
+              {shortTag(activeHeadline)}
+            </span>
+            {activeHeadline.redeemCode && (
+              <code className={styles.tickerCodeChip}>{activeHeadline.redeemCode}</code>
+            )}
             <span className={styles.tickerMeta}>
-              {activeHeadline.confidence === "CONFIRMED" ? "Official EA" : activeHeadline.sourceLabel}
+              {activeHeadline.redeemCode
+                ? "Tap to claim"
+                : activeHeadline.confidence === "CONFIRMED"
+                  ? "Official EA"
+                  : activeHeadline.sourceLabel}
               {headlines.length > 1 ? ` · ${activeIndex + 1}/${headlines.length}` : ""}
             </span>
           </span>
-          <span className={styles.tickerTitle}>
-            {activeHeadline.redeemCode ? `${activeHeadline.redeemCode} — ` : ""}
-            {activeHeadline.title}
-          </span>
+          <span className={styles.tickerTitle}>{activeHeadline.title}</span>
         </Link>
       ) : (
         <Link href="/events?tab=CODES" className={styles.tickerLink}>
           <span className={styles.tickerTopRow}>
-            <span className={styles.tickerTag}>FC HUB</span>
-            <span className={styles.tickerMeta}>Codes · Drops · Players</span>
+            <span className={`${styles.tickerTag} ${styles.tickerTagCode}`}>REDEEM CODES</span>
+            <span className={styles.tickerMeta}>Live Drops · Player Cards</span>
           </span>
           <span className={styles.tickerTitle}>
-            Live events, active redeem codes &amp; player cards
+            Active redeem codes, drops &amp; live events
           </span>
         </Link>
       )}
@@ -158,8 +191,8 @@ export function ArenaHubCards() {
     <section className={styles.cards} aria-label="Arena Store and FC Mobile Hub">
       <Link href="/store" className={`${styles.card} ${styles.cardStore}`}>
         <div className={styles.cardTop}>
-          <span className={styles.eyebrowGold}>Arena Store</span>
-          <span className={styles.pillGold}>
+          <span className={styles.eyebrowPlatinum}>Arena Store</span>
+          <span className={styles.pillPlatinum}>
             {dropActive
               ? "DROP -20%"
               : rewards
@@ -171,7 +204,7 @@ export function ArenaHubCards() {
         <p className={styles.sub}>
           Card foils, badges, titles, story cards, chat flair &amp; Freeze ({rewards ? `${rewards.streakFreezes}/${rewards.maxStreakFreezes}` : "0/3"}).
         </p>
-        <span className={styles.ctaGold}>Open Store →</span>
+        <span className={styles.ctaPlatinum}>Open Store →</span>
       </Link>
 
       <div className={`${styles.card} ${styles.cardEvents}`}>

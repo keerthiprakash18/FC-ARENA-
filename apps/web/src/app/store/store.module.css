@@ -9,7 +9,18 @@
 .headerBtns {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 480px) {
+  .headerBtns {
+    width: 100%;
+  }
+
+  .headerBtns > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
 }
 
 /* ---------- Top Game HUD Bar ---------- */
@@ -21,10 +32,10 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: 16px;
-  border: 1px solid rgb(212 166 68 / 55%);
-  background: linear-gradient(90deg, #0b1220 0%, #161d2e 55%, #231908 100%);
+  border: 1px solid rgb(96 165 250 / 38%);
+  background: linear-gradient(95deg, #091326 0%, #0f1f3d 55%, #13284b 100%);
   color: #f8fafc;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
+  box-shadow: 0 10px 26px rgb(2 6 23 / 28%);
 }
 
 .hudStats {
@@ -40,15 +51,15 @@
   gap: 6px;
   padding: 6px 11px;
   border-radius: 999px;
-  border: 1px solid rgb(250 204 21 / 72%);
-  background: #3d2b08;
-  color: #fef3c7;
+  border: 1px solid rgb(125 211 252 / 52%);
+  background: rgb(14 34 64 / 92%);
+  color: #f0f9ff;
   font-variant-numeric: tabular-nums;
 }
 
 .hudCoinGlyph {
-  color: #facc15;
-  font-size: 15px;
+  color: #e5c98b;
+  font-size: 14px;
   line-height: 1;
 }
 
@@ -61,7 +72,7 @@
 .hudCoinChip small {
   font-size: 10.5px;
   font-weight: 700;
-  color: #fde68a;
+  color: #93c5fd;
 }
 
 .hudPill {
@@ -70,8 +81,8 @@
   gap: 5px;
   padding: 6px 10px;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  background: rgb(255 255 255 / 7%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 6%);
   font-variant-numeric: tabular-nums;
 }
 
@@ -92,13 +103,13 @@
   align-items: center;
   justify-content: center;
   min-height: 38px;
-  padding: 6px 13px;
+  padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid #f59e0b;
-  background: linear-gradient(135deg, #facc15 0%, #d97706 100%);
-  color: #111827 !important;
+  border: 1px solid #60a5fa;
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  color: #ffffff !important;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 850;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -126,7 +137,7 @@
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #d97706;
+  color: #38bdf8;
 }
 
 .previewTitle {
@@ -178,19 +189,20 @@
   cursor: pointer;
 }
 
-/* ---------- Hero Featured Offer (FC Mobile Store vibe) ---------- */
+/* ---------- Hero Featured Offer (Obsidian-Sapphire Esports Store) ---------- */
 .heroOffer {
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(140px, 1fr);
   align-items: stretch;
   border-radius: 20px;
-  border: 1px solid rgb(245 190 79 / 68%);
+  border: 1px solid rgb(96 165 250 / 48%);
   background:
-    radial-gradient(circle at 82% 22%, rgb(250 204 21 / 22%), transparent 50%),
-    linear-gradient(135deg, #161108 0%, #0f172a 58%, #2e2007 100%);
+    radial-gradient(circle at 82% 20%, rgb(56 189 248 / 22%), transparent 52%),
+    radial-gradient(circle at 12% 90%, rgb(99 102 241 / 20%), transparent 50%),
+    linear-gradient(135deg, #091120 0%, #0f1f3d 55%, #17183b 100%);
   color: #f8fafc;
-  box-shadow: 0 14px 30px rgb(0 0 0 / 26%);
+  box-shadow: 0 14px 32px rgb(2 6 23 / 30%);
   contain: layout style paint;
 }
 
@@ -215,9 +227,9 @@
   align-items: center;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #463109;
-  border: 1px solid #f6ce7a;
-  color: #fef3c7 !important;
+  background: #0d2a4a;
+  border: 1px solid #38bdf8;
+  color: #e0f2fe !important;
   font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -251,11 +263,11 @@
   min-height: 42px;
   padding: 8px 16px;
   border-radius: 11px;
-  border: 1px solid #f59e0b;
-  background: linear-gradient(135deg, #facc15 0%, #d97706 100%);
-  color: #111827 !important;
+  border: 1px solid #60a5fa;
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  color: #ffffff !important;
   font-size: 12.5px;
-  font-weight: 900;
+  font-weight: 850;
   cursor: pointer;
 }
 
@@ -268,7 +280,7 @@
   min-height: 42px;
   padding: 8px 13px;
   border-radius: 11px;
-  border: 1px solid rgb(255 255 255 / 26%);
+  border: 1px solid rgb(255 255 255 / 24%);
   background: rgb(255 255 255 / 8%);
   color: #f8fafc !important;
   font-size: 12px;
@@ -278,7 +290,7 @@
 
 .strikeMeta {
   font-size: 11px;
-  color: #fde68a !important;
+  color: #7dd3fc !important;
 }
 
 .heroOfferVisual {
@@ -323,9 +335,9 @@
 }
 
 .shelfTab[aria-pressed='true'] {
-  border-color: #d4a644 !important;
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
-  color: #fef3c7 !important;
+  border-color: #60a5fa !important;
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f1f3d 100%) !important;
+  color: #f0f9ff !important;
 }
 
 .shelfTab:active {
@@ -358,32 +370,32 @@
 }
 
 .pack_LEGENDARY {
-  border-color: rgb(245 190 79 / 82%);
-  background: linear-gradient(180deg, #1b1407 0%, #0d111a 100%);
+  border-color: rgb(226 203 148 / 58%);
+  background: linear-gradient(180deg, #141c2c 0%, #0a101d 100%);
 }
 
 .pack_EPIC {
-  border-color: rgb(192 132 252 / 72%);
-  background: linear-gradient(180deg, #1e1130 0%, #0d111a 100%);
+  border-color: rgb(167 139 250 / 62%);
+  background: linear-gradient(180deg, #191432 0%, #0b1120 100%);
 }
 
 .pack_RARE {
-  border-color: rgb(56 189 248 / 68%);
-  background: linear-gradient(180deg, #0d2038 0%, #0b111c 100%);
+  border-color: rgb(56 189 248 / 58%);
+  background: linear-gradient(180deg, #0d213a 0%, #0a111f 100%);
 }
 
 .pack_COMMON {
-  border-color: rgb(148 163 184 / 42%);
-  background: linear-gradient(180deg, #161f2e 0%, #0c121e 100%);
+  border-color: rgb(148 163 184 / 38%);
+  background: linear-gradient(180deg, #141e2e 0%, #0b1220 100%);
 }
 
 .packFrost {
-  border-color: rgb(56 189 248 / 78%);
-  background: linear-gradient(180deg, #0b2545 0%, #091321 100%);
+  border-color: rgb(56 189 248 / 68%);
+  background: linear-gradient(180deg, #0b2545 0%, #081221 100%);
 }
 
 .packActive {
-  box-shadow: 0 0 0 2px #facc15, 0 12px 24px rgb(0 0 0 / 28%);
+  box-shadow: 0 0 0 2px #38bdf8, 0 12px 24px rgb(2 6 23 / 34%);
 }
 
 /* ---------- Mini Live Visual Showcase Stage ---------- */
@@ -605,9 +617,9 @@
 }
 
 .rarityLEGENDARY {
-  background: #422b08;
-  border-color: rgb(245 190 79 / 85%);
-  color: #fef3c7 !important;
+  background: #1d2436;
+  border-color: rgb(226 203 148 / 68%);
+  color: #f3e6c6 !important;
 }
 
 .kindTag {
@@ -662,11 +674,11 @@
   min-height: 44px;
   padding: 6px 10px;
   border-radius: 10px;
-  border: 1px solid #f59e0b;
-  background: linear-gradient(135deg, #facc15 0%, #d97706 100%);
-  color: #111827 !important;
+  border: 1px solid #60a5fa;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff !important;
   font-size: 11.5px;
-  font-weight: 900;
+  font-weight: 850;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -679,9 +691,9 @@
 }
 
 .packEquipBtn {
-  border-color: #38bdf8;
-  background: #0ea5e9;
-  color: #082f49 !important;
+  border-color: #2dd4bf;
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+  color: #f0fdfa !important;
 }
 
 .packEquippedBtn {
@@ -697,8 +709,8 @@
   gap: 12px;
   padding: 18px;
   border-radius: 20px;
-  border: 1px solid rgb(246 210 114 / 58%);
-  background: linear-gradient(155deg, #211807 0%, #0d1320 68%);
+  border: 1px solid rgb(148 163 184 / 45%);
+  background: linear-gradient(155deg, #0b1426 0%, #131f38 68%);
   color: #f8fafc;
 }
 
@@ -712,7 +724,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 900;
-  color: #fef3c7 !important;
+  color: #f1f5f9 !important;
 }
 
 .vaultSub {
@@ -726,8 +738,8 @@
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   border-radius: 16px;
-  border: 1px solid rgb(246 210 114 / 55%);
-  background: #12100a;
+  border: 1px solid rgb(226 203 148 / 45%);
+  background: #0e1628;
 }
 
 .vaultMiniVisual .stage {
@@ -761,8 +773,8 @@
 }
 
 .honourEarned {
-  border-color: rgb(246 210 114 / 72%);
-  background: rgb(120 83 14 / 26%);
+  border-color: rgb(96 165 250 / 62%);
+  background: rgb(30 58 138 / 28%);
 }
 
 .honourChip strong {
@@ -922,6 +934,145 @@
   .packGrid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Purchase Confirmation Dialog ---------- */
+.confirmBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(2 6 23 / 74%);
+}
+
+.confirmDialog {
+  width: 100%;
+  max-width: 360px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgb(96 165 250 / 50%);
+  background: linear-gradient(180deg, #0f1f3d 0%, #091222 100%);
+  color: #f8fafc;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+}
+
+.confirmStage .stage {
+  height: 126px;
+}
+
+.confirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.confirmEyebrowRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff !important;
+  line-height: 1.2;
+}
+
+.confirmSub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #cbd5e1 !important;
+}
+
+.confirmBreakdown {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 5%);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirmBreakdown > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.confirmBreakdown dt {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.confirmBreakdown dd {
+  margin: 0;
+  color: #f8fafc;
+  font-weight: 850;
+}
+
+.confirmCost {
+  color: #7dd3fc !important;
+}
+
+.confirmTotalRow {
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+
+.confirmTotalRow dt,
+.confirmTotalRow dd {
+  color: #ffffff !important;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.confirmActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.confirmCancelBtn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 8%);
+  color: #f8fafc !important;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.confirmBuyBtn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid #60a5fa;
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  color: #ffffff !important;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.confirmCancelBtn:disabled,
+.confirmBuyBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {

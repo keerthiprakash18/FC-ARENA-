@@ -363,8 +363,9 @@
 
 @supports (backdrop-filter: blur(1px)) {
   :root:not([data-native-app]) .fc-premium .theme-bottom-nav {
-    background: color-mix(in srgb, var(--theme-surface) 91%, transparent);
-    backdrop-filter: blur(16px) saturate(135%) !important;
+    background: color-mix(in srgb, var(--theme-surface) 97%, transparent);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

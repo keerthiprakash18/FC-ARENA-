@@ -8,32 +8,29 @@
 .ticker {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 11px;
-  border-radius: 12px;
-  border: 1px solid var(--theme-border);
-  background: var(--theme-surface);
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  border: 1px solid rgb(212 166 68 / 42%);
+  background: linear-gradient(90deg, #0b1220 0%, #131c2e 65%, #1d180a 100%);
+  color: #f8fafc;
   min-width: 0;
   overflow: hidden;
-  transition: border-color 0.2s ease;
-}
-
-.ticker:hover {
-  border-color: color-mix(in srgb, var(--theme-primary) 55%, var(--theme-border));
+  contain: layout style paint;
 }
 
 .tickerBadge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: #0d3a2a;
-  border: 1px solid rgb(52 211 153 / 65%);
-  color: #d1fae5;
-  font-size: 10px;
-  font-weight: 850;
+  border: 1px solid rgb(52 211 153 / 72%);
+  color: #d1fae5 !important;
+  font-size: 9.5px;
+  font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -43,7 +40,6 @@
   height: 6px;
   border-radius: 999px;
   background: #34d399;
-  box-shadow: 0 0 0 2px rgb(52 211 153 / 28%);
   animation: hubPulse 1.4s ease-in-out 2;
 }
 
@@ -52,23 +48,24 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   text-decoration: none;
-  color: var(--theme-text);
-  animation: hubSlideIn 0.28s ease-out;
+  color: #ffffff !important;
+  animation: hubSlideIn 0.24s ease-out;
 }
 
 .tickerTitle {
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fef3c7 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tickerMeta {
-  font-size: 11px;
-  color: var(--theme-text-secondary);
+  font-size: 10.5px;
+  color: #94a3b8 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -76,17 +73,17 @@
 
 .tickerArrow {
   flex-shrink: 0;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 34px;
+  min-height: 34px;
   display: inline-grid;
   place-items: center;
   border-radius: 9px;
-  border: 1px solid var(--theme-border);
-  background: var(--theme-secondary-background);
-  color: var(--theme-text);
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 8%);
+  color: #ffffff !important;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 900;
 }
 
 .cards {
@@ -100,79 +97,98 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   padding: 11px 12px;
-  border-radius: 14px;
+  border-radius: 15px;
   border: 1px solid var(--theme-border);
-  background: var(--theme-surface);
-  color: var(--theme-text);
+  color: #f8fafc;
   text-decoration: none;
   min-width: 0;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+  contain: layout style paint;
+  transition: transform 0.16s ease, border-color 0.16s ease;
 }
 
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgb(0 0 0 / 14%);
+.card:active {
+  transform: scale(0.985);
 }
 
 .cardStore {
-  border-color: rgb(212 166 68 / 60%);
-  background: linear-gradient(145deg, rgb(66 49 18 / 22%), var(--theme-surface) 68%);
+  border-color: rgb(212 166 68 / 65%);
+  background:
+    radial-gradient(circle at 92% 10%, rgb(251 191 36 / 26%), transparent 52%),
+    linear-gradient(155deg, #2b1d07 0%, #101725 65%, #090d16 100%);
 }
 
 .cardEvents {
-  border-color: rgb(56 189 248 / 50%);
-  background: linear-gradient(145deg, rgb(17 34 85 / 22%), var(--theme-surface) 68%);
+  border-color: rgb(56 189 248 / 58%);
+  background:
+    radial-gradient(circle at 92% 10%, rgb(56 189 248 / 24%), transparent 52%),
+    linear-gradient(155deg, #0b2545 0%, #0d1a2d 65%, #07131f 100%);
 }
 
 .cardTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
-.eyebrow {
-  font-size: 10px;
-  font-weight: 850;
+.eyebrowGold {
+  font-size: 9.5px;
+  font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--theme-text-secondary);
+  color: #fde68a !important;
 }
 
-.pill {
+.eyebrowCyan {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7dd3fc !important;
+}
+
+.pillGold {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 9.5px;
+  font-weight: 850;
   background: #463109;
-  color: #fef3c7;
+  color: #fef3c7 !important;
   border: 1px solid #d4a644;
   white-space: nowrap;
 }
 
-.pillBlue {
+.pillCyan {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 850;
   background: #0f294a;
-  color: #e0f2fe;
-  border-color: rgb(56 189 248 / 70%);
+  color: #e0f2fe !important;
+  border: 1px solid rgb(56 189 248 / 72%);
+  white-space: nowrap;
 }
 
 .title {
   margin: 0;
   font-size: 14.5px;
-  font-weight: 850;
+  font-weight: 900;
   letter-spacing: -0.02em;
-  color: var(--theme-text);
+  color: #ffffff !important;
+  line-height: 1.22;
 }
 
 .sub {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.38;
-  color: var(--theme-text-secondary);
+  color: #cbd5e1 !important;
 }
 
 .chipRow {
@@ -184,31 +200,30 @@
 .chipLink {
   display: inline-flex;
   align-items: center;
-  padding: 3px 7px;
-  border-radius: 8px;
-  border: 1px solid var(--theme-border);
-  background: var(--theme-secondary-background);
-  color: var(--theme-text);
-  font-size: 10.5px;
-  font-weight: 750;
+  padding: 2.5px 6.5px;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  background: rgb(255 255 255 / 10%);
+  color: #f8fafc !important;
+  font-size: 10px;
+  font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
-  transition: border-color 0.16s ease, transform 0.12s ease;
 }
 
-.chipLink:hover {
-  border-color: var(--theme-primary);
-}
-
-.chipLink:active {
-  transform: scale(0.96);
-}
-
-.cta {
+.ctaGold {
   margin-top: auto;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--theme-primary);
+  font-size: 11.5px;
+  font-weight: 850;
+  color: #facc15 !important;
+  text-decoration: none;
+}
+
+.ctaCyan {
+  margin-top: auto;
+  font-size: 11.5px;
+  font-weight: 850;
+  color: #38bdf8 !important;
   text-decoration: none;
 }
 
@@ -220,14 +235,14 @@
   }
   50% {
     opacity: 0.45;
-    transform: scale(0.8);
+    transform: scale(0.82);
   }
 }
 
 @keyframes hubSlideIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -241,7 +256,7 @@
   }
 
   .ticker {
-    padding: 6px 9px;
+    padding: 6px 8px;
     gap: 6px;
   }
 
@@ -258,7 +273,7 @@
   }
 
   .card {
-    padding: 8px 9px;
+    padding: 9px 10px;
     gap: 4px;
   }
 
@@ -269,7 +284,6 @@
 
   .title {
     font-size: 13px;
-    line-height: 1.22;
   }
 
   .sub {
@@ -278,10 +292,11 @@
 
   .chipLink {
     padding: 2px 5px;
-    font-size: 10px;
+    font-size: 9.5px;
   }
 
-  .cta {
+  .ctaGold,
+  .ctaCyan {
     font-size: 11px;
   }
 }
@@ -289,8 +304,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pulseDot,
   .tickerLink,
-  .card,
-  .chipLink {
+  .card {
     animation: none;
     transition: none;
   }

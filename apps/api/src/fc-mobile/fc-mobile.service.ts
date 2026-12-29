@@ -16,92 +16,161 @@ import { FcMobileSyncService } from './fc-mobile-sync.service.js';
 
 export type EventsTab = 'ALL' | 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
 
+const PUBLIC_CACHE_TTL_MS = 60_000;
+
+interface PublicListCacheEntry {
+  expiresAt: number;
+  counts: { live: number; upcoming: number; leaks: number; codes: number };
+  lastSync: { startedAt: Date; finishedAt: Date | null; status: string; publishedCount: number } | null;
+  items: Array<{
+    id: string;
+    title: string;
+    type: string;
+    confidence: string;
+    status: string;
+    summary: string;
+    keyRewards: unknown;
+    redeemCode: string | null;
+    startsAt: Date | null;
+    endsAt: Date | null;
+    sourceLabel: string;
+    sourceUrl: string;
+    votesWorked: number;
+    votesExpired: number;
+    createdAt: Date;
+  }>;
+}
+
 @Injectable()
 export class FcMobileService {
+  private readonly publicCache = new Map<EventsTab, PublicListCacheEntry>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sync: FcMobileSyncService,
   ) {}
 
+  private invalidatePublicCache() {
+    this.publicCache.clear();
+  }
+
   async listPublic(userId: string | null, tab: EventsTab = 'LIVE') {
-    const typeFilter: FcMobileItemType[] | null =
-      tab === 'ALL'
-        ? null
-        : tab === 'UPCOMING'
-          ? ['UPCOMING']
-          : tab === 'LEAKS'
-            ? ['LEAK', 'RUMOR']
-            : tab === 'CODES'
-              ? ['REDEEM_CODE']
-              : ['LIVE', 'GUIDE'];
+    const now = Date.now();
+    let cached = this.publicCache.get(tab);
+    if (!cached || cached.expiresAt <= now) {
+      const typeFilter: FcMobileItemType[] | null =
+        tab === 'ALL'
+          ? null
+          : tab === 'UPCOMING'
+            ? ['UPCOMING']
+            : tab === 'LEAKS'
+              ? ['LEAK', 'RUMOR']
+              : tab === 'CODES'
+                ? ['REDEEM_CODE']
+                : ['LIVE', 'GUIDE'];
 
-    const whereClause =
-      tab === 'ALL'
-        ? {
-            status: 'PUBLISHED' as const,
-            OR: [{ type: { not: 'REDEEM_CODE' as const } }, { redeemCode: { not: null } }],
-          }
-        : tab === 'CODES'
+      const whereClause =
+        tab === 'ALL'
           ? {
               status: 'PUBLISHED' as const,
-              type: 'REDEEM_CODE' as const,
-              redeemCode: { not: null },
+              OR: [{ type: { not: 'REDEEM_CODE' as const } }, { redeemCode: { not: null } }],
             }
-          : {
-              status: 'PUBLISHED' as const,
-              ...(typeFilter ? { type: { in: typeFilter } } : {}),
-            };
+          : tab === 'CODES'
+            ? {
+                status: 'PUBLISHED' as const,
+                type: 'REDEEM_CODE' as const,
+                redeemCode: { not: null },
+              }
+            : {
+                status: 'PUBLISHED' as const,
+                ...(typeFilter ? { type: { in: typeFilter } } : {}),
+              };
 
-    const [items, lastSync, grouped, validCodesCount] = await Promise.all([
-      this.prisma.fcMobileItem.findMany({
-        where: whereClause,
-        orderBy:
-          tab === 'CODES'
-            ? [{ startsAt: 'desc' }, { createdAt: 'desc' }]
-            : [{ confidence: 'asc' }, { startsAt: 'desc' }, { createdAt: 'desc' }],
-        take: tab === 'ALL' ? 12 : 40,
-        include: userId
-          ? {
-              votes: { where: { userId }, select: { vote: true } },
-              reminders: { where: { userId }, select: { itemId: true } },
-            }
-          : undefined,
-      }),
-      this.prisma.fcMobileSyncRun.findFirst({
-        orderBy: { startedAt: 'desc' },
-        select: { startedAt: true, finishedAt: true, status: true, publishedCount: true },
-      }),
-      this.prisma.fcMobileItem.groupBy({
-        by: ['type'],
-        where: { status: 'PUBLISHED' },
-        _count: { _all: true },
-      }),
-      this.prisma.fcMobileItem.count({
-        where: {
-          status: 'PUBLISHED',
-          type: 'REDEEM_CODE',
-          redeemCode: { not: null },
+      const [items, lastSync, grouped, validCodesCount] = await Promise.all([
+        this.prisma.fcMobileItem.findMany({
+          where: whereClause,
+          orderBy:
+            tab === 'CODES'
+              ? [{ startsAt: 'desc' }, { createdAt: 'desc' }]
+              : [{ confidence: 'asc' }, { startsAt: 'desc' }, { createdAt: 'desc' }],
+          take: tab === 'ALL' ? 12 : 40,
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            confidence: true,
+            status: true,
+            summary: true,
+            keyRewards: true,
+            redeemCode: true,
+            startsAt: true,
+            endsAt: true,
+            sourceLabel: true,
+            sourceUrl: true,
+            votesWorked: true,
+            votesExpired: true,
+            createdAt: true,
+          },
+        }),
+        this.prisma.fcMobileSyncRun.findFirst({
+          orderBy: { startedAt: 'desc' },
+          select: { startedAt: true, finishedAt: true, status: true, publishedCount: true },
+        }),
+        this.prisma.fcMobileItem.groupBy({
+          by: ['type'],
+          where: { status: 'PUBLISHED' },
+          _count: { _all: true },
+        }),
+        this.prisma.fcMobileItem.count({
+          where: {
+            status: 'PUBLISHED',
+            type: 'REDEEM_CODE',
+            redeemCode: { not: null },
+          },
+        }),
+      ]);
+
+      const byType = new Map(grouped.map((g) => [g.type, g._count._all]));
+      cached = {
+        expiresAt: now + PUBLIC_CACHE_TTL_MS,
+        lastSync,
+        items,
+        counts: {
+          live: (byType.get('LIVE') ?? 0) + (byType.get('GUIDE') ?? 0),
+          upcoming: byType.get('UPCOMING') ?? 0,
+          leaks: (byType.get('LEAK') ?? 0) + (byType.get('RUMOR') ?? 0),
+          codes: validCodesCount,
         },
-      }),
-    ]);
+      };
+      this.publicCache.set(tab, cached);
+    }
 
-    const byType = new Map(grouped.map((g) => [g.type, g._count._all]));
-    const counts = {
-      live: (byType.get('LIVE') ?? 0) + (byType.get('GUIDE') ?? 0),
-      upcoming: byType.get('UPCOMING') ?? 0,
-      leaks: (byType.get('LEAK') ?? 0) + (byType.get('RUMOR') ?? 0),
-      codes: validCodesCount,
-    };
+    const itemIds = cached.items.map((i) => i.id);
+    const [myVotes, myReminders] =
+      userId && itemIds.length > 0
+        ? await Promise.all([
+            this.prisma.fcMobileItemVote.findMany({
+              where: { userId, itemId: { in: itemIds } },
+              select: { itemId: true, vote: true },
+            }),
+            this.prisma.fcMobileReminder.findMany({
+              where: { userId, itemId: { in: itemIds } },
+              select: { itemId: true },
+            }),
+          ])
+        : [[], []];
+    const voteMap = new Map(myVotes.map((v) => [v.itemId, v.vote]));
+    const reminderSet = new Set(myReminders.map((r) => r.itemId));
 
     return {
       success: true,
       data: {
         tab,
-        counts,
+        counts: cached.counts,
         officialRedeemUrl: OFFICIAL_REDEEM_PORTAL_URL,
         disclaimer: FC_MOBILE_DISCLAIMER,
-        lastSync,
-        items: items.map((item) => ({
+        lastSync: cached.lastSync,
+        items: cached.items.map((item) => ({
           id: item.id,
           title: item.title,
           type: item.type,
@@ -116,8 +185,8 @@ export class FcMobileService {
           sourceUrl: item.sourceUrl,
           votesWorked: item.votesWorked,
           votesExpired: item.votesExpired,
-          myVote: (item as { votes?: Array<{ vote: string }> }).votes?.[0]?.vote ?? null,
-          reminded: Boolean((item as { reminders?: Array<{ itemId: string }> }).reminders?.length),
+          myVote: voteMap.get(item.id) ?? null,
+          reminded: reminderSet.has(item.id),
           createdAt: item.createdAt.toISOString(),
         })),
       },
@@ -170,6 +239,7 @@ export class FcMobileService {
           ...(shouldHide ? { status: 'EXPIRED' } : {}),
         },
       });
+      this.invalidatePublicCache();
       return {
         success: true,
         data: {
@@ -308,6 +378,7 @@ export class FcMobileService {
         sourceUrl: safeUrl,
       },
     });
+    this.invalidatePublicCache();
     return { success: true, data: item, error: null };
   }
 
@@ -315,11 +386,13 @@ export class FcMobileService {
     const item = await this.prisma.fcMobileItem.findUnique({ where: { id }, select: { id: true } });
     if (!item) throw new NotFoundException('Item not found.');
     const updated = await this.prisma.fcMobileItem.update({ where: { id }, data: { status } });
+    this.invalidatePublicCache();
     return { success: true, data: updated, error: null };
   }
 
   async adminTriggerSync() {
     const result = await this.sync.runSync('MANUAL');
+    this.invalidatePublicCache();
     return { success: true, data: result, error: null };
   }
 }

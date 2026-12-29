@@ -66,7 +66,8 @@ function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null;
 
 function swrTtlForPath(path: string): number {
   if (path === '/leagues/my' || path === '/awards/overview') return 15_000;
-  if (path.startsWith('/experience/me/check-in') || path === '/clubs' || path === '/auth/preferences/dashboard') return 15_000;
+  if (path.startsWith('/experience/me') || path === '/clubs' || path === '/auth/preferences/dashboard') return 15_000;
+  if (path.startsWith('/fc-mobile/items')) return 30_000;
   return 0;
 }
 
@@ -96,6 +97,13 @@ export async function getMyLeaguesCached<T = unknown[]>(userId?: string | null, 
   const response = await authenticatedRequest<{ data: { leagues: T } }>('/leagues/my', options);
   seedMyLeaguesCache(response.data.leagues as unknown[], expectedUserId);
   return response.data.leagues;
+}
+
+/** Clear cached SWR responses matching a path prefix after mutations (e.g. store purchase, vote). */
+export function invalidateSwrCachePrefix(prefix: string): void {
+  for (const key of swrReadCaches.keys()) {
+    if (key.includes(prefix)) swrReadCaches.delete(key);
+  }
 }
 
 /** Refresh visible data without ending or rotating the signed-in account. */

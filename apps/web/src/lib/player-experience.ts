@@ -20,8 +20,17 @@ export interface PlayerPrestige {
   badges: PrestigeBadgeSummary[];
 }
 
+export interface PlayerCosmetics {
+  background: string;
+  badge: string | null;
+  title?: string | null;
+  shareTheme?: string;
+  chatFlair?: string | null;
+  pitchTheme?: string;
+}
+
 export interface PlayerExperience {
-  cosmetics?: { background: string; badge: string | null };
+  cosmetics?: PlayerCosmetics;
   prestige?: PlayerPrestige;
   level: number;
   title: string;

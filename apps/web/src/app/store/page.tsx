@@ -12,7 +12,10 @@ import {
 } from "@/lib/auth-client";
 import {
   cosmeticGlyph,
+  kindLabel,
+  ledgerKindLabel,
   rarityLabel,
+  type CosmeticKind,
   type DailyRewardsData,
   type StoreCatalogItem,
 } from "@/lib/daily-rewards";
@@ -32,37 +35,37 @@ interface CareerSnapshot {
   };
 }
 
-type StoreFilter = "ALL" | "BACKGROUND" | "BADGE" | "PRESTIGE";
+type StoreFilter = "ALL" | CosmeticKind | "PRESTIGE";
 
 const HONOUR_VAULT = [
   {
     id: "BALLON_WINNER",
     title: "Arena Golden Ball (#1)",
-    rule: "Unlocks unbuyable 24K Arena Gold card + gold legend ring.",
+    rule: "Unlocks unbuyable 24K Arena Gold card + gold ring + 500 coins.",
     check: (p?: PlayerExperience["prestige"]) => (p?.ballonWins ?? 0) > 0,
   },
   {
     id: "BALLON_PODIUM",
     title: "Season Podium (Top 3)",
-    rule: "Silver aura portrait ring on your Player Edition card.",
+    rule: "Silver aura ring + 250 / 150 coin season reward.",
     check: (p?: PlayerExperience["prestige"]) => (p?.ballonPodiums ?? 0) > 0,
   },
   {
     id: "TOURNAMENT_CHAMPION",
     title: "Tournament Champion",
-    rule: "Official Champion crown emblem on your card & profile.",
+    rule: "Champion crown emblem + 200 Arena Coins.",
     check: (p?: PlayerExperience["prestige"]) => (p?.championships ?? 0) > 0,
   },
   {
     id: "GOLDEN_BOOT",
     title: "Golden Boot",
-    rule: "Striker boot emblem earned by leading tournament goals.",
+    rule: "Striker boot emblem + 150 Arena Coins.",
     check: (p?: PlayerExperience["prestige"]) => (p?.goldenBoots ?? 0) > 0,
   },
   {
     id: "GOLDEN_GLOVE",
     title: "Golden Glove",
-    rule: "Goalkeeper glove emblem earned for best defensive record.",
+    rule: "Defensive glove emblem + 150 Arena Coins.",
     check: (p?: PlayerExperience["prestige"]) => (p?.goldenGloves ?? 0) > 0,
   },
 ] as const;
@@ -75,6 +78,7 @@ export default function ArenaStorePage() {
   const [filter, setFilter] = useState<StoreFilter>("ALL");
   const [previewBackground, setPreviewBackground] = useState<string | null>(null);
   const [previewBadge, setPreviewBadge] = useState<string | null>(null);
+  const [previewTitle, setPreviewTitle] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -107,20 +111,22 @@ export default function ArenaStorePage() {
     return () => window.removeEventListener("fc-arena:rewards-changed", refresh);
   }, [loadAll]);
 
-  async function act(kind: "purchase" | "equip", itemId: string) {
+  async function act(kind: "purchase" | "equip" | "streak-freeze", itemId?: string) {
     if (pendingRef.current || !rewards) return;
     pendingRef.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const response = await authenticatedRequest<ApiData<DailyRewardsData>>(
-        `/experience/me/cosmetics/${kind}`,
-        {
-          method: kind === "equip" ? "PATCH" : "POST",
-          body: JSON.stringify({ itemId }),
-        },
-      );
+      const url =
+        kind === "streak-freeze"
+          ? "/experience/me/perks/streak-freeze"
+          : `/experience/me/cosmetics/${kind}`;
+      const body = kind === "streak-freeze" ? { intent: "STREAK_FREEZE" } : { itemId };
+      const response = await authenticatedRequest<ApiData<DailyRewardsData>>(url, {
+        method: kind === "equip" ? "PATCH" : "POST",
+        body: JSON.stringify(body),
+      });
       setRewards(response.data);
       setExperience((prev) =>
         prev
@@ -134,15 +140,18 @@ export default function ArenaStorePage() {
       if (kind === "equip") {
         setPreviewBackground(null);
         setPreviewBadge(null);
+        setPreviewTitle(null);
         window.dispatchEvent(new Event("fc-arena:cosmetics-changed"));
       }
       const receipt = response.data.receipt;
       setNotice(
-        kind === "purchase"
-          ? receipt?.alreadyApplied
-            ? "You already own this item."
-            : "Unlocked! Tap Equip to wear it on your player card."
-          : "Player card updated.",
+        kind === "streak-freeze"
+          ? "Streak Freeze token added! Your next single missed day is protected."
+          : kind === "purchase"
+            ? receipt?.alreadyApplied
+              ? "You already own this item."
+              : "Unlocked! Tap Equip to wear it."
+            : "Your style has been updated.",
       );
       window.dispatchEvent(new Event("fc-arena:rewards-changed"));
       if (typeof BroadcastChannel !== "undefined") {
@@ -159,32 +168,50 @@ export default function ArenaStorePage() {
   }
 
   const prestige = rewards?.prestige ?? experience?.prestige;
-  const activeBackground = previewBackground ?? rewards?.cosmetics.background ?? experience?.cosmetics?.background ?? "CLASSIC";
-  const activeBadge = previewBadge ?? rewards?.cosmetics.badge ?? experience?.cosmetics?.badge ?? null;
-  const isPreviewing = previewBackground !== null || previewBadge !== null;
+  const activeBackground =
+    previewBackground ?? rewards?.cosmetics.background ?? experience?.cosmetics?.background ?? "CLASSIC";
+  const activeBadge =
+    previewBadge ?? rewards?.cosmetics.badge ?? experience?.cosmetics?.badge ?? null;
+  const activeTitle =
+    previewTitle ?? rewards?.cosmetics.title ?? experience?.cosmetics?.title ?? null;
+  const isPreviewing = previewBackground !== null || previewBadge !== null || previewTitle !== null;
+
+  const weeklyDropItem = useMemo(() => {
+    if (!rewards?.weeklyDrop) return null;
+    return rewards.catalog.find((item) => item.id === rewards.weeklyDrop?.itemId) ?? null;
+  }, [rewards]);
 
   const previewLabel = useMemo(() => {
     if (previewBackground === "PRESTIGE_GOLD") return "24K Arena Gold · Earned Only";
     const bgItem = previewBackground ? rewards?.catalog.find((i) => i.id === previewBackground) : null;
     const badgeItem = previewBadge ? rewards?.catalog.find((i) => i.id === previewBadge) : null;
+    const titleItem = previewTitle ? rewards?.catalog.find((i) => i.id === previewTitle) : null;
     if (bgItem) return `${bgItem.name} · ${rarityLabel(bgItem.rarity)}`;
     if (badgeItem) return `${badgeItem.name} · ${rarityLabel(badgeItem.rarity)}`;
+    if (titleItem) return `${titleItem.name} · ${rarityLabel(titleItem.rarity)}`;
     return "Your current equipped look";
-  }, [previewBackground, previewBadge, rewards]);
+  }, [previewBackground, previewBadge, previewTitle, rewards]);
 
   const filteredCatalog = useMemo(() => {
     const items = rewards?.catalog ?? [];
-    if (filter === "BACKGROUND") return items.filter((item) => item.kind === "BACKGROUND");
-    if (filter === "BADGE") return items.filter((item) => item.kind === "BADGE");
     if (filter === "PRESTIGE") return [];
-    return items;
+    if (filter === "ALL") return items;
+    return items.filter((item) => item.kind === filter);
   }, [filter, rewards]);
 
   const prestigeCatalog = rewards?.prestigeCatalog ?? [];
+  const freezes = rewards?.streakFreezes ?? 0;
+  const maxFreezes = rewards?.maxStreakFreezes ?? 3;
+  const freezePrice = rewards?.streakFreezePrice ?? 100;
+
+  function canPreview(kind: CosmeticKind) {
+    return kind === "BACKGROUND" || kind === "BADGE" || kind === "TITLE";
+  }
 
   function previewItem(item: Pick<StoreCatalogItem, "id" | "kind">) {
     if (item.kind === "BACKGROUND") setPreviewBackground(item.id);
-    else setPreviewBadge(item.id);
+    else if (item.kind === "BADGE") setPreviewBadge(item.id);
+    else if (item.kind === "TITLE") setPreviewTitle(item.id);
   }
 
   return (
@@ -193,7 +220,7 @@ export default function ArenaStorePage() {
         <FcPageHeader
           title="Arena Store"
           icon="sparkle"
-          subtitle="Original player card themes & badges earned with Arena Coins. Competitive trophies can never be bought."
+          subtitle="Earn coins by playing verified matches, Fantasy & awards. Spend on utility perks and original styles."
           action={
             <Link
               href="/experience#daily-check-in"
@@ -214,6 +241,10 @@ export default function ArenaStorePage() {
             <div className={styles.walletStat}>
               <strong>{rewards ? rewards.streak : "—"}</strong>
               <span>day streak</span>
+            </div>
+            <div className={styles.walletStat}>
+              <strong>{freezes}/{maxFreezes}</strong>
+              <span>Streak Freezes</span>
             </div>
           </div>
           <Link href="/experience#daily-check-in" className={styles.earnLink}>
@@ -250,6 +281,7 @@ export default function ArenaStorePage() {
                       onClick={() => {
                         setPreviewBackground(null);
                         setPreviewBadge(null);
+                        setPreviewTitle(null);
                       }}
                     >
                       Reset
@@ -272,7 +304,12 @@ export default function ArenaStorePage() {
                       experience
                         ? {
                             ...experience,
-                            cosmetics: { background: activeBackground, badge: activeBadge },
+                            cosmetics: {
+                              ...experience.cosmetics,
+                              background: activeBackground,
+                              badge: activeBadge,
+                              title: activeTitle,
+                            },
                             prestige,
                           }
                         : null
@@ -280,7 +317,8 @@ export default function ArenaStorePage() {
                   />
                 </div>
                 <p className={styles.previewMeta}>
-                  Tap <strong>Preview</strong> on any item to try it on your card before unlocking.
+                  Earn coins automatically: <strong>+5</strong> match · <strong>+150/+100/+50</strong> Fantasy ·{" "}
+                  <strong>+200</strong> Champion · <strong>+500</strong> Season #1.
                 </p>
                 <div className={styles.resetRow}>
                   {rewards.cosmetics.background !== "CLASSIC" && (
@@ -293,18 +331,78 @@ export default function ArenaStorePage() {
                       Clear badge
                     </button>
                   )}
+                  {rewards.cosmetics.title && (
+                    <button type="button" disabled={busy} onClick={() => void act("equip", "NONE_TITLE")}>
+                      Clear title
+                    </button>
+                  )}
                 </div>
+              </div>
+
+              <div className={`${styles.card} ${styles.utilityCard}`}>
+                <span className={styles.previewEyebrow}>Utility Perk</span>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--theme-text)" }}>
+                  Streak Freeze Token ({freezes}/{maxFreezes})
+                </h3>
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: "var(--theme-text-secondary)" }}>
+                  Automatically saves your daily check-in streak if you miss one IST calendar day.
+                </p>
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  disabled={busy || freezes >= maxFreezes || rewards.balance < freezePrice}
+                  onClick={() => void act("streak-freeze")}
+                >
+                  {freezes >= maxFreezes
+                    ? "Max held (3/3)"
+                    : rewards.balance < freezePrice
+                      ? `Need ${freezePrice - rewards.balance} more coins`
+                      : `Buy Freeze · ${freezePrice} coins`}
+                </button>
               </div>
             </aside>
 
             <section className={styles.catalogColumn} aria-label="Store catalog">
+              {rewards.weeklyDrop && weeklyDropItem && (
+                <div className={styles.dropBanner}>
+                  <div>
+                    <span className={styles.previewEyebrow}>
+                      {rewards.weeklyDrop.active ? "Weekend Drop Live · 20% Off" : "Next Weekend Drop (Fri 6 PM IST)"}
+                    </span>
+                    <h2 style={{ margin: "2px 0", fontSize: 18, fontWeight: 850, color: "var(--theme-text)" }}>
+                      {weeklyDropItem.name}
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 12, color: "var(--theme-text-secondary)" }}>
+                      {rewards.weeklyDrop.active
+                        ? `Drop price: ${weeklyDropItem.effectivePrice ?? weeklyDropItem.price} coins (was ${weeklyDropItem.price}). Ends Sunday 11:59 PM IST.`
+                        : `Rotates automatically every Friday–Sunday with ${rewards.weeklyDrop.discountPercent}% off.`}
+                    </p>
+                  </div>
+                  {rewards.weeklyDrop.active && !weeklyDropItem.owned && (
+                    <button
+                      type="button"
+                      className={styles.primaryButton}
+                      style={{ flex: "0 0 auto" }}
+                      disabled={busy || rewards.balance < (weeklyDropItem.effectivePrice ?? weeklyDropItem.price)}
+                      onClick={() => void act("purchase", weeklyDropItem.id)}
+                    >
+                      Unlock · {weeklyDropItem.effectivePrice ?? weeklyDropItem.price}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div className={styles.filterRow} role="group" aria-label="Filter store items">
                 {(
                   [
                     ["ALL", `All (${rewards.catalog.length + prestigeCatalog.length})`],
-                    ["BACKGROUND", `Themes (${rewards.catalog.filter((i) => i.kind === "BACKGROUND").length})`],
-                    ["BADGE", `Badges (${rewards.catalog.filter((i) => i.kind === "BADGE").length})`],
-                    ["PRESTIGE", "Earned Prestige"],
+                    ["BACKGROUND", "Themes"],
+                    ["BADGE", "Badges"],
+                    ["TITLE", "Titles"],
+                    ["SHARE_THEME", "Story Styles"],
+                    ["CHAT_FLAIR", "Chat Flair"],
+                    ["PITCH_THEME", "Pitch"],
+                    ["PRESTIGE", "Prestige"],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -327,7 +425,7 @@ export default function ArenaStorePage() {
                   </div>
                   <p>
                     Competitive honours belong purely to winners. Earn <strong>24K Arena Gold</strong>,
-                    legend rings, and card emblems by winning verified FC ARENA competitions.
+                    legend rings, coin bonuses, and emblems by winning verified competitions.
                   </p>
                   {prestigeCatalog.map((item) => (
                     <article
@@ -385,7 +483,8 @@ export default function ArenaStorePage() {
               {filteredCatalog.length > 0 && (
                 <div className={styles.grid}>
                   {filteredCatalog.map((item) => {
-                    const shortfall = Math.max(0, item.price - rewards.balance);
+                    const price = item.effectivePrice ?? item.price;
+                    const shortfall = Math.max(0, price - rewards.balance);
                     const rarity = item.rarity ?? "COMMON";
                     const rarityClass =
                       rarity === "LEGENDARY"
@@ -397,7 +496,8 @@ export default function ArenaStorePage() {
                             : "";
                     const isItemPreviewing =
                       (item.kind === "BACKGROUND" && previewBackground === item.id) ||
-                      (item.kind === "BADGE" && previewBadge === item.id);
+                      (item.kind === "BADGE" && previewBadge === item.id) ||
+                      (item.kind === "TITLE" && previewTitle === item.id);
                     return (
                       <article
                         key={item.id}
@@ -405,16 +505,17 @@ export default function ArenaStorePage() {
                       >
                         <div className={styles.cardTop}>
                           <div className={`daily-swatch cosmetic-${item.id}`} aria-hidden="true">
-                            {item.kind === "BADGE" ? cosmeticGlyph(item.id) : "FC"}
+                            {cosmeticGlyph(item.id)}
                           </div>
                           <div className={styles.cardCopy}>
                             <div className={styles.rarityRow}>
                               <span className={`${styles.rarityBadge} ${rarityClass}`}>
                                 {rarityLabel(rarity)}
                               </span>
-                              <span className={styles.rarityBadge}>
-                                {item.kind === "BADGE" ? "Badge" : "Theme"}
-                              </span>
+                              <span className={styles.rarityBadge}>{kindLabel(item.kind)}</span>
+                              {item.onWeeklyDrop && (
+                                <span className={`${styles.rarityBadge} ${styles.rarityEARNED}`}>-20%</span>
+                              )}
                             </div>
                             <h3>{item.name}</h3>
                             <p>{item.description}</p>
@@ -424,13 +525,15 @@ export default function ArenaStorePage() {
                           <p className={styles.shortHint}>Need {shortfall} more Arena Coins</p>
                         )}
                         <div className={styles.actions}>
-                          <button
-                            type="button"
-                            className={styles.previewButton}
-                            onClick={() => previewItem(item)}
-                          >
-                            Preview
-                          </button>
+                          {canPreview(item.kind) && (
+                            <button
+                              type="button"
+                              className={styles.previewButton}
+                              onClick={() => previewItem(item)}
+                            >
+                              Preview
+                            </button>
+                          )}
                           <button
                             type="button"
                             className={styles.primaryButton}
@@ -441,13 +544,40 @@ export default function ArenaStorePage() {
                               ? "Equipped ✓"
                               : item.owned
                                 ? "Equip"
-                                : `Unlock · ${item.price}`}
+                                : `Unlock · ${price}`}
                           </button>
                         </div>
                       </article>
                     );
                   })}
                 </div>
+              )}
+
+              {rewards.ledger.length > 0 && (
+                <details className="daily-ledger">
+                  <summary>Recent coin activity</summary>
+                  <ul>
+                    {rewards.ledger.map((entry) => (
+                      <li key={entry.id}>
+                        <span>
+                          {ledgerKindLabel(entry.kind)}
+                          <small>
+                            {new Date(entry.createdAt).toLocaleDateString("en-IN", {
+                              timeZone: "Asia/Kolkata",
+                              day: "numeric",
+                              month: "short",
+                            })}
+                          </small>
+                        </span>
+                        <b>
+                          {entry.delta > 0 ? "+" : ""}
+                          {entry.delta} coins
+                        </b>
+                        <span>Balance: {entry.balanceAfter}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </section>
           </div>

@@ -2843,6 +2843,19 @@ html[data-native-app="android"] :where(.fc-busy-indicator, .theme-search-menu, .
 .cosmetic-CLINICAL_FINISHER { color:#fbbf24; background:#3a2012; border-color:#f59e0b; font-size:26px; }
 .cosmetic-IRON_WALL { color:#e2e8f0; background:#253040; border-color:#94a3b8; font-size:26px; }
 .cosmetic-DERBY_KING { color:#f6ce7a; background:#103329; border-color:#d4af37; font-size:26px; }
+.cosmetic-TITLE_TACTICIAN { color:#93c5fd; background:#182940; border-color:#60a5fa; font-size:24px; }
+.cosmetic-TITLE_PLAYMAKER { color:#67e8f9; background:#12303c; border-color:#22d3ee; font-size:24px; }
+.cosmetic-TITLE_DERBY_KING { color:#fcd34d; background:#34250f; border-color:#f59e0b; font-size:24px; }
+.cosmetic-TITLE_UNBEATEN { color:#e9d5ff; background:#2b173a; border-color:#c084fc; font-size:24px; }
+.cosmetic-SHARE_EMERALD_GLOW { color:#6ee7b7; background:linear-gradient(145deg,#0f3b2c,#061712); border-color:#34d399; font-size:24px; }
+.cosmetic-SHARE_CARBON_NIGHT { color:#cbd5e1; background:linear-gradient(145deg,#1f242c,#090c10); border-color:#94a3b8; font-size:24px; }
+.cosmetic-SHARE_GOLD_FOIL { color:#f6ce7a; background:linear-gradient(145deg,#422f10,#0d0904); border-color:#f6ce7a; font-size:24px; }
+.cosmetic-FLAIR_SKY_GLOW { color:#7dd3fc; background:#132c46; border-color:#38bdf8; font-size:24px; }
+.cosmetic-FLAIR_EMERALD_SPARK { color:#34d399; background:#103628; border-color:#10b981; font-size:24px; }
+.cosmetic-FLAIR_GOLD_RING { color:#f6ce7a; background:#3b2d12; border-color:#f6ce7a; font-size:24px; }
+.cosmetic-PITCH_NIGHT_VELVET { color:#6ee7b7; background:repeating-linear-gradient(0deg,rgb(110 231 183 / 10%) 0 12px,transparent 12px 24px),#0c2f24; border-color:#34d399; font-size:24px; }
+.cosmetic-PITCH_CLASSIC_STRIPE { color:#bbf7d0; background:repeating-linear-gradient(90deg,rgb(22 101 52 / 60%) 0 14px,rgb(21 128 61 / 40%) 14px 28px),#0d2b1a; border-color:#86efac; font-size:24px; }
+.cosmetic-PITCH_GOLD_ARENA { color:#f6ce7a; background:linear-gradient(145deg,#2a2c16,#0e110a); border-color:#f6ce7a; font-size:24px; }
 .daily-reset-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; }.daily-reset-actions button,.daily-error button { min-height:44px; color:var(--theme-primary); text-decoration:underline; font-size:12px; }
 .daily-error { background:var(--theme-danger-soft); color:var(--theme-text); border:1px solid var(--theme-danger); border-radius:10px; padding:10px 13px; font-size:13px; margin-top:14px; }
 .daily-ledger { border-top:1px solid var(--theme-border); margin-top:20px; padding-top:14px; font-size:13px; }.daily-ledger summary { min-height:44px; cursor:pointer; display:list-item; }.daily-ledger ul { padding:0; list-style:none; }.daily-ledger li { display:flex; gap:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--theme-border); }.daily-ledger small { display:block; color:var(--theme-text-secondary); font-size:11px; }.daily-ledger li > span:last-child { font-size:11px; color:var(--theme-text-secondary); }

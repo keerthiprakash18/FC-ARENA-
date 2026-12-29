@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import { creditArenaCoinsIdempotent } from './coin-economy.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 export const REFERRER_BONUS_COINS = 50;
@@ -199,6 +199,7 @@ export async function linkAndRewardReferralInTx(
   return referrer.playerCode;
 }
 
+import type { Prisma } from '../generated/prisma/client.js';
 async function creditCoinsIdempotent(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -206,26 +207,5 @@ async function creditCoinsIdempotent(
   reference: string,
   delta: number,
 ) {
-  await tx.$executeRaw`INSERT INTO player_reward_wallets ("userId", "updatedAt") VALUES (${userId}::uuid, NOW()) ON CONFLICT ("userId") DO NOTHING`;
-  const existing = await tx.arenaCoinEntry.findUnique({
-    where: { userId_reference: { userId, reference } },
-    select: { id: true },
-  });
-  if (existing) return;
-
-  const updated = await tx.playerRewardWallet.update({
-    where: { userId },
-    data: { balance: { increment: delta } },
-    select: { balance: true },
-  });
-
-  await tx.arenaCoinEntry.create({
-    data: {
-      userId,
-      kind,
-      reference,
-      delta,
-      balanceAfter: updated.balance,
-    },
-  });
+  await creditArenaCoinsIdempotent(tx, userId, kind, reference, delta);
 }

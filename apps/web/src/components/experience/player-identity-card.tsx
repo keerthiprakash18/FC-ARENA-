@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authenticatedRequest } from "@/lib/auth-client";
-import { cosmeticBadge, cosmeticGlyph } from "@/lib/daily-rewards";
+import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from "@/lib/daily-rewards";
 import type {
   ApiData,
   PlayerCardData,
@@ -57,6 +57,7 @@ export function PlayerIdentityCard({
   const backgroundId = progress?.cosmetics?.background || "CLASSIC";
   const badgeId = progress?.cosmetics?.badge;
   const badgeText = cosmeticBadge(badgeId);
+  const customTitleText = cosmeticTitle(progress?.cosmetics?.title);
 
   return (
     <div
@@ -90,7 +91,9 @@ export function PlayerIdentityCard({
           <small>LEVEL</small>
         </b>
       </div>
-      <p className="edition-title">{progress?.title || "FC ARENA Player"}</p>
+      <p className="edition-title">
+        {customTitleText || progress?.title || "FC ARENA Player"}
+      </p>
       {badgeText && (
         <span className="edition-cosmetic">
           {cosmeticGlyph(badgeId)} {badgeText}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
-import { authenticatedRequest, getCurrentUser, type CurrentUser } from "@/lib/auth-client";
+import { authenticatedRequest, getCurrentUser, invalidateSwrCachePrefix, type CurrentUser } from "@/lib/auth-client";
 import { errorMessage, type ApiData } from "@/lib/player-experience";
 import styles from "./events.module.css";
 
@@ -235,6 +235,7 @@ export default function FcMobileEventsPage() {
         method: "POST",
         body: JSON.stringify({ vote: value }),
       });
+      invalidateSwrCachePrefix("/fc-mobile/items");
       await load(tab);
     } catch (err) {
       setError(errorMessage(err));
@@ -250,6 +251,7 @@ export default function FcMobileEventsPage() {
       await authenticatedRequest(`/fc-mobile/items/${encodeURIComponent(itemId)}/reminder`, {
         method: "POST",
       });
+      invalidateSwrCachePrefix("/fc-mobile/items");
       await load(tab);
     } catch (err) {
       setError(errorMessage(err));

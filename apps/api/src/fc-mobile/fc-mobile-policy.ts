@@ -414,6 +414,31 @@ function titleCaseEventName(name: string): string {
 }
 
 /**
+ * Extracts expired FC Mobile redeem codes listed on RenderZ below "Expired Redeem Codes".
+ * Used strictly to auto-expire stale codes across the database.
+ */
+export function parseRenderzExpiredRedeemCodes(html: string): string[] {
+  const markerIdx = html.toLowerCase().indexOf('expired redeem codes');
+  if (markerIdx === -1) return [];
+  const slice = html.slice(markerIdx);
+  const lines = extractLinesLinear(slice);
+  const expired: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 1; i < lines.length && expired.length < 250; i += 1) {
+    const line = lines[i].trim();
+    if (/^(how to redeem|why is my|faq|what are|footer|frequently asked)/i.test(line)) break;
+    if (/^[A-Z0-9]{5,24}$/.test(line)) {
+      const code = normalizeRedeemCode(line);
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        expired.push(code);
+      }
+    }
+  }
+  return expired;
+}
+
+/**
  * Extracts active FC Mobile redeem codes strictly from RenderZ JSON-LD ItemList ("Active Redeem Codes").
  * Fact-only (code + reward label + release date + source link); zero images or copied prose.
  */

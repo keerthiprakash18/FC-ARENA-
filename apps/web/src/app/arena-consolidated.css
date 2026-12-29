@@ -3675,8 +3675,9 @@ html[data-native-app="android"] .theme-bottom-item {
 
 @supports (backdrop-filter: blur(1px)) {
   :root:not([data-native-app]) .fc-premium .theme-bottom-nav {
-    background: color-mix(in srgb, var(--theme-surface) 91%, transparent);
-    backdrop-filter: blur(16px) saturate(135%) !important;
+    background: color-mix(in srgb, var(--theme-surface) 97%, transparent);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 
@@ -5056,9 +5057,9 @@ html[data-native-app="android"] .theme-bottom-item {
   box-shadow: 0 9px 28px rgba(12,23,34,.11);
 }
 .fc-premium .theme-bottom-nav {
-  background: color-mix(in srgb, var(--theme-surface) 84%, transparent);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: color-mix(in srgb, var(--theme-surface) 97%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-color: var(--theme-border);
 }
 @media (prefers-reduced-transparency: reduce) {

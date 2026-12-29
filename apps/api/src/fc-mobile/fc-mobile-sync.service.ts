@@ -11,6 +11,7 @@ import {
   parseEaOfficialNews,
   parseRadioTimesRedeemCodes,
   parseRenderzCalendarEvents,
+  parseRenderzExpiredRedeemCodes,
   parseRenderzPrograms,
   parseRenderzRedeemCodes,
   RADIOTIMES_CODES_URL,
@@ -215,6 +216,16 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
+    // Retire legacy unverified Radio Times code entries superseded by RenderZ's live feed.
+    await this.prisma.fcMobileItem.updateMany({
+      where: {
+        status: 'PUBLISHED',
+        type: 'REDEEM_CODE',
+        sourceLabel: 'Radio Times',
+      },
+      data: { status: 'EXPIRED' },
+    });
+
     await this.prisma.fcMobileItem.updateMany({
       where: {
         status: 'PUBLISHED',
@@ -301,13 +312,14 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
         }
       };
 
-      // 1. RenderZ Redeem Codes (structured JSON-LD, updated regularly)
+      // 1. RenderZ Redeem Codes (authoritative active + expired lists)
       try {
         const html = await this.fetchText(RENDERZ_REDEEM_URL);
         if (html) {
           const codes = parseRenderzRedeemCodes(html, startedAt);
           fetchedCount += codes.length;
           codes.forEach(addCandidate);
+          parseRenderzExpiredRedeemCodes(html).forEach((c) => expiredCodesSet.add(c));
         } else {
           errors.push('RenderZ Codes: unavailable');
         }
@@ -315,16 +327,12 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
         errors.push(`RenderZ Codes: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
       }
 
-      // 2. Radio Times Redeem Codes (active + expired verification list)
+      // 2. Radio Times expired list only (prevents stale articles from re-listing expired codes)
       try {
         const html = await this.fetchText(RADIOTIMES_CODES_URL);
         if (html) {
           const parsed = parseRadioTimesRedeemCodes(html, startedAt);
-          fetchedCount += parsed.active.length;
-          parsed.active.forEach(addCandidate);
           parsed.expiredCodes.forEach((c) => expiredCodesSet.add(c));
-        } else {
-          errors.push('Radio Times Codes: unavailable');
         }
       } catch (err) {
         errors.push(`Radio Times Codes: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);

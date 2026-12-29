@@ -10,6 +10,7 @@ import {
   parseEaOfficialNews,
   parseRadioTimesRedeemCodes,
   parseRenderzCalendarEvents,
+  parseRenderzExpiredRedeemCodes,
   parseRenderzPrograms,
   parseRenderzRedeemCodes,
   sanitizeSummary,
@@ -103,6 +104,19 @@ describe('FC Mobile Events Hub policy', () => {
       sourceLabel: 'RenderZ',
     });
     expect(codes[0].startsAt?.toISOString().startsWith('2026-12-26')).toBe(true);
+  });
+
+  it('extracts RenderZ expired redeem codes cleanly without touching active codes', () => {
+    const html = `
+      <h2>Active Redeem Codes</h2>
+      <div><span>FOOTBALLDAY</span><span>Released 26 Dec</span></div>
+      <h2>Expired Redeem Codes</h2>
+      <div><span>CHILLMATCH</span><span>Released 19 Dec · EXPIRED</span></div>
+      <div><span>ELMINUTO116</span><span>Released 15 Dec · EXPIRED</span></div>
+      <div><span>BUTENOR</span><span>Released 7 Dec · Expired 13 Dec</span></div>
+      <h2>How to redeem</h2>
+    `;
+    expect(parseRenderzExpiredRedeemCodes(html)).toEqual(['CHILLMATCH', 'ELMINUTO116', 'BUTENOR']);
   });
 
   it('parses Radio Times active codes and expired code list cleanly', () => {

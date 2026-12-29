@@ -7,6 +7,7 @@ import type { DuoEntry, DuoGame } from './duo-aggregate-inputs';
 import { PenaltyInputs, readPenaltyScores } from './penalty-inputs';
 import { duoPlayerLabel } from './duo-player-label';
 import { squadMatchupLabel, squadSlotLabel } from '@/lib/team-slots';
+import styles from './duo-scoreboard.module.css';
 
 type Member = DuoEntry['members'][number] & { isHistorical?: boolean };
 type SavedGame = DuoGame & { version: number };
@@ -68,8 +69,6 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
   const derivedPairings = sideSize >= 2 && away.length === sideSize ? (crossPlay
     ? home.flatMap(player => away.map(opponent => ({ player, opponent })))
     : home.map((player, index) => ({ player, opponent: away[sideSize === 2 && (progress.games.length ? savedSwap : swap) ? 1 - index : index]! }))) : [];
-  // The server resolves historical saved rows and current pending rows using
-  // registration audit history. The unsaved two-game pairing toggle remains local.
   const basePairings = activeContext.pairings && (crossPlay || activeContext.progress.games.length || sideSize > 2)
     ? activeContext.pairings : derivedPairings;
   const pairings = basePairings;
@@ -146,7 +145,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
       setNotice(`Game saved. ${result.data.progress.completedGames} of ${activeContext.gameCount} games saved.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this game. Your scores are kept; retry when connected.');
-      await reloadSaved().catch(() => {}); // Reconcile a lost response; never replay a write automatically.
+      await reloadSaved().catch(() => {});
     } finally { writing.current = false; setBusy(''); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -167,95 +166,192 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
       await Promise.resolve(onCompleted()).catch(() => {});
     } finally { writing.current = false; setBusy(''); }
   }
-  if (pairings.length !== activeContext.gameCount) return <p role="alert">Both entries need matching verified squad sizes before games can be saved.</p>;
-  return <form onSubmit={submit} className="grid min-w-0 gap-4 rounded-2xl border border-amber-400/20 p-4 sm:p-5" aria-label={isTeamMode ? "Individual Team results" : "Individual Duo results"}>
-    <header className="space-y-2">
-      <h3 className="theme-text text-lg font-semibold">
-        {isTeamMode ? 'Role-by-role matches & aggregate total' : 'Save each game as it finishes'}
-      </h3>
-      <p className="theme-secondary-text text-sm">
-        {isTeamMode
-          ? `Captain plays Captain, Player 1 plays Player 1, and each matching role plays 1v1. All ${activeContext.gameCount} games combine into the aggregate team score.`
-          : `Saved scores stay here when you return. Fixture points, player statistics and awards update after all ${activeContext.gameCount} games are verified together.`}
-      </p>
-      <p className="theme-secondary-text text-xs">Saved games retain the players who actually played. Unsaved games use the current team members after a replacement.</p>
-      {hasAliasFallback && progress.completedGames < activeContext.gameCount ? (
-        <p role="note" className="rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-200">
-          An earlier saved game used a replaced player. Select the exact teammate who played any remaining game below before saving.
-        </p>
-      ) : null}
-    </header>
-    {!isTeamMode && activeContext.gameCount === 2 && !progress.games.length ? <button type="button" disabled={locked} className="theme-secondary-button min-h-11 justify-self-start rounded-xl border px-4 py-2" onClick={() => { setSwap(value => !value); setEdits({}); }}>Swap opponent pairings</button> : null}
-    {rows.map((row, index) => <fieldset key={`${index}:${row.key}`} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-3">
-      <legend className="max-w-full [overflow-wrap:anywhere] px-1 text-sm font-bold">
-        Game {index + 1}{row.matchupLabel ? ` · ${row.matchupLabel}` : ''}: {name(row.player)} vs {name(row.opponent)}
-      </legend>
-      {(row.canPickHome || row.canPickAway) && canSave ? (
-        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-          {row.canPickHome ? (
-            <label className="grid min-w-0 gap-1 text-xs font-semibold">
-              <span className="theme-secondary-text">Home player for game {index + 1}</span>
-              <select
-                value={row.player.id}
-                disabled={locked}
-                aria-label={`Select home player for game ${index + 1}`}
-                onChange={event => pickPlayer(index, 'homeId', event.target.value)}
-                className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-sm"
-              >
-                {homeCandidates.map(member => (
-                  <option key={member.id} value={member.id}>
-                    {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {row.canPickAway ? (
-            <label className="grid min-w-0 gap-1 text-xs font-semibold">
-              <span className="theme-secondary-text">Away player for game {index + 1}</span>
-              <select
-                value={row.opponent.id}
-                disabled={locked}
-                aria-label={`Select away player for game ${index + 1}`}
-                onChange={event => pickPlayer(index, 'awayId', event.target.value)}
-                className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-sm"
-              >
-                {awayCandidates.map(member => (
-                  <option key={member.id} value={member.id}>
-                    {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+
+  if (pairings.length !== activeContext.gameCount) {
+    return <p role="alert">Both entries need matching verified squad sizes before games can be saved.</p>;
+  }
+
+  return (
+    <form onSubmit={submit} className={styles.panel} aria-label={isTeamMode ? 'Individual Team results' : 'Individual Duo results'}>
+      <header className={styles.header}>
+        <div className={styles.eyebrowRow}>
+          <span className={styles.eyebrow}>{isTeamMode ? 'Team Aggregate' : 'Duo Aggregate'} · {activeContext.gameCount} Games</span>
+          <span className={styles.progressText}>{progress.completedGames}/{activeContext.gameCount} saved</span>
         </div>
-      ) : null}
-      <div className="grid min-w-0 grid-cols-2 items-end gap-3">
-        {(['home', 'away'] as const).map(side => <label key={side} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-xs font-semibold">
-          <span className="min-w-0 [overflow-wrap:anywhere]">{side === 'home' ? 'Home' : 'Away'}: {name(side === 'home' ? row.player : row.opponent)} goals</span>
-          <input type="number" inputMode="numeric" min={0} max={99} disabled={locked} value={row.edit[side]}
-            aria-label={`Game ${index + 1} ${side} goals: ${name(side === 'home' ? row.player : row.opponent)}`}
-            onChange={event => update(row.key, row.edit, side, event.target.value)}
-            className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-center text-lg font-semibold tabular-nums" />
-        </label>)}
-      </div>
-      <p className="theme-secondary-text text-xs">{row.clean ? 'Saved' : row.saved ? `Saved score: ${row.saved.homeGoals} – ${row.saved.awayGoals} · unsaved changes` : 'Not saved yet'}</p>
-      {canSave ? <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void saveGame(row)} disabled={locked || row.clean} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50">
-          {busy === row.key ? 'Saving...' : `Save game ${index + 1}`}
+        <h3 className={styles.title}>
+          {isTeamMode ? 'Matchday Scoreboard' : 'Save Each Game As It Finishes'}
+        </h3>
+        <p className={styles.subtitle}>
+          {isTeamMode
+            ? `All ${activeContext.gameCount} head-to-head games combine into the official team score.`
+            : `Saved scores persist automatically. Standings & stats update after all ${activeContext.gameCount} games are verified.`}
+        </p>
+        <p className={styles.note}>Saved games keep the players who played. Unsaved games follow the active roster.</p>
+        {hasAliasFallback && progress.completedGames < activeContext.gameCount ? (
+          <p role="note" className={styles.fallbackAlert}>
+            An earlier game used a replaced player. Pick the exact teammate for any remaining game below.
+          </p>
+        ) : null}
+      </header>
+
+      {!isTeamMode && activeContext.gameCount === 2 && !progress.games.length ? (
+        <button type="button" disabled={locked} className={styles.swapBtn} onClick={() => { setSwap(value => !value); setEdits({}); }}>
+          Swap opponent pairings
         </button>
-        {row.saved && !row.clean ? <button type="button" disabled={locked} className="text-link min-h-11 px-2 text-sm" onClick={() => setEdits(current => { const next = { ...current }; delete next[row.key]; return next; })}>Use saved score for game {index + 1}</button> : null}
-      </div> : null}
-    </fieldset>)}
-    <div role="status" className="flex flex-wrap justify-between gap-3 rounded-xl border border-amber-400/30 p-4">
-      <span>{progress.completedGames} of {context.gameCount} games saved</span>
-      <strong className="text-lg tabular-nums">Saved total: {progress.homeScore} – {progress.awayScore}</strong>
-    </div>
-    {allowPenalties ? <div className="min-w-0"><PenaltyInputs home={homeName} away={awayName} /></div> : null}
-    {error ? <p role="alert" className="theme-danger text-sm">{error}</p> : null}
-    {notice ? <p role="status" className="theme-secondary-text text-sm">{notice}</p> : null}
-    {canSave ? <button type="submit" disabled={locked || !ready} className="theme-primary-button min-h-12 rounded-xl border px-4 py-3 font-bold disabled:opacity-50">
-      {busy === 'fixture' ? 'Finishing fixture...' : canVerify ? 'Verify fixture & update stats' : 'Submit fixture for verification'}
-    </button> : null}
-  </form>;
+      ) : null}
+
+      <div className={styles.gamesList}>
+        {rows.map((row, index) => {
+          const isDirty = Boolean(row.saved && !row.clean);
+          return (
+            <fieldset
+              key={`${index}:${row.key}`}
+              className={`${styles.gameCard} ${row.clean ? styles.gameCardSaved : isDirty ? styles.gameCardDirty : ''}`}
+            >
+              <legend className="sr-only">
+                Game {index + 1}{row.matchupLabel ? ` · ${row.matchupLabel}` : ''}
+              </legend>
+              <div className={styles.gameTopBar}>
+                <div className={styles.gameMetaLeft}>
+                  <span className={styles.gamePill}>Game {index + 1}</span>
+                  {row.matchupLabel ? <span className={styles.rolePill}>{row.matchupLabel}</span> : null}
+                </div>
+                <span className={`${styles.statusPill} ${row.clean ? styles.statusSaved : isDirty ? styles.statusDirty : styles.statusPending}`}>
+                  {row.clean ? '✓ Saved' : isDirty ? 'Unsaved edit' : 'Pending'}
+                </span>
+              </div>
+
+              <div className={styles.cardBody}>
+                {(row.canPickHome || row.canPickAway) && canSave ? (
+                  <div className={styles.pickRow}>
+                    {row.canPickHome ? (
+                      <label className={styles.pickLabel}>
+                        <span>Select home player</span>
+                        <select
+                          value={row.player.id}
+                          disabled={locked}
+                          aria-label={`Select home player for game ${index + 1}`}
+                          onChange={event => pickPlayer(index, 'homeId', event.target.value)}
+                          className={styles.pickSelect}
+                        >
+                          {homeCandidates.map(member => (
+                            <option key={member.id} value={member.id}>
+                              {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                    {row.canPickAway ? (
+                      <label className={styles.pickLabel}>
+                        <span>Select away player</span>
+                        <select
+                          value={row.opponent.id}
+                          disabled={locked}
+                          aria-label={`Select away player for game ${index + 1}`}
+                          onChange={event => pickPlayer(index, 'awayId', event.target.value)}
+                          className={styles.pickSelect}
+                        >
+                          {awayCandidates.map(member => (
+                            <option key={member.id} value={member.id}>
+                              {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className={styles.scoreboard}>
+                  <label className={styles.sideCol}>
+                    <span className={styles.sideTag}>Home</span>
+                    <span className={styles.playerName}>{name(row.player)}</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      disabled={locked}
+                      value={row.edit.home}
+                      placeholder="–"
+                      aria-label={`Game ${index + 1} home goals: ${name(row.player)}`}
+                      onChange={event => update(row.key, row.edit, 'home', event.target.value)}
+                      className={styles.scoreInput}
+                    />
+                  </label>
+
+                  <div className={styles.vsCol} aria-hidden="true">
+                    <span className={styles.vsBadge}>VS</span>
+                  </div>
+
+                  <label className={styles.sideCol}>
+                    <span className={`${styles.sideTag} ${styles.sideTagAway}`}>Away</span>
+                    <span className={`${styles.playerName} ${styles.playerNameAway}`}>{name(row.opponent)}</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      disabled={locked}
+                      value={row.edit.away}
+                      placeholder="–"
+                      aria-label={`Game ${index + 1} away goals: ${name(row.opponent)}`}
+                      onChange={event => update(row.key, row.edit, 'away', event.target.value)}
+                      className={styles.scoreInput}
+                    />
+                  </label>
+                </div>
+
+                {canSave ? (
+                  <div className={styles.cardFooter}>
+                    <button
+                      type="button"
+                      onClick={() => void saveGame(row)}
+                      disabled={locked || row.clean}
+                      className={`${styles.saveBtn} ${row.clean ? styles.saveBtnDone : ''}`}
+                    >
+                      {busy === row.key ? 'Saving...' : row.clean ? `Saved · Game ${index + 1}` : `Save game ${index + 1}`}
+                    </button>
+                    {isDirty ? (
+                      <button
+                        type="button"
+                        disabled={locked}
+                        className={styles.revertBtn}
+                        onClick={() => setEdits(current => { const next = { ...current }; delete next[row.key]; return next; })}
+                      >
+                        Reset to {row.saved!.homeGoals}–{row.saved!.awayGoals}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+
+      <div role="status" className={styles.aggregateBar}>
+        <div className={styles.progressBlock}>
+          <span className={styles.dots} aria-hidden="true">
+            {Array.from({ length: activeContext.gameCount }).map((_, idx) => (
+              <span key={idx} className={`${styles.dot} ${idx < progress.completedGames ? styles.dotDone : ''}`} />
+            ))}
+          </span>
+          <span className={styles.progressText}>{progress.completedGames} of {context.gameCount} games saved</span>
+        </div>
+        <strong className={styles.totalScore}>{progress.homeScore} – {progress.awayScore}</strong>
+      </div>
+
+      {allowPenalties ? <div className="min-w-0"><PenaltyInputs home={homeName} away={awayName} /></div> : null}
+      {error ? <p role="alert" className="theme-danger text-sm">{error}</p> : null}
+      {notice ? <p role="status" className="text-xs font-semibold text-emerald-300">{notice}</p> : null}
+
+      {canSave ? (
+        <button type="submit" disabled={locked || !ready} className={styles.submitBtn}>
+          {busy === 'fixture' ? 'Finishing fixture...' : canVerify ? 'Verify fixture & update stats' : 'Submit fixture for verification'}
+        </button>
+      ) : null}
+    </form>
+  );
 }

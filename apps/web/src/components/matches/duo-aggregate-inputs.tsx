@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { duoPlayerLabel } from './duo-player-label';
 import { squadMatchupLabel } from '@/lib/team-slots';
+import styles from './duo-scoreboard.module.css';
 
 /** Individual games contribute to one combined team score. */
 export type DuoGame = {
@@ -124,46 +125,66 @@ export function DuoAggregateInputs({
   const modeLabel = sideSize > 2 ? 'Team' : 'Duo';
   const totalGames = crossPlay ? 4 : sideSize;
 
-  return <div className="col-span-full grid min-w-0 gap-4 rounded-2xl border border-amber-400/20 bg-black/10 p-4 sm:p-5">
-    <header className="space-y-1">
-      <p className="text-xs font-bold uppercase tracking-widest text-amber-300">{modeLabel} aggregate · {totalGames} games</p>
-      <h3 className="theme-text text-lg font-semibold">
-        {crossPlay ? 'Each player faces both opponents' : sideSize > 2 ? 'Role-by-role 1v1 matchups' : 'Each player plays one game'}
+  return <div className={`col-span-full ${styles.panel}`}>
+    <header className={styles.header}>
+      <div className={styles.eyebrowRow}>
+        <span className={styles.eyebrow}>{modeLabel} Aggregate · {totalGames} Games</span>
+      </div>
+      <h3 className={styles.title}>
+        {crossPlay ? 'Each Player Faces Both Opponents' : sideSize > 2 ? 'Matchday Scoreboard' : 'Each Player Plays One Game'}
       </h3>
-      <p className="theme-secondary-text text-sm">
+      <p className={styles.subtitle}>
         {sideSize > 2
-          ? 'Captain vs Captain, Player 1 vs Player 1, and each matching role play 1v1. Combined goals decide the winner.'
-          : 'The individual scores are added. The higher combined goal total wins this fixture.'}
+          ? 'All matching roles play 1v1. Combined goals decide the fixture.'
+          : 'Individual scores add up. The higher combined total wins.'}
       </p>
     </header>
     {!crossPlay && sideSize === 2 && <button type="button" disabled={disabled} onClick={() => setSwapAway(current => !current)}
-      className="theme-secondary-button min-h-11 justify-self-start rounded-xl border px-4 py-2 text-sm font-semibold">
+      className={styles.swapBtn}>
       Swap opponent pairings
     </button>}
-    {pairings.map(({ player, opponent }, index) => {
-      const slotIndex = player.slotIndex ?? index;
-      return <div key={player.id + ":" + opponent.id + ":" + index} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-3">
-        <p className="text-xs font-bold text-amber-300">
-          Game {index + 1}{sideSize > 2 ? ` · ${squadMatchupLabel(slotIndex, 'TEAM')}` : ''}
-        </p>
-        <p className="[overflow-wrap:anywhere] text-sm font-semibold">{label(player)} vs {label(opponent)}</p>
-        <input type="hidden" name={prefix + 'AwayPlayer' + index} value={opponent.id} />
-        <div className="grid grid-cols-2 items-end gap-3">
-          {(['home', 'away'] as const).map(side => (
-            <label key={side} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-xs font-semibold">
-              <span className="[overflow-wrap:anywhere]">{side === 'home' ? 'Home' : 'Away'}: {side === 'home' ? label(player) : label(opponent)} goals</span>
-              <input type="number" inputMode="numeric" min={0} max={99} required
-                disabled={disabled} name={prefix + (side === 'home' ? 'Home' : 'Away') + index}
-                value={scores[index]?.[side] ?? ''} onChange={event => update(index, side, event.target.value)}
-                className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-center text-lg font-semibold tabular-nums" />
-            </label>
-          ))}
-        </div>
-      </div>;
-    })}
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/[.06] p-4" role="status">
-      <span className="text-sm font-semibold">Combined {modeLabel} score</span>
-      <strong className="text-xl font-bold tabular-nums">{total('home')} – {total('away')}</strong>
+    <div className={styles.gamesList}>
+      {pairings.map(({ player, opponent }, index) => {
+        const slotIndex = player.slotIndex ?? index;
+        return <div key={player.id + ":" + opponent.id + ":" + index} className={styles.gameCard}>
+          <div className={styles.gameTopBar}>
+            <div className={styles.gameMetaLeft}>
+              <span className={styles.gamePill}>Game {index + 1}</span>
+              {sideSize > 2 ? <span className={styles.rolePill}>{squadMatchupLabel(slotIndex, 'TEAM')}</span> : null}
+            </div>
+          </div>
+          <div className={styles.cardBody}>
+            <input type="hidden" name={prefix + 'AwayPlayer' + index} value={opponent.id} />
+            <div className={styles.scoreboard}>
+              <label className={styles.sideCol}>
+                <span className={styles.sideTag}>Home</span>
+                <span className={styles.playerName}>{label(player)}</span>
+                <input type="number" inputMode="numeric" min={0} max={99} required
+                  disabled={disabled} name={prefix + 'Home' + index} placeholder="–"
+                  aria-label={`Game ${index + 1} home goals: ${label(player)}`}
+                  value={scores[index]?.home ?? ''} onChange={event => update(index, 'home', event.target.value)}
+                  className={styles.scoreInput} />
+              </label>
+              <div className={styles.vsCol} aria-hidden="true">
+                <span className={styles.vsBadge}>VS</span>
+              </div>
+              <label className={styles.sideCol}>
+                <span className={`${styles.sideTag} ${styles.sideTagAway}`}>Away</span>
+                <span className={`${styles.playerName} ${styles.playerNameAway}`}>{label(opponent)}</span>
+                <input type="number" inputMode="numeric" min={0} max={99} required
+                  disabled={disabled} name={prefix + 'Away' + index} placeholder="–"
+                  aria-label={`Game ${index + 1} away goals: ${label(opponent)}`}
+                  value={scores[index]?.away ?? ''} onChange={event => update(index, 'away', event.target.value)}
+                  className={styles.scoreInput} />
+              </label>
+            </div>
+          </div>
+        </div>;
+      })}
+    </div>
+    <div className={styles.aggregateBar} role="status">
+      <span className={styles.progressText}>Combined {modeLabel} score</span>
+      <strong className={styles.totalScore}>{total('home')} – {total('away')}</strong>
     </div>
   </div>;
 }

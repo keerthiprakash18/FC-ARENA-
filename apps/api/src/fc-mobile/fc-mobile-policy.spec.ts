@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCandidateFromFeed,
   classifyConfidence,
+  classifyItemType,
+  cleanNewsTitle,
   extractRedeemCodeFromText,
   normalizeRedeemCode,
   parseAtomOrRssItems,
+  parseEaOfficialNews,
+  parseRadioTimesRedeemCodes,
+  parseRenderzCalendarEvents,
+  parseRenderzPrograms,
+  parseRenderzRedeemCodes,
   sanitizeSummary,
   shouldAutoHideByVotes,
   validateHttpsSourceUrl,
@@ -27,6 +34,17 @@ describe('FC Mobile Events Hub policy', () => {
     expect(extractRedeemCodeFromText('TOTY promo is live next week')).toBeNull();
   });
 
+  it('never classifies article-only text without a code as REDEEM_CODE', () => {
+    expect(classifyItemType('All EA FC Mobile Codes & how to redeem them', 'Guide list', null)).toBe('GUIDE');
+    expect(classifyItemType('WINTER2027', 'Reward: Gems', 'WINTER2027')).toBe('REDEEM_CODE');
+  });
+
+  it('cleans duplicate publisher suffixes and analysis tags from news titles', () => {
+    expect(cleanNewsTitle('[Source analysis] EA FC Mobile TOTY review - Yahoo Tech', 'Yahoo Tech')).toBe(
+      'EA FC Mobile TOTY review',
+    );
+  });
+
   it('assigns CONFIRMED strictly to ea.com, LIKELY to corroborated, and RUMOR to single community sources', () => {
     expect(classifyConfidence('https://www.ea.com/games/ea-sports-fc/fc-mobile')).toBe('CONFIRMED');
     expect(classifyConfidence('https://redeem.fcm.ea.com/')).toBe('CONFIRMED');
@@ -41,20 +59,21 @@ describe('FC Mobile Events Hub policy', () => {
     expect(shouldAutoHideByVotes(2, 5)).toBe(true);
   });
 
-  it('parses Atom/YouTube XML and RSS feeds into text-only candidates without images', () => {
+  it('parses Atom/YouTube XML and RSS feeds and drops stale >45d items', () => {
+    const now = new Date('2026-12-29T12:00:00Z');
     const atom = `
       <feed>
         <entry>
           <title>FC Mobile New Redeem Code: FESTIVE27</title>
           <link rel="alternate" href="https://www.youtube.com/watch?v=abc12345" />
-          <published>2026-12-29T08:00:00Z</published>
+          <published>2026-12-28T08:00:00Z</published>
           <summary><![CDATA[Claim gems using redeem code: FESTIVE27 today.]]></summary>
         </entry>
       </feed>
     `;
     const parsed = parseAtomOrRssItems(atom, 'YouTube FC Mobile');
     expect(parsed).toHaveLength(1);
-    const candidate = buildCandidateFromFeed(parsed[0], 1, true);
+    const candidate = buildCandidateFromFeed(parsed[0], 1, true, now);
     expect(candidate).toMatchObject({
       type: 'REDEEM_CODE',
       confidence: 'RUMOR',
@@ -62,8 +81,90 @@ describe('FC Mobile Events Hub policy', () => {
       redeemCode: 'FESTIVE27',
       sourceUrl: 'https://www.youtube.com/watch?v=abc12345',
     });
-    const draftCandidate = buildCandidateFromFeed(parsed[0], 1, false);
-    expect(draftCandidate?.status).toBe('DRAFT');
+    const stale = buildCandidateFromFeed({ ...parsed[0], publishedAt: new Date('2025-05-01T00:00:00Z') }, 1, true, now);
+    expect(stale).toBeNull();
+  });
+
+  it('parses RenderZ JSON-LD active codes with rewards and release dates', () => {
+    const html = `
+      <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[{"@type":"ItemList","name":"Active Redeem Codes","itemListElement":[
+        {"@type":"ListItem","position":1,"name":"FOOTBALLDAY","description":"1 Winter Wonders"}
+      ]}]}
+      </script>
+      <div><span>FOOTBALLDAY</span><span>Released 26 Dec</span></div>
+    `;
+    const codes = parseRenderzRedeemCodes(html, new Date('2026-12-29T12:00:00Z'));
+    expect(codes).toHaveLength(1);
+    expect(codes[0]).toMatchObject({
+      redeemCode: 'FOOTBALLDAY',
+      type: 'REDEEM_CODE',
+      keyRewards: ['1 Winter Wonders'],
+      sourceLabel: 'RenderZ',
+    });
+    expect(codes[0].startsAt?.toISOString().startsWith('2026-12-26')).toBe(true);
+  });
+
+  it('parses Radio Times active codes and expired code list cleanly', () => {
+    const html = `
+      <h1>FC Mobile codes</h1>
+      <h2>Latest codes</h2>
+      <ul>
+        <li>CHILLMATCH (NEW!) — 300x Star Shards</li>
+        <li>CYBERSHARDS — 300x Star Shards</li>
+      </ul>
+      <h2>Expired codes</h2>
+      <ul>
+        <li>BALLONDOR70</li>
+        <li>27UPDATE</li>
+      </ul>
+      <h2>How to redeem</h2>
+    `;
+    const parsed = parseRadioTimesRedeemCodes(html, new Date('2026-12-29T12:00:00Z'));
+    expect(parsed.active.map((i) => i.redeemCode)).toEqual(['CHILLMATCH', 'CYBERSHARDS']);
+    expect(parsed.active[0].keyRewards).toEqual(['300x Star Shards']);
+    expect(parsed.expiredCodes).toEqual(['BALLONDOR70', '27UPDATE']);
+  });
+
+  it('parses RenderZ calendar live/upcoming events and programs without images', () => {
+    const calHtml = `
+      <script type="application/ld+json">
+      {"@graph":[{"@type":"ItemList","name":"FC Mobile events","itemListElement":[
+        {"@type":"ListItem","name":"WINTER WONDERS","url":"https://renderz.app/calendar#ww"},
+        {"@type":"ListItem","name":"NEW YEAR DRAFT","url":"https://renderz.app/calendar#ny"}
+      ]}]}
+      </script>
+      <div><span>Campaign</span><span>WINTER WONDERS</span><span>Dec 17, 2026 – Jan 14, 2027 UTC</span><span>Day 13 of 28</span></div>
+      <div><span>Draft</span><span>NEW YEAR DRAFT</span><span>Jan 2 – 9, 2027 UTC</span></div>
+    `;
+    const events = parseRenderzCalendarEvents(calHtml, new Date('2026-12-29T12:00:00Z'));
+    expect(events[0].type).toBe('LIVE');
+    expect(events[0].keyRewards).toEqual(['Campaign', 'Day 13 of 28']);
+    expect(events[1].type).toBe('UPCOMING');
+
+    const progHtml = `
+      <script type="application/ld+json">
+      {"@graph":[{"@type":"ItemList","name":"Programs","itemListElement":[
+        {"@type":"ListItem","name":"Winter Wonders 27","url":"https://renderz.app/programs/PROGRAM_WW27"}
+      ]}]}
+      </script>
+      <div><span>Winter Wonders 27</span><span>66 players</span><span>Hernández</span><span>De Gea</span><span>Released Dec 9, 2026</span><span>View all 66</span></div>
+    `;
+    const progs = parseRenderzPrograms(progHtml, new Date('2026-12-29T12:00:00Z'));
+    expect(progs).toHaveLength(1);
+    expect(progs[0].keyRewards).toContain('66 Players');
+    expect(progs[0].keyRewards).toContain('Hernández');
+  });
+
+  it('parses EA official news strictly as CONFIRMED', () => {
+    const eaHtml = `<a href="/games/ea-sports-fc/fc-mobile/news/fcm27-winter-wonders"><h3>Celebrate Winter Wonders in FC Mobile</h3></a>`;
+    const items = parseEaOfficialNews(eaHtml);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      confidence: 'CONFIRMED',
+      type: 'LIVE',
+      sourceUrl: 'https://www.ea.com/games/ea-sports-fc/fc-mobile/news/fcm27-winter-wonders',
+    });
   });
 
   it('strips CDATA/tags linearly and decodes HTML entities in a single pass', () => {

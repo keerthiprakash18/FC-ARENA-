@@ -5,8 +5,18 @@ import {
   buildCandidateFromFeed,
   classifyConfidence,
   computeSourceHash,
+  EA_OFFICIAL_NEWS_URL,
   normalizeRedeemCode,
   parseAtomOrRssItems,
+  parseEaOfficialNews,
+  parseRadioTimesRedeemCodes,
+  parseRenderzCalendarEvents,
+  parseRenderzPrograms,
+  parseRenderzRedeemCodes,
+  RADIOTIMES_CODES_URL,
+  RENDERZ_CALENDAR_URL,
+  RENDERZ_PROGRAMS_URL,
+  RENDERZ_REDEEM_URL,
   sanitizeSummary,
   validateHttpsSourceUrl,
   type FcMobileCandidate,
@@ -14,8 +24,9 @@ import {
 } from './fc-mobile-policy.js';
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
-const FEED_TIMEOUT_MS = 10_000;
+const FEED_TIMEOUT_MS = 12_000;
 const AI_TIMEOUT_MS = 15_000;
+const HUB_USER_AGENT = 'Mozilla/5.0 (compatible; FC-ARENA-EventsHub/1.0; +https://fcarena.in/events)';
 
 interface ConfiguredFeed {
   label: string;
@@ -44,15 +55,11 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  private configuredFeeds(): ConfiguredFeed[] {
+  private configuredRssFeeds(): ConfiguredFeed[] {
     const feeds: ConfiguredFeed[] = [
       {
         label: 'Google News',
-        url: 'https://news.google.com/rss/search?q=EA+FC+Mobile&hl=en-IN&gl=IN&ceid=IN:en',
-      },
-      {
-        label: 'Bing News',
-        url: 'https://www.bing.com/news/search?q=EA+FC+Mobile&format=rss',
+        url: 'https://news.google.com/rss/search?q=%22FC+Mobile%22+(leak+OR+rumor+OR+upcoming+OR+reveal+OR+TOTY+OR+TOTS)+when:30d&hl=en-IN&gl=IN&ceid=IN:en',
       },
     ];
     const channelIds = (process.env.FC_MOBILE_YOUTUBE_CHANNEL_IDS ?? '')
@@ -86,6 +93,16 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
       Boolean(process.env.AI_PROVIDER_BASE_URL?.trim()) &&
       Boolean(process.env.AI_PROVIDER_MODEL?.trim())
     );
+  }
+
+  private async fetchText(url: string): Promise<string | null> {
+    const response = await fetchWithTimeout(
+      url,
+      { headers: { 'User-Agent': HUB_USER_AGENT } },
+      FEED_TIMEOUT_MS,
+    );
+    if (!response.ok) return null;
+    return response.text();
   }
 
   private async fetchAiCandidates(now: Date): Promise<FcMobileCandidate[]> {
@@ -146,7 +163,8 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
 
       const redeemCode = normalizeRedeemCode(typeof raw.redeemCode === 'string' ? raw.redeemCode : null);
       const typeRaw = typeof raw.type === 'string' ? raw.type.toUpperCase() : 'LIVE';
-      const type: FcMobileItemType = validTypes.has(typeRaw as FcMobileItemType) ? (typeRaw as FcMobileItemType) : 'LIVE';
+      const parsedType: FcMobileItemType = validTypes.has(typeRaw as FcMobileItemType) ? (typeRaw as FcMobileItemType) : 'LIVE';
+      const type: FcMobileItemType = parsedType === 'REDEEM_CODE' && !redeemCode ? 'GUIDE' : parsedType;
       const confidence = classifyConfidence(sourceUrl, 1);
       const status = confidence === 'RUMOR' && !allowAutoRumor ? 'DRAFT' : 'PUBLISHED';
       const keyRewards = Array.isArray(raw.keyRewards)
@@ -175,7 +193,28 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
     return results;
   }
 
-  private async expireAndNotify(now: Date) {
+  private async expireAndNotify(now: Date, expiredCodes: string[]) {
+    // Hide legacy article-only REDEEM_CODE rows that have no copyable code.
+    await this.prisma.fcMobileItem.updateMany({
+      where: {
+        status: 'PUBLISHED',
+        type: 'REDEEM_CODE',
+        redeemCode: null,
+      },
+      data: { status: 'HIDDEN' },
+    });
+
+    if (expiredCodes.length > 0) {
+      await this.prisma.fcMobileItem.updateMany({
+        where: {
+          status: 'PUBLISHED',
+          type: 'REDEEM_CODE',
+          redeemCode: { in: expiredCodes },
+        },
+        data: { status: 'EXPIRED' },
+      });
+    }
+
     await this.prisma.fcMobileItem.updateMany({
       where: {
         status: 'PUBLISHED',
@@ -238,70 +277,176 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
     let publishedCount = 0;
     let rejectedCount = 0;
     const errors: string[] = [];
+    const expiredCodesSet = new Set<string>();
 
     try {
       const allowAutoRumor = process.env.FC_MOBILE_AUTO_PUBLISH_RUMORS !== 'false';
-      const candidates: FcMobileCandidate[] = [];
+      const candidatesByHash = new Map<string, FcMobileCandidate>();
+      const codeSourceCount = new Map<string, Set<string>>();
 
-      for (const feed of this.configuredFeeds()) {
+      const addCandidate = (candidate: FcMobileCandidate) => {
+        if (candidate.redeemCode) {
+          const seenSources = codeSourceCount.get(candidate.redeemCode) ?? new Set<string>();
+          seenSources.add(candidate.sourceLabel);
+          codeSourceCount.set(candidate.redeemCode, seenSources);
+          if (seenSources.size >= 2 && candidate.confidence === 'RUMOR') {
+            candidate.confidence = 'LIKELY';
+          }
+        }
+        const existing = candidatesByHash.get(candidate.sourceHash);
+        if (!existing) {
+          candidatesByHash.set(candidate.sourceHash, candidate);
+        } else if (existing.confidence === 'RUMOR' && candidate.confidence !== 'RUMOR') {
+          candidatesByHash.set(candidate.sourceHash, candidate);
+        }
+      };
+
+      // 1. RenderZ Redeem Codes (structured JSON-LD, updated regularly)
+      try {
+        const html = await this.fetchText(RENDERZ_REDEEM_URL);
+        if (html) {
+          const codes = parseRenderzRedeemCodes(html, startedAt);
+          fetchedCount += codes.length;
+          codes.forEach(addCandidate);
+        } else {
+          errors.push('RenderZ Codes: unavailable');
+        }
+      } catch (err) {
+        errors.push(`RenderZ Codes: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
+      }
+
+      // 2. Radio Times Redeem Codes (active + expired verification list)
+      try {
+        const html = await this.fetchText(RADIOTIMES_CODES_URL);
+        if (html) {
+          const parsed = parseRadioTimesRedeemCodes(html, startedAt);
+          fetchedCount += parsed.active.length;
+          parsed.active.forEach(addCandidate);
+          parsed.expiredCodes.forEach((c) => expiredCodesSet.add(c));
+        } else {
+          errors.push('Radio Times Codes: unavailable');
+        }
+      } catch (err) {
+        errors.push(`Radio Times Codes: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
+      }
+
+      // 3. RenderZ Live & Upcoming Events Calendar (real dates & progress)
+      try {
+        const html = await this.fetchText(RENDERZ_CALENDAR_URL);
+        if (html) {
+          const events = parseRenderzCalendarEvents(html, startedAt);
+          fetchedCount += events.length;
+          events.forEach(addCandidate);
+        } else {
+          errors.push('RenderZ Calendar: unavailable');
+        }
+      } catch (err) {
+        errors.push(`RenderZ Calendar: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
+      }
+
+      // 4. RenderZ Weekly Player Drop Programs (names, counts, featured stars)
+      try {
+        const html = await this.fetchText(RENDERZ_PROGRAMS_URL);
+        if (html) {
+          const programs = parseRenderzPrograms(html, startedAt);
+          fetchedCount += programs.length;
+          programs.forEach(addCandidate);
+        } else {
+          errors.push('RenderZ Programs: unavailable');
+        }
+      } catch (err) {
+        errors.push(`RenderZ Programs: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
+      }
+
+      // 5. Official EA Sports FC Mobile News (CONFIRMED badge)
+      try {
+        const html = await this.fetchText(EA_OFFICIAL_NEWS_URL);
+        if (html) {
+          const official = parseEaOfficialNews(html, 8);
+          fetchedCount += official.length;
+          official.forEach(addCandidate);
+        } else {
+          errors.push('EA Official News: unavailable');
+        }
+      } catch (err) {
+        errors.push(`EA Official News: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
+      }
+
+      // 6. Fresh community RSS for leaks/rumors/upcoming buzz (when:30d)
+      for (const feed of this.configuredRssFeeds()) {
         try {
-          const response = await fetchWithTimeout(
-            feed.url,
-            { headers: { 'User-Agent': 'FC-ARENA-EventsHub/1.0 (+https://fcarena.in/events)' } },
-            FEED_TIMEOUT_MS,
-          );
-          if (!response.ok) {
-            errors.push(`${feed.label}: HTTP ${response.status}`);
+          const xml = await this.fetchText(feed.url);
+          if (!xml) {
+            errors.push(`${feed.label}: unavailable`);
             continue;
           }
-          const xml = await response.text();
-          const parsed = parseAtomOrRssItems(xml, feed.label, 12);
+          const parsed = parseAtomOrRssItems(xml, feed.label, 8);
           fetchedCount += parsed.length;
           for (const item of parsed) {
-            const candidate = buildCandidateFromFeed(item, 1, allowAutoRumor);
-            if (candidate) candidates.push(candidate);
-            else rejectedCount += 1;
+            const candidate = buildCandidateFromFeed(item, 1, allowAutoRumor, startedAt);
+            if (candidate && (candidate.type === 'LEAK' || candidate.type === 'RUMOR' || candidate.type === 'UPCOMING')) {
+              addCandidate(candidate);
+            } else {
+              rejectedCount += 1;
+            }
           }
         } catch (err) {
-          errors.push(`${feed.label}: ${err instanceof Error ? err.message.slice(0, 80) : 'fetch failed'}`);
+          errors.push(`${feed.label}: ${err instanceof Error ? err.message.slice(0, 60) : 'fetch failed'}`);
         }
       }
 
+      // 7. Optional AI discovery (only when AI_PROVIDER_* env is configured)
       if (this.aiConfigured()) {
         try {
           const aiItems = await this.fetchAiCandidates(startedAt);
           fetchedCount += aiItems.length;
-          candidates.push(...aiItems);
+          aiItems.forEach(addCandidate);
         } catch (err) {
-          errors.push(`AI search: ${err instanceof Error ? err.message.slice(0, 80) : 'failed'}`);
+          errors.push(`AI search: ${err instanceof Error ? err.message.slice(0, 60) : 'failed'}`);
         }
       }
 
-      for (const candidate of candidates) {
+      for (const candidate of candidatesByHash.values()) {
+        if (candidate.redeemCode && expiredCodesSet.has(candidate.redeemCode)) {
+          rejectedCount += 1;
+          continue;
+        }
         const existing = await this.prisma.fcMobileItem.findUnique({
           where: { sourceHash: candidate.sourceHash },
-          select: { id: true },
+          select: { id: true, status: true, confidence: true, keyRewards: true },
         });
-        if (existing) continue;
+        if (existing) {
+          if (
+            existing.status === 'PUBLISHED' &&
+            existing.confidence === 'RUMOR' &&
+            candidate.confidence !== 'RUMOR'
+          ) {
+            await this.prisma.fcMobileItem.update({
+              where: { id: existing.id },
+              data: { confidence: candidate.confidence },
+            });
+          }
+          continue;
+        }
         await this.prisma.fcMobileItem.create({ data: candidate });
         publishedCount += 1;
       }
 
-      await this.expireAndNotify(startedAt);
+      await this.expireAndNotify(startedAt, [...expiredCodesSet]);
       const finishedAt = new Date();
       await this.prisma.fcMobileSyncRun.update({
         where: { id: run.id },
         data: {
           finishedAt,
-          status: errors.length && publishedCount === 0 ? 'PARTIAL' : 'PASS',
+          status: errors.length && publishedCount === 0 && candidatesByHash.size === 0 ? 'PARTIAL' : 'PASS',
           fetchedCount,
           publishedCount,
           rejectedCount,
           errorSummary: errors.length ? errors.join('; ').slice(0, 500) : null,
         },
       });
-      this.logger.log(`FC Mobile sync (${trigger}): fetched=${fetchedCount} published=${publishedCount} rejected=${rejectedCount}`);
-      return { skipped: false, fetchedCount, publishedCount, rejectedCount, errors };
+      this.logger.log(`FC Mobile sync (${trigger}): fetched=${fetchedCount} published=${publishedCount} rejected=${rejectedCount} expired=${expiredCodesSet.size}`);
+      return { skipped: false, fetchedCount, publishedCount, rejectedCount, expiredSeen: expiredCodesSet.size, errors };
     } catch (err) {
       const msg = err instanceof Error ? err.message.slice(0, 480) : 'Unknown sync error';
       await this.prisma.fcMobileSyncRun.update({

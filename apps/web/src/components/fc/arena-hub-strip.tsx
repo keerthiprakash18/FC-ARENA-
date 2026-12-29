@@ -51,7 +51,10 @@ export function ArenaHubStrip() {
     };
   }, []);
 
-  const headlines = hub?.items ?? [];
+  const headlines = [...(hub?.items ?? [])].sort((a, b) => {
+    const score = (x: HeadlineItem) => (x.redeemCode ? 3 : x.confidence === "CONFIRMED" ? 2 : 1);
+    return score(b) - score(a);
+  });
   useEffect(() => {
     if (paused || headlines.length <= 1) return;
     const timer = window.setInterval(() => {

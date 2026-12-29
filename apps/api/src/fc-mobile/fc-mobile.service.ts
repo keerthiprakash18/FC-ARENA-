@@ -35,13 +35,30 @@ export class FcMobileService {
               ? ['REDEEM_CODE']
               : ['LIVE', 'GUIDE'];
 
-    const [items, lastSync, grouped] = await Promise.all([
+    const whereClause =
+      tab === 'ALL'
+        ? {
+            status: 'PUBLISHED' as const,
+            OR: [{ type: { not: 'REDEEM_CODE' as const } }, { redeemCode: { not: null } }],
+          }
+        : tab === 'CODES'
+          ? {
+              status: 'PUBLISHED' as const,
+              type: 'REDEEM_CODE' as const,
+              redeemCode: { not: null },
+            }
+          : {
+              status: 'PUBLISHED' as const,
+              ...(typeFilter ? { type: { in: typeFilter } } : {}),
+            };
+
+    const [items, lastSync, grouped, validCodesCount] = await Promise.all([
       this.prisma.fcMobileItem.findMany({
-        where: {
-          status: 'PUBLISHED',
-          ...(typeFilter ? { type: { in: typeFilter } } : {}),
-        },
-        orderBy: [{ confidence: 'asc' }, { createdAt: 'desc' }],
+        where: whereClause,
+        orderBy:
+          tab === 'CODES'
+            ? [{ startsAt: 'desc' }, { createdAt: 'desc' }]
+            : [{ confidence: 'asc' }, { startsAt: 'desc' }, { createdAt: 'desc' }],
         take: tab === 'ALL' ? 12 : 40,
         include: userId
           ? {
@@ -59,6 +76,13 @@ export class FcMobileService {
         where: { status: 'PUBLISHED' },
         _count: { _all: true },
       }),
+      this.prisma.fcMobileItem.count({
+        where: {
+          status: 'PUBLISHED',
+          type: 'REDEEM_CODE',
+          redeemCode: { not: null },
+        },
+      }),
     ]);
 
     const byType = new Map(grouped.map((g) => [g.type, g._count._all]));
@@ -66,7 +90,7 @@ export class FcMobileService {
       live: (byType.get('LIVE') ?? 0) + (byType.get('GUIDE') ?? 0),
       upcoming: byType.get('UPCOMING') ?? 0,
       leaks: (byType.get('LEAK') ?? 0) + (byType.get('RUMOR') ?? 0),
-      codes: byType.get('REDEEM_CODE') ?? 0,
+      codes: validCodesCount,
     };
 
     return {

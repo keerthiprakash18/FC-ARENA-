@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { authenticatedRequest } from "@/lib/auth-client";
-import { cosmeticAccent, cosmeticBadge, cosmeticGlyph, cosmeticPalette } from '@/lib/daily-rewards';
+import { cosmeticAccent, cosmeticBadge, cosmeticGlyph, cosmeticPalette, cosmeticTitle } from '@/lib/daily-rewards';
 import {
   errorMessage,
   type ApiData,
@@ -80,7 +80,9 @@ export function PlayerJourney({
       const c = canvas.getContext("2d");
       if (!c) throw new Error("Your browser could not create the player card.");
       const bgId = data.cosmetics?.background;
-      const accent = cosmeticAccent(bgId) ??
+      const shareId = data.cosmetics?.shareTheme && data.cosmetics.shareTheme !== "CLASSIC" ? data.cosmetics.shareTheme : null;
+      const visualId = shareId ?? bgId;
+      const accent = cosmeticAccent(visualId) ??
         (data.frame === "SKY"
           ? "#7dd3fc"
           : data.frame === "GOLD"
@@ -89,7 +91,7 @@ export function PlayerJourney({
               ? "#d8b4fe"
               : "#a6e9d6");
       const bg = c.createLinearGradient(0, 0, 1080, 1350);
-      const palette = cosmeticPalette(bgId);
+      const palette = cosmeticPalette(visualId);
       bg.addColorStop(0, palette[0]);
       bg.addColorStop(1, palette[1]);
       c.fillStyle = bg;
@@ -168,8 +170,9 @@ export function PlayerJourney({
       c.restore();
       c.fillStyle = accent;
       c.font = "bold 28px sans-serif";
+      const displayTitle = cosmeticTitle(data.cosmetics?.title) || data.title;
       c.fillText(
-        `LEVEL ${data.level}  ·  ${data.title.toUpperCase()}`,
+        `LEVEL ${data.level}  ·  ${displayTitle.toUpperCase()}`,
         540,
         650,
       );

@@ -6,6 +6,7 @@ import { RedisCacheService } from '../security/redis-cache.service.js';
 import { readDuoProgress } from '../results/duo-progress.js';
 import { parseDuoGames } from '../results/duo-aggregate.js';
 import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
+import { awardFantasyPodiumCoins } from '../experience/coin-economy.js';
 import type { FantasyContestDetail, FantasyContestCard, FantasyEntrySquadPick, FantasyEntrySquadView, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
 import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, ForceDeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
 import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, hash, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type LiveScoringFixture, type PlayerValuationSnapshot } from './fantasy.engine.js';
@@ -1020,6 +1021,13 @@ export class FantasyService {
             await tx.fantasyRound.update({ where: { id: round.id }, data: { status: 'FINALIZED', finalizedAt: now } });
             round.status = 'FINALIZED';
             round.finalizedAt = now;
+            const roundPodium = contest.entries
+              .map(entry => ({ userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === round.id)?.points ?? 0 }))
+              .filter(row => row.points > 0)
+              .sort((a, b) => b.points - a.points)
+              .slice(0, 3)
+              .map((row, idx) => ({ userId: row.userId, rank: idx + 1 }));
+            await awardFantasyPodiumCoins(tx, round.id, roundPodium);
           }
         }
       }
@@ -1035,6 +1043,13 @@ export class FantasyService {
           await tx.fantasyRound.update({ where: { id: created.id }, data: { status: 'FINALIZED', finalizedAt: now } });
           created.status = 'FINALIZED';
           created.finalizedAt = now;
+          const createdPodium = contest.entries
+            .map(entry => ({ userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === created.id)?.points ?? 0 }))
+            .filter(row => row.points > 0)
+            .sort((a, b) => b.points - a.points)
+            .slice(0, 3)
+            .map((row, idx) => ({ userId: row.userId, rank: idx + 1 }));
+          await awardFantasyPodiumCoins(tx, created.id, createdPodium);
         }
       }
       await this.log(tx, contest, 'ROUND_AUTO_PROGRESSED', null, { createdRounds: startedBatches.length });

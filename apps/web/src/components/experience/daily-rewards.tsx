@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { FcDialog } from '@/components/fc/fc-dialog';
 import { authenticatedRequest } from '@/lib/auth-client';
-import { adjacentMonth, cosmeticGlyph, monthCells, type DailyRewardsData } from '@/lib/daily-rewards';
+import { adjacentMonth, cosmeticGlyph, ledgerKindLabel, monthCells, type DailyRewardsData } from '@/lib/daily-rewards';
 import { errorMessage, type ApiData } from '@/lib/player-experience';
 
 export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
@@ -130,7 +130,7 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
             {data.cosmetics.badge&&<button type="button" disabled={busy} onClick={()=>void act('equip','NONE_BADGE')}>Remove cosmetic badge</button>}</div>
         </div>
       </div>
-      {full&&data.ledger.length>0&&<details className="daily-ledger"><summary>Recent coin activity</summary><ul>{data.ledger.map(entry=><li key={entry.id}><span>{entry.kind==='CHECK_IN'?'Daily check-in':'Cosmetic unlock'}<small>{new Date(entry.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'})}</small></span><b>{entry.delta>0?'+':''}{entry.delta} coins</b><span>Balance: {entry.balanceAfter}</span></li>)}</ul></details>}
+      {full&&data.ledger.length>0&&<details className="daily-ledger"><summary>Recent coin activity</summary><ul>{data.ledger.map(entry=><li key={entry.id}><span>{ledgerKindLabel(entry.kind)}<small>{new Date(entry.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'})}</small></span><b>{entry.delta>0?'+':''}{entry.delta} coins</b><span>Balance: {entry.balanceAfter}</span></li>)}</ul></details>}
     </>}
   </section>;
 }

@@ -26,6 +26,7 @@ import type { RejectResultDto } from './dto/reject-result.dto.js';
 import type { SubmitResultDto } from './dto/submit-result.dto.js';
 import { calculateResultDelta } from './result-outcome.js';
 import { rebuildTournamentStatisticsInTransaction } from './rebuild-tournament-statistics.js';
+import { awardConfirmedMatchCoins } from '../experience/coin-economy.js';
 import {
   applyStandingAdjustment,
   formatStandingAdjustmentSummary,
@@ -910,6 +911,9 @@ export class ResultsService {
           },
         });
 
+        const homeUserIds = confirmedGames ? [...new Set(confirmedGames.map(game => game.homePlayerId))] : home.members.map(member => member.userId);
+        const awayUserIds = confirmedGames ? [...new Set(confirmedGames.map(game => game.awayPlayerId))] : away.members.map(member => member.userId);
+
         await tx.matchResultStatEvent.create({
           data: {
             tournamentId:
@@ -935,8 +939,7 @@ export class ResultsService {
                 delta:
                   homeDelta,
 
-                userIds:
-                  confirmedGames ? [...new Set(confirmedGames.map(game => game.homePlayerId))] : home.members.map(member => member.userId),
+                userIds: homeUserIds,
               },
 
               away: {
@@ -949,12 +952,13 @@ export class ResultsService {
                 delta:
                   awayDelta,
 
-                userIds:
-                  confirmedGames ? [...new Set(confirmedGames.map(game => game.awayPlayerId))] : away.members.map(member => member.userId),
+                userIds: awayUserIds,
               },
             },
           },
         });
+
+        await awardConfirmedMatchCoins(tx, submission.matchId, [...homeUserIds, ...awayUserIds]);
 
         /*
          * Rebuild from canonical confirmed

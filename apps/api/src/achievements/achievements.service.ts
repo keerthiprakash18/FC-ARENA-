@@ -28,6 +28,7 @@ import {
   tiedGoldenGloveWinners,
   type AwardMetricRow,
 } from './award-scoring.js';
+import { awardAchievementCoins } from '../experience/coin-economy.js';
 
 @Injectable()
 export class AchievementsService {
@@ -2752,6 +2753,14 @@ export class AchievementsService {
         metadata,
       },
     });
+    if (
+      type === 'TOURNAMENT_CHAMPION' ||
+      type === 'GOLDEN_BOOT' ||
+      type === 'GOLDEN_GLOVE' ||
+      type === 'BEST_PLAYER'
+    ) {
+      await awardAchievementCoins(tx, tournamentId, userId, type);
+    }
   }
 
   private async assertLeagueMember(

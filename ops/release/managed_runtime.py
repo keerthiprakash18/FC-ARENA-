@@ -100,6 +100,17 @@ STANDING_ADJ_MATCH_MIGRATION='migrations/20261221160000_standing_adjustment_matc
 STANDING_ADJ_MATCH_MIGRATION_HASH='5934183e7b1d74ab855d82d8ad1047f7d41b26e41f397ab61fa5baf4fa4230e6'
 STANDING_ADJ_MATCH_BASELINE_SCHEMA_HASH=STANDING_ADJ_SCHEMA_HASH
 STANDING_ADJ_MATCH_SCHEMA_HASH='146a81d5095aad4ee0280c848cc926953495f8a41e506e4aeb57bb302fcf2ed4'
+COIN_ECONOMY_MIGRATION='migrations/20261229143000_coin_economy_perks/migration.sql'
+COIN_ECONOMY_MIGRATION_HASH='0f8d3e22f1e56c84305c15ee53d762e69bcf5efa69441c6fd8b7d9b6b26cfac3'
+COIN_ECONOMY_BASELINE_SCHEMA_HASH=STANDING_ADJ_MATCH_SCHEMA_HASH
+COIN_ECONOMY_SCHEMA_HASH='47011b563e629e4d4df168bb0139acab8d8839850980a3e8183136d1861769cb'
+COIN_ECONOMY_WALLET_LINES=(
+ b'  title String? @db.VarChar(32)\n'
+ b'  shareTheme String @default("CLASSIC") @db.VarChar(32)\n'
+ b'  chatFlair String? @db.VarChar(32)\n'
+ b'  pitchTheme String @default("CLASSIC") @db.VarChar(32)\n'
+ b'  streakFreezes Int @default(0)\n'
+)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -141,7 +152,7 @@ STANDING_ADJ_MODEL_BLOCK=(
 REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:SOCIAL_MIGRATION_HASH,DUO_MIGRATION:DUO_MIGRATION_HASH,
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
  CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
- STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH}
+ STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -222,6 +233,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==STANDING_ADJ_MATCH_BASELINE_SCHEMA_HASH,'Standing adjustment match link baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==STANDING_ADJ_MATCH_SCHEMA_HASH,'Standing adjustment match link changed unrelated schema'
         assert standing_adjustment_match_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Standing adjustment match link migration changed unrelated schema'
+    if migration==COIN_ECONOMY_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==COIN_ECONOMY_BASELINE_SCHEMA_HASH,'Coin economy baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==COIN_ECONOMY_SCHEMA_HASH,'Coin economy changed unrelated schema'
+        assert new['schema.prisma'].count(COIN_ECONOMY_WALLET_LINES)==1 and new['schema.prisma'].replace(COIN_ECONOMY_WALLET_LINES,b'',1)==old['schema.prisma'],'Coin economy migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

@@ -421,6 +421,23 @@
   cursor: pointer;
 }
 
+.utilityCard {
+  border-color: rgb(125 211 252 / 45%);
+  background: linear-gradient(155deg, rgb(17 34 85 / 24%), var(--theme-surface) 65%);
+}
+
+.dropBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgb(246 206 122 / 60%);
+  background: linear-gradient(135deg, rgb(61 44 16 / 40%), var(--theme-surface) 70%);
+}
+
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);

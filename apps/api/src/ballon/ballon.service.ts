@@ -11,6 +11,7 @@ import {
   PrismaService,
 } from '../database/prisma.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
+import { awardBallonPodiumCoins } from '../experience/coin-economy.js';
 
 import {
   calculatePerformanceRatings,
@@ -728,6 +729,12 @@ export class BallonService {
               new Date(),
           },
         });
+
+        await awardBallonPodiumCoins(
+          tx,
+          season.id,
+          eligible.slice(0, 3).map((row) => ({ userId: row.userId, position: row.position })),
+        );
       },
       {
         isolationLevel:

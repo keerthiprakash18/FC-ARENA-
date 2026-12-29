@@ -1,7 +1,7 @@
-import type { PlayerPrestige } from './player-experience';
+import type { PlayerCosmetics, PlayerPrestige } from './player-experience';
 
 export type CosmeticRarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
-export type CosmeticKind = 'BACKGROUND' | 'BADGE';
+export type CosmeticKind = 'BACKGROUND' | 'BADGE' | 'TITLE' | 'SHARE_THEME' | 'CHAT_FLAIR' | 'PITCH_THEME';
 
 export interface StoreCatalogItem {
   id: string;
@@ -10,6 +10,8 @@ export interface StoreCatalogItem {
   kind: CosmeticKind;
   rarity?: CosmeticRarity;
   price: number;
+  effectivePrice?: number;
+  onWeeklyDrop?: boolean;
   palette?: readonly [string, string];
   accent?: string;
   featured?: boolean;
@@ -31,6 +33,14 @@ export interface PrestigeCatalogItem {
   equipped: boolean;
 }
 
+export interface WeeklyLimitedDrop {
+  itemId: string;
+  discountPercent: number;
+  active: boolean;
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface DailyRewardsData {
   serverNow: string;
   today: string;
@@ -38,17 +48,21 @@ export interface DailyRewardsData {
   balance: number;
   streak: number;
   longestStreak: number;
+  streakFreezes?: number;
+  maxStreakFreezes?: number;
+  streakFreezePrice?: number;
   claimedToday: boolean;
   cycleCompleted: number;
   policy: { dailyCoins: number; bonusEvery: number; bonusCoins: number; timeZone: string };
   todayReward: { baseCoins: number; bonusCoins: number; totalCoins: number };
   calendar: { month: string; claims: { day: string; coins: number; bonus: number; streak: number }[] };
-  cosmetics: { background: string; badge: string | null };
+  cosmetics: PlayerCosmetics;
   prestige?: PlayerPrestige;
+  weeklyDrop?: WeeklyLimitedDrop;
   prestigeCatalog?: PrestigeCatalogItem[];
   catalog: StoreCatalogItem[];
   ledger: { id: string; kind: string; delta: number; balanceAfter: number; createdAt: string }[];
-  receipt?: { kind: string; alreadyApplied?: boolean; coins?: number; bonus?: number; itemId?: string };
+  receipt?: { kind: string; alreadyApplied?: boolean; freezeUsed?: boolean; coins?: number; bonus?: number; itemId?: string };
 }
 
 export function monthCells(month: string) {
@@ -80,6 +94,9 @@ const COSMETIC_PALETTES: Record<string, readonly [string, string]> = {
   ROYAL_GOLD_FOIL: ['#3d2c10', '#0c0905'],
   AURORA_STADIUM: ['#17274d', '#091f26'],
   PRESTIGE_GOLD: ['#4d3812', '#120c04'],
+  SHARE_EMERALD_GLOW: ['#0f3b2c', '#061712'],
+  SHARE_CARBON_NIGHT: ['#1f242c', '#090c10'],
+  SHARE_GOLD_FOIL: ['#422f10', '#0d0904'],
 };
 
 const COSMETIC_ACCENTS: Record<string, string> = {
@@ -95,6 +112,9 @@ const COSMETIC_ACCENTS: Record<string, string> = {
   ROYAL_GOLD_FOIL: '#f6ce7a',
   AURORA_STADIUM: '#a5f3fc',
   PRESTIGE_GOLD: '#f6d272',
+  SHARE_EMERALD_GLOW: '#6ee7b7',
+  SHARE_CARBON_NIGHT: '#cbd5e1',
+  SHARE_GOLD_FOIL: '#f6ce7a',
 };
 
 const BADGE_LABELS: Record<string, string> = {
@@ -103,6 +123,13 @@ const BADGE_LABELS: Record<string, string> = {
   CLINICAL_FINISHER: 'Clinical Finisher',
   IRON_WALL: 'Iron Wall',
   DERBY_KING: 'Derby King',
+};
+
+const TITLE_LABELS: Record<string, string> = {
+  TITLE_TACTICIAN: 'Tactician',
+  TITLE_PLAYMAKER: 'Playmaker',
+  TITLE_DERBY_KING: 'Derby King',
+  TITLE_UNBEATEN: 'Unbeaten',
 };
 
 export function cosmeticPalette(id?: string | null): readonly [string, string] {
@@ -117,22 +144,84 @@ export function cosmeticBadge(id?: string | null): string | null {
   return (id && BADGE_LABELS[id]) || null;
 }
 
+export function cosmeticTitle(id?: string | null): string | null {
+  return (id && TITLE_LABELS[id]) || null;
+}
+
 export function cosmeticGlyph(id?: string | null): string {
   switch (id) {
     case 'PLAYMAKER':
+    case 'TITLE_PLAYMAKER':
       return '◈';
     case 'CLINICAL_FINISHER':
       return '⚡';
     case 'IRON_WALL':
       return '⛨';
     case 'DERBY_KING':
-      return '♛';
+    case 'TITLE_DERBY_KING':
     case 'PRESTIGE_GOLD':
       return '♛';
+    case 'TITLE_UNBEATEN':
+      return '★';
+    case 'TITLE_TACTICIAN':
+      return '⌘';
+    case 'SHARE_EMERALD_GLOW':
+    case 'SHARE_CARBON_NIGHT':
+    case 'SHARE_GOLD_FOIL':
+      return '▤';
+    case 'FLAIR_SKY_GLOW':
+    case 'FLAIR_EMERALD_SPARK':
+    case 'FLAIR_GOLD_RING':
+      return '◎';
+    case 'PITCH_NIGHT_VELVET':
+    case 'PITCH_CLASSIC_STRIPE':
+    case 'PITCH_GOLD_ARENA':
+      return '⌑';
     case 'ARENA_SPARK':
       return '✦';
     default:
       return 'FC';
+  }
+}
+
+export function kindLabel(kind: CosmeticKind): string {
+  switch (kind) {
+    case 'BACKGROUND':
+      return 'Theme';
+    case 'BADGE':
+      return 'Badge';
+    case 'TITLE':
+      return 'Title';
+    case 'SHARE_THEME':
+      return 'Story Style';
+    case 'CHAT_FLAIR':
+      return 'Chat Flair';
+    case 'PITCH_THEME':
+      return 'Pitch';
+  }
+}
+
+export function ledgerKindLabel(kind: string): string {
+  switch (kind) {
+    case 'CHECK_IN':
+      return 'Daily check-in';
+    case 'REFERRAL_BONUS':
+    case 'REFERRAL_WELCOME':
+      return 'Referral bonus';
+    case 'MATCH_CONFIRMED':
+      return 'Verified match played';
+    case 'AWARD_REWARD':
+      return 'Competition award';
+    case 'BALLON_PODIUM':
+      return 'Season podium reward';
+    case 'FANTASY_PODIUM':
+      return 'Fantasy round podium';
+    case 'PERK_PURCHASE':
+      return 'Streak Freeze token';
+    case 'STREAK_FREEZE_USE':
+      return 'Streak Freeze saved streak';
+    default:
+      return 'Store unlock';
   }
 }
 

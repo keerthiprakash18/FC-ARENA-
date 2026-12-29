@@ -116,15 +116,22 @@ export class ExperienceService {
       db.playerExperiencePreferences.findUnique({ where: { userId } }),
     ]);
     const [wallet, prestige] = await Promise.all([
-      db.playerRewardWallet.findUnique({where:{userId},select:{background:true,badge:true}}),
+      db.playerRewardWallet.findUnique({
+        where: { userId },
+        select: { background: true, badge: true, title: true, shareTheme: true, chatFlair: true, pitchTheme: true },
+      }),
       computePlayerPrestige(db, userId),
     ]);
-    return { ...summarizeExperience(
-      weeks,
-      completedTournaments,
-      hasTeam > 0,
-      preferences?.frame,
-    ), cosmetics: cosmeticSelection(wallet?.background, wallet?.badge, prestige.canEquipLegendGold), prestige };
+    return {
+      ...summarizeExperience(weeks, completedTournaments, hasTeam > 0, preferences?.frame),
+      cosmetics: cosmeticSelection(wallet?.background, wallet?.badge, prestige.canEquipLegendGold, {
+        title: wallet?.title,
+        shareTheme: wallet?.shareTheme,
+        chatFlair: wallet?.chatFlair,
+        pitchTheme: wallet?.pitchTheme,
+      }),
+      prestige,
+    };
   }
 
   async getMine(userId: string) {

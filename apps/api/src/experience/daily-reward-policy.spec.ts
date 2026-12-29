@@ -40,10 +40,11 @@ describe('Daily rewards use calendar days in IST', () => {
   });
 
   it('falls back safely for removed, invalid, or unearned prestige cosmetic IDs', () => {
-    expect(cosmeticSelection('ARENA_SPARK', 'ROYAL_STRIPE')).toEqual({ background: 'CLASSIC', badge: null });
-    expect(cosmeticSelection('MIDNIGHT_GRID', 'ARENA_SPARK')).toEqual({ background: 'MIDNIGHT_GRID', badge: 'ARENA_SPARK' });
-    expect(cosmeticSelection('PRESTIGE_GOLD', null, false)).toEqual({ background: 'CLASSIC', badge: null });
-    expect(cosmeticSelection('PRESTIGE_GOLD', 'DERBY_KING', true)).toEqual({ background: 'PRESTIGE_GOLD', badge: 'DERBY_KING' });
+    const defaults = { title: null, shareTheme: 'CLASSIC', chatFlair: null, pitchTheme: 'CLASSIC' };
+    expect(cosmeticSelection('ARENA_SPARK', 'ROYAL_STRIPE')).toEqual({ background: 'CLASSIC', badge: null, ...defaults });
+    expect(cosmeticSelection('MIDNIGHT_GRID', 'ARENA_SPARK')).toEqual({ background: 'MIDNIGHT_GRID', badge: 'ARENA_SPARK', ...defaults });
+    expect(cosmeticSelection('PRESTIGE_GOLD', null, false)).toEqual({ background: 'CLASSIC', badge: null, ...defaults });
+    expect(cosmeticSelection('PRESTIGE_GOLD', 'DERBY_KING', true)).toEqual({ background: 'PRESTIGE_GOLD', badge: 'DERBY_KING', ...defaults });
   });
 
   it('keeps store catalog unique, VarChar(32)-safe, positive-priced, and free of earned-only prestige IDs', () => {

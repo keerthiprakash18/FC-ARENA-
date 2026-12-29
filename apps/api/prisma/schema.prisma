@@ -1886,6 +1886,11 @@ model PlayerRewardWallet {
   lastClaimDay DateTime? @db.Date
   background String @default("CLASSIC") @db.VarChar(32)
   badge String? @db.VarChar(32)
+  title String? @db.VarChar(32)
+  shareTheme String @default("CLASSIC") @db.VarChar(32)
+  chatFlair String? @db.VarChar(32)
+  pitchTheme String @default("CLASSIC") @db.VarChar(32)
+  streakFreezes Int @default(0)
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIns PlayerDailyCheckIn[]

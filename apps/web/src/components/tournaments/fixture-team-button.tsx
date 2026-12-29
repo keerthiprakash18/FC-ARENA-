@@ -67,8 +67,6 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
 
   if (!entry) return <div className={classes}>{content}</div>;
 
-  const anyPrivate = Boolean(fixtureId && !checkingContacts && entry.members.some(m => !contacts[m.id]));
-
   return <>
     <button type="button" aria-description={side ? `${side === 'HOME' ? 'Home' : 'Away'} team` : undefined} aria-haspopup="dialog"
       onClick={() => setOpen(true)}
@@ -77,7 +75,7 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
     </button>
     <FcDialog
       open={open}
-      title={`${name}`}
+      title={`${name} — Players`}
       description={entry.members.length ? 'Matchday squad representing this club.' : 'No player account is linked to this team yet. Ask the tournament admin to link the player.'}
       confirmLabel="Close"
       hideCancel
@@ -97,80 +95,72 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
               {entry.members.length} {entry.members.length === 1 ? 'Player' : 'Players'}
             </span>
           </div>
-          <p className="mt-1 truncate text-sm font-black text-white">{name}</p>
+          <p className="mt-1 break-words text-xs font-semibold text-slate-300">Team / Club: {name}</p>
         </div>
       </div>
 
       {entry.members.length ? (
         <ul className="mt-3 max-h-[50vh] space-y-2.5 overflow-y-auto pr-0.5">
           {entry.members.map((member, index) => {
-            const primaryName = member.inGameName || member.fullName || 'Player';
-            const secondaryName = member.inGameName && member.fullName && member.inGameName.toLowerCase() !== member.fullName.toLowerCase()
-              ? member.fullName
-              : null;
+            const avatarLabel = member.inGameName || member.fullName || 'Player';
             const roleText = entry.members.length > 1 ? (index === 0 ? 'CAPTAIN' : `PLAYER ${index}`) : null;
             const whatsappUrl = contacts[member.id];
             return (
               <li
                 key={member.id}
-                className="flex items-center gap-3 rounded-2xl border border-slate-700/60 bg-gradient-to-br from-[#0e1b33] to-[#091222] px-3.5 py-3 text-slate-100"
+                className="flex flex-col gap-2.5 rounded-2xl border border-slate-700/60 bg-gradient-to-br from-[#0e1b33] to-[#091222] px-3.5 py-3 text-slate-100"
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border text-xs font-black tracking-wide ${
-                    index === 0 && entry.members.length > 1
-                      ? 'border-sky-300/65 bg-sky-500/20 text-sky-100'
-                      : 'border-slate-500/45 bg-slate-800/80 text-slate-200'
-                  }`}
-                >
-                  {initials(primaryName)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {roleText ? (
-                      <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                        index === 0
-                          ? 'bg-blue-600/35 text-blue-200 border border-blue-400/45'
-                          : 'bg-slate-700/55 text-slate-300 border border-slate-500/35'
-                      }`}>
-                        {roleText}
-                      </span>
-                    ) : null}
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border text-xs font-black tracking-wide ${
+                      index === 0 && entry.members.length > 1
+                        ? 'border-sky-300/65 bg-sky-500/20 text-sky-100'
+                        : 'border-slate-500/45 bg-slate-800/80 text-slate-200'
+                    }`}
+                  >
+                    {initials(avatarLabel)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {roleText ? (
+                        <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                          index === 0
+                            ? 'border-blue-400/45 bg-blue-600/35 text-blue-200'
+                            : 'border-slate-500/35 bg-slate-700/55 text-slate-300'
+                        }`}>
+                          {roleText}
+                        </span>
+                      ) : null}
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Account name</span>
+                    </div>
+                    <p className="mt-1 break-words text-sm font-extrabold text-white">{member.fullName || 'Not added'}</p>
+                    <p className="mt-0.5 break-words text-xs font-medium text-sky-200/90">In-game name: {member.inGameName || 'Not added'}</p>
                     {member.playerCode ? (
-                      <span className="font-mono text-[10px] font-semibold text-slate-400">{member.playerCode}</span>
+                      <p className="mt-0.5 break-all font-mono text-[10.5px] text-slate-400">Player ID: {member.playerCode}</p>
                     ) : null}
                   </div>
-                  <p className="mt-1 truncate text-sm font-extrabold text-white">{primaryName}</p>
-                  {secondaryName ? (
-                    <p className="truncate text-[11px] text-slate-400">{secondaryName}</p>
-                  ) : null}
                 </div>
                 {fixtureId ? (
                   whatsappUrl ? (
                     <a
                       href={whatsappUrl + '?text=' + encodeURIComponent('Hi! I am your FC ARENA opponent. Can we coordinate our match?')}
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl border border-emerald-400/55 bg-emerald-600/25 px-3 py-1.5 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-600/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                      aria-label={'Open WhatsApp chat with ' + primaryName}
+                      className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/55 bg-emerald-600/25 px-3 py-2 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-600/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                      aria-label={'Open WhatsApp chat with ' + avatarLabel}
                       rel="noreferrer"
                     >
-                      <span aria-hidden="true">↗</span> WhatsApp
+                      <span aria-hidden="true">↗</span> Chat on WhatsApp
                     </a>
                   ) : (
-                    <span className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-semibold text-slate-400">
-                      {checkingContacts ? '…' : 'Private'}
-                    </span>
+                    <p className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-400" role="status">
+                      {checkingContacts ? 'Checking WhatsApp availability…' : 'WhatsApp contact not shared with you'}
+                    </p>
                   )
                 ) : null}
               </li>
             );
           })}
         </ul>
-      ) : null}
-
-      {anyPrivate ? (
-        <p className="theme-secondary-text mt-3 text-[11px]" role="status">
-          Players marked Private have not shared their WhatsApp number.
-        </p>
       ) : null}
     </FcDialog>
   </>;

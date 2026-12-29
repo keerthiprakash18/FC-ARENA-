@@ -20,6 +20,14 @@ html[data-theme="classic-blue"][data-mode="light"] .theme-sidebar { --theme-focu
 .theme-mobile-feature-nav { background: var(--theme-background); }
 .theme-top-header > div { gap: 8px; }
 .theme-header-icon, .theme-profile-chip { min-width: 44px; min-height: 44px; }
+@media (max-width: 479px) {
+  .theme-top-header .fc-header-actions .theme-header-icon,
+  .theme-top-header .fc-header-actions .theme-profile-chip,
+  .theme-top-header .fc-header-actions .fc-header-store {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
 .theme-bottom-item { min-height: 72px; font-size: 11px; font-weight: 600; }
 .theme-bottom-icon { width: 44px; height: 30px; border-radius: 12px; }
 .theme-bottom-item[data-active="true"] .theme-bottom-icon {

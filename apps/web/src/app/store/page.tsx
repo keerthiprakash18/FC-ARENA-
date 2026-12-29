@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
 import { PlayerIdentityCard } from "@/components/experience/player-identity-card";
@@ -123,7 +123,7 @@ function rarityClassName(rarity?: CosmeticRarity) {
   return styles.rarityCOMMON;
 }
 
-function ItemVisualStage({
+const ItemVisualStage = memo(function ItemVisualStage({
   id,
   name,
   kind,
@@ -237,7 +237,18 @@ function ItemVisualStage({
       </div>
     </div>
   );
-}
+});
+
+type PendingPurchase =
+  | {
+      kind: "cosmetic";
+      item: StoreCatalogItem;
+      price: number;
+    }
+  | {
+      kind: "streak-freeze";
+      price: number;
+    };
 
 export default function ArenaStorePage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -252,7 +263,17 @@ export default function ArenaStorePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<{ text: string; href?: string; cta?: string } | null>(null);
+  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(null);
   const pendingRef = useRef(false);
+
+  useEffect(() => {
+    if (!pendingPurchase) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !pendingRef.current) setPendingPurchase(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingPurchase]);
 
   const loadAll = useCallback(async () => {
     setError("");
@@ -361,6 +382,7 @@ export default function ArenaStorePage() {
                 cta: dest.cta,
               },
       );
+      setPendingPurchase(null);
       window.dispatchEvent(new Event("fc-arena:rewards-changed"));
       if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("fc-arena-rewards");
@@ -372,6 +394,29 @@ export default function ArenaStorePage() {
     } finally {
       pendingRef.current = false;
       setBusy(false);
+    }
+  }
+
+  function requestCosmeticPurchase(item: StoreCatalogItem) {
+    if (busy || item.owned) return;
+    const price = item.effectivePrice ?? item.price;
+    if (!rewards || rewards.balance < price) return;
+    setError("");
+    setPendingPurchase({ kind: "cosmetic", item, price });
+  }
+
+  function requestFreezePurchase() {
+    if (busy || !rewards || freezes >= maxFreezes || rewards.balance < freezePrice) return;
+    setError("");
+    setPendingPurchase({ kind: "streak-freeze", price: freezePrice });
+  }
+
+  function confirmPendingPurchase() {
+    if (!pendingPurchase || busy) return;
+    if (pendingPurchase.kind === "streak-freeze") {
+      void act("streak-freeze");
+    } else {
+      void act("purchase", pendingPurchase.item.id);
     }
   }
 
@@ -645,7 +690,11 @@ export default function ArenaStorePage() {
                         spotlightItem.equipped ||
                         (!spotlightItem.owned && rewards.balance < (spotlightItem.effectivePrice ?? spotlightItem.price))
                       }
-                      onClick={() => void act(spotlightItem.owned ? "equip" : "purchase", spotlightItem.id)}
+                      onClick={() =>
+                        spotlightItem.owned
+                          ? void act("equip", spotlightItem.id)
+                          : requestCosmeticPurchase(spotlightItem)
+                      }
                     >
                       {spotlightItem.equipped
                         ? "Equipped ✓"
@@ -732,7 +781,7 @@ export default function ArenaStorePage() {
                           type="button"
                           className={styles.packBuyBtn}
                           disabled={busy || freezes >= maxFreezes || rewards.balance < freezePrice}
-                          onClick={() => void act("streak-freeze")}
+                          onClick={requestFreezePurchase}
                         >
                           {freezes >= maxFreezes
                             ? "Max (3/3)"
@@ -794,7 +843,11 @@ export default function ArenaStorePage() {
                             type="button"
                             className={`${styles.packBuyBtn} ${item.equipped ? styles.packEquippedBtn : item.owned ? styles.packEquipBtn : ""}`}
                             disabled={busy || item.equipped || (!item.owned && shortfall > 0)}
-                            onClick={() => void act(item.owned ? "equip" : "purchase", item.id)}
+                            onClick={() =>
+                              item.owned
+                                ? void act("equip", item.id)
+                                : requestCosmeticPurchase(item)
+                            }
                           >
                             {item.equipped
                               ? "Equipped ✓"
@@ -906,6 +959,103 @@ export default function ArenaStorePage() {
           </>
         )}
       </div>
+
+      {pendingPurchase && rewards && (
+        <div
+          className={styles.confirmBackdrop}
+          role="presentation"
+          onClick={() => {
+            if (!busy) setPendingPurchase(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="store-confirm-title"
+            data-testid="store-confirm-dialog"
+            className={styles.confirmDialog}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.confirmStage}>
+              {pendingPurchase.kind === "streak-freeze" ? (
+                <div
+                  className={styles.stage}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 42%, rgba(56,189,248,0.34), transparent 62%), linear-gradient(155deg, #0b2545, #07131f)",
+                  }}
+                  aria-hidden="true"
+                >
+                  <div className={styles.freezeOrb}>❄</div>
+                </div>
+              ) : (
+                <ItemVisualStage
+                  id={pendingPurchase.item.id}
+                  name={pendingPurchase.item.name}
+                  kind={pendingPurchase.item.kind}
+                  palette={pendingPurchase.item.palette}
+                  accent={pendingPurchase.item.accent}
+                  playerName={playerName}
+                />
+              )}
+            </div>
+            <div className={styles.confirmBody}>
+              <div className={styles.confirmEyebrowRow}>
+                <span className={styles.dropTag}>Confirm Purchase</span>
+                {pendingPurchase.kind === "cosmetic" && (
+                  <span
+                    className={`${styles.rarityChip} ${rarityClassName(pendingPurchase.item.rarity)}`}
+                  >
+                    {rarityLabel(pendingPurchase.item.rarity)}
+                  </span>
+                )}
+              </div>
+              <h2 id="store-confirm-title" className={styles.confirmTitle}>
+                {pendingPurchase.kind === "streak-freeze"
+                  ? "Buy Streak Freeze?"
+                  : `Unlock ${pendingPurchase.item.name}?`}
+              </h2>
+              <p className={styles.confirmSub}>
+                {pendingPurchase.kind === "streak-freeze"
+                  ? "Auto-protects your Daily Check-in streak if you miss 1 day."
+                  : `Shown on: ${perkDestination(pendingPurchase.item.kind).label}`}
+              </p>
+              <dl className={styles.confirmBreakdown}>
+                <div>
+                  <dt>Current balance</dt>
+                  <dd>◉ {rewards.balance.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Cost</dt>
+                  <dd className={styles.confirmCost}>-◉ {pendingPurchase.price.toLocaleString()}</dd>
+                </div>
+                <div className={styles.confirmTotalRow}>
+                  <dt>After purchase</dt>
+                  <dd>◉ {Math.max(0, rewards.balance - pendingPurchase.price).toLocaleString()}</dd>
+                </div>
+              </dl>
+              <div className={styles.confirmActions}>
+                <button
+                  type="button"
+                  className={styles.confirmCancelBtn}
+                  disabled={busy}
+                  onClick={() => setPendingPurchase(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={styles.confirmBuyBtn}
+                  disabled={busy}
+                  onClick={confirmPendingPurchase}
+                >
+                  {busy ? "Buying..." : `Confirm · ◉ ${pendingPurchase.price}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

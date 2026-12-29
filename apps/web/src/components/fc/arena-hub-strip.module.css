@@ -21,6 +21,11 @@
   contain: layout style paint;
 }
 
+.tickerCodeMode {
+  border-color: rgb(52 211 153 / 55%);
+  background: linear-gradient(95deg, #071f1a 0%, #0b1829 52%, #0c1628 100%);
+}
+
 .tickerBadge {
   display: inline-flex;
   align-items: center;
@@ -36,6 +41,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   box-shadow: 0 0 12px rgb(220 38 38 / 42%);
+}
+
+.tickerBadgeCode {
+  background: #059669;
+  border-color: #34d399;
+  box-shadow: 0 0 12px rgb(16 185 129 / 40%);
 }
 
 .pulseDot {
@@ -69,11 +80,30 @@
   padding: 1px 6px;
   border-radius: 5px;
   background: rgb(255 255 255 / 12%);
-  color: #fde68a !important;
+  color: #e2e8f0 !important;
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+
+.tickerTagCode {
+  background: rgb(16 185 129 / 22%);
+  border: 1px solid rgb(52 211 153 / 45%);
+  color: #6ee7b7 !important;
+}
+
+.tickerCodeChip {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #064e3b;
+  border: 1px solid #34d399;
+  color: #ecfdf5 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
 }
 
 .tickerTitle {
@@ -137,14 +167,14 @@
 }
 
 .cardStore {
-  border-color: rgb(212 166 68 / 65%);
+  border-color: rgb(96 165 250 / 50%);
   background:
-    radial-gradient(circle at 92% 10%, rgb(251 191 36 / 26%), transparent 52%),
-    linear-gradient(155deg, #2b1d07 0%, #101725 65%, #090d16 100%);
+    radial-gradient(circle at 92% 10%, rgb(99 102 241 / 28%), transparent 54%),
+    linear-gradient(155deg, #0d1b38 0%, #10172b 62%, #090e1a 100%);
 }
 
 .cardEvents {
-  border-color: rgb(56 189 248 / 58%);
+  border-color: rgb(56 189 248 / 52%);
   background:
     radial-gradient(circle at 92% 10%, rgb(56 189 248 / 24%), transparent 52%),
     linear-gradient(155deg, #0b2545 0%, #0d1a2d 65%, #07131f 100%);
@@ -157,12 +187,12 @@
   gap: 6px;
 }
 
-.eyebrowGold {
+.eyebrowPlatinum {
   font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #fde68a !important;
+  color: #c7d2fe !important;
 }
 
 .eyebrowCyan {
@@ -173,16 +203,16 @@
   color: #7dd3fc !important;
 }
 
-.pillGold {
+.pillPlatinum {
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
   border-radius: 999px;
   font-size: 9.5px;
   font-weight: 850;
-  background: #463109;
-  color: #fef3c7 !important;
-  border: 1px solid #d4a644;
+  background: #172554;
+  color: #e0e7ff !important;
+  border: 1px solid rgb(129 140 248 / 70%);
   white-space: nowrap;
 }
 
@@ -238,14 +268,14 @@
   white-space: nowrap;
 }
 
-.ctaGold {
+.ctaPlatinum {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
   margin-top: auto;
   font-size: 11.5px;
   font-weight: 850;
-  color: #facc15 !important;
+  color: #93c5fd !important;
   text-decoration: none;
 }
 
@@ -336,7 +366,7 @@
     font-size: 9.5px;
   }
 
-  .ctaGold,
+  .ctaPlatinum,
   .ctaCyan {
     min-height: 24px;
     font-size: 11px;

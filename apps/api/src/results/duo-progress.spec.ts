@@ -149,4 +149,64 @@ describe('persisted unfinished Duo games', () => {
     );
     expect(saved4.games).toHaveLength(4);
   });
+
+  it('keeps Raina Harish selectable and open by default when a collided alias placeholder exists (MC vs PSG cbd0886a)', () => {
+    const teamTournament = { mode: 'TEAM', teamSize: 4, duoAggregateEnabled: true, duoGamesPerFixture: 4 };
+    // Ordered current roster: [0:alwin, 1:raina, 2:shakeel, 3:shrikajon]
+    const mc = [{ userId: 'alwin' }, { userId: 'raina' }, { userId: 'shakeel' }, { userId: 'shrikajon' }];
+    // Ordered away roster: [0:abuu, 1:messi, 2:juventus, 3:sandy]
+    const psg = [{ userId: 'abuu' }, { userId: 'messi' }, { userId: 'juventus' }, { userId: 'sandy' }];
+    const history = [
+      change('deleted-user', 'temp1'),
+      change('temp1', 'alwin'),
+    ];
+    const progress3 = readDuoProgress({
+      revision: 3,
+      games: [
+        { homePlayerId: 'shakeel', awayPlayerId: 'sandy', homeGoals: 1, awayGoals: 2, version: 1 },
+        { homePlayerId: 'deleted-user', awayPlayerId: 'abuu', homeGoals: 0, awayGoals: 2, version: 1 },
+        { homePlayerId: 'alwin', awayPlayerId: 'messi', homeGoals: 0, awayGoals: 0, version: 1 },
+      ],
+    });
+    const aliases = {
+      home: duoReplacementAliases(mc, history, ['deleted-user']),
+      away: new Map<string, string>(),
+    };
+    const plan = duoFixturePlan(progress3, mc, psg, 4, aliases);
+    expect(plan.homeAliasFallback).toBe(true);
+    // Only players directly recorded in saved games are locked.
+    expect([...plan.directUsedHomeIds].sort()).toEqual(['alwin', 'shakeel']);
+    // Pass 3 parks the departed placeholder on the last free slot (shrikajon),
+    // leaving Raina Harish paired against Juventus by default.
+    expect(plan.pairings).toContainEqual({ homePlayerId: 'raina', awayPlayerId: 'juventus' });
+    // Saving either Raina OR Shri Kajon against Juventus succeeds cleanly.
+    const savedWithRaina = saveDuoGameProgress(
+      teamTournament,
+      mc,
+      psg,
+      progress3,
+      { homePlayerId: 'raina', awayPlayerId: 'juventus', homeGoals: 2, awayGoals: 1, expectedVersion: 0 },
+      aliases,
+    );
+    expect(savedWithRaina.games).toHaveLength(4);
+    const validatedRaina = validateDuoFixtureResult(
+      teamTournament,
+      mc,
+      psg,
+      { ...duoProgressSummary(savedWithRaina, 4), duoGames: savedWithRaina.games },
+      savedWithRaina,
+      aliases,
+    );
+    expect(validatedRaina?.map(g => g.homePlayerId).sort()).toEqual(['alwin', 'deleted-user', 'raina', 'shakeel']);
+
+    const savedWithSk = saveDuoGameProgress(
+      teamTournament,
+      mc,
+      psg,
+      progress3,
+      { homePlayerId: 'shrikajon', awayPlayerId: 'juventus', homeGoals: 1, awayGoals: 1, expectedVersion: 0 },
+      aliases,
+    );
+    expect(savedWithSk.games).toHaveLength(4);
+  });
 });

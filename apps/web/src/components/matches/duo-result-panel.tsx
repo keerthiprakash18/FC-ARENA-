@@ -6,8 +6,9 @@ import { ApiError } from '@/lib/api';
 import type { DuoEntry, DuoGame } from './duo-aggregate-inputs';
 import { PenaltyInputs, readPenaltyScores } from './penalty-inputs';
 import { duoPlayerLabel } from './duo-player-label';
-import { squadMatchupLabel } from '@/lib/team-slots';
+import { squadMatchupLabel, squadSlotLabel } from '@/lib/team-slots';
 
+type Member = DuoEntry['members'][number] & { isHistorical?: boolean };
 type SavedGame = DuoGame & { version: number };
 export type DuoProgress = {
   revision: number; games: SavedGame[]; completedGames: number; requiredGames: number;
@@ -19,10 +20,19 @@ export type DuoProgressContext = {
   gameCount: number;
   penaltiesAllowed?: boolean;
   progress: DuoProgress;
+  aliasFallback?: { home: boolean; away: boolean };
+  homeCandidates?: Member[];
+  awayCandidates?: Member[];
   pairings?: Array<{
-    player: DuoEntry['members'][number];
-    opponent: DuoEntry['members'][number];
+    player: Member;
+    opponent: Member;
     slotIndex?: number;
+    homeSlotIndex?: number;
+    awaySlotIndex?: number;
+    homeRoleLabel?: string;
+    awayRoleLabel?: string;
+    isHistoricalHome?: boolean;
+    isHistoricalAway?: boolean;
     roleLabel?: string;
   }>;
 };
@@ -38,6 +48,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
   const [responseProgress, setResponseProgress] = useState<DuoProgress | null>(null);
   const [reloadedContext, setReloadedContext] = useState<DuoProgressContext | null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
+  const [slotPicks, setSlotPicks] = useState<Record<number, { homeId?: string; awayId?: string }>>({});
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const writing = useRef(false);
   const activeContext = reloadedContext && reloadedContext.progress.revision >= context.progress.revision ? reloadedContext : context;
@@ -62,17 +73,43 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
   const basePairings = activeContext.pairings && (crossPlay || activeContext.progress.games.length || sideSize > 2)
     ? activeContext.pairings : derivedPairings;
   const pairings = basePairings;
+  const homeCandidates = activeContext.homeCandidates ?? [];
+  const awayCandidates = activeContext.awayCandidates ?? [];
+  const hasAliasFallback = Boolean(activeContext.aliasFallback?.home || activeContext.aliasFallback?.away);
+
   const rows = pairings.map((pairing, index) => {
-    const { player, opponent } = pairing;
-    const slotIndex: number =
-      ('slotIndex' in pairing && typeof pairing.slotIndex === 'number' ? pairing.slotIndex : undefined) ??
-      player.slotIndex ??
-      index;
-    const key = keyOf({ homePlayerId: player.id, awayPlayerId: opponent.id });
+    const baseKey = keyOf({ homePlayerId: pairing.player.id, awayPlayerId: pairing.opponent.id });
+    const baseSaved = progress.games.find(game => keyOf(game) === baseKey);
+    const pick = !baseSaved && !crossPlay && isTeamMode ? slotPicks[index] : undefined;
+    const chosenHome = pick?.homeId ? (homeCandidates.find(m => m.id === pick.homeId) ?? pairing.player) : pairing.player;
+    const chosenAway = pick?.awayId ? (awayCandidates.find(m => m.id === pick.awayId) ?? pairing.opponent) : pairing.opponent;
+    const key = keyOf({ homePlayerId: chosenHome.id, awayPlayerId: chosenAway.id });
     const saved = progress.games.find(game => keyOf(game) === key);
+    const homeSlotIndex = chosenHome.slotIndex ?? ('homeSlotIndex' in pairing && typeof pairing.homeSlotIndex === 'number' ? pairing.homeSlotIndex : index);
+    const awaySlotIndex = chosenAway.slotIndex ?? ('awaySlotIndex' in pairing && typeof pairing.awaySlotIndex === 'number' ? pairing.awaySlotIndex : index);
+    const isHistHome = !pick?.homeId && ('isHistoricalHome' in pairing ? Boolean(pairing.isHistoricalHome) : ('isHistorical' in chosenHome && Boolean(chosenHome.isHistorical)));
+    const isHistAway = !pick?.awayId && ('isHistoricalAway' in pairing ? Boolean(pairing.isHistoricalAway) : ('isHistorical' in chosenAway && Boolean(chosenAway.isHistorical)));
+    const homeRole = isHistHome ? 'Former player' : squadSlotLabel(homeSlotIndex, isTeamMode ? 'TEAM' : 'DUO');
+    const awayRole = isHistAway ? 'Former player' : squadSlotLabel(awaySlotIndex, isTeamMode ? 'TEAM' : 'DUO');
+    const matchupLabel = !isTeamMode
+      ? ''
+      : !isHistHome && !isHistAway && homeSlotIndex === awaySlotIndex
+        ? squadMatchupLabel(homeSlotIndex, 'TEAM')
+        : `${homeRole} vs ${awayRole}`;
     const edit = edits[key] ?? { home: saved?.homeGoals.toString() ?? '', away: saved?.awayGoals.toString() ?? '', version: saved?.version ?? 0 };
     const clean = Boolean(saved && validScore(edit.home) && validScore(edit.away) && Number(edit.home) === saved.homeGoals && Number(edit.away) === saved.awayGoals);
-    return { player, opponent, slotIndex, key, saved, edit, clean };
+    return {
+      player: chosenHome,
+      opponent: chosenAway,
+      slotIndex: homeSlotIndex,
+      matchupLabel,
+      key,
+      saved,
+      edit,
+      clean,
+      canPickHome: !saved && !crossPlay && isTeamMode && homeCandidates.length > 1,
+      canPickAway: !saved && !crossPlay && isTeamMode && awayCandidates.length > 1,
+    };
   });
   const ready = progress.complete && rows.length === activeContext.gameCount && rows.every(row => row.clean);
   const locked = disabled || !canSave || Boolean(busy);
@@ -82,10 +119,14 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
     if (result.data.duoContext) {
       setReloadedContext(result.data.duoContext);
       setResponseProgress(result.data.duoContext.progress);
+      setSlotPicks({});
     }
   }
   function update(key: string, current: Edit, field: 'home' | 'away', value: string) {
     setEdits(values => ({ ...values, [key]: { ...current, [field]: value } }));
+  }
+  function pickPlayer(index: number, side: 'homeId' | 'awayId', userId: string) {
+    setSlotPicks(current => ({ ...current, [index]: { ...current[index], [side]: userId } }));
   }
   async function saveGame(row: typeof rows[number]) {
     if (writing.current || locked) return;
@@ -99,6 +140,9 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
       });
       setResponseProgress(result.data.progress);
       setEdits(current => { const next = { ...current }; delete next[row.key]; return next; });
+      if (hasAliasFallback || row.canPickHome || row.canPickAway) {
+        await reloadSaved().catch(() => {});
+      }
       setNotice(`Game saved. ${result.data.progress.completedGames} of ${activeContext.gameCount} games saved.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this game. Your scores are kept; retry when connected.');
@@ -135,12 +179,57 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
           : `Saved scores stay here when you return. Fixture points, player statistics and awards update after all ${activeContext.gameCount} games are verified together.`}
       </p>
       <p className="theme-secondary-text text-xs">Saved games retain the players who actually played. Unsaved games use the current team members after a replacement.</p>
+      {hasAliasFallback && progress.completedGames < activeContext.gameCount ? (
+        <p role="note" className="rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-200">
+          An earlier saved game used a replaced player. Select the exact teammate who played any remaining game below before saving.
+        </p>
+      ) : null}
     </header>
     {!isTeamMode && activeContext.gameCount === 2 && !progress.games.length ? <button type="button" disabled={locked} className="theme-secondary-button min-h-11 justify-self-start rounded-xl border px-4 py-2" onClick={() => { setSwap(value => !value); setEdits({}); }}>Swap opponent pairings</button> : null}
-    {rows.map((row, index) => <fieldset key={row.key} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-3">
+    {rows.map((row, index) => <fieldset key={`${index}:${row.key}`} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-3">
       <legend className="max-w-full [overflow-wrap:anywhere] px-1 text-sm font-bold">
-        Game {index + 1}{isTeamMode ? ` · ${squadMatchupLabel(row.slotIndex, 'TEAM')}` : ''}: {name(row.player)} vs {name(row.opponent)}
+        Game {index + 1}{row.matchupLabel ? ` · ${row.matchupLabel}` : ''}: {name(row.player)} vs {name(row.opponent)}
       </legend>
+      {(row.canPickHome || row.canPickAway) && canSave ? (
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          {row.canPickHome ? (
+            <label className="grid min-w-0 gap-1 text-xs font-semibold">
+              <span className="theme-secondary-text">Home player for game {index + 1}</span>
+              <select
+                value={row.player.id}
+                disabled={locked}
+                aria-label={`Select home player for game ${index + 1}`}
+                onChange={event => pickPlayer(index, 'homeId', event.target.value)}
+                className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-sm"
+              >
+                {homeCandidates.map(member => (
+                  <option key={member.id} value={member.id}>
+                    {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {row.canPickAway ? (
+            <label className="grid min-w-0 gap-1 text-xs font-semibold">
+              <span className="theme-secondary-text">Away player for game {index + 1}</span>
+              <select
+                value={row.opponent.id}
+                disabled={locked}
+                aria-label={`Select away player for game ${index + 1}`}
+                onChange={event => pickPlayer(index, 'awayId', event.target.value)}
+                className="theme-input min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-sm"
+              >
+                {awayCandidates.map(member => (
+                  <option key={member.id} value={member.id}>
+                    {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
       <div className="grid min-w-0 grid-cols-2 items-end gap-3">
         {(['home', 'away'] as const).map(side => <label key={side} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-xs font-semibold">
           <span className="min-w-0 [overflow-wrap:anywhere]">{side === 'home' ? 'Home' : 'Away'}: {name(side === 'home' ? row.player : row.opponent)} goals</span>

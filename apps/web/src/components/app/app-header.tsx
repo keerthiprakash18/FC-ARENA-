@@ -541,9 +541,9 @@ export function AppHeader({
             aria-label="Arena Store"
             title="Arena Store"
             style={{
-              backgroundColor: '#463109',
-              borderColor: '#d4a644',
-              color: '#fef3c7',
+              backgroundColor: '#0f2342',
+              borderColor: '#60a5fa',
+              color: '#e0f2fe',
             }}
             className="fc-header-store grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border transition duration-200 hover:brightness-110 sm:h-11 sm:w-11"
           >
@@ -552,7 +552,7 @@ export function AppHeader({
               height={17}
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#fef3c7"
+              stroke="#e0f2fe"
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"

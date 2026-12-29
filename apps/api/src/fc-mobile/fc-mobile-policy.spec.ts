@@ -5,6 +5,7 @@ import {
   extractRedeemCodeFromText,
   normalizeRedeemCode,
   parseAtomOrRssItems,
+  sanitizeSummary,
   shouldAutoHideByVotes,
   validateHttpsSourceUrl,
 } from './fc-mobile-policy.js';
@@ -63,5 +64,11 @@ describe('FC Mobile Events Hub policy', () => {
     });
     const draftCandidate = buildCandidateFromFeed(parsed[0], 1, false);
     expect(draftCandidate?.status).toBe('DRAFT');
+  });
+
+  it('strips CDATA/tags linearly and decodes HTML entities in a single pass', () => {
+    expect(sanitizeSummary('<![CDATA[<b>TOTY</b> &amp;lt;script&amp;gt;]]>')).toBe('TOTY &lt;script&gt;');
+    const repeated = '<![CDATA[a'.repeat(500);
+    expect(sanitizeSummary(repeated).length).toBeLessThanOrEqual(280);
   });
 });

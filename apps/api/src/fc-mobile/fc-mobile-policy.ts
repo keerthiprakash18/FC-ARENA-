@@ -110,15 +110,57 @@ export function shouldAutoHideByVotes(votesWorked: number, votesExpired: number)
   return votesExpired >= 5 && votesExpired > votesWorked * 2;
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+};
+
+function stripCdata(input: string): string {
+  const startMarker = '<![CDATA[';
+  const endMarker = ']]>';
+  let result = '';
+  let cursor = 0;
+  while (cursor < input.length) {
+    const start = input.indexOf(startMarker, cursor);
+    if (start === -1) {
+      result += input.slice(cursor);
+      break;
+    }
+    const contentStart = start + startMarker.length;
+    const end = input.indexOf(endMarker, contentStart);
+    if (end === -1) {
+      result += input.slice(cursor);
+      break;
+    }
+    result += input.slice(cursor, start) + input.slice(contentStart, end);
+    cursor = end + endMarker.length;
+  }
+  return result;
+}
+
+function stripTagsLinear(input: string): string {
+  let result = '';
+  let inTag = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === '<') {
+      inTag = true;
+      result += ' ';
+    } else if (ch === '>') {
+      inTag = false;
+    } else if (!inTag) {
+      result += ch;
+    }
+  }
+  return result;
+}
+
 export function sanitizeSummary(raw: string): string {
-  return raw
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  return stripTagsLinear(stripCdata(raw))
+    .replace(/&(amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 280);

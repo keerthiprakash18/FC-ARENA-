@@ -826,52 +826,76 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
-  min-height: 214px;
+  min-height: 212px;
   padding: 13px 12px 12px;
-  border-radius: 18px 18px 22px 22px;
-  clip-path: polygon(0 6%, 50% 0, 100% 6%, 100% 92%, 50% 100%, 0 92%);
-  border: 1.5px solid rgb(212 166 68 / 65%);
+  border-radius: 16px 16px 24px 24px;
+  border: 1.5px solid rgb(148 163 184 / 45%);
   text-decoration: none;
   color: #ffffff !important;
   overflow: hidden;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 28%);
   contain: layout style paint;
-  transition: transform 0.16s ease;
+  animation: eventsCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.futCard::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -80%;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 0%, rgb(255 255 255 / 12%) 50%, transparent 100%);
+  transform: rotate(18deg);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.futCard:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgb(0 0 0 / 34%);
+}
+
+.futCard:hover::after {
+  opacity: 1;
+  transform: translateX(340%) rotate(18deg);
 }
 
 .futCard:active {
   transform: scale(0.98);
 }
 
+/* Comfortable luxury metallic tiers — zero harsh yellow wash */
 .tier_prime {
-  border-color: #fbbf24;
+  border-color: rgb(226 196 128 / 72%);
   background:
-    radial-gradient(circle at 50% 18%, rgb(251 191 36 / 38%), transparent 56%),
-    linear-gradient(160deg, #3c2905 0%, #1b1306 54%, #090c14 100%);
-  color: #fef3c7 !important;
+    radial-gradient(circle at 50% 14%, rgb(226 196 128 / 22%), transparent 54%),
+    linear-gradient(160deg, #1f2433 0%, #141926 54%, #0b0f18 100%);
+  color: #f3e4bd !important;
 }
 
 .tier_icon {
-  border-color: #a78bfa;
+  border-color: rgb(167 139 250 / 72%);
   background:
-    radial-gradient(circle at 50% 18%, rgb(167 139 250 / 34%), transparent 56%),
-    linear-gradient(160deg, #251347 0%, #110c24 56%, #080b14 100%);
-  color: #ede9fe !important;
+    radial-gradient(circle at 50% 16%, rgb(167 139 250 / 26%), transparent 54%),
+    linear-gradient(160deg, #21163d 0%, #130f26 56%, #0a0d17 100%);
+  color: #ddd6fe !important;
 }
 
 .tier_frost {
-  border-color: #38bdf8;
+  border-color: rgb(56 189 248 / 68%);
   background:
-    radial-gradient(circle at 50% 18%, rgb(56 189 248 / 32%), transparent 56%),
-    linear-gradient(160deg, #0b2d52 0%, #09182b 56%, #060b14 100%);
-  color: #e0f2fe !important;
+    radial-gradient(circle at 50% 16%, rgb(56 189 248 / 24%), transparent 54%),
+    linear-gradient(160deg, #0f2947 0%, #0b192c 56%, #070d16 100%);
+  color: #bae6fd !important;
 }
 
 .tier_emerald {
-  border-color: #34d399;
+  border-color: rgb(52 211 153 / 64%);
   background:
-    radial-gradient(circle at 50% 18%, rgb(52 211 153 / 30%), transparent 56%),
-    linear-gradient(160deg, #083327 0%, #071915 56%, #060c10 100%);
-  color: #d1fae5 !important;
+    radial-gradient(circle at 50% 16%, rgb(52 211 153 / 22%), transparent 54%),
+    linear-gradient(160deg, #0b2f26 0%, #081a16 56%, #070e10 100%);
+  color: #a7f3d0 !important;
 }
 
 .futTop {
@@ -969,7 +993,7 @@
   margin-top: 3px;
   font-size: 10px;
   font-weight: 850;
-  color: #fbbf24 !important;
+  color: #93c5fd !important;
 }
 
 @media (max-width: 480px) {
@@ -1011,6 +1035,7 @@
   .ticketCard,
   .eventCard,
   .futCard,
+  .futCard::after,
   .btn,
   .liveDot,
   .skeletonCard,

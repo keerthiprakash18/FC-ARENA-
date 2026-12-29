@@ -28,6 +28,15 @@ function tabForType(type: string) {
   return "LIVE";
 }
 
+function shortTag(item: HeadlineItem): string {
+  if (item.redeemCode) return "CODE";
+  if (item.confidence === "CONFIRMED") return "EA NEWS";
+  if (item.type === "UPCOMING") return "SOON";
+  if (item.type === "LEAK" || item.type === "RUMOR") return "LEAK";
+  if (/drop|player/i.test(item.title)) return "DROP";
+  return "EVENT";
+}
+
 function useEventsPreview() {
   const [hub, setHub] = useState<EventsPreviewPayload | null>(null);
   useEffect(() => {
@@ -63,11 +72,12 @@ export function ArenaHubTicker() {
     const timer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setIdx((prev) => (prev + 1) % headlines.length);
-    }, 5500);
+    }, 3200);
     return () => window.clearInterval(timer);
   }, [paused, headlines.length]);
 
-  const activeHeadline = headlines.length > 0 ? headlines[idx % headlines.length] : null;
+  const activeIndex = headlines.length > 0 ? idx % headlines.length : 0;
+  const activeHeadline = headlines.length > 0 ? headlines[activeIndex] : null;
 
   return (
     <section
@@ -75,10 +85,12 @@ export function ArenaHubTicker() {
       aria-label="FC Mobile Live Headlines"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
     >
       <span className={styles.tickerBadge}>
         <span className={styles.pulseDot} aria-hidden="true" />
-        Live
+        LIVE
       </span>
       {activeHeadline ? (
         <Link
@@ -86,20 +98,27 @@ export function ArenaHubTicker() {
           href={`/events?tab=${tabForType(activeHeadline.type)}`}
           className={styles.tickerLink}
         >
-          <span className={styles.tickerTitle}>
-            {activeHeadline.redeemCode ? `Code ${activeHeadline.redeemCode} · ` : ""}
-            {activeHeadline.title}
+          <span className={styles.tickerTopRow}>
+            <span className={styles.tickerTag}>{shortTag(activeHeadline)}</span>
+            <span className={styles.tickerMeta}>
+              {activeHeadline.confidence === "CONFIRMED" ? "Official EA" : activeHeadline.sourceLabel}
+              {headlines.length > 1 ? ` · ${activeIndex + 1}/${headlines.length}` : ""}
+            </span>
           </span>
-          <span className={styles.tickerMeta}>
-            {activeHeadline.confidence === "CONFIRMED" ? "Official EA" : activeHeadline.sourceLabel}
+          <span className={styles.tickerTitle}>
+            {activeHeadline.redeemCode ? `${activeHeadline.redeemCode} — ` : ""}
+            {activeHeadline.title}
           </span>
         </Link>
       ) : (
         <Link href="/events?tab=CODES" className={styles.tickerLink}>
-          <span className={styles.tickerTitle}>
-            FC Mobile — Active codes, player drops &amp; official EA news
+          <span className={styles.tickerTopRow}>
+            <span className={styles.tickerTag}>FC HUB</span>
+            <span className={styles.tickerMeta}>Codes · Drops · Players</span>
           </span>
-          <span className={styles.tickerMeta}>Tap to open</span>
+          <span className={styles.tickerTitle}>
+            Live events, active redeem codes &amp; player cards
+          </span>
         </Link>
       )}
       {headlines.length > 1 && (

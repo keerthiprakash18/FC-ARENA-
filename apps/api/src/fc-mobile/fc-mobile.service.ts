@@ -92,13 +92,32 @@ export class FcMobileService {
       return { expiresAt: Date.now() + 5 * 60 * 1000, updatedAt: new Date().toISOString(), programs: [], players: [] };
     }
     const programRefs = parseRenderzProgramList(programsHtml, 12);
-    const results = await Promise.all(
-      programRefs.map(async (prog) => {
-        const html = await this.fetchPlayersText(prog.url);
-        if (!html) return { prog, cards: [] as FcMobilePlayerCard[] };
-        return { prog, cards: parseRenderzProgramPlayers(html, prog.name, prog.slug, 24) };
-      }),
-    );
+    const results: Array<{ prog: typeof programRefs[number]; cards: FcMobilePlayerCard[] }> = [];
+    for (let i = 0; i < programRefs.length; i += 4) {
+      const batch = programRefs.slice(i, i + 4);
+      const batchResults = await Promise.all(
+        batch.map(async (prog) => {
+          const collected: FcMobilePlayerCard[] = [];
+          const seenIds = new Set<string>();
+          for (let page = 1; page <= 6; page += 1) {
+            const pageUrl = page === 1 ? prog.url : `${prog.url}${prog.url.includes('?') ? '&' : '?'}page=${page}`;
+            const html = await this.fetchPlayersText(pageUrl);
+            if (!html) break;
+            const pageCards = parseRenderzProgramPlayers(html, prog.name, prog.slug, 30);
+            let added = 0;
+            for (const card of pageCards) {
+              if (seenIds.has(card.id)) continue;
+              seenIds.add(card.id);
+              collected.push(card);
+              added += 1;
+            }
+            if (pageCards.length < 24 || added === 0) break;
+          }
+          return { prog, cards: collected };
+        }),
+      );
+      results.push(...batchResults);
+    }
 
     const programs: Array<{ name: string; slug: string; count: number }> = [];
     const players: FcMobilePlayerCard[] = [];
@@ -177,7 +196,7 @@ export class FcMobileService {
         updatedAt: cache.updatedAt,
         sourceUrl: RENDERZ_PROGRAMS_URL,
         disclaimer: FC_MOBILE_DISCLAIMER,
-        players: filtered.slice(0, 144),
+        players: filtered.slice(0, 400),
       },
       error: null,
     };

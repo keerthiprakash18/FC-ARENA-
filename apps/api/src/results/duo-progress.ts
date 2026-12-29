@@ -58,11 +58,82 @@ type Pair = Pick<DuoGameScore, 'homePlayerId' | 'awayPlayerId'>;
 const pairKey = (game: Pair) => JSON.stringify([game.homePlayerId, game.awayPlayerId]);
 const ordered = (members: readonly Member[]) =>
   members.length > 2 ? [...members] : [...members].sort((a, b) => a.userId.localeCompare(b.userId));
+
 function normalizePair<T extends Pair>(game: T, home: readonly Member[], away: readonly Member[], aliases: DuoAliases): T {
   const homePlayerId = aliases.home.get(game.homePlayerId) ?? game.homePlayerId;
   const awayPlayerId = aliases.away.get(game.awayPlayerId) ?? game.awayPlayerId;
   if (!home.some(member => member.userId === homePlayerId) || !away.some(member => member.userId === awayPlayerId)) throw lineupError();
   return { ...game, homePlayerId, awayPlayerId };
+}
+
+/**
+ * Resolves 1-to-1 slot ownership for a side in non-crossPlay Team/Duo matches.
+ * Direct active players always keep their own slot first; aliased departed players
+ * take their alias destination when free, or fall back to an unclaimed active slot
+ * when repeated historical permutation swaps caused an alias collision.
+ */
+function resolveOneToOneSideSlots(
+  members: readonly Member[],
+  rawIds: readonly string[],
+  sideAliases: ReadonlyMap<string, string>,
+): string[] {
+  const active = new Set(members.map(member => member.userId));
+  const resolved: Array<string | undefined> = new Array(rawIds.length);
+  const claimed = new Set<string>();
+
+  // Pass 1: active players directly recorded in saved games always keep their own slot.
+  for (let i = 0; i < rawIds.length; i++) {
+    const raw = rawIds[i]!;
+    if (!active.has(raw)) continue;
+    if (claimed.has(raw)) throw lineupError();
+    resolved[i] = raw;
+    claimed.add(raw);
+  }
+
+  // Pass 2: departed players with authoritative replacement history take their mapped target if free.
+  for (let i = 0; i < rawIds.length; i++) {
+    if (resolved[i] !== undefined) continue;
+    const raw = rawIds[i]!;
+    const mapped = sideAliases.get(raw);
+    if (!mapped || !active.has(mapped)) throw lineupError();
+    if (!claimed.has(mapped)) {
+      resolved[i] = mapped;
+      claimed.add(mapped);
+    }
+  }
+
+  // Pass 3: if repeated permutation swaps caused an alias target to collide with an
+  // active player who played a separate saved game, assign the remaining free slot(s).
+  for (let i = 0; i < rawIds.length; i++) {
+    if (resolved[i] !== undefined) continue;
+    const raw = rawIds[i]!;
+    if (!sideAliases.has(raw)) throw lineupError();
+    const free = members.find(member => !claimed.has(member.userId));
+    if (!free) throw lineupError();
+    resolved[i] = free.userId;
+    claimed.add(free.userId);
+  }
+
+  return resolved as string[];
+}
+
+function normalizeGamesForPlan<T extends Pair>(
+  games: readonly T[],
+  home: readonly Member[],
+  away: readonly Member[],
+  aliases: DuoAliases,
+  crossPlay: boolean,
+): T[] {
+  if (crossPlay) {
+    return games.map(game => normalizePair(game, home, away, aliases));
+  }
+  const homeOwners = resolveOneToOneSideSlots(home, games.map(g => g.homePlayerId), aliases.home);
+  const awayOwners = resolveOneToOneSideSlots(away, games.map(g => g.awayPlayerId), aliases.away);
+  return games.map((game, idx) => ({
+    ...game,
+    homePlayerId: homeOwners[idx]!,
+    awayPlayerId: awayOwners[idx]!,
+  }));
 }
 
 /** Current roster is authoritative for all unplayed slots. Saved rows retain the actual players. */
@@ -74,7 +145,7 @@ export function duoFixturePlan(progress: DuoProgress, homeMembers: readonly Memb
   if (sideSize < 2 || sideSize > 11 || away.length !== sideSize || (!crossPlay && count !== sideSize) ||
       new Set(home.map(m => m.userId)).size !== sideSize ||
       new Set(away.map(m => m.userId)).size !== sideSize || home.some(m => away.some(a => a.userId === m.userId))) throw lineupError();
-  const slots = progress.games.map(game => normalizePair(game, home, away, aliases));
+  const slots = normalizeGamesForPlan(progress.games, home, away, aliases, crossPlay);
   if (slots.length > count || new Set(slots.map(pairKey)).size !== slots.length) throw lineupError();
   if (!crossPlay && (new Set(slots.map(g => g.homePlayerId)).size !== slots.length ||
     new Set(slots.map(g => g.awayPlayerId)).size !== slots.length)) throw lineupError();
@@ -103,7 +174,9 @@ export function duoFixturePlan(progress: DuoProgress, homeMembers: readonly Memb
     });
   }
   if (progress.games.some(game => !pairings.some(pair => pairKey(pair) === pairKey(game)))) throw lineupError();
-  return { home, away, pairings };
+  const usedHomeIds = new Set(slots.map(g => g.homePlayerId));
+  const usedAwayIds = new Set(slots.map(g => g.awayPlayerId));
+  return { home, away, pairings, usedHomeIds, usedAwayIds };
 }
 
 /** Validate slot coverage without relabelling the actual persisted player IDs. */
@@ -118,7 +191,10 @@ export function validateDuoFixtureResult(tournament: Tournament, home: readonly 
   const games = parseDuoGames(scores.duoGames);
   if (!games) throw new BadRequestException('Enter all valid Duo game scores.');
   if (progress.games.length) assertSavedDuoGamesMatch(progress, games);
-  const normalized = games.map(game => normalizePair(game, home, away, aliases));
+  const sideSize = home.length;
+  const count = aggregateGameCount(tournament, sideSize);
+  const crossPlay = sideSize === 2 && count === 4;
+  const normalized = normalizeGamesForPlan(games, ordered(home), ordered(away), aliases, crossPlay);
   validateDuoAggregate(tournament, home, away, { ...scores, duoGames: normalized });
   return games;
 }
@@ -139,13 +215,11 @@ export function saveDuoGameProgress(tournament: Tournament, home: readonly Membe
   const count = aggregateGameCount(tournament, expectedSize);
   const plan = duoFixturePlan(progress, home, away, count, aliases);
   const existing = progress.games.find(game => pairKey(game) === pairKey(input));
-  const savedHomeUsed = new Set(progress.games.map(g => aliases.home.get(g.homePlayerId) ?? g.homePlayerId));
-  const savedAwayUsed = new Set(progress.games.map(g => aliases.away.get(g.awayPlayerId) ?? g.awayPlayerId));
   const crossPlay = tournament.mode === 'DUO' && count === 4;
   const validPair = Boolean(existing) || (crossPlay
     ? plan.pairings.some(pair => pairKey(pair) === pairKey(input))
     : home.some(m => m.userId === input.homePlayerId) && away.some(m => m.userId === input.awayPlayerId) &&
-      !savedHomeUsed.has(input.homePlayerId) && !savedAwayUsed.has(input.awayPlayerId));
+      !plan.usedHomeIds.has(input.homePlayerId) && !plan.usedAwayIds.has(input.awayPlayerId));
   if (!validPair || !goal(input.homeGoals) || !goal(input.awayGoals)) {
     throw new BadRequestException('Choose this fixture’s current players for unsaved games, or edit a saved game, and enter whole-number scores from 0 to 99.');
   }

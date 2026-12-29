@@ -2870,7 +2870,10 @@ html[data-native-app="android"] :where(.fc-busy-indicator, .theme-search-menu, .
 .player-edition[data-background="OBSIDIAN_CROWN"] { background:radial-gradient(circle at 50% 0%,rgb(232 199 123 / 16%),transparent 48%),linear-gradient(145deg,#1d1a16,#08080a); --frame:#e8c77b; }
 .player-edition[data-background="ROYAL_GOLD_FOIL"] { background:linear-gradient(130deg,#4c3714 0%,#1f1608 42%,#f6ce7a26 50%,#0c0905 58%); --frame:#f6ce7a; border-color:#f6ce7a; }
 .player-edition[data-background="AURORA_STADIUM"] { background:radial-gradient(circle at 18% 20%,rgb(165 243 252 / 18%),transparent 50%),radial-gradient(circle at 82% 80%,rgb(99 102 241 / 18%),transparent 52%),linear-gradient(145deg,#17274d,#091f26); --frame:#a5f3fc; }
-.player-edition[data-background="PRESTIGE_GOLD"] { background:linear-gradient(132deg,#664c18 0%,#2d2007 38%,#f6d27236 48%,#120c04 58%,#33240a 100%); --frame:#f6d272; border-color:#f6d272; box-shadow:0 18px 48px rgb(246 210 114 / 20%); }
+.player-edition[data-background="PRESTIGE_GOLD"] { background:linear-gradient(132deg,#664c18 0%,#2d2007 38%,#f6d27236 48%,#120c04 58%,#33240a 100%); --frame:#f6d272; border-color:#f6d272; box-shadow:0 18px 48px rgb(246 210 114 / 24%); }
+.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"]) { overflow:hidden; }
+.player-edition:is([data-background="PRESTIGE_GOLD"],[data-background="ROYAL_GOLD_FOIL"])::after { content:""; position:absolute; inset:-30% auto -30% -70%; width:48%; pointer-events:none; background:linear-gradient(105deg,transparent 0%,rgb(255 236 184 / 24%) 50%,transparent 100%); animation:edition-foil 6s ease-in-out infinite; }
+@keyframes edition-foil { 0%,68% { transform:translateX(-15%) rotate(16deg); opacity:0; } 80% { opacity:1; } 100% { transform:translateX(460%) rotate(16deg); opacity:0; } }
 .player-edition[data-prestige-tier="LEGEND"] .edition-portrait { box-shadow:0 0 0 3px #f6d272,0 0 22px rgb(246 210 114 / 38%); }
 .player-edition[data-prestige-tier="PODIUM"] .edition-portrait { box-shadow:0 0 0 3px #cbd5e1,0 0 18px rgb(203 213 225 / 26%); }
 .player-edition[data-prestige-tier="CHAMPION"] .edition-portrait { box-shadow:0 0 0 3px #e8c77b; }
@@ -2881,7 +2884,7 @@ html[data-native-app="android"] :where(.fc-busy-indicator, .theme-search-menu, .
 .edition-prestige-chip.tone-amber { border-color:rgb(251 191 36 / 65%); color:#fcd34d; background:rgb(42 22 10 / 80%); }
 .edition-prestige-chip.tone-cyan { border-color:rgb(103 232 249 / 65%); color:#a5f3fc; background:rgb(10 34 42 / 80%); }
 @media(max-width:720px) { .daily-detail-grid { grid-template-columns:minmax(0,1fr); gap:22px; }.daily-claim-row { align-items:flex-start; flex-direction:column; gap:12px; }.daily-claim { width:100%; }.daily-week { gap:4px; }.daily-week small { font-size:9px; } }
-@media(prefers-reduced-motion:reduce) { .daily-receipt.is-earned { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .daily-receipt.is-earned,.player-edition::after { animation:none; } }
 
 /* ---- END SOURCE daily-rewards.css ---- */
 

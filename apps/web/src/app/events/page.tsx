@@ -77,13 +77,35 @@ export default function FcMobileEventsPage() {
   }, [load, tab]);
 
   async function copyCode(id: string, code: string) {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(code);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
     } catch {
-      setCopiedId(null);
+      copied = false;
     }
+    if (!copied) {
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = code;
+        helper.setAttribute("readonly", "true");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(helper);
+      } catch {
+        copied = false;
+      }
+    }
+    setCopiedId(copied ? id : `err:${id}`);
+    window.setTimeout(
+      () => setCopiedId((prev) => (prev === id || prev === `err:${id}` ? null : prev)),
+      2200,
+    );
   }
 
   async function vote(itemId: string, value: "WORKED" | "EXPIRED") {
@@ -182,7 +204,11 @@ export default function FcMobileEventsPage() {
         )}
 
         {!data ? (
-          <p role="status">Loading FC Mobile Hub…</p>
+          <div className={styles.grid} role="status" aria-label="Loading FC Mobile Hub">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className={styles.skeletonCard} />
+            ))}
+          </div>
         ) : data.items.length === 0 ? (
           <div className={styles.empty}>
             No {tab === "CODES" ? "active redeem codes" : tab === "LEAKS" ? "leaks or rumors" : tab === "UPCOMING" ? "upcoming events" : "live events"} posted right now. Check back after the next 6-hour sync.
@@ -208,6 +234,7 @@ export default function FcMobileEventsPage() {
                 <article key={item.id} className={cardClass}>
                   <div className={styles.badgeRow}>
                     <span className={`${styles.badge} ${badgeClass}`}>
+                      {item.confidence === "CONFIRMED" && <span className={styles.liveDot} aria-hidden="true" />}
                       {item.confidence === "RUMOR" ? "Rumor · Unverified" : item.confidence}
                     </span>
                     <span className={styles.badge}>{item.type.replace("_", " ")}</span>
@@ -222,7 +249,7 @@ export default function FcMobileEventsPage() {
                         className={`${styles.btn} ${styles.btnPrimary}`}
                         onClick={() => void copyCode(item.id, item.redeemCode!)}
                       >
-                        {copiedId === item.id ? "Copied ✓" : "Copy"}
+                        {copiedId === item.id ? "Copied ✓" : copiedId === `err:${item.id}` ? "Copy failed" : "Copy"}
                       </button>
                     </div>
                   )}
@@ -249,7 +276,7 @@ export default function FcMobileEventsPage() {
                         <button
                           type="button"
                           disabled={busyId === item.id}
-                          className={styles.btn}
+                          className={`${styles.btn} ${item.myVote === "EXPIRED" ? styles.btnExpiredActive : ""}`}
                           onClick={() => void vote(item.id, "EXPIRED")}
                         >
                           Expired ✗ ({item.votesExpired})

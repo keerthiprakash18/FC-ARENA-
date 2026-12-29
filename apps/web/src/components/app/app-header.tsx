@@ -490,16 +490,16 @@ export function AppHeader({
         </div>
 
 
-        <div className="fc-header-actions flex items-center gap-2.5">
+        <div className="fc-header-actions flex items-center gap-1.5 sm:gap-2.5">
           <Link
             href="/discover"
             aria-label="Discover FC Arena"
             title="Discover"
-            className="theme-profile-chip theme-text grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 lg:hidden"
+            className="theme-profile-chip theme-text grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 sm:h-10 sm:w-10 lg:hidden"
           >
             <FcIcon
               name="search"
-              size={19}
+              size={18}
             />
           </Link>
 
@@ -522,7 +522,7 @@ export function AppHeader({
                   : 'DARK',
               )
             }
-            className="theme-profile-chip theme-text grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-transparent text-[18px] transition duration-200"
+            className="theme-profile-chip theme-text grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-transparent text-[17px] transition duration-200 sm:h-10 sm:w-10"
           >
             <span
               aria-hidden="true"
@@ -537,12 +537,21 @@ export function AppHeader({
           </button>
 
           <Link
+            href="/store"
+            aria-label="Arena Store"
+            title="Arena Store"
+            className="fc-header-store grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#d4a644] bg-[#463109] text-[#fde68a] transition duration-200 hover:bg-[#5c400c] sm:h-11 sm:w-11"
+          >
+            <FcIcon name="store" size={18} />
+          </Link>
+
+          <Link
             href="/experience#daily-check-in"
             aria-label="Check-in Calendar"
             title="Check-in Calendar"
-            className="fc-header-calendar theme-profile-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition duration-200"
+            className="fc-header-calendar theme-profile-chip grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition duration-200 sm:h-11 sm:w-11"
           >
-            <FcIcon name="calendar" size={20} />
+            <FcIcon name="calendar" size={18} />
           </Link>
 
           <ThemeQuickPicker />

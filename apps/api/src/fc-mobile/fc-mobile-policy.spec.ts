@@ -11,6 +11,8 @@ import {
   parseRadioTimesRedeemCodes,
   parseRenderzCalendarEvents,
   parseRenderzExpiredRedeemCodes,
+  parseRenderzProgramList,
+  parseRenderzProgramPlayers,
   parseRenderzPrograms,
   parseRenderzRedeemCodes,
   sanitizeSummary,
@@ -117,6 +119,52 @@ describe('FC Mobile Events Hub policy', () => {
       <h2>How to redeem</h2>
     `;
     expect(parseRenderzExpiredRedeemCodes(html)).toEqual(['CHILLMATCH', 'ELMINUTO116', 'BUTENOR']);
+  });
+
+  it('extracts text-only RenderZ programs and launched player cards without image URLs', () => {
+    const programsHtml = `
+      <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[{"@type":"ItemList","name":"Programs","itemListElement":[
+        {"@type":"ListItem","position":1,"name":"Winter Wonders 27","url":"https://renderz.app/programs/PROGRAM_WW27-winter-wonders-27","image":"https://images-v2.renderz.app/logo"},
+        {"@type":"ListItem","position":2,"name":"Bad Host","url":"https://evil.example/programs/x"}
+      ]}]}
+      </script>
+    `;
+    const list = parseRenderzProgramList(programsHtml, 6);
+    expect(list).toEqual([
+      {
+        name: 'Winter Wonders 27',
+        slug: 'PROGRAM_WW27-winter-wonders-27',
+        url: 'https://renderz.app/programs/PROGRAM_WW27-winter-wonders-27',
+      },
+    ]);
+
+    const detailHtml = `
+      <a href="/player/24056328-milinkovic-savic">
+        <img src="https://images-v2.renderz.app/secret" alt="Milinkovi&#263;-Savi&#263; 124 OVR CM FC Mobile card" />
+      </a>
+      <a href="/player/24056328-milinkovic-savic">
+        <img src="https://images-v2.renderz.app/dup" alt="Milinkovi&#263;-Savi&#263; 124 OVR CM FC Mobile card" />
+      </a>
+      <a href="/player/24056354-h-jbjerg">
+        <img src="https://images-v2.renderz.app/secret2" alt="Højbjerg 121 OVR CDM FC Mobile card" />
+      </a>
+    `;
+    // Decode entities handled by HTML_ENTITIES; keep Unicode directly tested
+    const detailHtmlClean = detailHtml.replace('Milinkovi&#263;-Savi&#263;', 'Milinković-Savić');
+    const players = parseRenderzProgramPlayers(detailHtmlClean, 'Winter Wonders 27', 'PROGRAM_WW27-winter-wonders-27', 12);
+    expect(players).toHaveLength(2);
+    expect(players[0]).toEqual({
+      id: '24056328',
+      name: 'Milinković-Savić',
+      rating: 124,
+      position: 'CM',
+      program: 'Winter Wonders 27',
+      programSlug: 'PROGRAM_WW27-winter-wonders-27',
+      playerUrl: 'https://renderz.app/player/24056328-milinkovic-savic',
+    });
+    expect(players[1]?.rating).toBe(121);
+    expect(JSON.stringify(players)).not.toContain('images-v2.renderz.app');
   });
 
   it('parses Radio Times active codes and expired code list cleanly', () => {

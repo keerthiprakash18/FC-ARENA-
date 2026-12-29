@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
 import { authenticatedRequest, getCurrentUser, invalidateSwrCachePrefix, type CurrentUser } from "@/lib/auth-client";
 import { errorMessage, type ApiData } from "@/lib/player-experience";
 import styles from "./events.module.css";
 
-type EventsTab = "LIVE" | "UPCOMING" | "LEAKS" | "CODES";
+type EventsTab = "LIVE" | "UPCOMING" | "LEAKS" | "CODES" | "PLAYERS";
 
 interface FcMobileItemView {
   id: string;
@@ -36,6 +36,27 @@ interface EventsPayload {
   disclaimer: string;
   lastSync: { startedAt: string; finishedAt: string | null; status: string; publishedCount: number } | null;
   items: FcMobileItemView[];
+}
+
+interface PlayerCardItem {
+  id: string;
+  name: string;
+  rating: number;
+  position: string;
+  program: string;
+  programSlug: string;
+  playerUrl: string;
+}
+
+interface PlayersPayload {
+  programs: Array<{ name: string; slug: string; count: number }>;
+  positions: string[];
+  total: number;
+  filteredCount: number;
+  updatedAt: string;
+  sourceUrl: string;
+  disclaimer: string;
+  players: PlayerCardItem[];
 }
 
 type BannerTheme = "frost" | "gold" | "emerald" | "violet" | "amber";
@@ -89,6 +110,23 @@ function pickCategoryTag(item: FcMobileItemView): string {
   return "LIVE EVENT";
 }
 
+function cardTier(rating: number): "prime" | "icon" | "frost" | "emerald" {
+  if (rating >= 123) return "prime";
+  if (rating >= 120) return "icon";
+  if (rating >= 116) return "frost";
+  return "emerald";
+}
+
+function playerMonogram(name: string): string {
+  const parts = name
+    .replace(/[^A-Za-zÀ-ÿ0-9\s-]/g, "")
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "FC";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
 function EventArtGlyph({ theme }: { theme: BannerTheme }) {
   if (theme === "frost") {
     return (
@@ -140,9 +178,21 @@ export default function FcMobileEventsPage() {
   const [tab, setTab] = useState<EventsTab>(() => {
     if (typeof window === "undefined") return "LIVE";
     const param = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
-    return param === "LIVE" || param === "UPCOMING" || param === "LEAKS" || param === "CODES" ? param : "LIVE";
+    return param === "LIVE" ||
+      param === "UPCOMING" ||
+      param === "LEAKS" ||
+      param === "CODES" ||
+      param === "PLAYERS"
+      ? param
+      : "LIVE";
   });
   const [data, setData] = useState<EventsPayload | null>(null);
+  const [playersData, setPlayersData] = useState<PlayersPayload | null>(null);
+  const [playersError, setPlayersError] = useState("");
+  const [playerQuery, setPlayerQuery] = useState("");
+  const [programFilter, setProgramFilter] = useState("ALL");
+  const [posFilter, setPosFilter] = useState("ALL");
+  const [playerSort, setPlayerSort] = useState<"ovr" | "name">("ovr");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -178,6 +228,20 @@ export default function FcMobileEventsPage() {
   };
 
   const load = useCallback(async (activeTab: EventsTab) => {
+    if (activeTab === "PLAYERS") {
+      setPlayersError("");
+      try {
+        const [u, res] = await Promise.all([
+          getCurrentUser(),
+          authenticatedRequest<ApiData<PlayersPayload>>("/fc-mobile/players"),
+        ]);
+        setUser(u);
+        setPlayersData(res.data);
+      } catch (err) {
+        setPlayersError(errorMessage(err));
+      }
+      return;
+    }
     setError("");
     try {
       const [u, res] = await Promise.all([
@@ -194,6 +258,29 @@ export default function FcMobileEventsPage() {
   useEffect(() => {
     void load(tab);
   }, [load, tab]);
+
+  const filteredPlayers = useMemo(() => {
+    const all = playersData?.players ?? [];
+    const q = playerQuery.trim().toLowerCase();
+    let list = all.filter((p) => {
+      if (programFilter !== "ALL" && p.programSlug !== programFilter) return false;
+      if (posFilter !== "ALL" && p.position !== posFilter) return false;
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.program.toLowerCase().includes(q) &&
+        !p.position.toLowerCase().includes(q) &&
+        !String(p.rating).includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    if (playerSort === "name") {
+      list = [...list].sort((a, b) => a.name.localeCompare(b.name) || b.rating - a.rating);
+    }
+    return list;
+  }, [playersData?.players, playerQuery, programFilter, posFilter, playerSort]);
 
   async function copyCode(id: string, code: string) {
     let copied = false;
@@ -270,7 +357,7 @@ export default function FcMobileEventsPage() {
         <FcPageHeader
           title="FC Mobile Hub"
           icon="sparkle"
-          subtitle="Live drops, weekly player programs, upcoming promos & verified redeem codes."
+          subtitle="Live drops, launched player cards, upcoming promos & verified redeem codes."
           action={
             <div className={styles.headerActions}>
               <Link
@@ -300,10 +387,12 @@ export default function FcMobileEventsPage() {
             <h2 className={styles.heroTitle}>
               {data?.counts
                 ? `${data.counts.codes} Active Codes · ${data.counts.live} Live Drops`
-                : "Updated Every 6 Hours"}
+                : playersData
+                  ? `${playersData.total} Launched Player Cards`
+                  : "Updated Every 6 Hours"}
             </h2>
             <p className={styles.heroSub}>
-              Synced from Official EA News, RenderZ Calendar &amp; Programs, and Radio Times.
+              Synced from Official EA News, RenderZ Calendar &amp; Programs.
               {data?.lastSync ? ` Last sync: ${formatShortDate(data.lastSync.finishedAt ?? data.lastSync.startedAt) ?? "Today"}.` : ""}
             </p>
           </div>
@@ -321,9 +410,10 @@ export default function FcMobileEventsPage() {
           {(
             [
               ["LIVE", `Live & Drops${data?.counts ? ` (${data.counts.live})` : ""}`],
+              ["PLAYERS", `Player Cards${playersData ? ` (${playersData.total})` : ""}`],
+              ["CODES", `Codes${data?.counts ? ` (${data.counts.codes})` : ""}`],
               ["UPCOMING", `Upcoming${data?.counts ? ` (${data.counts.upcoming})` : ""}`],
               ["LEAKS", `Leaks${data?.counts ? ` (${data.counts.leaks})` : ""}`],
-              ["CODES", `Redeem Codes${data?.counts ? ` (${data.counts.codes})` : ""}`],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -338,224 +428,365 @@ export default function FcMobileEventsPage() {
           ))}
         </div>
 
-        {error && (
-          <div role="alert" className={styles.errorBanner}>
-            {error}
-          </div>
-        )}
+        {tab === "PLAYERS" ? (
+          <section className={styles.playersSection} aria-label="Launched FC Mobile player cards">
+            <div className={styles.playerControls}>
+              <div className={styles.playerSearchRow}>
+                <input
+                  type="search"
+                  value={playerQuery}
+                  onChange={(e) => setPlayerQuery(e.target.value)}
+                  placeholder="Search player, OVR, position or program…"
+                  aria-label="Search FC Mobile player cards"
+                  className={`theme-input min-h-11 rounded-xl border px-3 text-sm ${styles.playerSearch}`}
+                />
+                <button
+                  type="button"
+                  className={styles.sortPill}
+                  onClick={() => setPlayerSort((prev) => (prev === "ovr" ? "name" : "ovr"))}
+                >
+                  Sort: {playerSort === "ovr" ? "OVR ↓" : "A–Z"}
+                </button>
+              </div>
 
-        {!data ? (
-          <div className={styles.grid} role="status" aria-label="Loading FC Mobile Hub">
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className={styles.skeletonCard} />
-            ))}
-          </div>
-        ) : visibleItems.length === 0 ? (
-          <div className={styles.empty}>
-            <strong>
-              {tab === "CODES"
-                ? "No verified redeem codes active right now"
-                : tab === "LEAKS"
-                  ? "No fresh leaks or rumors right now"
-                  : tab === "UPCOMING"
-                    ? "No upcoming drops scheduled yet"
-                    : "No live events posted yet"}
-            </strong>
-            <span>Check back after the next 6-hour sync, or submit a tip below.</span>
-          </div>
-        ) : tab === "CODES" ? (
-          <div className={styles.codeGrid}>
-            {visibleItems.map((item) => {
-              const releasedLabel = formatShortDate(item.startsAt);
-              const primaryReward = item.keyRewards[0] || item.summary.replace(/^Reward:\s*/i, "").replace(/\.\s*Redeem.*$/i, "");
-              const isCopied = copiedId === item.id;
-              const isCopyErr = copiedId === `err:${item.id}`;
-              return (
-                <article key={item.id} className={styles.ticketCard}>
-                  <span className={`${styles.notch} ${styles.notchLeft}`} aria-hidden="true" />
-                  <span className={`${styles.notch} ${styles.notchRight}`} aria-hidden="true" />
-                  <div className={styles.ticketTop}>
-                    <span className={styles.ticketBadge}>
-                      <span className={styles.liveDot} aria-hidden="true" />
-                      {item.confidence === "CONFIRMED"
-                        ? "Official EA"
-                        : item.confidence === "LIKELY"
-                          ? "Multi-Source"
-                          : "Active Code"}
-                    </span>
-                    <span className={styles.ticketDate}>
-                      {releasedLabel ? `Added ${releasedLabel}` : "Live"}
-                    </span>
-                  </div>
-
-                  <div className={styles.ticketCodeRow}>
-                    <code className={styles.ticketCode}>{item.redeemCode}</code>
-                  </div>
-
-                  {primaryReward && (
-                    <div className={styles.ticketReward}>
-                      <span className={styles.ticketRewardLabel}>Reward</span>
-                      <strong className={styles.ticketRewardValue}>{primaryReward}</strong>
-                    </div>
-                  )}
-
-                  <div className={styles.ticketCtas}>
+              {playersData && playersData.programs.length > 0 && (
+                <div className={styles.filterRail} role="group" aria-label="Filter by program">
+                  <button
+                    type="button"
+                    aria-pressed={programFilter === "ALL"}
+                    className={`${styles.filterChip} ${programFilter === "ALL" ? styles.filterChipActive : ""}`}
+                    onClick={() => setProgramFilter("ALL")}
+                  >
+                    All Programs ({playersData.total})
+                  </button>
+                  {playersData.programs.map((prog) => (
                     <button
+                      key={prog.slug}
                       type="button"
-                      className={`${styles.btn} ${isCopied ? styles.btnSuccessSolid : styles.btnGoldSolid}`}
-                      onClick={() => void copyCode(item.id, item.redeemCode!)}
+                      aria-pressed={programFilter === prog.slug}
+                      className={`${styles.filterChip} ${programFilter === prog.slug ? styles.filterChipActive : ""}`}
+                      onClick={() => setProgramFilter(prog.slug)}
                     >
-                      {isCopied ? "Copied ✓" : isCopyErr ? "Copy Failed" : "Copy Code"}
+                      {prog.name} ({prog.count})
                     </button>
-                    <a
-                      href={redeemPortalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${styles.btn} ${styles.btnDarkOutline}`}
+                  ))}
+                </div>
+              )}
+
+              {playersData && playersData.positions.length > 0 && (
+                <div className={styles.filterRail} role="group" aria-label="Filter by position">
+                  <button
+                    type="button"
+                    aria-pressed={posFilter === "ALL"}
+                    className={`${styles.filterChip} ${posFilter === "ALL" ? styles.filterChipPosActive : ""}`}
+                    onClick={() => setPosFilter("ALL")}
+                  >
+                    All POS
+                  </button>
+                  {playersData.positions.map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      aria-pressed={posFilter === pos}
+                      className={`${styles.filterChip} ${posFilter === pos ? styles.filterChipPosActive : ""}`}
+                      onClick={() => setPosFilter(pos)}
                     >
-                      Redeem ↗
-                    </a>
-                  </div>
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-                  <div className={styles.ticketFooter}>
-                    <div className={styles.voteGroup}>
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        className={`${styles.votePill} ${item.myVote === "WORKED" ? styles.voteWorked : ""}`}
-                        onClick={() => void vote(item.id, "WORKED")}
-                      >
-                        Worked ({item.votesWorked})
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        className={`${styles.votePill} ${item.myVote === "EXPIRED" ? styles.voteExpired : ""}`}
-                        onClick={() => void vote(item.id, "EXPIRED")}
-                      >
-                        Expired ({item.votesExpired})
-                      </button>
-                    </div>
-                    <a
-                      href={item.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.ticketSource}
-                    >
-                      {item.sourceLabel} ↗
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className={styles.grid}>
-            {visibleItems.map((item) => {
-              const theme = pickBannerTheme(item);
-              const tag = pickCategoryTag(item);
-              const startLabel = formatShortDate(item.startsAt);
-              const endLabel = formatShortDate(item.endsAt);
-              const progress = getEventProgress(item.startsAt, item.endsAt);
-              const detailChips = item.keyRewards.filter(
-                (r) => !/^(official ea|player drop|draft|box draw)$/i.test(r),
-              );
-              return (
-                <article key={item.id} className={`${styles.eventCard} ${styles[`theme_${theme}`]}`}>
-                  <div className={`${styles.eventBanner} ${styles[`banner_${theme}`]}`}>
-                    <EventArtGlyph theme={theme} />
-                    <div className={styles.bannerTop}>
-                      <span className={styles.bannerTag}>
-                        {item.confidence === "CONFIRMED" && <span className={styles.liveDot} aria-hidden="true" />}
-                        {tag}
-                      </span>
-                      {startLabel && (
-                        <span className={styles.bannerDate}>
-                          {startLabel}
-                          {endLabel ? ` – ${endLabel}` : ""}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className={styles.bannerTitle}>{item.title}</h3>
-                  </div>
+            {playersError && (
+              <div role="alert" className={styles.errorBanner}>
+                {playersError}
+              </div>
+            )}
 
-                  <div className={styles.eventBody}>
-                    {progress && (
-                      <div className={styles.progressWrap}>
-                        <div className={styles.progressMeta}>
-                          <span>{progress.label}</span>
-                          {endLabel && <span>Ends {endLabel}</span>}
-                        </div>
-                        <div className={styles.progressTrack} aria-hidden="true">
-                          <div className={styles.progressFill} style={{ width: `${progress.pct}%` }} />
-                        </div>
-                      </div>
-                    )}
-
-                    <p className={styles.summary}>{item.summary}</p>
-
-                    {detailChips.length > 0 && (
-                      <div className={styles.rewards}>
-                        {detailChips.map((chip) => (
-                          <span key={chip} className={styles.rewardPill}>
-                            {chip}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className={styles.actions}>
-                      {tab === "UPCOMING" && (
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          className={`${styles.btn} ${item.reminded ? styles.btnActive : styles.btnPrimary}`}
-                          onClick={() => void toggleReminder(item.id)}
-                        >
-                          {item.reminded ? "Reminder Set ✓" : "Remind Me"}
-                        </button>
-                      )}
-                      {tab === "LEAKS" && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyId === item.id}
-                            className={`${styles.btn} ${item.myVote === "WORKED" ? styles.btnActive : ""}`}
-                            onClick={() => void vote(item.id, "WORKED")}
-                          >
-                            Legit ({item.votesWorked})
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === item.id}
-                            className={`${styles.btn} ${item.myVote === "EXPIRED" ? styles.btnExpiredActive : ""}`}
-                            onClick={() => void vote(item.id, "EXPIRED")}
-                          >
-                            Fake ({item.votesExpired})
-                          </button>
-                        </>
-                      )}
+            {!playersData ? (
+              <div className={styles.playerGrid} role="status" aria-label="Loading player cards">
+                {[0, 1, 2, 3, 4, 5].map((idx) => (
+                  <div key={idx} className={styles.playerSkeleton} />
+                ))}
+              </div>
+            ) : filteredPlayers.length === 0 ? (
+              <div className={styles.empty}>
+                <strong>No matching player cards found</strong>
+                <span>Try clearing your search or selecting another program/position.</span>
+              </div>
+            ) : (
+              <>
+                <p className={styles.playerMeta}>
+                  Showing {filteredPlayers.length} of {playersData.total} live featured cards · Tap any card for full stats on RenderZ.
+                </p>
+                <div className={styles.playerGrid}>
+                  {filteredPlayers.map((player) => {
+                    const tier = cardTier(player.rating);
+                    return (
                       <a
-                        href={item.sourceUrl}
+                        key={`${player.id}:${player.programSlug}`}
+                        href={player.playerUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${styles.btn} ${tab !== "UPCOMING" ? styles.btnPrimary : ""}`}
+                        className={`${styles.futCard} ${styles[`tier_${tier}`]}`}
                       >
-                        {item.sourceLabel.includes("RenderZ")
-                          ? "View on RenderZ ↗"
-                          : item.confidence === "CONFIRMED"
-                            ? "Official EA ↗"
-                            : "Source ↗"}
+                        <div className={styles.futTop}>
+                          <div className={styles.futRatingWrap}>
+                            <span className={styles.futOvr}>{player.rating}</span>
+                            <span className={styles.futPos}>{player.position}</span>
+                          </div>
+                          <span className={styles.futOvrTag}>OVR</span>
+                        </div>
+                        <div className={styles.futCrest} aria-hidden="true">
+                          <svg viewBox="0 0 64 64" className={styles.futCrestSvg} fill="none">
+                            <path
+                              d="M32 4 54 13v19c0 14-9.5 23.5-22 28C19.5 55.5 10 46 10 32V13L32 4Z"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              fill="currentColor"
+                              fillOpacity="0.14"
+                            />
+                            <path d="M18 22h28M32 10v44" stroke="currentColor" strokeWidth="1" opacity="0.28" />
+                          </svg>
+                          <span className={styles.futMonogram}>{playerMonogram(player.name)}</span>
+                        </div>
+                        <div className={styles.futFooter}>
+                          <strong className={styles.futName}>{player.name}</strong>
+                          <span className={styles.futProgram}>{player.program}</span>
+                          <span className={styles.futCta}>RenderZ Stats ↗</span>
+                        </div>
                       </a>
-                      <Link href="/arena-talk" className={styles.btn}>
-                        Discuss
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+        ) : (
+          <>
+            {error && (
+              <div role="alert" className={styles.errorBanner}>
+                {error}
+              </div>
+            )}
+
+            {!data ? (
+              <div className={styles.grid} role="status" aria-label="Loading FC Mobile Hub">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className={styles.skeletonCard} />
+                ))}
+              </div>
+            ) : visibleItems.length === 0 ? (
+              <div className={styles.empty}>
+                <strong>
+                  {tab === "CODES"
+                    ? "No verified redeem codes active right now"
+                    : tab === "LEAKS"
+                      ? "No fresh leaks or rumors right now"
+                      : tab === "UPCOMING"
+                        ? "No upcoming drops scheduled yet"
+                        : "No live events posted yet"}
+                </strong>
+                <span>Check back after the next 6-hour sync, or submit a tip below.</span>
+              </div>
+            ) : tab === "CODES" ? (
+              <div className={styles.codeGrid}>
+                {visibleItems.map((item) => {
+                  const releasedLabel = formatShortDate(item.startsAt);
+                  const primaryReward =
+                    item.keyRewards[0] ||
+                    item.summary.replace(/^Reward:\s*/i, "").replace(/\.\s*Redeem.*$/i, "");
+                  const isCopied = copiedId === item.id;
+                  const isCopyErr = copiedId === `err:${item.id}`;
+                  return (
+                    <article key={item.id} className={styles.ticketCard}>
+                      <span className={`${styles.notch} ${styles.notchLeft}`} aria-hidden="true" />
+                      <span className={`${styles.notch} ${styles.notchRight}`} aria-hidden="true" />
+                      <div className={styles.ticketTop}>
+                        <span className={styles.ticketBadge}>
+                          <span className={styles.liveDot} aria-hidden="true" />
+                          {item.confidence === "CONFIRMED"
+                            ? "Official EA"
+                            : item.confidence === "LIKELY"
+                              ? "Multi-Source"
+                              : "Active Code"}
+                        </span>
+                        <span className={styles.ticketDate}>
+                          {releasedLabel ? `Added ${releasedLabel}` : "Live"}
+                        </span>
+                      </div>
+
+                      <div className={styles.ticketCodeRow}>
+                        <code className={styles.ticketCode}>{item.redeemCode}</code>
+                      </div>
+
+                      {primaryReward && (
+                        <div className={styles.ticketReward}>
+                          <span className={styles.ticketRewardLabel}>Reward</span>
+                          <strong className={styles.ticketRewardValue}>{primaryReward}</strong>
+                        </div>
+                      )}
+
+                      <div className={styles.ticketCtas}>
+                        <button
+                          type="button"
+                          className={`${styles.btn} ${isCopied ? styles.btnSuccessSolid : styles.btnGoldSolid}`}
+                          onClick={() => void copyCode(item.id, item.redeemCode!)}
+                        >
+                          {isCopied ? "Copied ✓" : isCopyErr ? "Copy Failed" : "Copy Code"}
+                        </button>
+                        <a
+                          href={redeemPortalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${styles.btn} ${styles.btnDarkOutline}`}
+                        >
+                          Redeem ↗
+                        </a>
+                      </div>
+
+                      <div className={styles.ticketFooter}>
+                        <div className={styles.voteGroup}>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            className={`${styles.votePill} ${item.myVote === "WORKED" ? styles.voteWorked : ""}`}
+                            onClick={() => void vote(item.id, "WORKED")}
+                          >
+                            Worked ({item.votesWorked})
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            className={`${styles.votePill} ${item.myVote === "EXPIRED" ? styles.voteExpired : ""}`}
+                            onClick={() => void vote(item.id, "EXPIRED")}
+                          >
+                            Expired ({item.votesExpired})
+                          </button>
+                        </div>
+                        <a
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.ticketSource}
+                        >
+                          {item.sourceLabel} ↗
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className={styles.grid}>
+                {visibleItems.map((item) => {
+                  const theme = pickBannerTheme(item);
+                  const tag = pickCategoryTag(item);
+                  const startLabel = formatShortDate(item.startsAt);
+                  const endLabel = formatShortDate(item.endsAt);
+                  const progress = getEventProgress(item.startsAt, item.endsAt);
+                  const detailChips = item.keyRewards.filter(
+                    (r) => !/^(official ea|player drop|draft|box draw)$/i.test(r),
+                  );
+                  return (
+                    <article key={item.id} className={`${styles.eventCard} ${styles[`theme_${theme}`]}`}>
+                      <div className={`${styles.eventBanner} ${styles[`banner_${theme}`]}`}>
+                        <EventArtGlyph theme={theme} />
+                        <div className={styles.bannerTop}>
+                          <span className={styles.bannerTag}>
+                            {item.confidence === "CONFIRMED" && <span className={styles.liveDot} aria-hidden="true" />}
+                            {tag}
+                          </span>
+                          {startLabel && (
+                            <span className={styles.bannerDate}>
+                              {startLabel}
+                              {endLabel ? ` – ${endLabel}` : ""}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className={styles.bannerTitle}>{item.title}</h3>
+                      </div>
+
+                      <div className={styles.eventBody}>
+                        {progress && (
+                          <div className={styles.progressWrap}>
+                            <div className={styles.progressMeta}>
+                              <span>{progress.label}</span>
+                              {endLabel && <span>Ends {endLabel}</span>}
+                            </div>
+                            <div className={styles.progressTrack} aria-hidden="true">
+                              <div className={styles.progressFill} style={{ width: `${progress.pct}%` }} />
+                            </div>
+                          </div>
+                        )}
+
+                        <p className={styles.summary}>{item.summary}</p>
+
+                        {detailChips.length > 0 && (
+                          <div className={styles.rewards}>
+                            {detailChips.map((chip) => (
+                              <span key={chip} className={styles.rewardPill}>
+                                {chip}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className={styles.actions}>
+                          {tab === "UPCOMING" && (
+                            <button
+                              type="button"
+                              disabled={busyId === item.id}
+                              className={`${styles.btn} ${item.reminded ? styles.btnActive : styles.btnPrimary}`}
+                              onClick={() => void toggleReminder(item.id)}
+                            >
+                              {item.reminded ? "Reminder Set ✓" : "Remind Me"}
+                            </button>
+                          )}
+                          {tab === "LEAKS" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId === item.id}
+                                className={`${styles.btn} ${item.myVote === "WORKED" ? styles.btnActive : ""}`}
+                                onClick={() => void vote(item.id, "WORKED")}
+                              >
+                                Legit ({item.votesWorked})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === item.id}
+                                className={`${styles.btn} ${item.myVote === "EXPIRED" ? styles.btnExpiredActive : ""}`}
+                                onClick={() => void vote(item.id, "EXPIRED")}
+                              >
+                                Fake ({item.votesExpired})
+                              </button>
+                            </>
+                          )}
+                          <a
+                            href={item.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`${styles.btn} ${tab !== "UPCOMING" ? styles.btnPrimary : ""}`}
+                          >
+                            {item.sourceLabel.includes("RenderZ")
+                              ? "View on RenderZ ↗"
+                              : item.confidence === "CONFIRMED"
+                                ? "Official EA ↗"
+                                : "Source ↗"}
+                          </a>
+                          <Link href="/arena-talk" className={styles.btn}>
+                            Discuss
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
 
         <section id="suggest-tip" className={styles.tipPanel} aria-label="Player suggestions and tips">
@@ -596,6 +827,7 @@ export default function FcMobileEventsPage() {
 
         <p className={styles.disclaimer}>
           {data?.disclaimer ||
+            playersData?.disclaimer ||
             "Unofficial community hub. Not affiliated with or endorsed by Electronic Arts Inc. All trademarks belong to their respective owners."}
         </p>
       </div>

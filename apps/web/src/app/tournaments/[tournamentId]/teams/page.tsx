@@ -927,7 +927,7 @@ export default function TournamentTeamsPage() {
                       </div>
 
                       {tournament.canManageParticipants && !['COMPLETED', 'CANCELLED'].includes(tournament.status) && ['APPROVED', 'PENDING'].includes(entry.status) && entry.members.length > 0 ? (
-                        <ReplaceTournamentPlayer tournamentId={tournamentId} entry={entry} onReplaced={async notice => {
+                        <ReplaceTournamentPlayer tournamentId={tournamentId} mode={tournament.mode} entry={entry} onReplaced={async notice => {
                           await loadEntries();
                           setMessage(notice);
                           setError('');

@@ -5,18 +5,33 @@ import {
   FC_MOBILE_DISCLAIMER,
   normalizeRedeemCode,
   OFFICIAL_REDEEM_PORTAL_URL,
+  parseRenderzProgramList,
+  parseRenderzProgramPlayers,
+  RENDERZ_PROGRAMS_URL,
   sanitizeSummary,
   shouldAutoHideByVotes,
   validateHttpsSourceUrl,
   type FcMobileConfidence,
   type FcMobileItemType,
+  type FcMobilePlayerCard,
   type FcMobileStatus,
 } from './fc-mobile-policy.js';
+import { fetchWithTimeout } from '../security/external-request.js';
 import { FcMobileSyncService } from './fc-mobile-sync.service.js';
 
 export type EventsTab = 'ALL' | 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
 
 const PUBLIC_CACHE_TTL_MS = 60_000;
+const PLAYERS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const PLAYERS_FETCH_TIMEOUT_MS = 10_000;
+const PLAYERS_USER_AGENT = 'Mozilla/5.0 (compatible; FC-ARENA-EventsHub/1.0; +https://fcarena.in/events)';
+
+interface PlayersCacheEntry {
+  expiresAt: number;
+  updatedAt: string;
+  programs: Array<{ name: string; slug: string; count: number }>;
+  players: FcMobilePlayerCard[];
+}
 
 interface PublicListCacheEntry {
   expiresAt: number;
@@ -44,6 +59,8 @@ interface PublicListCacheEntry {
 @Injectable()
 export class FcMobileService {
   private readonly publicCache = new Map<EventsTab, PublicListCacheEntry>();
+  private playersCache: PlayersCacheEntry | null = null;
+  private playersRefreshPromise: Promise<PlayersCacheEntry> | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,6 +69,118 @@ export class FcMobileService {
 
   private invalidatePublicCache() {
     this.publicCache.clear();
+  }
+
+  private async fetchPlayersText(url: string): Promise<string | null> {
+    try {
+      const response = await fetchWithTimeout(
+        url,
+        { headers: { 'User-Agent': PLAYERS_USER_AGENT } },
+        PLAYERS_FETCH_TIMEOUT_MS,
+      );
+      if (!response.ok) return null;
+      return await response.text();
+    } catch {
+      return null;
+    }
+  }
+
+  private async refreshPlayersCache(): Promise<PlayersCacheEntry> {
+    const programsHtml = await this.fetchPlayersText(RENDERZ_PROGRAMS_URL);
+    if (!programsHtml) {
+      if (this.playersCache) return this.playersCache;
+      return { expiresAt: Date.now() + 5 * 60 * 1000, updatedAt: new Date().toISOString(), programs: [], players: [] };
+    }
+    const programRefs = parseRenderzProgramList(programsHtml, 12);
+    const results = await Promise.all(
+      programRefs.map(async (prog) => {
+        const html = await this.fetchPlayersText(prog.url);
+        if (!html) return { prog, cards: [] as FcMobilePlayerCard[] };
+        return { prog, cards: parseRenderzProgramPlayers(html, prog.name, prog.slug, 24) };
+      }),
+    );
+
+    const programs: Array<{ name: string; slug: string; count: number }> = [];
+    const players: FcMobilePlayerCard[] = [];
+    const seen = new Set<string>();
+    for (const { prog, cards } of results) {
+      if (cards.length > 0) programs.push({ name: prog.name, slug: prog.slug, count: cards.length });
+      for (const card of cards) {
+        const key = `${card.id}:${card.programSlug}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        players.push(card);
+      }
+    }
+    if (players.length === 0 && this.playersCache && this.playersCache.players.length > 0) {
+      return { ...this.playersCache, expiresAt: Date.now() + 10 * 60 * 1000 };
+    }
+    players.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+    const entry: PlayersCacheEntry = {
+      expiresAt: Date.now() + PLAYERS_CACHE_TTL_MS,
+      updatedAt: new Date().toISOString(),
+      programs,
+      players,
+    };
+    this.playersCache = entry;
+    return entry;
+  }
+
+  async listPlayers(filters: { q?: string; program?: string; position?: string; sort?: 'ovr' | 'name' } = {}) {
+    const now = Date.now();
+    if (!this.playersCache || this.playersCache.expiresAt <= now) {
+      if (!this.playersRefreshPromise) {
+        this.playersRefreshPromise = this.refreshPlayersCache().finally(() => {
+          this.playersRefreshPromise = null;
+        });
+      }
+      await this.playersRefreshPromise;
+    }
+    const cache = this.playersCache ?? {
+      expiresAt: now,
+      updatedAt: new Date().toISOString(),
+      programs: [],
+      players: [],
+    };
+    const q = (filters.q ?? '').trim().toLowerCase();
+    const program = (filters.program ?? '').trim();
+    const position = (filters.position ?? '').trim().toUpperCase();
+    const positions = [...new Set(cache.players.map((p) => p.position))].sort();
+
+    let filtered = cache.players;
+    if (program && program !== 'ALL') {
+      filtered = filtered.filter((p) => p.programSlug === program);
+    }
+    if (position && position !== 'ALL') {
+      filtered = filtered.filter((p) => p.position === position);
+    }
+    if (q) {
+      filtered = filtered.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.position.toLowerCase().includes(q) ||
+          p.program.toLowerCase().includes(q) ||
+          String(p.rating).includes(q),
+      );
+    }
+    if (filters.sort === 'name') {
+      filtered = [...filtered].sort((a, b) => a.name.localeCompare(b.name) || b.rating - a.rating);
+    }
+
+    return {
+      success: true,
+      data: {
+        programs: cache.programs,
+        positions,
+        total: cache.players.length,
+        filteredCount: filtered.length,
+        updatedAt: cache.updatedAt,
+        sourceUrl: RENDERZ_PROGRAMS_URL,
+        disclaimer: FC_MOBILE_DISCLAIMER,
+        players: filtered.slice(0, 144),
+      },
+      error: null,
+    };
   }
 
   async listPublic(userId: string | null, tab: EventsTab = 'LIVE') {

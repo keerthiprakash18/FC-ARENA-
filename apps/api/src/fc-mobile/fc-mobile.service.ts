@@ -14,7 +14,7 @@ import {
 } from './fc-mobile-policy.js';
 import { FcMobileSyncService } from './fc-mobile-sync.service.js';
 
-export type EventsTab = 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
+export type EventsTab = 'ALL' | 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
 
 @Injectable()
 export class FcMobileService {
@@ -24,39 +24,56 @@ export class FcMobileService {
   ) {}
 
   async listPublic(userId: string | null, tab: EventsTab = 'LIVE') {
-    const typeFilter: FcMobileItemType[] =
-      tab === 'UPCOMING'
-        ? ['UPCOMING']
-        : tab === 'LEAKS'
-          ? ['LEAK', 'RUMOR']
-          : tab === 'CODES'
-            ? ['REDEEM_CODE']
-            : ['LIVE', 'GUIDE'];
+    const typeFilter: FcMobileItemType[] | null =
+      tab === 'ALL'
+        ? null
+        : tab === 'UPCOMING'
+          ? ['UPCOMING']
+          : tab === 'LEAKS'
+            ? ['LEAK', 'RUMOR']
+            : tab === 'CODES'
+              ? ['REDEEM_CODE']
+              : ['LIVE', 'GUIDE'];
 
-    const items = await this.prisma.fcMobileItem.findMany({
-      where: {
-        status: 'PUBLISHED',
-        type: { in: typeFilter },
-      },
-      orderBy: [{ confidence: 'asc' }, { createdAt: 'desc' }],
-      take: 40,
-      include: userId
-        ? {
-            votes: { where: { userId }, select: { vote: true } },
-            reminders: { where: { userId }, select: { itemId: true } },
-          }
-        : undefined,
-    });
+    const [items, lastSync, grouped] = await Promise.all([
+      this.prisma.fcMobileItem.findMany({
+        where: {
+          status: 'PUBLISHED',
+          ...(typeFilter ? { type: { in: typeFilter } } : {}),
+        },
+        orderBy: [{ confidence: 'asc' }, { createdAt: 'desc' }],
+        take: tab === 'ALL' ? 12 : 40,
+        include: userId
+          ? {
+              votes: { where: { userId }, select: { vote: true } },
+              reminders: { where: { userId }, select: { itemId: true } },
+            }
+          : undefined,
+      }),
+      this.prisma.fcMobileSyncRun.findFirst({
+        orderBy: { startedAt: 'desc' },
+        select: { startedAt: true, finishedAt: true, status: true, publishedCount: true },
+      }),
+      this.prisma.fcMobileItem.groupBy({
+        by: ['type'],
+        where: { status: 'PUBLISHED' },
+        _count: { _all: true },
+      }),
+    ]);
 
-    const lastSync = await this.prisma.fcMobileSyncRun.findFirst({
-      orderBy: { startedAt: 'desc' },
-      select: { startedAt: true, finishedAt: true, status: true, publishedCount: true },
-    });
+    const byType = new Map(grouped.map((g) => [g.type, g._count._all]));
+    const counts = {
+      live: (byType.get('LIVE') ?? 0) + (byType.get('GUIDE') ?? 0),
+      upcoming: byType.get('UPCOMING') ?? 0,
+      leaks: (byType.get('LEAK') ?? 0) + (byType.get('RUMOR') ?? 0),
+      codes: byType.get('REDEEM_CODE') ?? 0,
+    };
 
     return {
       success: true,
       data: {
         tab,
+        counts,
         officialRedeemUrl: OFFICIAL_REDEEM_PORTAL_URL,
         disclaimer: FC_MOBILE_DISCLAIMER,
         lastSync,
@@ -160,6 +177,61 @@ export class FcMobileService {
     }
     await this.prisma.fcMobileReminder.create({ data: { itemId, userId } });
     return { success: true, data: { itemId, reminded: true }, error: null };
+  }
+
+  async suggest(
+    userId: string,
+    input: {
+      title: string;
+      type: FcMobileItemType;
+      summary: string;
+      redeemCode?: string | null;
+      sourceUrl?: string | null;
+    },
+  ) {
+    const title = sanitizeSummary(input.title).slice(0, 180);
+    const summary = sanitizeSummary(input.summary).slice(0, 280);
+    if (!title || !summary) {
+      throw new BadRequestException('Title and short description are required.');
+    }
+    const redeemCode = input.redeemCode?.trim() ? normalizeRedeemCode(input.redeemCode) : null;
+    if (input.redeemCode?.trim() && !redeemCode) {
+      throw new BadRequestException('Redeem code must be 5–24 letters or numbers.');
+    }
+    const safeUrl = input.sourceUrl?.trim()
+      ? validateHttpsSourceUrl(input.sourceUrl)
+      : 'https://fcarena.in/events';
+    if (!safeUrl) {
+      throw new BadRequestException('Source link must be a valid public https:// URL.');
+    }
+    const sourceHash = computeSourceHash(safeUrl, `${title}:${userId.slice(0, 8)}`, redeemCode);
+    const existing = await this.prisma.fcMobileItem.findUnique({
+      where: { sourceHash },
+      select: { id: true, status: true },
+    });
+    if (existing) {
+      return {
+        success: true,
+        data: { id: existing.id, status: existing.status, duplicate: true },
+        error: null,
+      };
+    }
+    const created = await this.prisma.fcMobileItem.create({
+      data: {
+        sourceHash,
+        title,
+        type: input.type,
+        confidence: 'RUMOR',
+        status: 'DRAFT',
+        summary,
+        keyRewards: [],
+        redeemCode,
+        sourceLabel: 'Community Tip',
+        sourceUrl: safeUrl,
+      },
+      select: { id: true, status: true },
+    });
+    return { success: true, data: { ...created, duplicate: false }, error: null };
   }
 
   async adminList() {

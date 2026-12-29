@@ -20,9 +20,25 @@ function stamp(value: string) {
   });
 }
 function Author({ author }: { author: ArenaAuthor | null }) {
+  const flairClass =
+    author?.chatFlair === "FLAIR_GOLD_RING"
+      ? styles.flairGold
+      : author?.chatFlair === "FLAIR_EMERALD_SPARK"
+        ? styles.flairEmerald
+        : author?.chatFlair === "FLAIR_SKY_GLOW"
+          ? styles.flairSky
+          : "";
+  const flairLabel =
+    author?.chatFlair === "FLAIR_GOLD_RING"
+      ? "Champagne"
+      : author?.chatFlair === "FLAIR_EMERALD_SPARK"
+        ? "Emerald"
+        : author?.chatFlair === "FLAIR_SKY_GLOW"
+          ? "Skyline"
+          : null;
   return (
-    <div className="arena-author">
-      <span className="arena-avatar">
+    <div className={`arena-author ${flairClass}`}>
+      <span className={`arena-avatar ${flairClass ? styles.flairAvatar : ""}`}>
         {author?.avatarUrl ? (
           <img
             src={author.avatarUrl}
@@ -43,6 +59,7 @@ function Author({ author }: { author: ArenaAuthor | null }) {
             "FC ARENA · Official result"
           )}
           {author?.verified && <span aria-label="Verified identity"> ✓</span>}
+          {flairLabel && <span className={styles.flairPill}>{flairLabel}</span>}
         </strong>
         <small>{author?.playerCode || "Verified match activity"}</small>
       </div>

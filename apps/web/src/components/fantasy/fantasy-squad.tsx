@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { authenticatedRequest } from '@/lib/auth-client';
+import type { ApiData, PlayerExperience } from '@/lib/player-experience';
 import { FcCrest, FcPanel } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { FcDialog } from '@/components/fc/fc-dialog';
@@ -69,6 +71,16 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
   const [preview, setPreview] = useState<SquadPreview | null>(null);
   const [posFilter, setPosFilter] = useState<'ALL' | FantasyPosition>('ALL');
   const [focusAssetId, setFocusAssetId] = useState<string | null>(null);
+  const [pitchTheme, setPitchTheme] = useState<string>('CLASSIC');
+  useEffect(() => {
+    let active = true;
+    authenticatedRequest<ApiData<PlayerExperience>>('/experience/me')
+      .then((res) => {
+        if (active && res.data?.cosmetics?.pitchTheme) setPitchTheme(res.data.cosmetics.pitchTheme);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const locked = round.status !== 'OPEN' || detail.contest.status !== 'OPEN' || new Date(round.deadlineAt).getTime() <= now || current?.locked === true;
   const eligible = detail.permissions.canJoin;
@@ -465,7 +477,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
             <a href="#admin" className={styles.formationHintLink}>Enable formations →</a>
           ) : <span>C = 2× · VC = Cover</span>}
         </div>
-        {formation ? <div className={styles.pitch} data-formation="true" aria-label="Your fantasy selections">{POSITIONS.map(pos => {
+        {formation ? <div className={styles.pitch} data-formation="true" data-pitch-theme={pitchTheme} aria-label="Your fantasy selections">{POSITIONS.map(pos => {
           const pickedHere = selected.filter(asset => (asset.position ?? 'MID') === pos);
           const slotCount = targetCounts[pos];
           const emptyCount = (locked && current) || selected.length >= round.squadSize ? 0 : Math.max(0, slotCount - pickedHere.length);
@@ -487,7 +499,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
             </div>
           </div>;
         })}</div>
-        : <div className={styles.pitch} data-compact={isPlayersMode ? 'true' : undefined} aria-label="Your fantasy selections">{Array.from({ length: round.squadSize }, (_, index) => {
+        : <div className={styles.pitch} data-compact={isPlayersMode ? 'true' : undefined} data-pitch-theme={pitchTheme} aria-label="Your fantasy selections">{Array.from({ length: round.squadSize }, (_, index) => {
           const id = visibleIds[index]; const asset = selected.find(item => item.id === id);
           if (asset) return pickRoleCard(asset, id);
           const pick = current?.picks.find(item => item.assetId === id);

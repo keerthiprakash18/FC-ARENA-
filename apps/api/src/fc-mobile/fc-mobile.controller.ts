@@ -22,8 +22,16 @@ type AuthRequest = Request & { user: AccessTokenPayload };
 
 class ListQuery {
   @IsOptional()
-  @IsIn(['LIVE', 'UPCOMING', 'LEAKS', 'CODES'])
+  @IsIn(['ALL', 'LIVE', 'UPCOMING', 'LEAKS', 'CODES'])
   tab?: EventsTab;
+}
+
+class SuggestItemDto {
+  @IsString() @MaxLength(180) title!: string;
+  @IsIn(['LIVE', 'UPCOMING', 'LEAK', 'RUMOR', 'REDEEM_CODE', 'GUIDE']) type!: FcMobileItemType;
+  @IsString() @MaxLength(320) summary!: string;
+  @IsOptional() @IsString() @MaxLength(32) redeemCode?: string;
+  @IsOptional() @IsString() @MaxLength(500) sourceUrl?: string;
 }
 
 class VoteDto {
@@ -79,6 +87,12 @@ export class FcMobileController {
   @UseGuards(JwtAuthGuard)
   toggleReminder(@Req() req: AuthRequest, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.toggleReminder(req.user.sub, id);
+  }
+
+  @Post('suggest')
+  @UseGuards(JwtAuthGuard)
+  suggest(@Req() req: AuthRequest, @Body() body: SuggestItemDto) {
+    return this.service.suggest(req.user.sub, body);
   }
 
   @Get('admin/items')

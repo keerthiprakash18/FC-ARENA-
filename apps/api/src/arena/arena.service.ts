@@ -29,6 +29,7 @@ import {
 const authorSelect = {
   id: true,
   fullName: true,
+  rewardWallet: { select: { chatFlair: true } },
   player: {
     select: {
       playerCode: true,
@@ -116,6 +117,7 @@ function displayAuthor(author: Author | null) {
         playerCode: author.player?.playerCode ?? null,
         avatarUrl: author.player?.profileImageUrl ?? null,
         verified: author.player?.identity?.isVerified ?? false,
+        chatFlair: author.rewardWallet?.chatFlair ?? null,
       }
     : null;
 }

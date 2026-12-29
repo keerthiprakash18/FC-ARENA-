@@ -5,6 +5,7 @@ export interface ArenaAuthor {
   playerCode: string | null;
   avatarUrl: string | null;
   verified: boolean;
+  chatFlair?: string | null;
 }
 export interface ArenaComment {
   id: string;

@@ -1,6 +1,6 @@
 "use client";
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
-import { ArenaHubStrip } from '@/components/fc/arena-hub-strip';
+import { ArenaHubCards, ArenaHubTicker } from '@/components/fc/arena-hub-strip';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
 import { PersonalAwardRanks, type PersonalAwardRankMetric } from "@/components/fc/personal-award-ranks";
@@ -921,6 +921,7 @@ export default function DashboardPage() {
           playerImageUrl={career.profile.profileImageUrl}
           leagueName={selectedMembership?.league.name ?? null}
         />
+        <ArenaHubTicker />
         {/* 1. Integrated Athlete Hero + Stadium Floodlight Matchday Spotlight */}
         <div className="fc-dashboard-spotlight" data-has-match={showNextMatch}>
           <section className={`fc-dashboard-hero premium-home-hero ${heroStyles.hero}`} data-has-match={showNextMatch}>
@@ -1192,8 +1193,8 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        {/* 4. Arena Store, FC Mobile Hub & Live Headlines Strip */}
-        <ArenaHubStrip />
+        {/* 4. Arena Store & FC Mobile Hub Tiles */}
+        <ArenaHubCards />
 
         {/* 5. Animated Personal Honours Rank Showcase (Your Golden Boot + Your Golden Glove) */}
         <PersonalAwardRanks

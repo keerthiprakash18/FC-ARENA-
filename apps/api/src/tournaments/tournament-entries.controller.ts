@@ -58,7 +58,7 @@ import {
 import {
   TournamentEntryLogoService,
 } from './tournament-entry-logo.service.js';
-import { ReplaceTournamentPlayerDto } from './dto/replace-tournament-player.dto.js';
+import { ReplaceTournamentPlayerDto, SwapTournamentSlotsDto } from './dto/replace-tournament-player.dto.js';
 import { TournamentPlayerReplacementService } from './tournament-player-replacement.service.js';
 
 
@@ -113,6 +113,18 @@ export class TournamentEntriesController {
     @Res() response: Response,
   ) {
     const result = await this.playerReplacement.replace(request.user.sub, tournamentId, registrationId, dto);
+    sendReplacementJson(response, result);
+  }
+
+  @Post('tournaments/:tournamentId/entries/:registrationId/swap-slots')
+  async swapSlots(
+    @Req() request: AuthenticatedRequest,
+    @Param('tournamentId') tournamentId: string,
+    @Param('registrationId') registrationId: string,
+    @Body() dto: SwapTournamentSlotsDto,
+    @Res() response: Response,
+  ) {
+    const result = await this.playerReplacement.swapSlots(request.user.sub, tournamentId, registrationId, dto);
     sendReplacementJson(response, result);
   }
 

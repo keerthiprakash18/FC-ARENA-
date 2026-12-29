@@ -35,6 +35,7 @@ export type FcIconName =
   | 'settings'
   | 'shield'
   | 'sparkle'
+  | 'store'
   | 'team'
   | 'tournament'
   | 'trophy'
@@ -89,6 +90,7 @@ const legacyMap:
     'search': 'search',
     'settings': 'settings',
     'shield': 'shield',
+    'store': 'store',
     'sparkle': 'sparkle',
     'team': 'team',
     'tournament': 'tournament',
@@ -441,6 +443,17 @@ export function FcIcon({
         <>
           <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
           <path d="M19 3.5v2.5M20.25 4.75h-2.5" />
+        </>
+      );
+      break;
+
+    case 'store':
+      content = (
+        <>
+          <path d="M4.5 9.5 6 4.5h12l1.5 5" />
+          <path d="M4 9.5h16a1 1 0 0 1 1 1v.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-3 0v-.5a1 1 0 0 1 1-1Z" />
+          <path d="M5.5 13v6a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-6" />
+          <path d="M10 20.5v-4.5h4v4.5" />
         </>
       );
       break;

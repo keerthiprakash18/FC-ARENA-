@@ -16,3 +16,16 @@ export class ReplaceTournamentPlayerDto {
   @MaxLength(500)
   reason?: string;
 }
+
+export class SwapTournamentSlotsDto {
+  @IsUUID()
+  firstUserId!: string;
+
+  @IsUUID()
+  secondUserId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}

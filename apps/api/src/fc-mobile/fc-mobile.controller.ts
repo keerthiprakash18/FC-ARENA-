@@ -26,6 +26,13 @@ class ListQuery {
   tab?: EventsTab;
 }
 
+class PlayersQuery {
+  @IsOptional() @IsString() @MaxLength(64) q?: string;
+  @IsOptional() @IsString() @MaxLength(120) program?: string;
+  @IsOptional() @IsString() @MaxLength(8) position?: string;
+  @IsOptional() @IsIn(['ovr', 'name']) sort?: 'ovr' | 'name';
+}
+
 class SuggestItemDto {
   @IsString() @MaxLength(180) title!: string;
   @IsIn(['LIVE', 'UPCOMING', 'LEAK', 'RUMOR', 'REDEEM_CODE', 'GUIDE']) type!: FcMobileItemType;
@@ -71,6 +78,17 @@ export class FcMobileController {
   @UseGuards(JwtAuthGuard)
   list(@Req() req: AuthRequest, @Query() query: ListQuery) {
     return this.service.listPublic(req.user.sub, query.tab ?? 'LIVE');
+  }
+
+  @Get('players')
+  @UseGuards(JwtAuthGuard)
+  listPlayers(@Query() query: PlayersQuery) {
+    return this.service.listPlayers({
+      q: query.q,
+      program: query.program,
+      position: query.position,
+      sort: query.sort,
+    });
   }
 
   @Post('items/:id/vote')

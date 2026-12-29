@@ -28,19 +28,10 @@ function tabForType(type: string) {
   return "LIVE";
 }
 
-export function ArenaHubStrip() {
-  const [rewards, setRewards] = useState<DailyRewardsData | null>(null);
+function useEventsPreview() {
   const [hub, setHub] = useState<EventsPreviewPayload | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
-
   useEffect(() => {
     let active = true;
-    authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in")
-      .then((res) => {
-        if (active) setRewards(res.data);
-      })
-      .catch(() => {});
     authenticatedRequest<ApiData<EventsPreviewPayload>>("/fc-mobile/items?tab=ALL")
       .then((res) => {
         if (active) setHub(res.data);
@@ -50,6 +41,13 @@ export function ArenaHubStrip() {
       active = false;
     };
   }, []);
+  return hub;
+}
+
+export function ArenaHubTicker() {
+  const hub = useEventsPreview();
+  const [idx, setIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   const headlines = useMemo(
     () =>
@@ -70,100 +68,128 @@ export function ArenaHubStrip() {
   }, [paused, headlines.length]);
 
   const activeHeadline = headlines.length > 0 ? headlines[idx % headlines.length] : null;
+
+  return (
+    <section
+      className={styles.ticker}
+      aria-label="FC Mobile Live Headlines"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <span className={styles.tickerBadge}>
+        <span className={styles.pulseDot} aria-hidden="true" />
+        Live
+      </span>
+      {activeHeadline ? (
+        <Link
+          key={activeHeadline.id}
+          href={`/events?tab=${tabForType(activeHeadline.type)}`}
+          className={styles.tickerLink}
+        >
+          <span className={styles.tickerTitle}>
+            {activeHeadline.redeemCode ? `Code ${activeHeadline.redeemCode} · ` : ""}
+            {activeHeadline.title}
+          </span>
+          <span className={styles.tickerMeta}>
+            {activeHeadline.confidence === "CONFIRMED" ? "Official EA" : activeHeadline.sourceLabel}
+          </span>
+        </Link>
+      ) : (
+        <Link href="/events?tab=CODES" className={styles.tickerLink}>
+          <span className={styles.tickerTitle}>
+            FC Mobile — Active codes, player drops &amp; official EA news
+          </span>
+          <span className={styles.tickerMeta}>Tap to open</span>
+        </Link>
+      )}
+      {headlines.length > 1 && (
+        <button
+          type="button"
+          className={styles.tickerArrow}
+          aria-label="Next headline"
+          onClick={() => setIdx((prev) => (prev + 1) % headlines.length)}
+        >
+          ›
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function ArenaHubCards() {
+  const [rewards, setRewards] = useState<DailyRewardsData | null>(null);
+  const hub = useEventsPreview();
+
+  useEffect(() => {
+    let active = true;
+    authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in")
+      .then((res) => {
+        if (active) setRewards(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const counts = hub?.counts;
   const dropActive = Boolean(rewards?.weeklyDrop?.active);
 
   return (
-    <section className={styles.wrap} aria-label="Arena Store and FC Mobile Headlines">
-      <div
-        className={styles.ticker}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-      >
-        <span className={styles.tickerBadge}>
-          <span className={styles.pulseDot} aria-hidden="true" />
-          Live
-        </span>
-        {activeHeadline ? (
-          <Link
-            key={activeHeadline.id}
-            href={`/events?tab=${tabForType(activeHeadline.type)}`}
-            className={styles.tickerLink}
-          >
-            <span className={styles.tickerTitle}>
-              {activeHeadline.redeemCode ? `Code ${activeHeadline.redeemCode} · ` : ""}
-              {activeHeadline.title}
-            </span>
-            <span className={styles.tickerMeta}>
-              {activeHeadline.confidence === "CONFIRMED" ? "Official EA" : activeHeadline.sourceLabel}
-            </span>
-          </Link>
-        ) : (
-          <Link href="/events?tab=CODES" className={styles.tickerLink}>
-            <span className={styles.tickerTitle}>
-              FC Mobile Hub — Active codes, weekly drops &amp; official EA news
-            </span>
-            <span className={styles.tickerMeta}>Tap to open</span>
-          </Link>
-        )}
-        {headlines.length > 1 && (
-          <button
-            type="button"
-            className={styles.tickerArrow}
-            aria-label="Next headline"
-            onClick={() => setIdx((prev) => (prev + 1) % headlines.length)}
-          >
-            ›
-          </button>
-        )}
-      </div>
+    <section className={styles.cards} aria-label="Arena Store and FC Mobile Hub">
+      <Link href="/store" className={`${styles.card} ${styles.cardStore}`}>
+        <div className={styles.cardTop}>
+          <span className={styles.eyebrowGold}>Arena Store</span>
+          <span className={styles.pillGold}>
+            {dropActive
+              ? "DROP -20%"
+              : rewards
+                ? `◉ ${rewards.balance.toLocaleString()}`
+                : "29 items"}
+          </span>
+        </div>
+        <h2 className={styles.title}>Packs &amp; Styles</h2>
+        <p className={styles.sub}>
+          Card foils, badges, titles, story cards, chat flair &amp; Freeze ({rewards ? `${rewards.streakFreezes}/${rewards.maxStreakFreezes}` : "0/3"}).
+        </p>
+        <span className={styles.ctaGold}>Open Store →</span>
+      </Link>
 
-      <div className={styles.cards}>
-        <Link href="/store" className={`${styles.card} ${styles.cardStore}`}>
-          <div className={styles.cardTop}>
-            <span className={styles.eyebrowGold}>Arena Store</span>
-            <span className={styles.pillGold}>
-              {dropActive
-                ? "DROP -20%"
-                : rewards
-                  ? `◉ ${rewards.balance.toLocaleString()}`
-                  : "29 items"}
-            </span>
-          </div>
-          <h2 className={styles.title}>Packs &amp; Styles</h2>
-          <p className={styles.sub}>
-            Card foils, badges, titles, story cards, chat flair &amp; Freeze ({rewards ? `${rewards.streakFreezes}/${rewards.maxStreakFreezes}` : "0/3"}).
-          </p>
-          <span className={styles.ctaGold}>Open Store →</span>
-        </Link>
-
-        <div className={`${styles.card} ${styles.cardEvents}`}>
-          <div className={styles.cardTop}>
-            <span className={styles.eyebrowCyan}>FC Mobile</span>
-            <span className={styles.pillCyan}>
-              {counts ? `${counts.codes} Codes` : "Live Hub"}
-            </span>
-          </div>
-          <h2 className={styles.title}>Drops &amp; Codes</h2>
-          <div className={styles.chipRow}>
-            <Link href="/events?tab=CODES" className={styles.chipLink}>
-              Codes{counts ? ` (${counts.codes})` : ""}
-            </Link>
-            <Link href="/events?tab=LIVE" className={styles.chipLink}>
-              Live{counts ? ` (${counts.live})` : ""}
-            </Link>
-            <Link href="/events?tab=UPCOMING" className={styles.chipLink}>
-              Soon{counts ? ` (${counts.upcoming})` : ""}
-            </Link>
-            <Link href="/events#suggest-tip" className={styles.chipLink}>
-              + Tip
-            </Link>
-          </div>
-          <Link href="/events" className={styles.ctaCyan}>
-            Open Hub →
+      <div className={`${styles.card} ${styles.cardEvents}`}>
+        <div className={styles.cardTop}>
+          <span className={styles.eyebrowCyan}>FC Mobile</span>
+          <span className={styles.pillCyan}>
+            {counts ? `${counts.codes} Codes` : "Live Hub"}
+          </span>
+        </div>
+        <h2 className={styles.title}>Drops &amp; Cards</h2>
+        <div className={styles.chipRow}>
+          <Link href="/events?tab=CODES" className={styles.chipLink}>
+            Codes{counts ? ` (${counts.codes})` : ""}
+          </Link>
+          <Link href="/events?tab=PLAYERS" className={styles.chipLink}>
+            Players
+          </Link>
+          <Link href="/events?tab=LIVE" className={styles.chipLink}>
+            Live{counts ? ` (${counts.live})` : ""}
+          </Link>
+          <Link href="/events#suggest-tip" className={styles.chipLink}>
+            + Tip
           </Link>
         </div>
+        <Link href="/events" className={styles.ctaCyan}>
+          Open Hub →
+        </Link>
       </div>
     </section>
+  );
+}
+
+export function ArenaHubStrip() {
+  return (
+    <div className={styles.wrap} aria-label="Arena Store and FC Mobile Headlines">
+      <ArenaHubTicker />
+      <ArenaHubCards />
+    </div>
   );
 }

@@ -42,6 +42,22 @@ export interface ParsedRadioTimesResult {
   expiredCodes: string[];
 }
 
+export interface FcMobileProgramRef {
+  name: string;
+  slug: string;
+  url: string;
+}
+
+export interface FcMobilePlayerCard {
+  id: string;
+  name: string;
+  rating: number;
+  position: string;
+  program: string;
+  programSlug: string;
+  playerUrl: string;
+}
+
 export function validateHttpsSourceUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -675,6 +691,132 @@ export function parseRenderzPrograms(html: string, now = new Date()): FcMobileCa
     });
   }
   return out;
+}
+
+/**
+ * Extracts active program links from RenderZ /programs JSON-LD (zero images retained).
+ */
+export function parseRenderzProgramList(html: string, limit = 8): FcMobileProgramRef[] {
+  const lists = extractJsonLdItemLists(html);
+  const progList = lists.find((l) => l.name.toLowerCase() === 'programs');
+  if (!progList) return [];
+  const out: FcMobileProgramRef[] = [];
+  const seen = new Set<string>();
+  for (const entry of progList.items) {
+    if (out.length >= limit) break;
+    const name = sanitizeSummary(entry.name ?? '');
+    const safeUrl = validateHttpsSourceUrl(entry.url ?? '');
+    if (!name || !safeUrl) continue;
+    try {
+      const parsed = new URL(safeUrl);
+      if (parsed.hostname.toLowerCase() !== 'renderz.app' || !parsed.pathname.startsWith('/programs/')) continue;
+      const slug = parsed.pathname.slice('/programs/'.length).replace(/\/+$/, '');
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      out.push({ name: name.slice(0, 80), slug, url: safeUrl });
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}
+
+/**
+ * Linear non-ReDoS parser extracting text-only launched player card metadata
+ * (id, name, OVR rating, position, RenderZ link) from a RenderZ program page.
+ * Strictly zero image URLs returned or retained.
+ */
+export function parseRenderzProgramPlayers(
+  html: string,
+  programName: string,
+  programSlug: string,
+  limit = 24,
+): FcMobilePlayerCard[] {
+  const out: FcMobilePlayerCard[] = [];
+  const seen = new Set<string>();
+  const marker = 'href="/player/';
+  let cursor = 0;
+
+  while (cursor < html.length && out.length < limit) {
+    const pos = html.indexOf(marker, cursor);
+    if (pos === -1) break;
+    const hrefStart = pos + 6;
+    const hrefEnd = html.indexOf('"', hrefStart);
+    if (hrefEnd === -1) break;
+    const relPath = html.slice(hrefStart, hrefEnd).split(/[?#]/)[0] ?? '';
+    cursor = hrefEnd + 1;
+
+    const idMatch = relPath.match(/^\/player\/(\d{4,12})-[a-z0-9-]+$/i);
+    if (!idMatch) continue;
+    const id = idMatch[1]!;
+    if (seen.has(id)) continue;
+
+    const closeIdx = html.indexOf('</a>', hrefEnd);
+    if (closeIdx === -1 || closeIdx - hrefEnd > 14_000) continue;
+    const chunk = html.slice(hrefEnd, closeIdx);
+    cursor = closeIdx + 4;
+
+    let name = '';
+    let rating = 0;
+    let position = '';
+
+    const altMarker = 'alt="';
+    let altPos = 0;
+    while (altPos < chunk.length) {
+      const found = chunk.indexOf(altMarker, altPos);
+      if (found === -1) break;
+      const valStart = found + altMarker.length;
+      const valEnd = chunk.indexOf('"', valStart);
+      if (valEnd === -1) break;
+      const altVal = decodeEntitiesOnce(chunk.slice(valStart, valEnd)).trim();
+      altPos = valEnd + 1;
+      const m = altVal.match(/^(.+?)\s+(\d{2,3})\s+OVR\s+([A-Z]{2,3})\s+FC Mobile card$/i);
+      if (m) {
+        name = m[1]!.trim();
+        rating = Number.parseInt(m[2]!, 10);
+        position = m[3]!.toUpperCase();
+        break;
+      }
+    }
+
+    if (!name || !rating || !position) {
+      const rIdx = chunk.indexOf('class="rating');
+      if (rIdx !== -1) {
+        const sub = chunk.slice(rIdx, rIdx + 160);
+        const rm = sub.match(/>(\d{2,3})</);
+        if (rm) rating = Number.parseInt(rm[1]!, 10);
+      }
+      const pIdx = chunk.indexOf('class="position');
+      if (pIdx !== -1) {
+        const sub = chunk.slice(pIdx, pIdx + 140);
+        const pm = sub.match(/>([A-Z]{2,3})</);
+        if (pm) position = pm[1]!.toUpperCase();
+      }
+      const nIdx = chunk.indexOf('class="name');
+      if (nIdx !== -1) {
+        const sub = chunk.slice(nIdx, nIdx + 220);
+        const nm = sub.match(/>([^<]{2,48})</);
+        if (nm) name = decodeEntitiesOnce(nm[1]!).trim();
+      }
+    }
+
+    if (!name || rating < 50 || rating > 160 || !/^[A-Z]{2,3}$/.test(position)) continue;
+    const playerUrl = validateHttpsSourceUrl(`https://renderz.app${relPath}`);
+    if (!playerUrl) continue;
+
+    seen.add(id);
+    out.push({
+      id,
+      name: sanitizeSummary(name).slice(0, 64),
+      rating,
+      position,
+      program: sanitizeSummary(programName).slice(0, 80),
+      programSlug,
+      playerUrl,
+    });
+  }
+
+  return out.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
 }
 
 /**

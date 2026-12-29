@@ -638,6 +638,8 @@ model User {
   arenaReviewedReports   ArenaReport[] @relation("ArenaReviewer")
   fantasyEntries         FantasyEntry[]
   fantasyContestsCreated FantasyContest[]
+  fcMobileItemVotes      FcMobileItemVote[]
+  fcMobileReminders      FcMobileReminder[]
 
   @@index([status])
   @@map("users")
@@ -2084,4 +2086,70 @@ model ArenaClubEntry {
 
   @@index([clubId, linkedAt])
   @@map("arena_club_entries")
+}
+
+model FcMobileItem {
+  id           String    @id @default(uuid()) @db.Uuid
+  sourceHash   String    @unique @db.VarChar(64)
+  title        String    @db.VarChar(180)
+  type         String    @db.VarChar(24)
+  confidence   String    @db.VarChar(16)
+  status       String    @default("PUBLISHED") @db.VarChar(16)
+  summary      String    @db.VarChar(320)
+  keyRewards   Json      @default("[]")
+  redeemCode   String?   @db.VarChar(32)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  sourceLabel  String    @db.VarChar(80)
+  sourceUrl    String    @db.VarChar(500)
+  votesWorked  Int       @default(0)
+  votesExpired Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  votes        FcMobileItemVote[]
+  reminders    FcMobileReminder[]
+
+  @@index([status, type])
+  @@index([createdAt])
+  @@map("fc_mobile_items")
+}
+
+model FcMobileItemVote {
+  itemId    String   @db.Uuid
+  userId    String   @db.Uuid
+  vote      String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+  item      FcMobileItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@index([userId])
+  @@map("fc_mobile_item_votes")
+}
+
+model FcMobileReminder {
+  itemId     String    @db.Uuid
+  userId     String    @db.Uuid
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  item       FcMobileItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@index([notifiedAt])
+  @@map("fc_mobile_reminders")
+}
+
+model FcMobileSyncRun {
+  id             String    @id @default(uuid()) @db.Uuid
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  status         String    @db.VarChar(16)
+  fetchedCount   Int       @default(0)
+  publishedCount Int       @default(0)
+  rejectedCount  Int       @default(0)
+  errorSummary   String?   @db.VarChar(500)
+
+  @@index([startedAt])
+  @@map("fc_mobile_sync_runs")
 }

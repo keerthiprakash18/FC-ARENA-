@@ -76,6 +76,7 @@ function getQuickLinks(canManageCompetitions: boolean) {
   return [
     { label: 'Player Journey', href: '/experience', icon: 'award' as const },
     { label: 'Arena Store', href: '/store', icon: 'award' as const },
+    { label: 'FC Mobile Hub', href: '/events', icon: 'more' as const },
     { label: 'Arena Talk', href: '/arena-talk', icon: 'more' as const },
     {
       label: 'Join League',

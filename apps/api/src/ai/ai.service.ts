@@ -553,6 +553,27 @@ export class AiService {
         ),
 
       upcomingFixtures,
+      fcMobileItems: await (async () => {
+        if (!this.prisma.fcMobileItem?.findMany) return [];
+        try {
+          const rows = await this.prisma.fcMobileItem.findMany({
+            where: { status: 'PUBLISHED' },
+            orderBy: [{ confidence: 'asc' }, { createdAt: 'desc' }],
+            take: 8,
+            select: {
+              title: true,
+              type: true,
+              confidence: true,
+              redeemCode: true,
+              sourceLabel: true,
+              sourceUrl: true,
+            },
+          });
+          return rows;
+        } catch {
+          return [];
+        }
+      })(),
     };
   }
 
@@ -604,6 +625,14 @@ export class AiService {
         matchId: string | null;
         matchStatus: string | null;
       }>;
+      fcMobileItems?: Array<{
+        title: string;
+        type: string;
+        confidence: string;
+        redeemCode: string | null;
+        sourceLabel: string;
+        sourceUrl: string;
+      }>;
     },
   ): string {
     const message =
@@ -620,6 +649,36 @@ export class AiService {
             word,
           ),
       );
+
+    if (
+      includesAny([
+        'redeem',
+        'promo code',
+        'fc mobile',
+        'leak',
+        'rumor',
+        'rumour',
+        'upcoming event',
+        'next event',
+        'events',
+      ])
+    ) {
+      const items = context.fcMobileItems ?? [];
+      if (items.length === 0) {
+        return 'Open More → FC Mobile Hub (/events) to check live events, leaks, and active redeem codes. Official codes are always redeemed at https://redeem.fcm.ea.com/.';
+      }
+      const wantsCodes = includesAny(['redeem', 'code']);
+      const filtered = wantsCodes ? items.filter((item) => Boolean(item.redeemCode) || item.type === 'REDEEM_CODE') : items;
+      const list = (filtered.length > 0 ? filtered : items)
+        .slice(0, 4)
+        .map((item) =>
+          item.redeemCode
+            ? `• ${item.redeemCode} — ${item.title} [${item.confidence}] (${item.sourceLabel}: ${item.sourceUrl})`
+            : `• ${item.title} [${item.type} · ${item.confidence}] (${item.sourceLabel}: ${item.sourceUrl})`,
+        )
+        .join('\n');
+      return `${wantsCodes ? 'Active FC Mobile redeem codes' : 'Latest FC Mobile events & leaks'} (redeem only at https://redeem.fcm.ea.com/):\n${list}\nOpen More → FC Mobile Hub for voting & reminders.`;
+    }
 
     if (
       includesAny([

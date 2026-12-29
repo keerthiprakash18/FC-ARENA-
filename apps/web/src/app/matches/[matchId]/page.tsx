@@ -6,6 +6,7 @@ import { useAppRefresh } from '@/lib/app-refresh';
 
 import { TournamentFormatGuide } from '@/components/tournaments/tournament-format-guide';
 import { MatchTimeCoordination } from '@/components/matches/match-time-coordination';
+import { MatchRoomChat } from '@/components/matches/match-room-chat';
 import { DuoAggregateInputs, readDuoAggregateForm, type DuoGame } from '@/components/matches/duo-aggregate-inputs';
 import { DuoResultPanel, type DuoProgressContext } from '@/components/matches/duo-result-panel';
 import type { TournamentFormatDescription } from '@/lib/tournament-format-guide';
@@ -1090,6 +1091,12 @@ function MatchRoom() {
             matchId={match.id}
             isParticipant={match.isParticipant}
             status={match.status}
+          />
+        ) : null}
+        {match.isParticipant || match.isLeagueAdmin ? (
+          <MatchRoomChat
+            matchId={match.id}
+            enabled={Boolean(match.isParticipant || match.isLeagueAdmin)}
           />
         ) : null}
         {returnLegLocked ? (

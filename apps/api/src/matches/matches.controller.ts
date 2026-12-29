@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -26,6 +27,8 @@ import {
   SetMatchReadyDto,
 } from './dto/set-match-ready.dto.js';
 import { ProposeMatchTimeDto } from './dto/propose-match-time.dto.js';
+import { ReportMatchChatDto, SendMatchChatDto } from './dto/match-chat.dto.js';
+import { MatchChatService } from './match-chat.service.js';
 
 import {
   MatchRealtimeService,
@@ -51,6 +54,7 @@ export class MatchesController {
     private readonly realtime:
       MatchRealtimeService,
     private readonly authGuard: JwtAuthGuard,
+    private readonly chatService: MatchChatService,
   ) {}
 
   @Get(':matchId/events')
@@ -190,6 +194,42 @@ export class MatchesController {
       matchId,
       dto,
     );
+  }
+
+  @Get(':matchId/chat')
+  listChatMessages(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+  ) {
+    return this.chatService.listMessages(request.user.sub, matchId);
+  }
+
+  @Post(':matchId/chat')
+  sendChatMessage(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+    @Body() dto: SendMatchChatDto,
+  ) {
+    return this.chatService.sendMessage(request.user.sub, matchId, dto);
+  }
+
+  @Delete(':matchId/chat/:messageId')
+  deleteChatMessage(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.chatService.deleteMessage(request.user.sub, matchId, messageId);
+  }
+
+  @Post(':matchId/chat/:messageId/report')
+  reportChatMessage(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+    @Param('messageId') messageId: string,
+    @Body() dto: ReportMatchChatDto,
+  ) {
+    return this.chatService.reportMessage(request.user.sub, matchId, messageId, dto);
   }
 
   @Get(':matchId')

@@ -209,7 +209,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
               className={`${styles.gameCard} ${row.clean ? styles.gameCardSaved : isDirty ? styles.gameCardDirty : ''}`}
             >
               <legend className="sr-only">
-                Game {index + 1}{row.matchupLabel ? ` · ${row.matchupLabel}` : ''}
+                Game {index + 1}{row.matchupLabel ? ` · ${row.matchupLabel}` : ''}: {name(row.player)} vs {name(row.opponent)}
               </legend>
               <div className={styles.gameTopBar}>
                 <div className={styles.gameMetaLeft}>
@@ -320,7 +320,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
                         className={styles.revertBtn}
                         onClick={() => setEdits(current => { const next = { ...current }; delete next[row.key]; return next; })}
                       >
-                        Reset to {row.saved!.homeGoals}–{row.saved!.awayGoals}
+                        Use saved score for game {index + 1}
                       </button>
                     ) : null}
                   </div>
@@ -340,7 +340,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
           </span>
           <span className={styles.progressText}>{progress.completedGames} of {context.gameCount} games saved</span>
         </div>
-        <strong className={styles.totalScore}>{progress.homeScore} – {progress.awayScore}</strong>
+        <strong className={styles.totalScore}>Saved total: {progress.homeScore} – {progress.awayScore}</strong>
       </div>
 
       {allowPenalties ? <div className="min-w-0"><PenaltyInputs home={homeName} away={awayName} /></div> : null}

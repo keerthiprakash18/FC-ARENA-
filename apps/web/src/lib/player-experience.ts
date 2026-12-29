@@ -1,5 +1,28 @@
+export type PrestigeTier = 'LEGEND' | 'PODIUM' | 'CHAMPION' | 'HONOURED' | 'NONE';
+
+export interface PrestigeBadgeSummary {
+  id: string;
+  label: string;
+  shortLabel: string;
+  count: number;
+  tone: 'gold' | 'silver' | 'amber' | 'cyan';
+}
+
+export interface PlayerPrestige {
+  tier: PrestigeTier;
+  ballonWins: number;
+  ballonPodiums: number;
+  championships: number;
+  goldenBoots: number;
+  goldenGloves: number;
+  bestPlayers: number;
+  canEquipLegendGold: boolean;
+  badges: PrestigeBadgeSummary[];
+}
+
 export interface PlayerExperience {
-  cosmetics?: { background:string; badge:string|null };
+  cosmetics?: { background: string; badge: string | null };
+  prestige?: PlayerPrestige;
   level: number;
   title: string;
   totalXp: number;
@@ -34,6 +57,7 @@ export interface PlayerExperience {
   };
   policy: { matchXp: number; tournamentXp: number; note: string };
 }
+
 export interface PlayerCardData {
   name: string;
   code: string | null;
@@ -44,7 +68,9 @@ export interface PlayerCardData {
   goals: number;
   winRate: number;
 }
+
 export type ApiData<T> = { success: boolean; data: T; error: unknown };
+
 export function errorMessage(error: unknown) {
   return error instanceof Error
     ? error.message

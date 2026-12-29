@@ -5,11 +5,11 @@ import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CommunityExceptionFilter } from '../arena/community-exception.filter.js';
 import { DailyRewardsService } from './daily-rewards.service.js';
-import { REWARD_COSMETICS } from './daily-reward-policy.js';
+import { PRESTIGE_COSMETICS, REWARD_COSMETICS } from './daily-reward-policy.js';
 class MonthQuery { @IsOptional() @IsString() @Matches(/^(20\d{2}|21\d{2})-(0[1-9]|1[0-2])$/) month?:string; }
 class ClaimDto { @Equals('DAILY_CHECK_IN') intent!:string; }
 class PurchaseDto { @IsIn(REWARD_COSMETICS.map(item=>item.id)) itemId!:string; }
-class EquipDto { @IsIn(['CLASSIC','NONE_BADGE',...REWARD_COSMETICS.map(item=>item.id)]) itemId!:string; }
+class EquipDto { @IsIn(['CLASSIC','NONE_BADGE',...PRESTIGE_COSMETICS.map(item=>item.id),...REWARD_COSMETICS.map(item=>item.id)]) itemId!:string; }
 type AuthRequest = Request & {user:AccessTokenPayload};
 @Controller('experience/me')
 @UseGuards(JwtAuthGuard)

@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma, PlayerRewardWallet } from '../generated/prisma/client.js';
 import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
-import { claimStreak, cosmeticSelection, DAILY_REWARD_POLICY, DAY_MS, dayKey, REWARD_COSMETICS, rewardFor, rewardWindow } from './daily-reward-policy.js';
+import { claimStreak, cosmeticSelection, DAILY_REWARD_POLICY, DAY_MS, dayKey, PRESTIGE_COSMETICS, REWARD_COSMETICS, rewardFor, rewardWindow } from './daily-reward-policy.js';
+import { computePlayerPrestige } from './prestige-policy.js';
 
 @Injectable()
 export class DailyRewardsService {
@@ -28,11 +29,12 @@ export class DailyRewardsService {
       ? claims.find(claim=>dayKey(claim.day)===window.today)
       : await db.playerDailyCheckIn.findUnique({ where: { userId_day: { userId, day: new Date(window.today+'T00:00:00Z') } } });
     const owned = await db.playerOwnedCosmetic.findMany({ where: { userId }, select: { itemId: true } });
+    const prestige = await computePlayerPrestige(db, userId);
     const lastDay = wallet?.lastClaimDay ? dayKey(wallet.lastClaimDay) : null;
     const yesterday = dayKey(new Date(Date.parse(window.today+'T00:00:00Z')-DAY_MS));
     const streak = lastDay === window.today || lastDay === yesterday ? wallet?.currentStreak ?? 0 : 0;
-    const selection = cosmeticSelection(wallet?.background, wallet?.badge);
-    const ledger = await db.arenaCoinEntry.findMany({ where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 8,
+    const selection = cosmeticSelection(wallet?.background, wallet?.badge, prestige.canEquipLegendGold);
+    const ledger = await db.arenaCoinEntry.findMany({ where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 12,
       select: { id: true, kind: true, delta: true, balanceAfter: true, createdAt: true } });
     return {
       serverNow: now.toISOString(), today: window.today, nextResetAt: window.nextResetAt, policy: DAILY_REWARD_POLICY,
@@ -42,6 +44,12 @@ export class DailyRewardsService {
       cycleCompleted: todayClaim && streak % 7 === 0 ? 7 : streak % 7,
       calendar: { month: window.month, claims: claims.map(claim=>({ day: dayKey(claim.day), coins: claim.totalCoins, bonus: claim.bonusCoins, streak: claim.streak })) },
       cosmetics: selection,
+      prestige,
+      prestigeCatalog: PRESTIGE_COSMETICS.map(item=>({
+        ...item,
+        earned: prestige.canEquipLegendGold,
+        equipped: selection.background===item.id,
+      })),
       catalog: REWARD_COSMETICS.map(item=>({ ...item, owned: owned.some(record=>record.itemId===item.id), equipped: selection.background===item.id||selection.badge===item.id })),
       ledger: ledger.map(entry=>({ ...entry, createdAt: entry.createdAt.toISOString() })),
     };
@@ -86,12 +94,20 @@ export class DailyRewardsService {
   }
   async equip(userId: string, itemId: string, month?: string) {
     const item = REWARD_COSMETICS.find(item=>item.id===itemId);
-    if (!item && !['CLASSIC','NONE_BADGE'].includes(itemId)) throw new BadRequestException('Choose an available cosmetic.');
+    const prestigeItem = PRESTIGE_COSMETICS.find(entry=>entry.id===itemId);
+    if (!item && !prestigeItem && !['CLASSIC','NONE_BADGE'].includes(itemId)) throw new BadRequestException('Choose an available cosmetic.');
     await this.limits.consume('COIN_COSMETIC_EQUIP',userId,30,60_000);
     return this.prisma.$transactionWithRetry(async db=>{
       await this.lock(db,userId); const now = await this.clock(db); rewardWindow(now,month);
-      if (item && !await db.playerOwnedCosmetic.findUnique({where:{userId_itemId:{userId,itemId}}})) throw new ForbiddenException('Unlock this cosmetic before equipping it.');
-      const data = itemId==='NONE_BADGE' ? {badge:null} : itemId==='CLASSIC' || item?.kind==='BACKGROUND' ? {background:itemId} : {badge:itemId};
+      if (prestigeItem) {
+        const prestige = await computePlayerPrestige(db, userId);
+        if (!prestige.canEquipLegendGold) {
+          throw new ForbiddenException('Win a Ballon season or Best Player honour to unlock 24K Arena Gold.');
+        }
+      } else if (item && !await db.playerOwnedCosmetic.findUnique({where:{userId_itemId:{userId,itemId}}})) {
+        throw new ForbiddenException('Unlock this cosmetic before equipping it.');
+      }
+      const data = itemId==='NONE_BADGE' ? {badge:null} : itemId==='CLASSIC' || prestigeItem || item?.kind==='BACKGROUND' ? {background:itemId} : {badge:itemId};
       await db.playerRewardWallet.update({where:{userId},data});
       return {success:true,data:{...await this.snapshot(db,userId,now,month),receipt:{kind:'EQUIP',itemId}},error:null};
     },{isolationLevel:'ReadCommitted',maxWait:10_000,timeout:15_000});

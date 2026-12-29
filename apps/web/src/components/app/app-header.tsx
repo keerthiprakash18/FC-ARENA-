@@ -490,16 +490,16 @@ export function AppHeader({
         </div>
 
 
-        <div className="fc-header-actions flex items-center gap-1.5 sm:gap-2.5">
+        <div className="fc-header-actions flex items-center gap-1 sm:gap-2.5">
           <Link
             href="/discover"
             aria-label="Discover FC Arena"
             title="Discover"
-            className="theme-profile-chip theme-text grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 sm:h-10 sm:w-10 lg:hidden"
+            className="theme-profile-chip theme-text grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 sm:h-10 sm:w-10 lg:hidden"
           >
             <FcIcon
               name="search"
-              size={18}
+              size={17}
             />
           </Link>
 
@@ -522,7 +522,7 @@ export function AppHeader({
                   : 'DARK',
               )
             }
-            className="theme-profile-chip theme-text grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-transparent text-[17px] transition duration-200 sm:h-10 sm:w-10"
+            className="theme-profile-chip theme-text grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border border-transparent text-[16px] transition duration-200 sm:h-10 sm:w-10"
           >
             <span
               aria-hidden="true"
@@ -540,18 +540,38 @@ export function AppHeader({
             href="/store"
             aria-label="Arena Store"
             title="Arena Store"
-            className="fc-header-store grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#d4a644] bg-[#463109] text-[#fde68a] transition duration-200 hover:bg-[#5c400c] sm:h-11 sm:w-11"
+            style={{
+              backgroundColor: '#463109',
+              borderColor: '#d4a644',
+              color: '#fef3c7',
+            }}
+            className="fc-header-store grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border transition duration-200 hover:brightness-110 sm:h-11 sm:w-11"
           >
-            <FcIcon name="store" size={18} />
+            <svg
+              width={17}
+              height={17}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#fef3c7"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 9.5 6 4.5h12l1.5 5" />
+              <path d="M4 9.5h16a1 1 0 0 1 1 1v.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-3 0v-.5a1 1 0 0 1 1-1Z" />
+              <path d="M5.5 13v6a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-6" />
+              <path d="M10 20.5v-4.5h4v4.5" />
+            </svg>
           </Link>
 
           <Link
             href="/experience#daily-check-in"
             aria-label="Check-in Calendar"
             title="Check-in Calendar"
-            className="fc-header-calendar theme-profile-chip grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition duration-200 sm:h-11 sm:w-11"
+            className="fc-header-calendar theme-profile-chip grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border transition duration-200 sm:h-11 sm:w-11"
           >
-            <FcIcon name="calendar" size={18} />
+            <FcIcon name="calendar" size={17} />
           </Link>
 
           <ThemeQuickPicker />

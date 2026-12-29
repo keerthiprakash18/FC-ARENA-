@@ -119,7 +119,7 @@
   background: var(--theme-secondary-background);
 }
 
-.tab[aria-pressed='true'] {
+.page .tabs .tab[aria-pressed='true'] {
   border-color: #d4a644 !important;
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
   color: #fef3c7 !important;
@@ -781,13 +781,13 @@
   white-space: nowrap;
 }
 
-.filterChipActive {
+.page .filterRail .filterChip.filterChipActive[aria-pressed='true'] {
   border-color: #d4a644 !important;
   background: #463109 !important;
   color: #fef3c7 !important;
 }
 
-.filterChipPosActive {
+.page .filterRail .filterChip.filterChipPosActive[aria-pressed='true'] {
   border-color: #38bdf8 !important;
   background: #0b2c4a !important;
   color: #e0f2fe !important;
@@ -973,6 +973,20 @@
 }
 
 @media (max-width: 480px) {
+  .page {
+    gap: 10px;
+  }
+
+  .heroBanner {
+    padding: 11px 13px;
+    gap: 8px;
+  }
+
+  .tabs {
+    gap: 5px;
+    padding: 5px;
+  }
+
   .grid,
   .codeGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -984,9 +998,10 @@
   }
 
   .tab {
-    flex: 1 1 30%;
-    font-size: 11.5px;
-    padding: 8px 8px;
+    flex: 1 1 28%;
+    min-height: 36px;
+    font-size: 11px;
+    padding: 6px 6px;
   }
 }
 

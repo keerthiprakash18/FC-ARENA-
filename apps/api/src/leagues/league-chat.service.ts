@@ -5,10 +5,12 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { ChatRealtimeService } from '../messages/chat-realtime.service.js';
 import {
   CHAT_NOTIFY_BUCKET_MS,
   CHAT_RATE_MAX_MESSAGES,
@@ -26,7 +28,12 @@ export class LeagueChatService {
     private readonly prisma: PrismaService,
     private readonly authorization: AuthorizationService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly realtime?: ChatRealtimeService,
   ) {}
+
+  async assertAccess(userId: string, leagueId: string) {
+    return this.resolveAccess(userId, leagueId);
+  }
 
   private async resolveAccess(userId: string, leagueId: string) {
     if (!CHAT_UUID_RE.test(leagueId)) {
@@ -147,6 +154,10 @@ export class LeagueChatService {
     });
 
     const senderName = chatDisplayNameOf(created.sender);
+    this.realtime?.publish(`league:${leagueId}`, 'league_chat_message', {
+      messageId: created.id,
+      senderUserId: created.senderUserId,
+    });
     const bucket = Math.floor(Date.now() / CHAT_NOTIFY_BUCKET_MS);
     const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
     void (async () => {
@@ -207,6 +218,7 @@ export class LeagueChatService {
       where: { id: messageId },
       data: { deletedAt: new Date(), deletedByUserId: userId },
     });
+    this.realtime?.publish(`league:${leagueId}`, 'league_chat_deleted', { messageId });
     return { success: true, data: { deleted: true, id: messageId }, error: null };
   }
 

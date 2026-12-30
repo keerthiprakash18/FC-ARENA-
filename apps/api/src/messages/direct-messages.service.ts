@@ -5,9 +5,11 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { ChatRealtimeService } from './chat-realtime.service.js';
 import {
   CHAT_NOTIFY_BUCKET_MS,
   CHAT_RATE_MAX_MESSAGES,
@@ -24,6 +26,7 @@ export class DirectMessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly realtime?: ChatRealtimeService,
   ) {}
 
   private async isBlockedEitherWay(userA: string, userB: string): Promise<boolean> {
@@ -266,10 +269,17 @@ export class DirectMessagesService {
       },
     });
 
-    await this.prisma.directMessage.updateMany({
+    const readAt = new Date();
+    const marked = await this.prisma.directMessage.updateMany({
       where: { senderUserId: peerUserId, recipientUserId: userId, deletedAt: null, readAt: null },
-      data: { readAt: new Date() },
+      data: { readAt },
     });
+    if ((marked?.count ?? 0) > 0) {
+      this.realtime?.publish(`user:${peerUserId}`, 'dm_read', {
+        peerUserId: userId,
+        readAt: readAt.toISOString(),
+      });
+    }
 
     return {
       success: true,
@@ -340,6 +350,14 @@ export class DirectMessagesService {
     });
 
     const senderName = chatDisplayNameOf(created.sender);
+    this.realtime?.publish(`user:${peer.id}`, 'dm_message', {
+      messageId: created.id,
+      peerUserId: userId,
+    });
+    this.realtime?.publish(`user:${userId}`, 'dm_message', {
+      messageId: created.id,
+      peerUserId: peer.id,
+    });
     const bucket = Math.floor(Date.now() / CHAT_NOTIFY_BUCKET_MS);
     const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
     void this.notifications
@@ -380,7 +398,7 @@ export class DirectMessagesService {
     }
     const existing = await this.prisma.directMessage.findFirst({
       where: { id: messageId, deletedAt: null },
-      select: { id: true, senderUserId: true },
+      select: { id: true, senderUserId: true, recipientUserId: true },
     });
     if (!existing) throw new NotFoundException('Message not found.');
     if (existing.senderUserId !== userId) {
@@ -390,6 +408,10 @@ export class DirectMessagesService {
       where: { id: messageId },
       data: { deletedAt: new Date(), deletedByUserId: userId },
     });
+    this.realtime?.publish(`user:${existing.senderUserId}`, 'dm_deleted', { messageId, peerUserId: existing.recipientUserId });
+    if (existing.recipientUserId) {
+      this.realtime?.publish(`user:${existing.recipientUserId}`, 'dm_deleted', { messageId, peerUserId: existing.senderUserId });
+    }
     return { success: true, data: { deleted: true, id: messageId }, error: null };
   }
 

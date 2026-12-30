@@ -6,7 +6,13 @@ import Link from 'next/link';
 import { AppShell } from '@/components/app/app-shell';
 import { LeagueNavigation } from '@/components/leagues/league-navigation';
 import { FcPageHeader } from '@/components/fc/fc-ui';
-import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
+import {
+  authenticatedRequest,
+  getCurrentUser,
+  subscribeAuthenticatedEvents,
+  type CurrentUser,
+  type RealtimeConnectionState,
+} from '@/lib/auth-client';
 
 interface LeagueChatMessage {
   id: string;
@@ -17,6 +23,7 @@ interface LeagueChatMessage {
   reported: boolean;
   canDelete: boolean;
   canReport: boolean;
+  pending?: boolean;
 }
 
 interface LeagueChatPayload {
@@ -44,6 +51,7 @@ export default function LeagueGroupChatPage() {
   const leagueId = String(params.leagueId);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [data, setData] = useState<LeagueChatPayload | null>(null);
+  const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>('connecting');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -69,11 +77,35 @@ export default function LeagueGroupChatPage() {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  const userId = user?.id ?? null;
+
+  useEffect(() => {
+    if (!userId) return;
+    const stop = subscribeAuthenticatedEvents(
+      `/leagues/${encodeURIComponent(leagueId)}/chat/events`,
+      (event) => {
+        const payload = event.data as { type?: string } | null;
+        if (payload?.type === 'league_chat_message' || payload?.type === 'league_chat_deleted') {
+          void load();
+        }
+      },
+      (state) => {
+        setRealtimeState(state);
+        if (state === 'connected') void load();
+      },
+    );
+    return stop;
+  }, [userId, leagueId, load]);
+
+  useEffect(() => {
+    if (!userId || realtimeState === 'connected') return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [userId, realtimeState, load]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -83,17 +115,39 @@ export default function LeagueGroupChatPage() {
     event.preventDefault();
     const body = draft.trim();
     if (!body || busy) return;
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: LeagueChatMessage = {
+      id: tempId,
+      senderUserId: data?.myUserId ?? user?.id ?? '',
+      senderName: user?.player?.identity?.inGameName || user?.fullName || 'You',
+      body,
+      createdAt: new Date().toISOString(),
+      reported: false,
+      canDelete: false,
+      canReport: false,
+      pending: true,
+    };
+    setDraft('');
     setBusy(true);
     setError('');
     setNotice('');
+    setData((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
     try {
-      await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat`, {
-        method: 'POST',
-        body: JSON.stringify({ body }),
+      const res = await authenticatedRequest<{ success: true; data: { message: LeagueChatMessage } }>(
+        `/leagues/${encodeURIComponent(leagueId)}/chat`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        },
+      );
+      setData((prev) => {
+        if (!prev) return prev;
+        const withoutTemp = prev.messages.filter((m) => m.id !== tempId && m.id !== res.data.message.id);
+        return { ...prev, messages: [...withoutTemp, res.data.message] };
       });
-      setDraft('');
-      await load();
     } catch (err) {
+      setData((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev));
+      setDraft(body);
       setError(err instanceof Error ? err.message : 'Could not send message.');
     } finally {
       setBusy(false);
@@ -101,20 +155,21 @@ export default function LeagueGroupChatPage() {
   }
 
   async function deleteMsg(id: string) {
-    if (busy) return;
+    if (busy || id.startsWith('temp-')) return;
     setBusy(true);
+    setData((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== id) } : prev));
     try {
       await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete message.');
+      await load();
     } finally {
       setBusy(false);
     }
   }
 
   async function reportMsg(id: string) {
-    if (busy) return;
+    if (busy || id.startsWith('temp-')) return;
     setBusy(true);
     setNotice('');
     try {
@@ -138,10 +193,21 @@ export default function LeagueGroupChatPage() {
           eyebrow="League Chat"
           title={data?.leagueName || 'League Group Chat'}
           icon="announcement"
-          subtitle="Private chat for active league members and admins."
+          subtitle="Private real-time chat for active league members and admins."
           action={<Link href="/messages" className="theme-secondary-button inline-flex min-h-10 items-center rounded-xl border px-3 text-xs font-bold">Direct Messages</Link>}
         />
-        <LeagueNavigation leagueId={leagueId} canManageMembers={Boolean(data?.isAdmin)} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <LeagueNavigation leagueId={leagueId} canManageMembers={Boolean(data?.isAdmin)} />
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
+              realtimeState === 'connected'
+                ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
+            }`}
+          >
+            {realtimeState === 'connected' ? '● LIVE' : '● SYNCING'}
+          </span>
+        </div>
         {notice ? <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200" role="status">{notice}</p> : null}
         {error ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200" role="alert">{error}</p> : null}
 
@@ -159,14 +225,14 @@ export default function LeagueGroupChatPage() {
                 >
                   <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold">
                     <span className={mine ? 'text-sky-300' : 'text-slate-300'}>{mine ? 'You' : msg.senderName}</span>
-                    <span className="theme-muted">{formatTime(msg.createdAt)}</span>
+                    <span className="theme-muted">{msg.pending ? 'Sending…' : formatTime(msg.createdAt)}</span>
                   </div>
                   <div
                     className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed sm:max-w-[70%] ${
                       mine
                         ? 'border-sky-400/40 bg-sky-500/20 text-white'
                         : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-100'
-                    }`}
+                    } ${msg.pending ? 'opacity-75' : ''}`}
                   >
                     {msg.body}
                   </div>

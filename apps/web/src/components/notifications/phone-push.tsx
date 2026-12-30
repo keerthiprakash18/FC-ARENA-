@@ -149,43 +149,51 @@ export function PhonePushSettings() {
       setBusy(false);
     }
   }
+  const active = Boolean(native?.enabled || backendBound);
   return (
-    <section className="theme-panel rounded-xl p-5">
-      <h2 className="font-semibold">Phone notifications</h2>
-      <p className="mt-2 text-sm">
-        Match reminders and competition updates, even when the app is closed.
-        Notifications stop when you sign out.
-      </p>
-      {loading ? (
-        <p className="mt-3 text-sm">Checking availability…</p>
-      ) : !native?.supported ? (
-        <p className="mt-3 text-sm">
-          Available in the updated FC ARENA Android app. You can still read all
-          updates here.
-        </p>
-      ) : !native.configured || !configured ? (
-        <p className="mt-3 text-sm">
-          Phone notifications are not available in this release yet. In-app
-          updates remain available.
-        </p>
-      ) : (
-        <button
-          disabled={busy}
-          className="theme-primary-button mt-4 rounded-lg px-4 py-3 text-sm"
-          onClick={() => {
-            if (native.enabled || backendBound) void disable();
-            else window.location.href = "/native/push-enable";
-          }}
-        >
-          {busy
-            ? "Updating…"
-            : native.enabled || backendBound
-              ? "Disable phone notifications"
-              : "Enable phone notifications"}
-        </button>
-      )}
-      <p role="status" className="mt-2 text-sm">
-        {message}
+    <section
+      aria-label="Phone notifications"
+      className="flex flex-col gap-1.5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`inline-block h-2 w-2 shrink-0 rounded-full ${active ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]" : "bg-slate-400"}`}
+          />
+          <h2 className="theme-text whitespace-nowrap text-sm font-bold leading-none">Phone alerts</h2>
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${active ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-500/15 text-slate-300"}`}>
+            {loading ? "…" : active ? "On" : "Off"}
+          </span>
+        </div>
+        {!loading && native?.supported && native.configured && configured ? (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={active ? "Disable phone notifications" : "Enable phone notifications"}
+            className={
+              active
+                ? "shrink-0 whitespace-nowrap rounded-lg border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text)] transition hover:border-sky-400/50 disabled:opacity-50"
+                : "shrink-0 whitespace-nowrap rounded-lg border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-md shadow-blue-950/30 disabled:opacity-50"
+            }
+            style={{ minHeight: 34 }}
+            onClick={() => {
+              if (active) void disable();
+              else window.location.href = "/native/push-enable";
+            }}
+          >
+            {busy ? "Updating…" : active ? "Turn off" : "Turn on"}
+          </button>
+        ) : null}
+      </div>
+      <p role="status" className="theme-muted text-[11px] leading-snug">
+        {loading
+          ? "Checking device status…"
+          : !native?.supported
+            ? "Available in the FC ARENA Android app."
+            : !native.configured || !configured
+              ? "Not available in this release yet."
+              : message || "Match reminders & redeem code alerts."}
       </p>
     </section>
   );

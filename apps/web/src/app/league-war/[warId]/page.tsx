@@ -1302,7 +1302,7 @@ export default function LeagueWarDetailPage() {
           {war.status ===
           'COMPLETED' ? (
             <div className="relative mt-7 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-center">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
                 Final Result
               </p>
 
@@ -1447,7 +1447,7 @@ export default function LeagueWarDetailPage() {
           <FcPanel className="border-amber-400/20 p-5 sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
                   Challenge
                 </p>
 
@@ -2435,7 +2435,7 @@ export default function LeagueWarDetailPage() {
                         `/league-wars/${war.id}/complete`,
                       )
                     }
-                    className="min-h-12 rounded-xl bg-amber-300 px-7 text-sm font-black text-[#151006] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="min-h-12 rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-7 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     {busy ===
                     'complete'
@@ -2451,11 +2451,11 @@ export default function LeagueWarDetailPage() {
         {war.playerStats.length >
         0 ? (
           <section className="grid gap-4 xl:grid-cols-[0.8fr_1.2fr]">
-            <FcPanel className="relative overflow-hidden border-amber-300/20 p-5">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-amber-300/10 blur-3xl" />
+            <FcPanel className="relative overflow-hidden border-sky-400/30 p-5">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-sky-400/12 blur-3xl" />
 
               <div className="relative">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
                   War MVP
                 </p>
 

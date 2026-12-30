@@ -344,6 +344,15 @@ export default function FcMobileEventsPage() {
   const [tipBusy, setTipBusy] = useState(false);
   const [tipMsg, setTipMsg] = useState("");
   const [tipErr, setTipErr] = useState("");
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+
+  const toggleCompare = (playerKey: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(playerKey)) return prev.filter((k) => k !== playerKey);
+      if (prev.length >= 2) return [prev[1], playerKey];
+      return [...prev, playerKey];
+    });
+  };
 
   const submitTip = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -676,38 +685,102 @@ export default function FcMobileEventsPage() {
             ) : (
               <>
                 <p className={styles.playerMeta}>
-                  Showing {filteredPlayers.length} of {playersData.total} live cards · Original role artwork (tap for real card &amp; stats on RenderZ).
+                  Showing {filteredPlayers.length} of {playersData.total} live cards · Original role artwork · Tap <strong>Compare</strong> on any 2 cards.
                 </p>
+                {compareIds.length > 0 && (() => {
+                  const selected = compareIds
+                    .map((key) => filteredPlayers.find((p) => `${p.id}:${p.programSlug}` === key) ?? (playersData.players ?? []).find((p) => `${p.id}:${p.programSlug}` === key))
+                    .filter((p): p is PlayerCardItem => Boolean(p));
+                  const ovrDiff = selected.length === 2 ? selected[0].rating - selected[1].rating : 0;
+                  return (
+                    <section
+                      aria-label="Player comparison"
+                      className="mb-3 rounded-2xl border border-sky-400/40 bg-gradient-to-br from-[#0b1c36] to-[#081224] p-3.5 text-slate-100 shadow-lg"
+                    >
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <strong className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                          Player Compare ({selected.length}/2)
+                        </strong>
+                        <button
+                          type="button"
+                          onClick={() => setCompareIds([])}
+                          className="rounded-lg border border-slate-500/40 bg-slate-800/60 px-2.5 py-1 text-[11px] font-bold text-slate-200"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {[0, 1].map((slot) => {
+                          const p = selected[slot];
+                          if (!p) {
+                            return (
+                              <div key={slot} className="grid min-h-[78px] place-items-center rounded-xl border border-dashed border-sky-400/30 bg-slate-900/40 p-2 text-center text-[11px] text-slate-400">
+                                Pick player {slot + 1}
+                              </div>
+                            );
+                          }
+                          const lead = selected.length === 2 && (slot === 0 ? ovrDiff > 0 : ovrDiff < 0);
+                          return (
+                            <div key={`${p.id}:${p.programSlug}`} className="rounded-xl border border-sky-400/25 bg-slate-900/60 p-2.5">
+                              <div className="flex items-baseline justify-between gap-1">
+                                <span className={`text-lg font-black ${lead ? "text-emerald-300" : "text-white"}`}>{p.rating}</span>
+                                <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">{p.position}</span>
+                              </div>
+                              <p className="mt-1 truncate text-xs font-bold text-white">{p.name}</p>
+                              <p className="truncate text-[10px] text-slate-400">{p.program}</p>
+                              {lead && <span className="mt-1 inline-block text-[10px] font-extrabold text-emerald-300">+{Math.abs(ovrDiff)} OVR</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })()}
                 <div className={styles.playerGrid}>
                   {filteredPlayers.map((player) => {
+                    const cardKey = `${player.id}:${player.programSlug}`;
+                    const isPicked = compareIds.includes(cardKey);
                     const group = positionGroup(player.position);
                     const tierLabel = cardTierLabel(player.rating);
                     return (
-                      <a
-                        key={`${player.id}:${player.programSlug}`}
-                        href={player.playerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-pos-group={group}
-                        className={`${styles.futCard} ${styles[`pos_${group}`]}`}
-                      >
-                        <div className={styles.futTop}>
-                          <div className={styles.futRatingWrap}>
-                            <span className={styles.futOvr}>{player.rating}</span>
-                            <span className={styles.futPos}>{player.position}</span>
+                      <div key={cardKey} className="flex flex-col gap-1.5">
+                        <a
+                          href={player.playerUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-pos-group={group}
+                          className={`${styles.futCard} ${styles[`pos_${group}`]}`}
+                        >
+                          <div className={styles.futTop}>
+                            <div className={styles.futRatingWrap}>
+                              <span className={styles.futOvr}>{player.rating}</span>
+                              <span className={styles.futPos}>{player.position}</span>
+                            </div>
+                            <div className={styles.futTopRight}>
+                              <span className={styles.futTierTag}>{tierLabel}</span>
+                              <span className={styles.futGroupTag}>{positionGroupLabel(group)}</span>
+                            </div>
                           </div>
-                          <div className={styles.futTopRight}>
-                            <span className={styles.futTierTag}>{tierLabel}</span>
-                            <span className={styles.futGroupTag}>{positionGroupLabel(group)}</span>
+                          <PositionArt group={group} monogram={playerMonogram(player.name)} />
+                          <div className={styles.futFooter}>
+                            <strong className={styles.futName}>{player.name}</strong>
+                            <span className={styles.futProgram}>{player.program}</span>
+                            <span className={styles.futCta}>Real Card &amp; Stats ↗</span>
                           </div>
-                        </div>
-                        <PositionArt group={group} monogram={playerMonogram(player.name)} />
-                        <div className={styles.futFooter}>
-                          <strong className={styles.futName}>{player.name}</strong>
-                          <span className={styles.futProgram}>{player.program}</span>
-                          <span className={styles.futCta}>Real Card &amp; Stats ↗</span>
-                        </div>
-                      </a>
+                        </a>
+                        <button
+                          type="button"
+                          aria-pressed={isPicked}
+                          onClick={() => toggleCompare(cardKey)}
+                          className={
+                            isPicked
+                              ? "min-h-8 rounded-lg border border-emerald-400/60 bg-emerald-500/20 px-2 text-[11px] font-extrabold text-emerald-200"
+                              : "min-h-8 rounded-lg border border-sky-400/30 bg-[#0d1a30] px-2 text-[11px] font-bold text-slate-200"
+                          }
+                        >
+                          {isPicked ? "✓ Selected" : "+ Compare"}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

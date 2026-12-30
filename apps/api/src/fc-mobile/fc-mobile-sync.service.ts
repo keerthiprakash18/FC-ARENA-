@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { fetchWithTimeout } from '../security/external-request.js';
 import {
   buildCandidateFromFeed,
@@ -40,7 +41,10 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
   private running = false;
   private readonly logger = new Logger(FcMobileSyncService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.FC_MOBILE_SYNC_ENABLED !== 'true') {
@@ -436,8 +440,11 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
           }
           continue;
         }
-        await this.prisma.fcMobileItem.create({ data: candidate });
+        const created = await this.prisma.fcMobileItem.create({ data: candidate });
         publishedCount += 1;
+        if (created.type === 'REDEEM_CODE' && created.redeemCode) {
+          void this.notifyNewRedeemCode(created.id, created.redeemCode);
+        }
       }
 
       await this.expireAndNotify(startedAt, [...expiredCodesSet]);
@@ -465,6 +472,38 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
       return { skipped: false, fetchedCount, publishedCount, rejectedCount, errors: [msg] };
     } finally {
       this.running = false;
+    }
+  }
+
+  private async notifyNewRedeemCode(itemId: string, code: string) {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true },
+        take: 1000,
+      });
+      const now = new Date();
+      for (let i = 0; i < users.length; i += 20) {
+        const batch = users.slice(i, i + 20);
+        await Promise.all(
+          batch.map((u) =>
+            this.notifications
+              .createForUser(u.id, {
+                type: 'ANNOUNCEMENT_PUBLISHED',
+                title: `New Redeem Code: ${code}`,
+                message: `Claim ${code} before it expires — tap to copy and redeem at EA.`,
+                href: '/events?tab=CODES',
+                entityType: 'FC_MOBILE_ITEM',
+                entityId: itemId,
+                dedupeKey: `fc-mobile-code:${itemId}`,
+                eventAt: now,
+              })
+              .catch(() => {}),
+          ),
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Redeem code alert skipped: ${err instanceof Error ? err.message : 'error'}`);
     }
   }
 }

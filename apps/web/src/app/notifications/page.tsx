@@ -12,9 +12,9 @@ import {
   FcErrorState,
   FcLoadingScreen,
   FcPageHeader,
-  FcPanel,
   FcStatusBadge,
 } from "@/components/fc/fc-ui";
+import { FcIcon, type FcIconName } from "@/components/fc/fc-icons";
 
 import {
   authenticatedRequest,
@@ -60,52 +60,45 @@ const actionTypes = [
   "FAIR_PLAY_UPDATED",
 ];
 
-function notificationIcon(type: string) {
+function notificationIconName(type: string): FcIconName {
   switch (type) {
     case "ANNOUNCEMENT_PUBLISHED":
-      return "📣";
+      return "announcement";
     case "LEAGUE_JOIN_REQUESTED":
-      return "👥";
+      return "team";
     case "LEAGUE_REQUEST_APPROVED":
-      return "✓";
-    case "LEAGUE_REQUEST_REJECTED":
-      return "×";
-    case "TOURNAMENT_CREATED":
-      return "🏆";
-    case "TOURNAMENT_REGISTRATION_OPENED":
-      return "＋";
     case "TOURNAMENT_APPLICATION_APPROVED":
-      return "✓";
-    case "TOURNAMENT_APPLICATION_REJECTED":
-      return "×";
-    case "FIXTURE_CREATED":
-      return "⚽";
-    case "FIXTURE_CHANGED":
-      return "↻";
-    case "MATCH_REMINDER":
-      return "⏱";
-    case "MATCH_READY":
-      return "⚡";
-    case "RESULT_SUBMITTED":
-      return "↑";
-    case "RESULT_REJECTED":
-      return "!";
     case "RESULT_CONFIRMED":
-      return "✓";
-    case "DISPUTE_OPENED":
-      return "⚠";
-    case "DISPUTE_RESOLVED":
-      return "⚖";
-    case "STATISTICS_UPDATED":
-      return "▥";
+      return "check";
+    case "LEAGUE_REQUEST_REJECTED":
+    case "TOURNAMENT_APPLICATION_REJECTED":
+    case "RESULT_REJECTED":
+      return "alert";
+    case "TOURNAMENT_CREATED":
     case "TOURNAMENT_COMPLETED":
-      return "★";
+      return "trophy";
+    case "TOURNAMENT_REGISTRATION_OPENED":
+      return "plus";
+    case "FIXTURE_CREATED":
+    case "FIXTURE_CHANGED":
+      return "football";
+    case "MATCH_REMINDER":
+      return "calendar";
+    case "MATCH_READY":
+      return "sparkle";
+    case "RESULT_SUBMITTED":
+      return "result";
+    case "DISPUTE_OPENED":
+    case "DISPUTE_RESOLVED":
+      return "war";
+    case "STATISTICS_UPDATED":
+      return "chart";
     case "ACHIEVEMENT_RECEIVED":
-      return "🏅";
+      return "award";
     case "FAIR_PLAY_UPDATED":
-      return "🛡";
+      return "shield";
     default:
-      return "●";
+      return "bell";
   }
 }
 
@@ -416,41 +409,42 @@ export default function NotificationsPage() {
           />
         ) : null}
 
-        <FcPanel className="p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="fc-segmented" role="group" aria-label="Notification filters">
-              {(
-                [
-                  ["inbox", `Inbox (${data.unreadCount})`],
-                  ["results", "Results"],
-                  ["actions", "Needs attention"],
-                  ["history", "History"],
-                ] as const
-              ).map(([value, label]) => (
+        <div className="space-y-2">
+          <div
+            className="flex gap-1 overflow-x-auto rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] [scrollbar-width:none]"
+            role="group"
+            aria-label="Notification filters"
+          >
+            {(
+              [
+                ["inbox", `Inbox (${data.unreadCount})`],
+                ["results", "Results"],
+                ["actions", "Needs attention"],
+                ["history", "History"],
+              ] as const
+            ).map(([value, label]) => {
+              const active = value === "results" ? resultView : filter === value;
+              return (
                 <button
                   key={value}
                   type="button"
-                  aria-pressed={value === "results" ? resultView : filter === value}
+                  aria-pressed={active}
                   disabled={busy}
                   onClick={() => setFilter(value === "results" ? "pending-results" : value)}
-                  className="disabled:opacity-50"
+                  className={
+                    active
+                      ? "min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600/90 to-sky-700/90 px-2 text-[11px] font-extrabold text-white shadow-sm disabled:opacity-50"
+                      : "min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl border border-transparent bg-transparent px-2 text-[11px] font-semibold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-elevated)] hover:text-[var(--theme-text)] disabled:opacity-50"
+                  }
                 >
                   {label}
                 </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              disabled={refreshing || busy}
-              onClick={() => void loadNotifications(true)}
-              className="theme-secondary-button min-h-10 rounded-[10px] border px-4 text-sm font-medium disabled:opacity-50"
-            >
-              {refreshing ? "Refreshing..." : "Refresh"}
-            </button>
+              );
+            })}
           </div>
+
           {resultView ? (
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--theme-border)] pt-4" role="group" aria-label="Result status filters">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Result status filters">
               {([
                 ["pending-results", "Pending results"],
                 ["confirmed-results", "Confirmed results"],
@@ -462,34 +456,49 @@ export default function NotificationsPage() {
                   aria-pressed={filter === value}
                   disabled={busy}
                   onClick={() => setFilter(value)}
-                  className={`${filter === value ? "theme-primary-button" : "theme-secondary-button"} min-h-11 rounded-[10px] border px-4 text-sm font-semibold disabled:opacity-50`}
+                  className={`${filter === value ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : "border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]"} min-h-10 rounded-xl border px-3.5 text-xs font-bold disabled:opacity-50`}
                 >
                   {label}
                 </button>
               ))}
             </div>
           ) : null}
-          <div className="mt-3 flex flex-col gap-3 border-t border-[var(--theme-border)] pt-3 sm:flex-row sm:items-end">
-            <label className="theme-text grid min-w-0 flex-1 gap-1.5 text-sm font-semibold">
-              Search loaded notifications
-              <input type="search" value={search} onChange={event => { setSearch(event.target.value); setLimit(20); }}
-                placeholder="Search titles and messages" className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 font-normal" />
+
+          <div className="flex items-center gap-2">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Search loaded notifications</span>
+              <input
+                type="search"
+                aria-label="Search loaded notifications"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); setLimit(20); }}
+                placeholder="Search notifications…"
+                className="theme-input min-h-11 min-w-0 w-full rounded-xl border px-3.5 text-sm font-normal"
+              />
             </label>
-            <label className="theme-text grid min-w-[160px] gap-1.5 text-sm font-semibold">
-              Category
-              <select
-                aria-label="Filter notifications by category"
-                value={typeFilter}
-                onChange={(event) => { setTypeFilter(event.target.value as "ALL" | "RESULTS" | "MATCHES" | "LEAGUES" | "ADMIN"); setLimit(20); }}
-                className="theme-input min-h-10 min-w-0 w-full rounded-xl border px-3 text-sm font-medium"
-              >
-                <option value="ALL">All categories</option>
-                <option value="RESULTS">Results &amp; stats</option>
-                <option value="MATCHES">Matches &amp; disputes</option>
-                <option value="LEAGUES">Leagues &amp; cups</option>
-                <option value="ADMIN">Fair play &amp; safety</option>
-              </select>
-            </label>
+            <button
+              type="button"
+              disabled={refreshing || busy}
+              onClick={() => void loadNotifications(true)}
+              className="theme-secondary-button min-h-11 shrink-0 rounded-xl border px-3.5 text-xs font-bold disabled:opacity-50"
+            >
+              {refreshing ? "…" : "Refresh"}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter notifications by category"
+              value={typeFilter}
+              onChange={(event) => { setTypeFilter(event.target.value as "ALL" | "RESULTS" | "MATCHES" | "LEAGUES" | "ADMIN"); setLimit(20); }}
+              className="theme-input min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
+            >
+              <option value="ALL">All categories</option>
+              <option value="RESULTS">Results &amp; stats</option>
+              <option value="MATCHES">Matches &amp; disputes</option>
+              <option value="LEAGUES">Leagues &amp; cups</option>
+              <option value="ADMIN">Fair play &amp; safety</option>
+            </select>
             {query ? (
               <button
                 type="button"
@@ -497,7 +506,7 @@ export default function NotificationsPage() {
                   setSearch("");
                   setLimit(20);
                 }}
-                className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold"
+                className="theme-secondary-button min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
               >
                 Clear search
               </button>
@@ -509,17 +518,17 @@ export default function NotificationsPage() {
                   setTypeFilter("ALL");
                   setLimit(20);
                 }}
-                className="theme-secondary-button min-h-10 rounded-lg border px-3 text-xs font-semibold"
+                className="theme-secondary-button min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
               >
                 Reset category
               </button>
             ) : null}
+            {query || typeFilter !== "ALL" ? (
+              <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} shown</p>
+            ) : null}
           </div>
-          {query || typeFilter !== "ALL" ? <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} loaded notifications match.</p>
-          </div> : null}
-          {query && data.unreadCount > 0 ? <p className="theme-secondary-text mt-2 text-xs">Mark all as read applies to your entire inbox, not only the search results.</p> : null}
-        </FcPanel>
+          {query && data.unreadCount > 0 ? <p className="theme-secondary-text text-xs">Mark all as read applies to your entire inbox, not only the search results.</p> : null}
+        </div>
 
         <p className="theme-muted text-sm" role="status">
           {filter === "pending-results"
@@ -546,8 +555,8 @@ export default function NotificationsPage() {
                 className="fc-notification-item theme-panel rounded-2xl border p-4 sm:p-5"
               >
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:flex sm:gap-4">
-                  <span aria-hidden="true" className="theme-soft-accent grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-base font-semibold">
-                    {notificationIcon(notification.type)}
+                  <span aria-hidden="true" className="theme-soft-accent grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sky-300">
+                    <FcIcon name={notificationIconName(notification.type)} size={19} />
                   </span>
 
                   <div className="min-w-0 flex-1">

@@ -100,6 +100,24 @@ export function ArenaHubTicker() {
   const hub = useEventsPreview();
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  async function copyTickerCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = code;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      document.body.removeChild(area);
+    }
+    setCopiedCode(code);
+    window.setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+  }
 
   const headlines = useMemo(() => {
     const all = [...(hub?.items ?? [])];
@@ -180,21 +198,30 @@ export function ArenaHubTicker() {
         {badgeText}
       </span>
       {activeHeadline ? (
-        <Link
-          key={activeHeadline.id}
-          href={`/events?tab=${tabForItem(activeHeadline)}`}
-          className={styles.tickerLink}
-        >
+        <div key={activeHeadline.id} className={styles.tickerLink}>
           <span className={styles.tickerTopRow}>
             <span className={`${styles.tickerTag} ${tagToneClass}`}>
               {shortTag(activeHeadline)}
             </span>
             {activeHeadline.redeemCode && (
-              <code className={styles.tickerCodeChip}>{activeHeadline.redeemCode}</code>
+              <button
+                type="button"
+                className={styles.tickerCodeBtn}
+                aria-label={`Copy redeem code ${activeHeadline.redeemCode}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  void copyTickerCode(activeHeadline.redeemCode!);
+                }}
+              >
+                <code>{copiedCode === activeHeadline.redeemCode ? "COPIED!" : activeHeadline.redeemCode}</code>
+              </button>
             )}
             <span className={styles.tickerMeta}>
               {isCode
-                ? "Claim"
+                ? copiedCode === activeHeadline.redeemCode
+                  ? "Ready"
+                  : "Tap to copy"
                 : isPlayer
                   ? "Cards"
                   : activeHeadline.confidence === "CONFIRMED"
@@ -203,8 +230,10 @@ export function ArenaHubTicker() {
               {headlines.length > 1 ? ` · ${activeIndex + 1}/${headlines.length}` : ""}
             </span>
           </span>
-          <span className={styles.tickerTitle}>{activeHeadline.title}</span>
-        </Link>
+          <Link href={`/events?tab=${tabForItem(activeHeadline)}`} className={styles.tickerTitle}>
+            {activeHeadline.title}
+          </Link>
+        </div>
       ) : (
         <Link href="/events?tab=CODES" className={styles.tickerLink}>
           <span className={styles.tickerTopRow}>

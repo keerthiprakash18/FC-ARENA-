@@ -485,7 +485,7 @@ export function InlineResultPanel({
               href={
                 `${matchHref}#result-update`
               }
-              className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[#284154] bg-[#14212D] px-3.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#38BDF8]/35"
+              className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3.5 text-xs font-semibold text-[var(--theme-text)] transition hover:border-sky-400/50"
             >
               Match Room / Correction
             </Link>
@@ -515,7 +515,7 @@ export function InlineResultPanel({
           </div>
 
           {pendingResult ? (
-            <div className="mt-4 rounded-[10px] border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5 text-xs leading-5 text-amber-200">
+            <div className="mt-4 rounded-[10px] border border-sky-400/30 bg-sky-500/10 px-3 py-2.5 text-xs leading-5 text-sky-100">
               Shared pending result:{' '}
               <span className="font-black">
                 {
@@ -576,7 +576,7 @@ export function InlineResultPanel({
                   aria-label={
                     `${homeName} score`
                   }
-                  className="min-h-11 w-full rounded-[10px] border border-[#253140] bg-[#151C26] px-3 text-center text-lg font-black outline-none focus:border-[#38BDF8]"
+                  className="theme-input min-h-11 w-full rounded-[10px] border px-3 text-center text-lg font-black outline-none focus:border-sky-400"
                 />
               </label>
 
@@ -614,7 +614,7 @@ export function InlineResultPanel({
                   aria-label={
                     `${awayName} score`
                   }
-                  className="min-h-11 w-full rounded-[10px] border border-[#253140] bg-[#151C26] px-3 text-center text-lg font-black outline-none focus:border-[#38BDF8]"
+                  className="theme-input min-h-11 w-full rounded-[10px] border px-3 text-center text-lg font-black outline-none focus:border-sky-400"
                 />
               </label>
             </div>

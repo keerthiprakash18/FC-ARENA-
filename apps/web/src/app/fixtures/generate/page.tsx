@@ -522,7 +522,7 @@ export default function FixtureGeneratorSetupPage() {
                     })
                 }
                 placeholder="FC Arena Premier League Season 1"
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC] outline-none focus:border-[#38BDF8]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC] outline-none focus:border-[#38BDF8]"
               />
               {error.startsWith('Fixture List Name') ? <span id="fixture-name-error" role="alert" className="theme-tone-danger rounded-lg p-2 text-sm">{error}</span> : null}
             </label>
@@ -556,7 +556,7 @@ export default function FixtureGeneratorSetupPage() {
                         [],
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
               >
                 {memberships.map(
                   (
@@ -635,7 +635,7 @@ export default function FixtureGeneratorSetupPage() {
                     });
                   }
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
               >
                 <option value="">
                   Select Draft Tournament
@@ -700,7 +700,7 @@ export default function FixtureGeneratorSetupPage() {
                         draft.participantType ===
                         value
                           ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[#253140] bg-[#151C26] text-[#A7B0BE]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
                       }`}
                     >
                       {value ===
@@ -742,7 +742,7 @@ export default function FixtureGeneratorSetupPage() {
                         ),
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
               />
               {error.startsWith('Participant count') ? <span id="fixture-count-error" role="alert" className="theme-tone-danger rounded-lg p-2 text-sm">{error}</span> : null}
             </label>
@@ -784,7 +784,7 @@ export default function FixtureGeneratorSetupPage() {
                         draft.meetings ===
                         value
                           ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[#253140] bg-[#151C26] text-[#A7B0BE]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
                       }`}
                     >
                       {
@@ -817,7 +817,7 @@ export default function FixtureGeneratorSetupPage() {
                           .value as FixtureGeneratorDraft['method'],
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
               >
                 <option value="ROUND_ROBIN">
                   Round Robin
@@ -864,7 +864,7 @@ export default function FixtureGeneratorSetupPage() {
                             [],
                         })
                     }
-                    className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                    className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
                   >
                     <option value="TOURNAMENT">
                       Whole Tournament
@@ -905,7 +905,7 @@ export default function FixtureGeneratorSetupPage() {
                               [],
                           })
                       }
-                      className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-[#F8FAFC]"
+                      className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
                     >
                       <option value="">
                         Select Group
@@ -938,7 +938,7 @@ export default function FixtureGeneratorSetupPage() {
 
 
           {selectedTournament ? (
-            <div className="mt-5 rounded-xl border border-[#253140] bg-[#151C26] p-4 text-sm text-[#A7B0BE]">
+            <div className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm text-[#A7B0BE]">
               <span className="font-semibold text-[#F8FAFC]">
                 {
                   selectedTournament.name

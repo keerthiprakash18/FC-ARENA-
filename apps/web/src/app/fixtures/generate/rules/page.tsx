@@ -315,7 +315,7 @@ export default function FixtureRulesPage() {
                         draft.meetings ===
                         value
                           ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[#253140] bg-[#151C26] text-[#A7B0BE]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
                       }`}
                     >
                       {
@@ -367,7 +367,7 @@ export default function FixtureRulesPage() {
                         draft.method ===
                         value
                           ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[#253140] bg-[#151C26] text-[#A7B0BE]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
                       }`}
                     >
                       {
@@ -423,7 +423,7 @@ export default function FixtureRulesPage() {
                         draft.homeAwayMode ===
                         value
                           ? 'border-sky-400/30 bg-sky-400/[0.10]'
-                          : 'border-[#253140] bg-[#151C26]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)]'
                       }`}
                     >
                       <p className="text-sm font-semibold text-[#F8FAFC]">
@@ -469,7 +469,7 @@ export default function FixtureRulesPage() {
                   40
                 }
                 placeholder="Matchday"
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
               />
             </label>
 
@@ -495,7 +495,7 @@ export default function FixtureRulesPage() {
                           .value,
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
               />
             </label>
 
@@ -526,7 +526,7 @@ export default function FixtureRulesPage() {
                           ),
                       })
                   }
-                  className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                  className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 />
 
                 <span className="text-sm text-[#6F7B8A]">
@@ -557,7 +557,7 @@ export default function FixtureRulesPage() {
                           .value,
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
               />
             </label>
             </div></details>
@@ -566,7 +566,7 @@ export default function FixtureRulesPage() {
 
           {draft.method !==
           'MANUAL' ? (
-            <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-[#253140] bg-[#151C26] p-4">
+            <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <div>
                 <p className="text-xs text-[#6F7B8A]">
                   Participants
@@ -623,7 +623,7 @@ export default function FixtureRulesPage() {
                 '/fixtures/generate/participants',
               );
             }}
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[#151C26]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

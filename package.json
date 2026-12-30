@@ -54,7 +54,8 @@
     },
     "picomatch": "npm:@ryotsu/picomatch@4.0.7-a",
     "fast-xml-parser": "5.12.1",
-    "minimatch@11.0.9": "11.0.21",
+    "minimatch": "11.0.31",
+    "@grpc/grpc-js": "1.14.7",
     "semver@6.3.1": "6.3.2"
   },
   "devDependencies": {

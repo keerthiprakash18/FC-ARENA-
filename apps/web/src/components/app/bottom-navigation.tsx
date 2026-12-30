@@ -9,6 +9,7 @@ import {
   mobilePrimaryNavigation,
   type PrimaryNavigationItem,
 } from './primary-navigation';
+import { useSessionNotifications } from './session-shell-provider';
 
 export function BottomNavigation({
   active,
@@ -17,6 +18,8 @@ export function BottomNavigation({
   active: string;
   items?: PrimaryNavigationItem[];
 }) {
+  const session = useSessionNotifications();
+  const unreadMessages = session?.unreadMessages ?? 0;
   return (
     <nav
       className="theme-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
@@ -62,13 +65,19 @@ export function BottomNavigation({
                 }
                 className="theme-bottom-item relative flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition duration-200"
               >
-                <span className="theme-bottom-icon grid h-8 w-8 place-items-center rounded-lg">
+                <span className="theme-bottom-icon relative grid h-8 w-8 place-items-center rounded-lg">
                   <FcIcon
                     name={
                       item.icon
                     }
                     size={20}
                   />
+                  {item.href === '/more' && unreadMessages > 0 ? (
+                    <span
+                      aria-label={`${unreadMessages} unread direct messages`}
+                      className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-sky-400 ring-2 ring-[var(--theme-bg)]"
+                    />
+                  ) : null}
                 </span>
 
                 <span className="max-w-full truncate text-[11px] leading-tight">

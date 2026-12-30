@@ -7,6 +7,7 @@ import { useAppRefresh } from '@/lib/app-refresh';
 import { TournamentFormatGuide } from '@/components/tournaments/tournament-format-guide';
 import { MatchTimeCoordination } from '@/components/matches/match-time-coordination';
 import { MatchRoomChat } from '@/components/matches/match-room-chat';
+import { MatchPredictionCard } from '@/components/matches/match-prediction-card';
 import { DuoAggregateInputs, readDuoAggregateForm, type DuoGame } from '@/components/matches/duo-aggregate-inputs';
 import { DuoResultPanel, type DuoProgressContext } from '@/components/matches/duo-result-panel';
 import type { TournamentFormatDescription } from '@/lib/tournament-format-guide';
@@ -1365,6 +1366,7 @@ function MatchRoom() {
         </section>
         <FcNotice>{message}</FcNotice>
         <FcNotice tone="error">{error}</FcNotice>
+        <MatchPredictionCard matchId={match.id} refreshKey={confirmed ? 1 : 0} />
 
         {canSubmit && !match.tournament.duoAggregateEnabled ? <div className="theme-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4" aria-label="Result draft">
           <p className="theme-muted text-sm" role="status">{draft.status || 'Scores and screenshots are saved on this device for 7 days.'}</p>

@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Req,
   UseGuards,
   UseFilters,
@@ -15,6 +16,7 @@ import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ExperienceService } from './experience.service.js';
+import { CoinBountiesService } from './coin-bounties.service.js';
 import { PLAYER_FRAMES, type PlayerFrame } from './experience-policy.js';
 
 class SelectFrameDto {
@@ -27,7 +29,18 @@ type AuthenticatedRequest = Request & { user: AccessTokenPayload };
 @Controller('experience')
 @UseGuards(JwtAuthGuard)
 export class ExperienceController {
-  constructor(private readonly experience: ExperienceService) {}
+  constructor(
+    private readonly experience: ExperienceService,
+    private readonly bounties: CoinBountiesService,
+  ) {}
+  @Get('bounties')
+  weeklyBounties(@Req() request: AuthenticatedRequest) {
+    return this.bounties.getWeeklyBounties(request.user.sub);
+  }
+  @Post('bounties/:key/claim')
+  claimBounty(@Req() request: AuthenticatedRequest, @Param('key') key: string) {
+    return this.bounties.claimBounty(request.user.sub, key);
+  }
   @Get('me')
   mine(@Req() request: AuthenticatedRequest) {
     return this.experience.getMine(request.user.sub);

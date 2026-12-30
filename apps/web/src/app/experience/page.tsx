@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { PlayerJourney } from "@/components/experience/player-journey";
 import { DailyRewards } from '@/components/experience/daily-rewards';
+import { WeeklyBountiesPanel } from '@/components/experience/weekly-bounties-panel';
 import {
   authenticatedRequest,
   getCurrentUser,
@@ -66,9 +67,12 @@ export default function ExperiencePage() {
           <>
             <nav className="flex flex-wrap gap-2" aria-label="Player journey sections">
               <a href="#daily-check-in" className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold">Daily check-in</a>
+              <a href="#bounties" className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold">Bounties</a>
+              <a href="#predictions" className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold">Pick&apos;em</a>
               <a href="#player-progress" className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold">Missions &amp; progress</a>
             </nav>
             <DailyRewards userId={user.id} full />
+            <WeeklyBountiesPanel />
             <div id="player-progress" className="scroll-mt-24">
             <PlayerJourney
             full

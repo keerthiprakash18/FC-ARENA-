@@ -12,6 +12,7 @@ import { refreshFantasyAfterResult } from './fantasy-result-hook.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MatchRealtimeService } from '../matches/match-realtime.service.js';
+import { MatchPredictionsService } from '../matches/match-predictions.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
 import {
@@ -81,6 +82,7 @@ export class ResultsService {
       MatchRealtimeService,
     @Optional() private readonly fantasy?: FantasyService,
     @Optional() private readonly cache?: RedisCacheService,
+    @Optional() private readonly predictions?: MatchPredictionsService,
   ) {}
 
   private async duoAliases(db: Pick<Prisma.TransactionClient, 'auditLog'>, fixture: {
@@ -1080,6 +1082,11 @@ export class ResultsService {
     );
 
     refreshFantasyAfterResult(this.fantasy, initial.match.tournamentId);
+    if (this.predictions) {
+      void this.predictions
+        .settleMatch(initial.match.id, initial.homeScore, initial.awayScore)
+        .catch(() => {});
+    }
     if (this.cache) {
       void Promise.all([
         this.cache.delByPrefix('league-rankings:v1:'),

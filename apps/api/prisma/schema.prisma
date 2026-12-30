@@ -643,6 +643,8 @@ model User {
   matchChatMessages      MatchChatMessage[]   @relation("MatchChatSender")
   deletedMatchChatMsgs   MatchChatMessage[]   @relation("MatchChatDeleter")
   reportedMatchChatMsgs  MatchChatMessage[]   @relation("MatchChatReporter")
+  matchPredictions       MatchPrediction[]
+  coinBountyClaims       CoinBountyClaim[]
 
   @@index([status])
   @@map("users")
@@ -1143,6 +1145,7 @@ model Match {
   ocrExtractions    OcrExtraction[]
   timeProposals     MatchTimeProposal[]
   chatMessages      MatchChatMessage[]
+  predictions       MatchPrediction[]
   disputes          MatchDispute[]
   standingAdjustments TournamentStandingAdjustment[]
   arenaPost         ArenaPost?
@@ -2179,4 +2182,39 @@ model FcMobileSyncRun {
 
   @@index([startedAt])
   @@map("fc_mobile_sync_runs")
+}
+
+model MatchPrediction {
+  id          String    @id @default(uuid()) @db.Uuid
+  matchId     String    @db.Uuid
+  userId      String    @db.Uuid
+  pick        String    @db.VarChar(8)
+  status      String    @default("PENDING") @db.VarChar(16)
+  rewardCoins Int       @default(0)
+  settledAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@index([userId, status])
+  @@index([matchId, status])
+  @@map("match_predictions")
+}
+
+model CoinBountyClaim {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  weekKey     String   @db.VarChar(10)
+  bountyKey   String   @db.VarChar(32)
+  rewardCoins Int
+  claimedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekKey, bountyKey])
+  @@index([weekKey, bountyKey])
+  @@map("coin_bounty_claims")
 }

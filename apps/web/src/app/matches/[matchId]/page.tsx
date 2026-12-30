@@ -6,6 +6,7 @@ import { useAppRefresh } from '@/lib/app-refresh';
 
 import { TournamentFormatGuide } from '@/components/tournaments/tournament-format-guide';
 import { MatchTimeCoordination } from '@/components/matches/match-time-coordination';
+import { compressScreenshotForOcr } from '@/lib/compress-image';
 import { MatchRoomChat } from '@/components/matches/match-room-chat';
 import { MatchPredictionCard } from '@/components/matches/match-prediction-card';
 import { DuoAggregateInputs, readDuoAggregateForm, type DuoGame } from '@/components/matches/duo-aggregate-inputs';
@@ -704,16 +705,16 @@ function MatchRoom() {
       return;
     }
 
-    const uploadBody = new FormData();
-
-    uploadBody.append("screenshot", screenshot);
-
     setBusy(true);
     setMessage("");
     setError("");
     setUploadProgress(0);
 
     try {
+      const prepared = await compressScreenshotForOcr(screenshot);
+      const uploadBody = new FormData();
+      uploadBody.append("screenshot", prepared);
+
       const response = await authenticatedUpload<{
         success: true;
 
@@ -734,7 +735,11 @@ function MatchRoom() {
       draft.setFile(null);
       setUploadProgress(100);
 
-      setMessage(response.data.message);
+      const savedPct =
+        prepared.size < screenshot.size
+          ? ` (optimized ${Math.round((1 - prepared.size / screenshot.size) * 100)}% smaller)`
+          : "";
+      setMessage(`${response.data.message}${savedPct}`);
 
       formElement.reset();
 

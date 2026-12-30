@@ -8,11 +8,13 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { ChatRealtimeService } from './chat-realtime.service.js';
 import { ReportChatMessageDto, SendChatMessageDto } from './chat-utils.js';
 import { DirectMessagesService } from './direct-messages.service.js';
 
@@ -21,7 +23,63 @@ type AuthenticatedRequest = Request & { user: AccessTokenPayload };
 @Controller('messages')
 @UseGuards(JwtAuthGuard)
 export class DirectMessagesController {
-  constructor(private readonly dms: DirectMessagesService) {}
+  constructor(
+    private readonly dms: DirectMessagesService,
+    private readonly authGuard: JwtAuthGuard,
+    private readonly realtime: ChatRealtimeService,
+  ) {}
+
+  @Get('events')
+  async stream(
+    @Req() request: AuthenticatedRequest,
+    @Res() response: Response,
+  ) {
+    const userId = request.user.sub;
+    response.status(200);
+    response.setHeader('Content-Type', 'text/event-stream');
+    response.setHeader('Cache-Control', 'no-cache, no-transform');
+    response.setHeader('Connection', 'keep-alive');
+    response.setHeader('X-Accel-Buffering', 'no');
+    response.flushHeaders?.();
+
+    let closed = false;
+    let pending = 0;
+    let queue = Promise.resolve();
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let unsubscribe = () => {};
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      if (heartbeat) clearInterval(heartbeat);
+      unsubscribe();
+      if (!response.writableEnded) response.end();
+    };
+    const send = (event: unknown) => {
+      if (closed || response.writableEnded) return;
+      if (response.writableLength > 65_536) { cleanup(); return; }
+      response.write(`event: dm\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+    const enqueue = (write: () => void) => {
+      if (closed) return;
+      if (pending >= 32) { cleanup(); return; }
+      pending++;
+      queue = queue.then(async () => {
+        if (closed) return;
+        await this.authGuard.authenticateRequest(request);
+        if (!closed) write();
+      }).catch(() => cleanup()).finally(() => { pending--; });
+    };
+    send({ type: 'connected', at: new Date().toISOString() });
+    unsubscribe = this.realtime.subscribe(`user:${userId}`, (event) => enqueue(() => send(event)));
+    heartbeat = setInterval(() => enqueue(() => {
+      if (response.writableLength > 65_536) cleanup();
+      else if (!closed && !response.writableEnded) response.write(': heartbeat\n\n');
+    }), 20_000);
+    heartbeat.unref?.();
+    response.on('close', cleanup);
+    request.on('aborted', cleanup);
+    if (response.destroyed || request.aborted) cleanup();
+  }
 
   @Get('unread-count')
   unreadCount(@Req() request: AuthenticatedRequest) {

@@ -4,7 +4,13 @@ import { useCallback, useEffect, useRef, useState, Suspense, type FormEvent } fr
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app/app-shell';
 import { FcPageHeader } from '@/components/fc/fc-ui';
-import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
+import {
+  authenticatedRequest,
+  getCurrentUser,
+  subscribeAuthenticatedEvents,
+  type CurrentUser,
+  type RealtimeConnectionState,
+} from '@/lib/auth-client';
 
 interface ThreadSummary {
   peerUserId: string;
@@ -34,6 +40,7 @@ interface DmMessage {
   reported: boolean;
   canDelete: boolean;
   canReport: boolean;
+  pending?: boolean;
 }
 
 interface ConversationPayload {
@@ -65,11 +72,14 @@ function MessagesPageInner() {
   const [players, setPlayers] = useState<PlayerOption[]>([]);
   const [search, setSearch] = useState('');
   const [convo, setConvo] = useState<ConversationPayload | null>(null);
+  const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>('connecting');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
+  const activePeerIdRef = useRef<string | null>(activePeerId);
+  activePeerIdRef.current = activePeerId;
 
   const loadThreads = useCallback(async () => {
     try {
@@ -101,9 +111,66 @@ function MessagesPageInner() {
     }
   }, []);
 
+  const loadThreadsRef = useRef(loadThreads);
+  loadThreadsRef.current = loadThreads;
+  const loadConvoRef = useRef(loadConvo);
+  loadConvoRef.current = loadConvo;
+
   useEffect(() => {
     void loadThreads();
   }, [loadThreads]);
+
+  const userId = user?.id ?? null;
+
+  useEffect(() => {
+    if (!userId) return;
+    const stop = subscribeAuthenticatedEvents(
+      '/messages/events',
+      (event) => {
+        const payload = event.data as {
+          type?: string;
+          data?: { peerUserId?: string; readAt?: string; messageId?: string };
+        } | null;
+        if (!payload?.type) return;
+        const currentPeer = activePeerIdRef.current;
+        const eventPeer = payload.data?.peerUserId;
+        if (payload.type === 'dm_message') {
+          if (currentPeer && eventPeer === currentPeer) {
+            void loadConvoRef.current(currentPeer);
+          }
+          void loadThreadsRef.current();
+          window.dispatchEvent(new Event('fc-arena:messages-changed'));
+        } else if (payload.type === 'dm_deleted') {
+          if (currentPeer && eventPeer === currentPeer) {
+            void loadConvoRef.current(currentPeer);
+          }
+          void loadThreadsRef.current();
+        } else if (payload.type === 'dm_read') {
+          const readAt = payload.data?.readAt;
+          if (currentPeer && eventPeer === currentPeer && typeof readAt === 'string') {
+            setConvo((prev) =>
+              prev && prev.peer.id === currentPeer
+                ? {
+                    ...prev,
+                    messages: prev.messages.map((m) =>
+                      m.senderUserId === prev.myUserId && !m.readAt ? { ...m, readAt } : m,
+                    ),
+                  }
+                : prev,
+            );
+          }
+        }
+      },
+      (state) => {
+        setRealtimeState(state);
+        if (state === 'connected') {
+          void loadThreadsRef.current();
+          if (activePeerIdRef.current) void loadConvoRef.current(activePeerIdRef.current);
+        }
+      },
+    );
+    return stop;
+  }, [userId]);
 
   useEffect(() => {
     if (!activePeerId) {
@@ -111,11 +178,15 @@ function MessagesPageInner() {
       return;
     }
     void loadConvo(activePeerId);
+  }, [activePeerId, loadConvo]);
+
+  useEffect(() => {
+    if (!activePeerId || realtimeState === 'connected') return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void loadConvo(activePeerId);
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [activePeerId, loadConvo]);
+  }, [activePeerId, realtimeState, loadConvo]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -123,18 +194,43 @@ function MessagesPageInner() {
 
   async function onSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activePeerId || !draft.trim() || busy) return;
+    const body = draft.trim();
+    if (!activePeerId || !body || busy) return;
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: DmMessage = {
+      id: tempId,
+      senderUserId: convo?.myUserId ?? user?.id ?? '',
+      senderName: user?.player?.identity?.inGameName || user?.fullName || 'You',
+      body,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+      reported: false,
+      canDelete: false,
+      canReport: false,
+      pending: true,
+    };
+    setDraft('');
     setBusy(true);
     setError('');
     setNotice('');
+    setConvo((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
     try {
-      await authenticatedRequest(`/messages/${encodeURIComponent(activePeerId)}`, {
-        method: 'POST',
-        body: JSON.stringify({ body: draft.trim() }),
+      const res = await authenticatedRequest<{ success: true; data: { message: DmMessage } }>(
+        `/messages/${encodeURIComponent(activePeerId)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        },
+      );
+      setConvo((prev) => {
+        if (!prev) return prev;
+        const withoutTemp = prev.messages.filter((m) => m.id !== tempId && m.id !== res.data.message.id);
+        return { ...prev, messages: [...withoutTemp, res.data.message] };
       });
-      setDraft('');
-      await Promise.all([loadConvo(activePeerId), loadThreads()]);
+      void loadThreads();
     } catch (err) {
+      setConvo((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev));
+      setDraft(body);
       setError(err instanceof Error ? err.message : 'Could not send message.');
     } finally {
       setBusy(false);
@@ -142,20 +238,22 @@ function MessagesPageInner() {
   }
 
   async function deleteMsg(messageId: string) {
-    if (!activePeerId || busy) return;
+    if (!activePeerId || busy || messageId.startsWith('temp-')) return;
     setBusy(true);
+    setConvo((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== messageId) } : prev));
     try {
       await authenticatedRequest(`/messages/item/${encodeURIComponent(messageId)}`, { method: 'DELETE' });
-      await Promise.all([loadConvo(activePeerId), loadThreads()]);
+      void loadThreads();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete message.');
+      await loadConvo(activePeerId);
     } finally {
       setBusy(false);
     }
   }
 
   async function reportMsg(messageId: string) {
-    if (busy) return;
+    if (busy || messageId.startsWith('temp-')) return;
     setBusy(true);
     setNotice('');
     try {
@@ -180,11 +278,24 @@ function MessagesPageInner() {
           title="Direct Messages"
           icon="announcement"
           subtitle="Private 1-on-1 conversations with league players."
-          action={activePeerId ? (
-            <button type="button" onClick={() => router.push('/messages')} className="theme-secondary-button min-h-10 rounded-xl border px-3 text-xs font-bold">
-              All chats
-            </button>
-          ) : undefined}
+          action={
+            <div className="flex items-center gap-2">
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
+                  realtimeState === 'connected'
+                    ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
+                }`}
+              >
+                {realtimeState === 'connected' ? '● LIVE' : '● SYNCING'}
+              </span>
+              {activePeerId ? (
+                <button type="button" onClick={() => router.push('/messages')} className="theme-secondary-button min-h-10 rounded-xl border px-3 text-xs font-bold">
+                  All chats
+                </button>
+              ) : null}
+            </div>
+          }
         />
         {notice ? <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200" role="status">{notice}</p> : null}
         {error ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200" role="alert">{error}</p> : null}
@@ -208,15 +319,22 @@ function MessagesPageInner() {
                 const mine = msg.senderUserId === convo.myUserId;
                 return (
                   <article key={msg.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                    <div className="mb-1 flex items-center gap-2 px-1 text-[10px]">
-                      <span className="theme-muted">{formatTime(msg.createdAt)}</span>
+                    <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px]">
+                      <span className="theme-muted">{msg.pending ? 'Sending…' : formatTime(msg.createdAt)}</span>
+                      {mine && !msg.pending ? (
+                        msg.readAt ? (
+                          <span className="font-bold text-sky-300" aria-label="Seen" title="Seen">✓✓</span>
+                        ) : (
+                          <span className="theme-muted font-bold" aria-label="Sent" title="Sent">✓</span>
+                        )
+                      ) : null}
                     </div>
                     <div
                       className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed sm:max-w-[70%] ${
                         mine
                           ? 'border-sky-400/40 bg-sky-500/20 text-white'
                           : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-100'
-                      }`}
+                      } ${msg.pending ? 'opacity-75' : ''}`}
                     >
                       {msg.body}
                     </div>

@@ -20,9 +20,8 @@ interface PlayerMatchRow {
   tournamentCode: string;
   roundName: string;
   confirmedAt: Date;
-  homeScore: number;
-  awayScore: number;
-  playerIsHome: boolean;
+  playerScore: number;
+  opponentScore: number;
   opponentName: string | null;
   opponentPlayerCode: string | null;
 }
@@ -173,19 +172,45 @@ export class PublicGrowthService {
         WITH confirmed AS (
           SELECT
             m.id,
-            result."homeScore",
-            result."awayScore",
-            (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text) AS is_home
+            CASE
+              WHEN dg.game_count > 0 THEN dg.goals_for
+              WHEN side.is_home THEN result."homeScore"
+              ELSE result."awayScore"
+            END AS goals_for,
+            CASE
+              WHEN dg.game_count > 0 THEN dg.goals_against
+              WHEN side.is_home THEN result."awayScore"
+              ELSE result."homeScore"
+            END AS goals_against
           FROM match_result_stat_events current_event
           JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
             AND m.id = current_event."matchId"
           JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
           JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
           JOIN tournaments t ON t.id = m."tournamentId"
+          CROSS JOIN LATERAL (
+            SELECT (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text) AS is_home
+          ) side
+          LEFT JOIN LATERAL (
+            SELECT
+              COUNT(*)::int AS game_count,
+              COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'homeGoals')::int ELSE (g->>'awayGoals')::int END), 0)::int AS goals_for,
+              COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'awayGoals')::int ELSE (g->>'homeGoals')::int END), 0)::int AS goals_against
+            FROM jsonb_array_elements(
+              CASE
+                WHEN t."duoAggregateEnabled" = true AND jsonb_typeof(result."duoGames") = 'array'
+                  THEN result."duoGames"
+                ELSE '[]'::jsonb
+              END
+            ) AS g
+            WHERE (g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text)
+              AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+              AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
+          ) dg ON true
           WHERE current_event.type = 'APPLY'
             AND m.status = 'COMPLETED'
             AND result.status = 'CONFIRMED'
-            AND t.visibility = 'PUBLIC'
+            AND t.visibility IN ('PUBLIC', 'LEAGUE')
             AND (
               (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
               OR (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)
@@ -193,17 +218,17 @@ export class PublicGrowthService {
         )
         SELECT
           COUNT(*)::int AS matches,
-          COUNT(*) FILTER (WHERE (is_home AND "homeScore" > "awayScore") OR (NOT is_home AND "awayScore" > "homeScore"))::int AS wins,
-          COUNT(*) FILTER (WHERE "homeScore" = "awayScore")::int AS draws,
-          COUNT(*) FILTER (WHERE (is_home AND "homeScore" < "awayScore") OR (NOT is_home AND "awayScore" < "homeScore"))::int AS losses,
-          COALESCE(SUM(CASE WHEN is_home THEN "homeScore" ELSE "awayScore" END), 0)::int AS "goalsFor",
-          COALESCE(SUM(CASE WHEN is_home THEN "awayScore" ELSE "homeScore" END), 0)::int AS "goalsAgainst"
+          COUNT(*) FILTER (WHERE goals_for > goals_against)::int AS wins,
+          COUNT(*) FILTER (WHERE goals_for = goals_against)::int AS draws,
+          COUNT(*) FILTER (WHERE goals_for < goals_against)::int AS losses,
+          COALESCE(SUM(goals_for), 0)::int AS "goalsFor",
+          COALESCE(SUM(goals_against), 0)::int AS "goalsAgainst"
         FROM confirmed
       `),
       this.prisma.achievement.findMany({
         where: {
           userId,
-          tournament: { visibility: 'PUBLIC' },
+          tournament: { visibility: { in: ['PUBLIC', 'LEAGUE'] } },
         },
         orderBy: { awardedAt: 'desc' },
         take: 10,
@@ -218,45 +243,65 @@ export class PublicGrowthService {
         where: {
           userId,
           registration: { status: 'APPROVED' },
-          tournament: { visibility: 'PUBLIC', status: { not: 'CANCELLED' } },
+          tournament: { visibility: { in: ['PUBLIC', 'LEAGUE'] }, status: { not: 'CANCELLED' } },
         },
       }),
       this.prisma.$queryRaw<PlayerMatchRow[]>(Prisma.sql`
         SELECT
           m.id AS "matchId",
-          t.name AS "tournamentName",
-          t.code AS "tournamentCode",
+          CASE WHEN t.visibility = 'PUBLIC' THEN t.name ELSE 'FC ARENA League' END AS "tournamentName",
+          CASE WHEN t.visibility = 'PUBLIC' THEN t.code ELSE '' END AS "tournamentCode",
           fixture."roundName" AS "roundName",
           COALESCE(result."reviewedAt", result."updatedAt") AS "confirmedAt",
-          result."homeScore" AS "homeScore",
-          result."awayScore" AS "awayScore",
-          ((current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)) AS "playerIsHome",
           CASE
-            WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
-              THEN COALESCE(away_id."inGameName", away_user."fullName")
-            ELSE COALESCE(home_id."inGameName", home_user."fullName")
-          END AS "opponentName",
+            WHEN dg.game_count > 0 THEN dg.goals_for
+            WHEN side.is_home THEN result."homeScore"
+            ELSE result."awayScore"
+          END AS "playerScore",
           CASE
-            WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
-              THEN away_player."playerCode"
-            ELSE home_player."playerCode"
-          END AS "opponentPlayerCode"
+            WHEN dg.game_count > 0 THEN dg.goals_against
+            WHEN side.is_home THEN result."awayScore"
+            ELSE result."homeScore"
+          END AS "opponentScore",
+          COALESCE(opp_id."inGameName", opp_user."fullName") AS "opponentName",
+          opp_player."playerCode" AS "opponentPlayerCode"
         FROM match_result_stat_events current_event
         JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
           AND m.id = current_event."matchId"
         JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
         JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
         JOIN tournaments t ON t.id = m."tournamentId"
-        LEFT JOIN players home_player ON home_player."userId"::text = (current_event.payload #>> '{home,userIds,0}')
-        LEFT JOIN player_identities home_id ON home_id."playerId" = home_player.id
-        LEFT JOIN users home_user ON home_user.id = home_player."userId"
-        LEFT JOIN players away_player ON away_player."userId"::text = (current_event.payload #>> '{away,userIds,0}')
-        LEFT JOIN player_identities away_id ON away_id."playerId" = away_player.id
-        LEFT JOIN users away_user ON away_user.id = away_player."userId"
+        CROSS JOIN LATERAL (
+          SELECT (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text) AS is_home
+        ) side
+        LEFT JOIN LATERAL (
+          SELECT
+            COUNT(*)::int AS game_count,
+            COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'homeGoals')::int ELSE (g->>'awayGoals')::int END), 0)::int AS goals_for,
+            COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userId}::text THEN (g->>'awayGoals')::int ELSE (g->>'homeGoals')::int END), 0)::int AS goals_against,
+            (ARRAY_AGG(CASE WHEN g->>'homePlayerId' = ${userId}::text THEN g->>'awayPlayerId' ELSE g->>'homePlayerId' END))[1] AS opponent_user_id
+          FROM jsonb_array_elements(
+            CASE
+              WHEN t."duoAggregateEnabled" = true AND jsonb_typeof(result."duoGames") = 'array'
+                THEN result."duoGames"
+              ELSE '[]'::jsonb
+            END
+          ) AS g
+          WHERE (g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text)
+            AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+            AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
+        ) dg ON true
+        LEFT JOIN players opp_player ON opp_player."userId"::text = CASE
+          WHEN dg.game_count = 1 AND dg.opponent_user_id IS NOT NULL THEN dg.opponent_user_id
+          WHEN side.is_home THEN current_event.payload #>> '{away,userIds,0}'
+          ELSE current_event.payload #>> '{home,userIds,0}'
+        END
+        LEFT JOIN player_identities opp_id ON opp_id."playerId" = opp_player.id
+        LEFT JOIN users opp_user ON opp_user.id = opp_player."userId"
         WHERE current_event.type = 'APPLY'
           AND m.status = 'COMPLETED'
           AND result.status = 'CONFIRMED'
-          AND t.visibility = 'PUBLIC'
+          AND t.visibility IN ('PUBLIC', 'LEAGUE')
           AND (
             (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
             OR (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)
@@ -276,9 +321,11 @@ export class PublicGrowthService {
     };
 
     const form = recentMatches.slice(0, 5).map((match) => {
-      const gf = match.playerIsHome ? match.homeScore : match.awayScore;
-      const ga = match.playerIsHome ? match.awayScore : match.homeScore;
-      return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+      return match.playerScore > match.opponentScore
+        ? 'W'
+        : match.playerScore < match.opponentScore
+          ? 'L'
+          : 'D';
     });
 
     const winRate =
@@ -309,17 +356,20 @@ export class PublicGrowthService {
           awardedAt: item.awardedAt.toISOString(),
         })),
         recentMatches: recentMatches.map((match) => {
-          const playerScore = match.playerIsHome ? match.homeScore : match.awayScore;
-          const opponentScore = match.playerIsHome ? match.awayScore : match.homeScore;
-          const outcome = playerScore > opponentScore ? 'W' : playerScore < opponentScore ? 'L' : 'D';
+          const outcome =
+            match.playerScore > match.opponentScore
+              ? 'W'
+              : match.playerScore < match.opponentScore
+                ? 'L'
+                : 'D';
           return {
             matchId: match.matchId,
             tournamentName: match.tournamentName,
             tournamentCode: match.tournamentCode,
             roundName: match.roundName,
             confirmedAt: new Date(match.confirmedAt).toISOString(),
-            playerScore,
-            opponentScore,
+            playerScore: match.playerScore,
+            opponentScore: match.opponentScore,
             outcome,
             opponentName: match.opponentName || match.opponentPlayerCode || 'Opponent',
             opponentPlayerCode: match.opponentPlayerCode,
@@ -345,23 +395,51 @@ export class PublicGrowthService {
         : await this.prisma.$queryRaw<H2hSummaryRow[]>(Prisma.sql`
             SELECT
               m.id AS "matchId",
-              t.name AS "tournamentName",
-              t.code AS "tournamentCode",
+              CASE WHEN t.visibility = 'PUBLIC' THEN t.name ELSE 'FC ARENA League' END AS "tournamentName",
+              CASE WHEN t.visibility = 'PUBLIC' THEN t.code ELSE '' END AS "tournamentCode",
               fixture."roundName" AS "roundName",
               COALESCE(result."reviewedAt", result."updatedAt") AS "confirmedAt",
-              result."homeScore" AS "homeScore",
-              result."awayScore" AS "awayScore",
-              ((current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userA}::text)) AS "aIsHome"
+              CASE
+                WHEN dg.direct_game_count > 0 THEN dg.score_a
+                ELSE result."homeScore"
+              END AS "homeScore",
+              CASE
+                WHEN dg.direct_game_count > 0 THEN dg.score_b
+                ELSE result."awayScore"
+              END AS "awayScore",
+              CASE
+                WHEN dg.direct_game_count > 0 THEN true
+                ELSE ((current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userA}::text))
+              END AS "aIsHome"
             FROM match_result_stat_events current_event
             JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
               AND m.id = current_event."matchId"
             JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
             JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
             JOIN tournaments t ON t.id = m."tournamentId"
+            LEFT JOIN LATERAL (
+              SELECT
+                COUNT(*)::int AS direct_game_count,
+                COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userA}::text THEN (g->>'homeGoals')::int ELSE (g->>'awayGoals')::int END), 0)::int AS score_a,
+                COALESCE(SUM(CASE WHEN g->>'homePlayerId' = ${userB}::text THEN (g->>'homeGoals')::int ELSE (g->>'awayGoals')::int END), 0)::int AS score_b
+              FROM jsonb_array_elements(
+                CASE
+                  WHEN t."duoAggregateEnabled" = true AND jsonb_typeof(result."duoGames") = 'array'
+                    THEN result."duoGames"
+                  ELSE '[]'::jsonb
+                END
+              ) AS g
+              WHERE (
+                (g->>'homePlayerId' = ${userA}::text AND g->>'awayPlayerId' = ${userB}::text)
+                OR (g->>'homePlayerId' = ${userB}::text AND g->>'awayPlayerId' = ${userA}::text)
+              )
+                AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+                AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
+            ) dg ON true
             WHERE current_event.type = 'APPLY'
               AND m.status = 'COMPLETED'
               AND result.status = 'CONFIRMED'
-              AND t.visibility = 'PUBLIC'
+              AND t.visibility IN ('PUBLIC', 'LEAGUE')
               AND (
                 (
                   (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userA}::text)
@@ -371,6 +449,10 @@ export class PublicGrowthService {
                   (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userB}::text)
                   AND (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userA}::text)
                 )
+              )
+              AND (
+                NOT (t."duoAggregateEnabled" = true AND jsonb_typeof(result."duoGames") = 'array')
+                OR dg.direct_game_count > 0
               )
             ORDER BY COALESCE(result."reviewedAt", result."updatedAt") DESC
             LIMIT 50

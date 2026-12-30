@@ -100,10 +100,10 @@ export function ShareCardModal({
       aria-modal="true"
       aria-label="Share card preview"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#e5c77f]/30 bg-[#081320] p-5 text-white shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl border border-[#7dd3fc]/30 bg-[#081320] p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
               1-TAP SHARE CARD
             </p>
             <h2 className="mt-1 text-lg font-bold">Ready for Story, Status &amp; Feed</h2>
@@ -125,7 +125,7 @@ export function ShareCardModal({
               onClick={() => setAspect(choice)}
               className={`min-h-10 flex-1 rounded-xl border text-xs font-bold uppercase tracking-[0.12em] transition ${
                 aspect === choice
-                  ? 'border-[#e5c77f] bg-[#e5c77f]/15 text-[#f5d77a]'
+                  ? 'border-[#7dd3fc] bg-[#7dd3fc]/15 text-[#bae6fd]'
                   : 'border-white/12 text-[#9fb1c2] hover:border-white/30'
               }`}
             >
@@ -153,7 +153,7 @@ export function ShareCardModal({
             type="button"
             disabled={!blob}
             onClick={() => void shareNative()}
-            className="min-h-11 rounded-xl bg-[#e5c77f] px-4 text-sm font-bold text-[#050c14] transition hover:bg-[#f5d77a] disabled:opacity-50"
+            className="min-h-11 rounded-xl bg-[#7dd3fc] px-4 text-sm font-bold text-[#050c14] transition hover:bg-[#bae6fd] disabled:opacity-50"
           >
             Share Now
           </button>
@@ -161,7 +161,7 @@ export function ShareCardModal({
             type="button"
             disabled={!previewUrl}
             onClick={download}
-            className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:border-[#e5c77f]/50 disabled:opacity-50"
+            className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:border-[#7dd3fc]/50 disabled:opacity-50"
           >
             Download PNG
           </button>
@@ -175,7 +175,7 @@ export function ShareCardModal({
         </div>
 
         {statusMessage ? (
-          <p className="mt-3 text-center text-xs font-medium text-[#e5c77f]" role="status">
+          <p className="mt-3 text-center text-xs font-medium text-[#7dd3fc]" role="status">
             {statusMessage}
           </p>
         ) : null}

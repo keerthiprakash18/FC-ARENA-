@@ -92,7 +92,7 @@ export default function PublicH2hPage() {
           <>
             <section className="mt-6 rounded-3xl border border-[#7dd3fc]/25 bg-[#081320]/90 p-6 text-center sm:p-8">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9fb1c2]">
-                {data.summary.totalMatches} Verified Public Meetings
+                {data.summary.totalMatches} Verified Career Meetings
               </p>
               <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
                 <div>
@@ -133,15 +133,21 @@ export default function PublicH2hPage() {
             <section className="mt-6 rounded-2xl border border-white/10 bg-[#081320]/80 p-5">
               <h2 className="text-base font-bold">Recent Meetings</h2>
               {data.recentMeetings.length === 0 ? (
-                <p className="mt-4 text-sm text-[#9fb1c2]">No confirmed public meetings between these players yet.</p>
+                <p className="mt-4 text-sm text-[#9fb1c2]">No confirmed meetings between these players yet.</p>
               ) : (
                 <div className="mt-4 space-y-2.5">
                   {data.recentMeetings.map((meeting) => (
                     <div key={meeting.matchId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-[#050c14]/65 px-4 py-3">
                       <div>
-                        <Link href={`/public/tournaments/${encodeURIComponent(meeting.tournamentCode)}`} className="text-sm font-semibold hover:text-[#bae6fd]">
-                          {meeting.tournamentName}
-                        </Link>
+                        {meeting.tournamentCode ? (
+                          <Link href={`/public/tournaments/${encodeURIComponent(meeting.tournamentCode)}`} className="text-sm font-semibold hover:text-[#bae6fd]">
+                            {meeting.tournamentName}
+                          </Link>
+                        ) : (
+                          <span className="text-sm font-semibold text-white">
+                            {meeting.tournamentName}
+                          </span>
+                        )}
                         <p className="text-xs text-[#9fb1c2]">{meeting.roundName}</p>
                       </div>
                       <span className="font-mono text-lg font-black text-[#bae6fd]">

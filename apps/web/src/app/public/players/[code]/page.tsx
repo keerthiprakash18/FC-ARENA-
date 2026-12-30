@@ -185,7 +185,7 @@ export default function PublicPlayerProfilePage() {
               <div className="rounded-2xl border border-white/10 bg-[#081320]/80 p-5">
                 <h2 className="text-base font-bold">Recent Verified Matches</h2>
                 {data.recentMatches.length === 0 ? (
-                  <p className="mt-4 text-sm text-[#9fb1c2]">No public verified matches yet.</p>
+                  <p className="mt-4 text-sm text-[#9fb1c2]">No verified matches yet.</p>
                 ) : (
                   <div className="mt-4 space-y-2.5">
                     {data.recentMatches.map((match) => (
@@ -220,7 +220,7 @@ export default function PublicPlayerProfilePage() {
               <div className="rounded-2xl border border-white/10 bg-[#081320]/80 p-5">
                 <h2 className="text-base font-bold">Achievements &amp; Trophies</h2>
                 {data.achievements.length === 0 ? (
-                  <p className="mt-4 text-sm text-[#9fb1c2]">No public trophies awarded yet.</p>
+                  <p className="mt-4 text-sm text-[#9fb1c2]">No trophies awarded yet.</p>
                 ) : (
                   <ul className="mt-4 space-y-2">
                     {data.achievements.map((item) => (

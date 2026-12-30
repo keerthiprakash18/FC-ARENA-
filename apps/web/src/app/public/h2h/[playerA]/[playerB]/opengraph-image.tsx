@@ -69,7 +69,7 @@ export default async function H2hOpenGraphImage({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#F5D77A' }}>FC ARENA · HEAD TO HEAD</span>
+          <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#7DD3FC' }}>FC ARENA · HEAD TO HEAD</span>
           <span style={{ fontSize: '18px', fontWeight: 700, color: '#CBD5E1' }}>{`${total} VERIFIED MATCHES`}</span>
         </div>
 
@@ -80,7 +80,7 @@ export default async function H2hOpenGraphImage({
             <span style={{ fontSize: '16px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.16em' }}>WINS</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <span style={{ fontSize: '28px', fontWeight: 900, color: '#F5D77A' }}>VS</span>
+            <span style={{ fontSize: '28px', fontWeight: 900, color: '#7DD3FC' }}>VS</span>
             <span style={{ fontSize: '72px', fontWeight: 900, color: '#CBD5E1' }}>{draws}</span>
             <span style={{ fontSize: '16px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.16em' }}>DRAWS</span>
           </div>
@@ -93,7 +93,7 @@ export default async function H2hOpenGraphImage({
 
         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '20px', fontSize: '18px', color: '#CBD5E1' }}>
           <span>fcarena.in</span>
-          <span style={{ color: '#F5D77A', fontWeight: 700 }}>Verified Rivalry Record</span>
+          <span style={{ color: '#7DD3FC', fontWeight: 700 }}>Verified Rivalry Record</span>
         </div>
       </div>
     ),

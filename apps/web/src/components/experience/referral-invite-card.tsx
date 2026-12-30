@@ -80,7 +80,7 @@ export function ReferralInviteCard() {
     <FcPanel className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#e5c77f]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#7dd3fc]">
             INVITE &amp; EARN
           </p>
           <h2 className="theme-text mt-1 text-lg font-bold">
@@ -95,7 +95,7 @@ export function ReferralInviteCard() {
           <button
             type="button"
             onClick={() => void shareInvite()}
-            className="min-h-10 rounded-xl bg-[#e5c77f] px-4 text-xs font-bold text-[#050c14] hover:bg-[#f5d77a]"
+            className="min-h-10 rounded-xl bg-[#7dd3fc] px-4 text-xs font-bold text-[#050c14] hover:bg-[#bae6fd]"
           >
             Share Invite
           </button>
@@ -128,7 +128,7 @@ export function ReferralInviteCard() {
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
           <p className="theme-muted text-[10px] font-bold uppercase tracking-[0.14em]">Coins earned</p>
-          <p className="mt-1 text-base font-black text-[#e5c77f]">{data.coinsEarned}</p>
+          <p className="mt-1 text-base font-black text-[#7dd3fc]">{data.coinsEarned}</p>
         </div>
       </div>
 

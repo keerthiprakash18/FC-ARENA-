@@ -135,7 +135,7 @@ test('official points table is primary, format appears only on tournament overvi
   assert.doesNotMatch(fixturePage, /<TournamentFormatGuide/);
   assert.match(tournamentOverview, /<TournamentFormatOverview/);
   assert.match(page, /aria-label={\`\$\{row\.points\} points\`\}/);
-  assert.match(page, /bg-sky-400\/\[0\.08\].*tabular-nums/);
+  assert.match(page, /bg-sky-500\/10.*tabular-nums/);
 });
 
 test('Awards feature only verified honours and keep live races above the catalogue', () => {

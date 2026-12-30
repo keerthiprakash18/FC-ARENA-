@@ -601,11 +601,11 @@
 }
 
 :root[data-mode="dark"][data-theme="luxury-gold"], .fc-signature-preview[data-preview-mode="dark"][data-preview-theme="luxury-gold"] {
-  --theme-primary: #e2c17b;
-  --theme-primary-hover: #edd49d;
-  --theme-primary-bright: #edd49d;
-  --theme-primary-soft: #302a1d;
-  --theme-primary-soft-strong: #3b3322;
+  --theme-primary: #7cb7ff;
+  --theme-primary-hover: #9bc8ff;
+  --theme-primary-bright: #93c5fd;
+  --theme-primary-soft: #132540;
+  --theme-primary-soft-strong: #1b3354;
 }
 
 :root[data-mode="dark"][data-theme="city-sky"], .fc-signature-preview[data-preview-mode="dark"][data-preview-theme="city-sky"] {

@@ -21,20 +21,43 @@ interface EventsPreviewPayload {
   items: HeadlineItem[];
 }
 
-function tabForType(type: string) {
-  if (type === "REDEEM_CODE") return "CODES";
-  if (type === "LEAK" || type === "RUMOR") return "LEAKS";
-  if (type === "UPCOMING") return "UPCOMING";
+function isPlayerDropItem(item: HeadlineItem): boolean {
+  return /\bplayer\s*drop\b|\bpotm\b|\btoty\b|\btots\b|\bicons?\b|\bheroes?\b|\bsignature\s*series\b|\bballon\s*d'?or\b|\bshapeshifters?\b/i.test(
+    item.title,
+  );
+}
+
+function isGenericGuideItem(item: HeadlineItem): boolean {
+  if (item.redeemCode) return false;
+  return /\bdeep\s*dive\b|\bpatch\s*notes?\b|\bhandbook\b|\bhow\s+to\s+play\b|\bwalkthrough\b/i.test(
+    item.title,
+  );
+}
+
+function tabForItem(item: HeadlineItem) {
+  if (item.redeemCode || item.type === "REDEEM_CODE") return "CODES";
+  if (isPlayerDropItem(item)) return "PLAYERS";
+  if (item.type === "LEAK" || item.type === "RUMOR") return "LEAKS";
+  if (item.type === "UPCOMING") return "UPCOMING";
   return "LIVE";
 }
 
 function shortTag(item: HeadlineItem): string {
-  if (item.redeemCode) return "REDEEM CODE";
-  if (item.confidence === "CONFIRMED") return "EA NEWS";
-  if (item.type === "UPCOMING") return "SOON";
+  if (item.redeemCode) return "REDEEM";
+  if (isPlayerDropItem(item)) return "PLAYER DROP";
+  if (item.type === "UPCOMING") return "UPCOMING";
   if (item.type === "LEAK" || item.type === "RUMOR") return "LEAK";
-  if (/drop|player/i.test(item.title)) return "DROP";
+  if (item.confidence === "CONFIRMED") return "LIVE EVENT";
   return "EVENT";
+}
+
+function headlineMode(item: HeadlineItem | null): "code" | "player" | "upcoming" | "leak" | "event" {
+  if (!item) return "code";
+  if (item.redeemCode) return "code";
+  if (isPlayerDropItem(item)) return "player";
+  if (item.type === "UPCOMING") return "upcoming";
+  if (item.type === "LEAK" || item.type === "RUMOR") return "leak";
+  return "event";
 }
 
 // Share one in-flight request + short cache so Ticker & Cards never double-fetch.
@@ -78,66 +101,105 @@ export function ArenaHubTicker() {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  const headlines = useMemo(
-    () =>
-      [...(hub?.items ?? [])].sort((a, b) => {
-        const score = (x: HeadlineItem) => {
-          if (x.redeemCode && x.confidence === "CONFIRMED") return 5;
-          if (x.redeemCode) return 4;
-          if (x.confidence === "CONFIRMED") return 3;
-          if (x.type === "UPCOMING") return 2;
-          return 1;
-        };
-        return score(b) - score(a);
-      }),
-    [hub?.items],
-  );
+  const headlines = useMemo(() => {
+    const all = [...(hub?.items ?? [])];
+    // Skip generic EA Deep Dive / Patch Notes / Handbook items whenever real
+    // redeem codes, player drops, upcoming events, leaks, or promos exist.
+    const exciting = all.filter((item) => !isGenericGuideItem(item));
+    const pool = exciting.length > 0 ? exciting : all;
+
+    const score = (x: HeadlineItem) => {
+      if (x.type === "REDEEM_CODE" && x.redeemCode) return x.confidence === "CONFIRMED" ? 110 : 100;
+      if (x.redeemCode) return 95;
+      if (isPlayerDropItem(x)) return x.confidence === "CONFIRMED" ? 85 : 80;
+      if (x.type === "UPCOMING") return 65;
+      if (x.type === "LEAK" || x.type === "RUMOR") return 45;
+      if (x.confidence === "CONFIRMED") return 30;
+      return 20;
+    };
+
+    return pool.sort((a, b) => score(b) - score(a));
+  }, [hub?.items]);
 
   useEffect(() => {
     if (paused || headlines.length <= 1) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setIdx((prev) => (prev + 1) % headlines.length);
-    }, 3200);
+    }, 3600);
     return () => window.clearInterval(timer);
   }, [paused, headlines.length]);
 
   const activeIndex = headlines.length > 0 ? idx % headlines.length : 0;
   const activeHeadline = headlines.length > 0 ? headlines[activeIndex] : null;
-  const isCode = Boolean(activeHeadline?.redeemCode);
+  const mode = headlineMode(activeHeadline);
+  const isCode = mode === "code";
+  const isPlayer = mode === "player";
+  const badgeText =
+    mode === "code" ? "CODE" : mode === "player" ? "NEW" : mode === "upcoming" ? "SOON" : mode === "leak" ? "LEAK" : "LIVE";
+  const tickerToneClass =
+    mode === "code"
+      ? styles.tickerCodeMode
+      : mode === "player"
+        ? styles.tickerPlayerMode
+        : mode === "upcoming"
+          ? styles.tickerUpcomingMode
+          : mode === "leak"
+            ? styles.tickerLeakMode
+            : "";
+  const badgeToneClass =
+    mode === "code"
+      ? styles.tickerBadgeCode
+      : mode === "player"
+        ? styles.tickerBadgePlayer
+        : mode === "upcoming"
+          ? styles.tickerBadgeUpcoming
+          : mode === "leak"
+            ? styles.tickerBadgeLeak
+            : "";
+  const tagToneClass =
+    mode === "code"
+      ? styles.tickerTagCode
+      : mode === "player"
+        ? styles.tickerTagPlayer
+        : mode === "leak"
+          ? styles.tickerTagLeak
+          : "";
 
   return (
     <section
-      className={`${styles.ticker} ${isCode ? styles.tickerCodeMode : ""}`}
+      className={`${styles.ticker} ${tickerToneClass}`}
       aria-label="FC Mobile Live Headlines and Redeem Codes"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      <span className={`${styles.tickerBadge} ${isCode ? styles.tickerBadgeCode : ""}`}>
+      <span className={`${styles.tickerBadge} ${badgeToneClass}`}>
         <span className={styles.pulseDot} aria-hidden="true" />
-        {isCode ? "CODE" : "LIVE"}
+        {badgeText}
       </span>
       {activeHeadline ? (
         <Link
           key={activeHeadline.id}
-          href={`/events?tab=${tabForType(activeHeadline.type)}`}
+          href={`/events?tab=${tabForItem(activeHeadline)}`}
           className={styles.tickerLink}
         >
           <span className={styles.tickerTopRow}>
-            <span className={`${styles.tickerTag} ${isCode ? styles.tickerTagCode : ""}`}>
+            <span className={`${styles.tickerTag} ${tagToneClass}`}>
               {shortTag(activeHeadline)}
             </span>
             {activeHeadline.redeemCode && (
               <code className={styles.tickerCodeChip}>{activeHeadline.redeemCode}</code>
             )}
             <span className={styles.tickerMeta}>
-              {activeHeadline.redeemCode
-                ? "Tap to claim"
-                : activeHeadline.confidence === "CONFIRMED"
-                  ? "Official EA"
-                  : activeHeadline.sourceLabel}
+              {isCode
+                ? "Claim"
+                : isPlayer
+                  ? "Cards"
+                  : activeHeadline.confidence === "CONFIRMED"
+                    ? "EA"
+                    : activeHeadline.sourceLabel}
               {headlines.length > 1 ? ` · ${activeIndex + 1}/${headlines.length}` : ""}
             </span>
           </span>
@@ -147,10 +209,10 @@ export function ArenaHubTicker() {
         <Link href="/events?tab=CODES" className={styles.tickerLink}>
           <span className={styles.tickerTopRow}>
             <span className={`${styles.tickerTag} ${styles.tickerTagCode}`}>REDEEM CODES</span>
-            <span className={styles.tickerMeta}>Live Drops · Player Cards</span>
+            <span className={styles.tickerMeta}>Player Drops · Live Events</span>
           </span>
           <span className={styles.tickerTitle}>
-            Active redeem codes, drops &amp; live events
+            Active redeem codes &amp; new player drops
           </span>
         </Link>
       )}
@@ -211,19 +273,19 @@ export function ArenaHubCards() {
         <div className={styles.cardTop}>
           <span className={styles.eyebrowCyan}>FC Mobile</span>
           <span className={styles.pillCyan}>
-            {counts ? `${counts.codes} Codes` : "Live Hub"}
+            {counts && counts.codes > 0 ? `${counts.codes} Active` : "Live Hub"}
           </span>
         </div>
-        <h2 className={styles.title}>Drops &amp; Cards</h2>
+        <h2 className={styles.title}>Codes &amp; Players</h2>
         <div className={styles.chipRow}>
-          <Link href="/events?tab=CODES" className={styles.chipLink}>
-            Codes{counts ? ` (${counts.codes})` : ""}
+          <Link href="/events?tab=CODES" className={`${styles.chipLink} ${counts && counts.codes > 0 ? styles.chipLinkEmerald : ""}`}>
+            Codes{counts && counts.codes > 0 ? ` (${counts.codes})` : ""}
           </Link>
-          <Link href="/events?tab=PLAYERS" className={styles.chipLink}>
+          <Link href="/events?tab=PLAYERS" className={`${styles.chipLink} ${styles.chipLinkSapphire}`}>
             Players
           </Link>
-          <Link href="/events?tab=LIVE" className={styles.chipLink}>
-            Live{counts ? ` (${counts.live})` : ""}
+          <Link href="/events?tab=LEAKS" className={styles.chipLink}>
+            Leaks
           </Link>
           <Link href="/events#suggest-tip" className={styles.chipLink}>
             + Tip

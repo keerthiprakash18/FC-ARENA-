@@ -98,7 +98,7 @@ export function PersonalAwardRanks({
             <AwardTrophyArt kind="boot" size={28} />
           </span>
           <span className={styles.copy}>
-            <span className={styles.eyebrow}>Your Golden Boot</span>
+            <span className={styles.eyebrow}>Golden Boot</span>
             <span className={styles.rankLine}>{bootRankLabel}</span>
             <span className={styles.subStat}>{bootStatLabel}</span>
             <span className={styles.track} aria-hidden="true">
@@ -119,7 +119,7 @@ export function PersonalAwardRanks({
             <AwardTrophyArt kind="glove" size={28} />
           </span>
           <span className={styles.copy}>
-            <span className={styles.eyebrow}>Your Golden Glove</span>
+            <span className={styles.eyebrow}>Golden Glove</span>
             <span className={styles.rankLine}>{gloveRankLabel}</span>
             <span className={styles.subStat}>{gloveStatLabel}</span>
             <span className={styles.track} aria-hidden="true">

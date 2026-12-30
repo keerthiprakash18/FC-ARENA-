@@ -121,9 +121,13 @@
 }
 
 .career {
-  border-top: 1px solid var(--theme-border);
-  background: var(--theme-primary-soft);
-  color: var(--theme-text);
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 35, 66, 0.65);
+  color: #f1f5f9;
+}
+
+.career small {
+  color: #cbd5e1;
 }
 
 .career svg,

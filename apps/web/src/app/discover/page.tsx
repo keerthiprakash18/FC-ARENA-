@@ -1086,7 +1086,7 @@ export default function DiscoverPage() {
 
               <Link
                 href="/awards/hall-of-fame"
-                className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-amber-300 px-5 text-sm font-black text-[#151006]"
+                className="mt-5 inline-flex min-h-11 items-center rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30"
               >
                 Enter Hall of Fame →
               </Link>
@@ -1158,9 +1158,9 @@ export default function DiscoverPage() {
                           ) : null}
                         </div>
 
-                        <div className="mt-4 flex gap-4 text-xs text-slate-500">
+                        <div className="theme-secondary-text mt-4 flex gap-4 text-xs">
                           <span>
-                            <b className="text-slate-200">
+                            <b className="theme-text">
                               {
                                 league.members
                               }
@@ -1169,7 +1169,7 @@ export default function DiscoverPage() {
                           </span>
 
                           <span>
-                            <b className="text-slate-200">
+                            <b className="theme-text">
                               {
                                 league.tournaments
                               }

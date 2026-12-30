@@ -3,6 +3,10 @@ import type { Prisma } from '../generated/prisma/client.js';
 export const COIN_ECONOMY = {
   matchConfirmed: 5,
   weeklyMission: 20,
+  predictionWin: 25,
+  bountyPlay2Matches: 30,
+  bountyMake3Predictions: 20,
+  bountySendMatchGg: 15,
   fantasyPodium: { 1: 150, 2: 100, 3: 50 } as Record<number, number>,
   tournamentChampion: 200,
   individualAward: 150,

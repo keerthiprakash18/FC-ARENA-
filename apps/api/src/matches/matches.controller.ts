@@ -28,7 +28,9 @@ import {
 } from './dto/set-match-ready.dto.js';
 import { ProposeMatchTimeDto } from './dto/propose-match-time.dto.js';
 import { ReportMatchChatDto, SendMatchChatDto } from './dto/match-chat.dto.js';
+import { CreateMatchPredictionDto } from './dto/match-prediction.dto.js';
 import { MatchChatService } from './match-chat.service.js';
+import { MatchPredictionsService } from './match-predictions.service.js';
 
 import {
   MatchRealtimeService,
@@ -55,7 +57,18 @@ export class MatchesController {
       MatchRealtimeService,
     private readonly authGuard: JwtAuthGuard,
     private readonly chatService: MatchChatService,
+    private readonly predictionsService: MatchPredictionsService,
   ) {}
+
+  @Get('predictions/leaderboard')
+  getPredictionsLeaderboard(@Req() request: AuthenticatedRequest) {
+    return this.predictionsService.getLeaderboard(request.user.sub);
+  }
+
+  @Get('predictions/upcoming')
+  listUpcomingPredictions(@Req() request: AuthenticatedRequest) {
+    return this.predictionsService.listUpcoming(request.user.sub);
+  }
 
   @Get(':matchId/events')
   async streamMatchEvents(
@@ -230,6 +243,23 @@ export class MatchesController {
     @Body() dto: ReportMatchChatDto,
   ) {
     return this.chatService.reportMessage(request.user.sub, matchId, messageId, dto);
+  }
+
+  @Get(':matchId/prediction')
+  getMatchPrediction(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+  ) {
+    return this.predictionsService.getPrediction(request.user.sub, matchId);
+  }
+
+  @Post(':matchId/prediction')
+  submitMatchPrediction(
+    @Req() request: AuthenticatedRequest,
+    @Param('matchId') matchId: string,
+    @Body() dto: CreateMatchPredictionDto,
+  ) {
+    return this.predictionsService.submitPrediction(request.user.sub, matchId, dto);
   }
 
   @Get(':matchId')

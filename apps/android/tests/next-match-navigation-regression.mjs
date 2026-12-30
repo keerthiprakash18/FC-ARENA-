@@ -40,6 +40,7 @@ try {
         '/api/matches/second/ocr/latest': { extraction: null },
         '/api/matches/second/scheduling': { enabled: false, proposals: [] },
         '/api/matches/second/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
+        '/api/matches/second/prediction': { matchId: 'second', homeName: 'Home', awayName: 'Away', tournamentName: 'Cup', scheduledAt: null, rewardCoins: 25, locked: false, canPredict: false, lockReason: 'PARTICIPANT', myPick: null, summary: { total: 0, home: 0, draw: 0, away: 0 } },
         '/api/matches/second/events': (route, headers) => route.fulfill({ headers: { ...headers, 'content-type': 'text/event-stream' },
           body: 'event: connected\ndata: {"type":"connected"}\n\n' }),
       }, onMutation: (route, headers) => {

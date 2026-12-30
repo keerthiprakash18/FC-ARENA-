@@ -133,6 +133,7 @@ try {
         '/api/matches/other-match/ocr/latest': { extraction: null },
         '/api/matches/other-match/scheduling': { enabled: false, proposals: [] },
         '/api/matches/other-match/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
+        '/api/matches/other-match/prediction': { matchId: 'other-match', homeName: 'Home', awayName: 'Away', tournamentName: 'Cup', scheduledAt: null, rewardCoins: 25, locked: true, canPredict: false, lockReason: 'COMPLETED', myPick: null, summary: { total: 0, home: 0, draw: 0, away: 0 } },
         '/api/matches/other-match/events': (route, headers) =>
           route.fulfill({
             headers: { ...headers, 'content-type': 'text/event-stream' },
@@ -148,6 +149,7 @@ try {
         '/api/matches/third-match/ocr/latest': { extraction: null },
         '/api/matches/third-match/scheduling': { enabled: false, proposals: [] },
         '/api/matches/third-match/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
+        '/api/matches/third-match/prediction': { matchId: 'third-match', homeName: 'Home', awayName: 'Away', tournamentName: 'Cup', scheduledAt: null, rewardCoins: 25, locked: true, canPredict: false, lockReason: 'COMPLETED', myPick: null, summary: { total: 0, home: 0, draw: 0, away: 0 } },
         '/api/matches/third-match/events': (route, headers) =>
           route.fulfill({
             headers: { ...headers, 'content-type': 'text/event-stream' },

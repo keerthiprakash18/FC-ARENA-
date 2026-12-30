@@ -1,0 +1,369 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+import { COIN_ECONOMY, creditArenaCoinsIdempotent } from '../experience/coin-economy.js';
+import type { CreateMatchPredictionDto, PredictionPick } from './dto/match-prediction.dto.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isParticipantOnSide(
+  members: Array<{ userId: string }> | undefined,
+  userId: string,
+): boolean {
+  return Boolean(members?.some((m) => m.userId === userId));
+}
+
+function displayNameOf(user: {
+  fullName: string;
+  player?: { identity?: { inGameName: string | null } | null } | null;
+}) {
+  return user.player?.identity?.inGameName?.trim() || user.fullName;
+}
+
+@Injectable()
+export class MatchPredictionsService {
+  private readonly logger = new Logger(MatchPredictionsService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async loadMatchContext(matchId: string) {
+    if (!UUID_RE.test(matchId)) {
+      throw new NotFoundException('Match not found.');
+    }
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      select: {
+        id: true,
+        status: true,
+        confirmedResultSubmissionId: true,
+        tournament: { select: { id: true, name: true } },
+        fixture: {
+          select: {
+            scheduledAt: true,
+            roundName: true,
+            homeRegistration: {
+              select: {
+                entryName: true,
+                members: { select: { userId: true } },
+              },
+            },
+            awayRegistration: {
+              select: {
+                entryName: true,
+                members: { select: { userId: true } },
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            resultSubmissions: { where: { status: { in: ['PENDING_VERIFICATION', 'CONFIRMED'] } } },
+          },
+        },
+      },
+    });
+    if (!match) {
+      throw new NotFoundException('Match not found.');
+    }
+    return match;
+  }
+
+  private lockState(
+    match: Awaited<ReturnType<MatchPredictionsService['loadMatchContext']>>,
+    userId: string,
+  ): { locked: boolean; canPredict: boolean; lockReason: string | null } {
+    const isHome = isParticipantOnSide(match.fixture?.homeRegistration?.members, userId);
+    const isAway = isParticipantOnSide(match.fixture?.awayRegistration?.members, userId);
+    if (match.status === 'COMPLETED' || match.confirmedResultSubmissionId) {
+      return { locked: true, canPredict: false, lockReason: 'COMPLETED' };
+    }
+    if (match.status === 'CANCELLED') {
+      return { locked: true, canPredict: false, lockReason: 'CANCELLED' };
+    }
+    if ((match._count?.resultSubmissions ?? 0) > 0) {
+      return { locked: true, canPredict: false, lockReason: 'RESULT_SUBMITTED' };
+    }
+    if (isHome || isAway) {
+      return { locked: false, canPredict: false, lockReason: 'PARTICIPANT' };
+    }
+    return { locked: false, canPredict: true, lockReason: null };
+  }
+
+  async getPrediction(userId: string, matchId: string) {
+    const match = await this.loadMatchContext(matchId);
+    const [mine, rows] = await Promise.all([
+      this.prisma.matchPrediction.findUnique({
+        where: { matchId_userId: { matchId: match.id, userId } },
+        select: { pick: true, status: true, rewardCoins: true, settledAt: true },
+      }),
+      this.prisma.matchPrediction.groupBy({
+        by: ['pick'],
+        where: { matchId: match.id },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const counts = { HOME: 0, DRAW: 0, AWAY: 0 };
+    for (const row of rows) {
+      if (row.pick === 'HOME' || row.pick === 'DRAW' || row.pick === 'AWAY') {
+        counts[row.pick] = row._count._all;
+      }
+    }
+    const total = counts.HOME + counts.DRAW + counts.AWAY;
+    const state = this.lockState(match, userId);
+
+    return {
+      success: true,
+      data: {
+        matchId: match.id,
+        homeName: match.fixture?.homeRegistration?.entryName || 'Home',
+        awayName: match.fixture?.awayRegistration?.entryName || 'Away',
+        tournamentName: match.tournament?.name || 'Tournament',
+        scheduledAt: match.fixture?.scheduledAt?.toISOString() ?? null,
+        rewardCoins: COIN_ECONOMY.predictionWin,
+        ...state,
+        myPick: mine
+          ? {
+              pick: mine.pick as PredictionPick,
+              status: mine.status as 'PENDING' | 'WON' | 'LOST' | 'VOID',
+              rewardCoins: mine.rewardCoins,
+              settledAt: mine.settledAt?.toISOString() ?? null,
+            }
+          : null,
+        summary: {
+          total,
+          home: counts.HOME,
+          draw: counts.DRAW,
+          away: counts.AWAY,
+        },
+      },
+      error: null,
+    };
+  }
+
+  async submitPrediction(userId: string, matchId: string, dto: CreateMatchPredictionDto) {
+    const match = await this.loadMatchContext(matchId);
+    const state = this.lockState(match, userId);
+    if (state.lockReason === 'PARTICIPANT') {
+      throw new ForbiddenException('You cannot predict a match you are playing in.');
+    }
+    if (state.locked) {
+      throw new ConflictException('Predictions are locked for this match.');
+    }
+    if (dto.pick !== 'HOME' && dto.pick !== 'DRAW' && dto.pick !== 'AWAY') {
+      throw new BadRequestException('Pick must be HOME, DRAW, or AWAY.');
+    }
+
+    await this.prisma.matchPrediction.upsert({
+      where: { matchId_userId: { matchId: match.id, userId } },
+      create: { matchId: match.id, userId, pick: dto.pick, status: 'PENDING', rewardCoins: 0 },
+      update: { pick: dto.pick },
+    });
+
+    return this.getPrediction(userId, match.id);
+  }
+
+  async listUpcoming(userId: string) {
+    const matches = await this.prisma.match.findMany({
+      where: {
+        status: { in: ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED', 'LIVE'] },
+        confirmedResultSubmissionId: null,
+        resultSubmissions: { none: { status: { in: ['PENDING_VERIFICATION', 'CONFIRMED'] } } },
+        fixture: {
+          homeRegistrationId: { not: null },
+          awayRegistrationId: { not: null },
+        },
+      },
+      orderBy: [{ fixture: { scheduledAt: 'asc' } }, { createdAt: 'desc' }],
+      take: 18,
+      select: {
+        id: true,
+        status: true,
+        tournament: { select: { name: true } },
+        fixture: {
+          select: {
+            scheduledAt: true,
+            roundName: true,
+            homeRegistration: {
+              select: { entryName: true, members: { select: { userId: true } } },
+            },
+            awayRegistration: {
+              select: { entryName: true, members: { select: { userId: true } } },
+            },
+          },
+        },
+        predictions: {
+          select: { userId: true, pick: true },
+        },
+      },
+    });
+
+    const items = matches
+      .filter(
+        (m) =>
+          !isParticipantOnSide(m.fixture?.homeRegistration?.members, userId) &&
+          !isParticipantOnSide(m.fixture?.awayRegistration?.members, userId),
+      )
+      .slice(0, 8)
+      .map((m) => {
+        const counts = { HOME: 0, DRAW: 0, AWAY: 0 };
+        let myPick: PredictionPick | null = null;
+        for (const p of m.predictions) {
+          if (p.pick === 'HOME' || p.pick === 'DRAW' || p.pick === 'AWAY') {
+            counts[p.pick] += 1;
+          }
+          if (p.userId === userId) myPick = p.pick as PredictionPick;
+        }
+        return {
+          matchId: m.id,
+          tournamentName: m.tournament.name,
+          roundName: m.fixture?.roundName ?? null,
+          scheduledAt: m.fixture?.scheduledAt?.toISOString() ?? null,
+          homeName: m.fixture?.homeRegistration?.entryName || 'Home',
+          awayName: m.fixture?.awayRegistration?.entryName || 'Away',
+          myPick,
+          rewardCoins: COIN_ECONOMY.predictionWin,
+          summary: {
+            total: counts.HOME + counts.DRAW + counts.AWAY,
+            home: counts.HOME,
+            draw: counts.DRAW,
+            away: counts.AWAY,
+          },
+        };
+      });
+
+    return {
+      success: true,
+      data: { rewardCoins: COIN_ECONOMY.predictionWin, items },
+      error: null,
+    };
+  }
+
+  async getLeaderboard(userId: string) {
+    const settled = await this.prisma.matchPrediction.findMany({
+      where: { status: { in: ['WON', 'LOST'] } },
+      select: {
+        userId: true,
+        status: true,
+        rewardCoins: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            player: { select: { identity: { select: { inGameName: true } } } },
+          },
+        },
+      },
+    });
+
+    const statsMap = new Map<
+      string,
+      { userId: string; name: string; won: number; total: number; coins: number }
+    >();
+    for (const row of settled) {
+      let entry = statsMap.get(row.userId);
+      if (!entry) {
+        entry = {
+          userId: row.userId,
+          name: displayNameOf(row.user),
+          won: 0,
+          total: 0,
+          coins: 0,
+        };
+        statsMap.set(row.userId, entry);
+      }
+      entry.total += 1;
+      if (row.status === 'WON') {
+        entry.won += 1;
+        entry.coins += row.rewardCoins;
+      }
+    }
+
+    const ranked = [...statsMap.values()]
+      .sort((a, b) => {
+        if (b.won !== a.won) return b.won - a.won;
+        if (b.coins !== a.coins) return b.coins - a.coins;
+        const accA = a.total > 0 ? a.won / a.total : 0;
+        const accB = b.total > 0 ? b.won / b.total : 0;
+        if (accB !== accA) return accB - accA;
+        return b.total - a.total;
+      })
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        ...entry,
+        accuracy: entry.total > 0 ? Math.round((entry.won / entry.total) * 100) : 0,
+      }));
+
+    const minePending = await this.prisma.matchPrediction.count({
+      where: { userId, status: 'PENDING' },
+    });
+    const mine = ranked.find((r) => r.userId === userId) ?? {
+      rank: null,
+      userId,
+      name: '',
+      won: 0,
+      total: 0,
+      coins: 0,
+      accuracy: 0,
+    };
+
+    return {
+      success: true,
+      data: {
+        rewardCoins: COIN_ECONOMY.predictionWin,
+        leaders: ranked.slice(0, 20),
+        mine: { ...mine, pending: minePending },
+      },
+      error: null,
+    };
+  }
+
+  /**
+   * Idempotently settles all PENDING predictions for a confirmed match.
+   * Safe to invoke post-commit; double-settlement is prevented by both
+   * status='PENDING' CAS update and UNIQUE(userId, 'prediction:<matchId>').
+   */
+  async settleMatch(matchId: string, homeScore: number, awayScore: number): Promise<number> {
+    const winningPick: PredictionPick =
+      homeScore > awayScore ? 'HOME' : awayScore > homeScore ? 'AWAY' : 'DRAW';
+    const pending = await this.prisma.matchPrediction.findMany({
+      where: { matchId, status: 'PENDING' },
+      select: { id: true, userId: true, pick: true },
+    });
+    if (!pending.length) return 0;
+
+    let awarded = 0;
+    const now = new Date();
+    for (const pred of pending) {
+      const won = pred.pick === winningPick;
+      await this.prisma.$transaction(async (tx) => {
+        const flipped = await tx.matchPrediction.updateMany({
+          where: { id: pred.id, status: 'PENDING' },
+          data: {
+            status: won ? 'WON' : 'LOST',
+            rewardCoins: won ? COIN_ECONOMY.predictionWin : 0,
+            settledAt: now,
+          },
+        });
+        if (won && flipped.count === 1) {
+          const credited = await creditArenaCoinsIdempotent(
+            tx,
+            pred.userId,
+            'PREDICTION_WIN',
+            `prediction:${matchId}`,
+            COIN_ECONOMY.predictionWin,
+          );
+          if (credited) awarded += 1;
+        }
+      });
+    }
+    this.logger.log(`Settled ${pending.length} predictions for match ${matchId} (${winningPick}), rewarded ${awarded}.`);
+    return awarded;
+  }
+}

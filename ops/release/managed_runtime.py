@@ -226,6 +226,55 @@ def match_chat_baseline_schema(schema):
     assert schema.count(MATCH_CHAT_MATCH_LINE)==1,'Match chat match relation differs from review'
     assert schema.count(MATCH_CHAT_MODEL_BLOCK)==1,'Match chat model differs from review'
     return schema.replace(MATCH_CHAT_USER_LINES,b'',1).replace(MATCH_CHAT_MATCH_LINE,b'',1).replace(MATCH_CHAT_MODEL_BLOCK,b'',1)
+PREDICTIONS_BOUNTIES_MIGRATION='migrations/20261230120000_match_predictions_bounties/migration.sql'
+PREDICTIONS_BOUNTIES_MIGRATION_HASH='317c3d17bf2024661160dd695df79139d44977ca6d2acb67457cd1b9c7909652'
+PREDICTIONS_BOUNTIES_BASELINE_SCHEMA_HASH=MATCH_CHAT_SCHEMA_HASH
+PREDICTIONS_BOUNTIES_SCHEMA_HASH='b51c9f28460f8788475a01e299d914ee609c409e0959237dc0b6768f38ca8da7'
+PREDICTIONS_BOUNTIES_USER_LINES=(
+ b'  matchPredictions       MatchPrediction[]\n'
+ b'  coinBountyClaims       CoinBountyClaim[]\n'
+)
+PREDICTIONS_BOUNTIES_MATCH_LINE=b'  predictions       MatchPrediction[]\n'
+PREDICTIONS_BOUNTIES_MODELS_BLOCK=(
+ b'\nmodel MatchPrediction {\n'
+ b'  id          String    @id @default(uuid()) @db.Uuid\n'
+ b'  matchId     String    @db.Uuid\n'
+ b'  userId      String    @db.Uuid\n'
+ b'  pick        String    @db.VarChar(8)\n'
+ b'  status      String    @default("PENDING") @db.VarChar(16)\n'
+ b'  rewardCoins Int       @default(0)\n'
+ b'  settledAt   DateTime?\n'
+ b'  createdAt   DateTime  @default(now())\n'
+ b'  updatedAt   DateTime  @updatedAt\n'
+ b'\n'
+ b'  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)\n'
+ b'  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)\n'
+ b'\n'
+ b'  @@unique([matchId, userId])\n'
+ b'  @@index([userId, status])\n'
+ b'  @@index([matchId, status])\n'
+ b'  @@map("match_predictions")\n'
+ b'}\n'
+ b'\nmodel CoinBountyClaim {\n'
+ b'  id          String   @id @default(uuid()) @db.Uuid\n'
+ b'  userId      String   @db.Uuid\n'
+ b'  weekKey     String   @db.VarChar(10)\n'
+ b'  bountyKey   String   @db.VarChar(32)\n'
+ b'  rewardCoins Int\n'
+ b'  claimedAt   DateTime @default(now())\n'
+ b'\n'
+ b'  user User @relation(fields: [userId], references: [id], onDelete: Cascade)\n'
+ b'\n'
+ b'  @@unique([userId, weekKey, bountyKey])\n'
+ b'  @@index([weekKey, bountyKey])\n'
+ b'  @@map("coin_bounty_claims")\n'
+ b'}\n'
+)
+def predictions_bounties_baseline_schema(schema):
+    assert schema.count(PREDICTIONS_BOUNTIES_USER_LINES)==1,'Predictions/bounties user relations differ from review'
+    assert schema.count(PREDICTIONS_BOUNTIES_MATCH_LINE)==1,'Predictions match relation differs from review'
+    assert schema.count(PREDICTIONS_BOUNTIES_MODELS_BLOCK)==1,'Predictions/bounties models differ from review'
+    return schema.replace(PREDICTIONS_BOUNTIES_USER_LINES,b'',1).replace(PREDICTIONS_BOUNTIES_MATCH_LINE,b'',1).replace(PREDICTIONS_BOUNTIES_MODELS_BLOCK,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -268,7 +317,8 @@ REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:S
  ANNOUNCEMENT_COMPAT_MIGRATION:ANNOUNCEMENT_COMPAT_HASH,ANNOUNCEMENT_SCOPE_MIGRATION:ANNOUNCEMENT_SCOPE_HASH,
  CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
  STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH,
- FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH}
+ FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH,
+ PREDICTIONS_BOUNTIES_MIGRATION:PREDICTIONS_BOUNTIES_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -361,6 +411,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==MATCH_CHAT_BASELINE_SCHEMA_HASH,'Match chat baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==MATCH_CHAT_SCHEMA_HASH,'Match chat changed unrelated schema'
         assert match_chat_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Match chat migration changed unrelated schema'
+    if migration==PREDICTIONS_BOUNTIES_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==PREDICTIONS_BOUNTIES_BASELINE_SCHEMA_HASH,'Predictions/bounties baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==PREDICTIONS_BOUNTIES_SCHEMA_HASH,'Predictions/bounties changed unrelated schema'
+        assert predictions_bounties_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Predictions/bounties migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

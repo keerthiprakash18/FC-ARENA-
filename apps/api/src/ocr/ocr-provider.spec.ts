@@ -13,7 +13,7 @@ import {
 
 vi.mock('tesseract.js', () => ({
   createWorker: vi.fn(),
-  PSM: { SPARSE_TEXT: '11', AUTO: '3', SINGLE_LINE: '7' },
+  PSM: { SPARSE_TEXT: '11', AUTO: '3', SINGLE_LINE: '7', SINGLE_WORD: '8' },
 }));
 
 const page = { text: 'Alpha 2 - 1 Beta', confidence: 95, blocks: null } as Page;
@@ -151,6 +151,32 @@ describe('OCR preprocessing and worker recovery', () => {
     expect(scoreboardRegions([{
       text: '90:00', bbox: { x0: 100, y0: 20, x1: 200, y1: 40 },
     }], 2340, 1080)).toEqual([]);
+  });
+
+  it('anchors scoreboard crops to a clock word even when trailing noise shares the row', () => {
+    const regions = scoreboardRegions([{
+      text: '90:00 4',
+      bbox: { x0: 1121, y0: 243, x1: 1320, y1: 272 },
+      words: [
+        { text: '90:00', offset: 0, confidence: 0.9, bbox: { x0: 1121, y0: 243, x1: 1223, y1: 272 } },
+        { text: '4', offset: 6, confidence: 0.4, bbox: { x0: 1290, y0: 243, x1: 1320, y1: 272 } },
+      ],
+    }], 2400, 1080);
+    expect(regions).toHaveLength(2);
+    expect(regions[0].left + regions[0].width).toBeLessThan(1121);
+    expect(regions[1].left).toBeGreaterThan(1223);
+  });
+
+  it('runs the landscape top-center banner fallback when full-page OCR returns empty text', async () => {
+    const emptyPage = { text: '', confidence: 52, blocks: null } as Page;
+    const bannerPage = { text: 'Alpha 2 - 1 Beta', confidence: 90, blocks: null } as Page;
+    worker.recognize
+      .mockResolvedValueOnce({ data: emptyPage })
+      .mockResolvedValueOnce({ data: emptyPage })
+      .mockResolvedValueOnce({ data: bannerPage });
+    const extracted = await provider.extract(imagePath);
+    expect(worker.recognize).toHaveBeenCalledTimes(3);
+    expect(extracted.alternatives?.length).toBeGreaterThanOrEqual(1);
   });
 
   it.each([['O', 0], ['I', 1], ['10', 10], ['30', 30]])('reads isolated goal glyph %s', (text, score) => {

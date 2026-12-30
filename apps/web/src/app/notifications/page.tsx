@@ -383,18 +383,6 @@ export default function NotificationsPage() {
           eyebrow="FC ARENA Activity"
           title="Notifications"
           subtitle="Results, reminders and league activity. Cleared notifications stay in History."
-          action={
-            data.unreadCount > 0 ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void markAllAsRead()}
-                className="theme-primary-button min-h-11 rounded-[10px] px-4 text-sm font-semibold transition disabled:opacity-50"
-              >
-                {busy ? "Marking as read..." : "Mark all as read"}
-              </button>
-            ) : null
-          }
         />
 
         <NativePhonePushSettings />
@@ -485,6 +473,19 @@ export default function NotificationsPage() {
               {refreshing ? "…" : "Refresh"}
             </button>
           </div>
+
+          {data.unreadCount > 0 ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void markAllAsRead()}
+                className="theme-primary-button min-h-9 w-auto whitespace-nowrap rounded-full px-3.5 text-xs font-extrabold transition disabled:opacity-50"
+              >
+                {busy ? "Marking…" : "Mark all as read"}
+              </button>
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
             <select

@@ -72,18 +72,36 @@ export function visualRows(data: Page): OcrTextLine[] {
 // FC Mobile's final-result header places each goal total beside a decorative
 // centre emblem. Reading the entire row can turn that emblem into a third digit.
 // Anchor the two small crops to the full-time clock, excluding the emblem.
+const FULL_TIME_CLOCK_RE = /^(?:90|120)\s*[:.]\s*00$/;
+
 export function scoreboardRegions(lines: OcrTextLine[], width: number, height: number) {
-  const clock = lines.find((line) =>
-    /^(?:90|120)\s*[:.]\s*00$/.test(line.text.trim()) && line.bbox &&
-    line.bbox.y0 < height * 0.45 &&
-    Math.abs((line.bbox.x0 + line.bbox.x1) / 2 - width / 2) < width * 0.08,
-  );
-  if (!clock?.bbox || width < height * 1.4) return [];
-  const clockHeight = clock.bbox.y1 - clock.bbox.y0;
+  if (width < height * 1.4) return [];
+  let clockBox: { x0: number; y0: number; x1: number; y1: number } | undefined;
+  for (const line of lines) {
+    const trimmed = line.text.trim();
+    if (FULL_TIME_CLOCK_RE.test(trimmed) && line.bbox) {
+      clockBox = line.bbox;
+      break;
+    }
+    // Live FC Mobile screenshots frequently carry a trailing icon/noise token (e.g. "90:00 4").
+    const clockWord = line.words?.find((word) => FULL_TIME_CLOCK_RE.test(word.text.trim()));
+    if (clockWord?.bbox) {
+      clockBox = clockWord.bbox;
+      break;
+    }
+  }
+  if (
+    !clockBox ||
+    clockBox.y0 >= height * 0.45 ||
+    Math.abs((clockBox.x0 + clockBox.x1) / 2 - width / 2) >= width * 0.08
+  ) {
+    return [];
+  }
+  const clockHeight = clockBox.y1 - clockBox.y0;
   if (clockHeight < 8 || clockHeight > height * 0.08) return [];
-  const top = Math.max(0, Math.floor(clock.bbox.y0 - clockHeight * 4.5));
-  const bottom = Math.min(height, Math.floor(clock.bbox.y0 - clockHeight * 0.1));
-  const center = (clock.bbox.x0 + clock.bbox.x1) / 2;
+  const top = Math.max(0, Math.floor(clockBox.y0 - clockHeight * 4.5));
+  const bottom = Math.min(height, Math.floor(clockBox.y0 - clockHeight * 0.1));
+  const center = (clockBox.x0 + clockBox.x1) / 2;
   return [-0.1, 0.025].map((relativeLeft) => ({
     left: Math.max(0, Math.floor(center + width * relativeLeft)),
     top,
@@ -237,6 +255,20 @@ export class TesseractOcrProvider implements OcrProvider, OnModuleDestroy {
           const retried = await worker.recognize(crop, {}, { text: true, blocks: true });
           digit = scoreboardDigit(retried.data);
         }
+        if (!digit) {
+          // High-contrast binarized retry recovers white digits on gradient banners.
+          const binarized = await sharp(crop)
+            .linear(1.8, -80)
+            .threshold(165)
+            .png()
+            .toBuffer();
+          await worker.setParameters({
+            tessedit_pageseg_mode: PSM.SINGLE_WORD,
+            tessedit_char_whitelist: '',
+          });
+          const binaryAttempt = await worker.recognize(binarized, {}, { text: true, blocks: true });
+          digit = scoreboardDigit(binaryAttempt.data);
+        }
         if (!digit) break;
         digits.push(digit);
       }
@@ -338,6 +370,60 @@ export class TesseractOcrProvider implements OcrProvider, OnModuleDestroy {
               lines,
               confidence: normalizedConfidence(Number(data.confidence) / 100),
             });
+        }
+      }
+      // Landscape fallback when full-page OCR is empty or misses the FC Mobile
+      // header banner (common on dark gradient 3120x1440 / 2400x1080 captures).
+      const hasScore = variants.some((v) => {
+        const candidateLines = v.lines?.length
+          ? v.lines
+          : v.text.split(/\r?\n/).map((text) => ({ text: text.trim() })).filter((l) => l.text);
+        return detectScore(candidateLines, v.confidence).confidence >= 0.5;
+      });
+      if (
+        digits.length !== 2 &&
+        dimensions.width! >= dimensions.height! * 1.4 &&
+        (variants.every((v) => !v.text.trim()) || !hasScore)
+      ) {
+        const bannerLeft = Math.floor(dimensions.width! * 0.22);
+        const bannerTop = 0;
+        const bannerWidth = Math.floor(dimensions.width! * 0.56);
+        const bannerHeight = Math.floor(dimensions.height! * 0.42);
+        if (bannerWidth > 64 && bannerHeight > 64) {
+          let banner = await sharp(resized)
+            .extract({ left: bannerLeft, top: bannerTop, width: bannerWidth, height: bannerHeight })
+            .grayscale()
+            .normalize()
+            .png()
+            .toBuffer();
+          if ((await sharp(banner).stats()).channels[0].mean < 127) {
+            banner = await sharp(banner).negate({ alpha: false }).png().toBuffer();
+          }
+          banner = await sharp(banner).resize({ width: 1400 }).sharpen().png().toBuffer();
+          await worker.setParameters({
+            tessedit_pageseg_mode: PSM.SPARSE_TEXT,
+            preserve_interword_spaces: '1',
+            tessedit_char_whitelist: '',
+          });
+          const bannerRes = await worker.recognize(banner, {}, { text: true, blocks: true });
+          const bannerLines = visualRows(bannerRes.data).map((line) => ({
+            ...line,
+            bbox: line.bbox
+              ? {
+                  x0: line.bbox.x0 + bannerLeft,
+                  x1: line.bbox.x1 + bannerLeft,
+                  y0: line.bbox.y0 + bannerTop,
+                  y1: line.bbox.y1 + bannerTop,
+                }
+              : undefined,
+          }));
+          if (bannerLines.length) {
+            variants.push({
+              text: bannerLines.map((l) => l.text).join('\n'),
+              lines: bannerLines,
+              confidence: normalizedConfidence(Number(bannerRes.data.confidence) / 100),
+            });
+          }
         }
       }
       return { ...variants[0], alternatives: variants.slice(1) };

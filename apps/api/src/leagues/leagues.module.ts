@@ -7,6 +7,8 @@ import { LeaguesController } from './leagues.controller.js';
 import { LeaguesService } from './leagues.service.js';
 import { LeagueFixtureFeedController } from './league-fixture-feed.controller.js';
 import { LeagueFixtureFeedService } from './league-fixture-feed.service.js';
+import { LeagueChatController } from './league-chat.controller.js';
+import { LeagueChatService } from './league-chat.service.js';
 
 @Module({
   imports: [
@@ -16,12 +18,14 @@ import { LeagueFixtureFeedService } from './league-fixture-feed.service.js';
   controllers: [
     LeaguesController,
     LeagueFixtureFeedController,
+    LeagueChatController,
   ],
   providers: [
     LeaguesService,
     LeagueManagementService,
     LeagueLogoService,
     LeagueFixtureFeedService,
+    LeagueChatService,
   ],
   exports: [
     LeaguesService,

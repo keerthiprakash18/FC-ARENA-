@@ -104,7 +104,10 @@ export default function LeagueOverviewPage() {
         {(league.canManageMembers ?? Boolean(league.adminRole)) ? <Link href={`/leagues/${leagueId}/settings#join-requests`} className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-bold">
           {league.pendingApplications ? `Review ${league.pendingApplications} join requests` : 'Manage join requests'}
         </Link> : null}
-        <Link href={`/arena-talk?leagueId=${leagueId}`} className="community-button">League conversation · Arena Talk ↗</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/leagues/${leagueId}/chat`} className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold">League Group Chat</Link>
+          <Link href={`/arena-talk?leagueId=${leagueId}`} className="community-button">Arena Talk ↗</Link>
+        </div>
 
         <section className="premium-metrics" aria-label="League summary">
           <FcStatCard
@@ -166,6 +169,12 @@ export default function LeagueOverviewPage() {
               "All matches from this League",
               `/leagues/${leagueId}/fixtures`,
               "⚽",
+            ],
+            [
+              "Group Chat",
+              "Private live chat for league members and admins",
+              `/leagues/${leagueId}/chat`,
+              "◉",
             ],
             [
               "Members",

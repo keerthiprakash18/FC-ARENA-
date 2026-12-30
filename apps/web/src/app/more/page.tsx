@@ -47,12 +47,13 @@ export default function MorePage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
 
   const [unread, setUnread] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   const [loggingOut, setLoggingOut] = useState(false);
   const [search, setSearch] = useState("");
 
   const initialLoad = useRecoverableLoad(async signal => {
-        const [current, leagues, notifications] = await Promise.all([
+        const [current, leagues, notifications, messages] = await Promise.all([
           getCurrentUser({ signal }),
 
           authenticatedRequest<{
@@ -74,6 +75,16 @@ export default function MorePage() {
 
             error: null,
           })),
+
+          authenticatedRequest<{
+            success: true;
+            data: NotificationData;
+            error: null;
+          }>("/messages/unread-count", { signal }).catch(() => ({
+            success: true as const,
+            data: { unreadCount: 0 },
+            error: null,
+          })),
         ]);
 
         if (signal.aborted) return;
@@ -82,6 +93,7 @@ export default function MorePage() {
         setMemberships(leagues.data.leagues);
 
         setUnread(notifications.data.unreadCount);
+        setUnreadMessages(messages.data.unreadCount);
   });
 
   const isAdmin = useMemo(
@@ -124,6 +136,7 @@ export default function MorePage() {
       { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "cyan" as const },
       { href: "/career/season-recaps", icon: "▥", title: "Season Recaps", description: "Verified results by official Ballon season", tone: "cyan" as const },
       { href: "/arena-talk", icon: "◉", title: "Arena Talk", description: "Your league conversations and the football community", tone: "cyan" as const },
+      { href: "/messages", icon: "announcement", title: "Direct Messages", description: "Private 1-on-1 player chats and league inbox", tone: "cyan" as const, badge: unreadMessages > 0 ? unreadMessages : undefined },
       ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/community", icon: "◎", title: "Community Reports", description: "Review reported posts and comments" }] : []),
     ] },
     { title: "Competition Hubs", items: [

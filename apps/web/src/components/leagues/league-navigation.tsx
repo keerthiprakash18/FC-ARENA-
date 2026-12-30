@@ -11,6 +11,7 @@ const items = [
   ['Leaderboard', '/leaderboard'],
   ['Standings', '/standings'],
   ['Fixtures', '/fixtures'],
+  ['Chat', '/chat'],
   ['Members', '/members'],
   ['Teams', '/teams'],
   ['Settings', '/settings'],

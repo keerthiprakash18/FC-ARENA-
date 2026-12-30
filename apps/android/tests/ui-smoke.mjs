@@ -160,6 +160,7 @@ async function prepare(page) {
         case '/api/fantasy/contests': data = { contests: [] }; break;
         case '/api/fantasy/me': data = { entries: [], transfers: [] }; break;
         case '/api/notifications': data = { notifications: [], unreadCount: 0 }; break;
+        case '/api/messages/unread-count': data = { unreadCount: 0 }; break;
         case '/api/admin/ops/system': data = {
           status:'HEALTHY', checkedAt:new Date().toISOString(),
           runtime: { environment:'staging-smoke', node:'24', uptimeSeconds:86400,

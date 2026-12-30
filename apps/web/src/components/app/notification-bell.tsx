@@ -59,6 +59,21 @@ export function NotificationBell() {
           </span>
         ) : null}
       </Link>
+      {(session?.unreadMessages ?? 0) > 0 ? (
+        <Link
+          href="/messages"
+          aria-label={`Direct Messages, ${session?.unreadMessages} unread`}
+          title={`${session?.unreadMessages} unread messages`}
+          className="theme-header-icon relative hidden h-11 w-11 shrink-0 place-items-center rounded-xl border border-transparent transition duration-200 sm:grid"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[20px] w-[20px]" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span className="absolute -right-0.5 -top-0.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-1 ring-white">
+            {(session?.unreadMessages ?? 0) > 99 ? '99+' : session?.unreadMessages}
+          </span>
+        </Link>
+      ) : null}
       {notice && session ? createPortal(
         <div className={styles.toast} role="status" aria-live="polite" aria-atomic="true">
           <Image src="/icons/icon-192-v3.png" width={44} height={44} alt="" unoptimized />

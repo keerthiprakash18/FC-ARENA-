@@ -275,6 +275,71 @@ def predictions_bounties_baseline_schema(schema):
     assert schema.count(PREDICTIONS_BOUNTIES_MATCH_LINE)==1,'Predictions match relation differs from review'
     assert schema.count(PREDICTIONS_BOUNTIES_MODELS_BLOCK)==1,'Predictions/bounties models differ from review'
     return schema.replace(PREDICTIONS_BOUNTIES_USER_LINES,b'',1).replace(PREDICTIONS_BOUNTIES_MATCH_LINE,b'',1).replace(PREDICTIONS_BOUNTIES_MODELS_BLOCK,b'',1)
+LEAGUE_CHAT_DM_MIGRATION='migrations/20261230130000_league_chat_direct_messages/migration.sql'
+LEAGUE_CHAT_DM_MIGRATION_HASH='bdba26ee6ff495cbea018c636ca0c8b89993da02753372cfd49b332d5edfaf95'
+LEAGUE_CHAT_DM_BASELINE_SCHEMA_HASH=PREDICTIONS_BOUNTIES_SCHEMA_HASH
+LEAGUE_CHAT_DM_SCHEMA_HASH='a134b6767d198c54eac585bb91011ec5f1fbd9293c800b82fe0f66414dd6efdc'
+LEAGUE_CHAT_DM_USER_LINES=(
+ b'  leagueChatMessages     LeagueChatMessage[]  @relation("LeagueChatSender")\n'
+ b'  deletedLeagueChatMsgs  LeagueChatMessage[]  @relation("LeagueChatDeleter")\n'
+ b'  reportedLeagueChatMsgs LeagueChatMessage[]  @relation("LeagueChatReporter")\n'
+ b'  sentDirectMessages     DirectMessage[]      @relation("DirectMessageSender")\n'
+ b'  receivedDirectMessages DirectMessage[]      @relation("DirectMessageRecipient")\n'
+ b'  deletedDirectMessages  DirectMessage[]      @relation("DirectMessageDeleter")\n'
+ b'  reportedDirectMessages DirectMessage[]      @relation("DirectMessageReporter")\n'
+)
+LEAGUE_CHAT_DM_LEAGUE_LINE=b'  chatMessages          LeagueChatMessage[]\n'
+LEAGUE_CHAT_DM_MODELS_BLOCK=(
+ b'\nmodel LeagueChatMessage {\n'
+ b'  id               String    @id @default(uuid()) @db.Uuid\n'
+ b'  leagueId         String    @db.Uuid\n'
+ b'  senderUserId     String    @db.Uuid\n'
+ b'  body             String    @db.VarChar(400)\n'
+ b'  reportedAt       DateTime?\n'
+ b'  reportedByUserId String?   @db.Uuid\n'
+ b'  reportReason     String?   @db.VarChar(240)\n'
+ b'  deletedAt        DateTime?\n'
+ b'  deletedByUserId  String?   @db.Uuid\n'
+ b'  createdAt        DateTime  @default(now())\n'
+ b'\n'
+ b'  league     League @relation(fields: [leagueId], references: [id], onDelete: Cascade)\n'
+ b'  sender     User   @relation("LeagueChatSender", fields: [senderUserId], references: [id], onDelete: Cascade)\n'
+ b'  deletedBy  User?  @relation("LeagueChatDeleter", fields: [deletedByUserId], references: [id], onDelete: SetNull)\n'
+ b'  reportedBy User?  @relation("LeagueChatReporter", fields: [reportedByUserId], references: [id], onDelete: SetNull)\n'
+ b'\n'
+ b'  @@index([leagueId, createdAt])\n'
+ b'  @@index([leagueId, senderUserId, createdAt])\n'
+ b'  @@map("league_chat_messages")\n'
+ b'}\n'
+ b'\nmodel DirectMessage {\n'
+ b'  id               String    @id @default(uuid()) @db.Uuid\n'
+ b'  senderUserId     String    @db.Uuid\n'
+ b'  recipientUserId  String    @db.Uuid\n'
+ b'  body             String    @db.VarChar(400)\n'
+ b'  readAt           DateTime?\n'
+ b'  reportedAt       DateTime?\n'
+ b'  reportedByUserId String?   @db.Uuid\n'
+ b'  reportReason     String?   @db.VarChar(240)\n'
+ b'  deletedAt        DateTime?\n'
+ b'  deletedByUserId  String?   @db.Uuid\n'
+ b'  createdAt        DateTime  @default(now())\n'
+ b'\n'
+ b'  sender     User  @relation("DirectMessageSender", fields: [senderUserId], references: [id], onDelete: Cascade)\n'
+ b'  recipient  User  @relation("DirectMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)\n'
+ b'  deletedBy  User? @relation("DirectMessageDeleter", fields: [deletedByUserId], references: [id], onDelete: SetNull)\n'
+ b'  reportedBy User? @relation("DirectMessageReporter", fields: [reportedByUserId], references: [id], onDelete: SetNull)\n'
+ b'\n'
+ b'  @@index([senderUserId, recipientUserId, createdAt])\n'
+ b'  @@index([recipientUserId, readAt, deletedAt])\n'
+ b'  @@index([recipientUserId, senderUserId, createdAt])\n'
+ b'  @@map("direct_messages")\n'
+ b'}\n'
+)
+def league_chat_dm_baseline_schema(schema):
+    assert schema.count(LEAGUE_CHAT_DM_USER_LINES)==1,'League chat/DM user relations differ from review'
+    assert schema.count(LEAGUE_CHAT_DM_LEAGUE_LINE)==1,'League chat league relation differs from review'
+    assert schema.count(LEAGUE_CHAT_DM_MODELS_BLOCK)==1,'League chat/DM models differ from review'
+    return schema.replace(LEAGUE_CHAT_DM_USER_LINES,b'',1).replace(LEAGUE_CHAT_DM_LEAGUE_LINE,b'',1).replace(LEAGUE_CHAT_DM_MODELS_BLOCK,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -318,7 +383,8 @@ REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:S
  CLUB_LOGO_MIGRATION:CLUB_LOGO_MIGRATION_HASH,STANDING_ADJ_MIGRATION:STANDING_ADJ_MIGRATION_HASH,
  STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH,
  FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH,
- PREDICTIONS_BOUNTIES_MIGRATION:PREDICTIONS_BOUNTIES_MIGRATION_HASH}
+ PREDICTIONS_BOUNTIES_MIGRATION:PREDICTIONS_BOUNTIES_MIGRATION_HASH,
+ LEAGUE_CHAT_DM_MIGRATION:LEAGUE_CHAT_DM_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -415,6 +481,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==PREDICTIONS_BOUNTIES_BASELINE_SCHEMA_HASH,'Predictions/bounties baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==PREDICTIONS_BOUNTIES_SCHEMA_HASH,'Predictions/bounties changed unrelated schema'
         assert predictions_bounties_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Predictions/bounties migration changed unrelated schema'
+    if migration==LEAGUE_CHAT_DM_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==LEAGUE_CHAT_DM_BASELINE_SCHEMA_HASH,'League chat/DM baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==LEAGUE_CHAT_DM_SCHEMA_HASH,'League chat/DM changed unrelated schema'
+        assert league_chat_dm_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'League chat/DM migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

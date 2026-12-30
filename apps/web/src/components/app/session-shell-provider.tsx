@@ -22,9 +22,11 @@ interface NotificationSummaryResponse {
 
 interface SessionShellState {
   unreadCount: number;
+  unreadMessages: number;
   toastNotice: IncomingNotification | null;
   dismissToast: () => void;
   refreshNotifications: (force?: boolean) => void;
+  refreshMessages: () => void;
   registerBell: () => () => void;
 }
 
@@ -32,6 +34,7 @@ const SessionShellContext = createContext<SessionShellState | null>(null);
 
 export function SessionShellProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [toastNotice, setToastNotice] = useState<IncomingNotification | null>(null);
   const previousCount = useRef<number | null>(null);
   const seen = useRef(new Set<string>());
@@ -70,31 +73,49 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const loadUnreadMessages = useCallback(async () => {
+    if (typeof document === 'undefined' || document.visibilityState === 'hidden' || navigator.onLine === false) return;
+    if (activeBellCount.current === 0 && !peekCurrentUser()) return;
+    try {
+      const res = await authenticatedRequest<NotificationSummaryResponse>('/messages/unread-count');
+      if (active.current) setUnreadMessages(res.data.unreadCount);
+    } catch {
+      // Unread DM badges must never block the app shell.
+    }
+  }, []);
+
   useEffect(() => {
     active.current = true;
     mountedAt.current = Date.now();
     const timer = window.setInterval(() => {
       if (activeBellCount.current > 0 || peekCurrentUser()) {
         void loadUnreadCount(true);
+        void loadUnreadMessages();
       }
     }, 60_000);
     const onResume = () => {
       if (activeBellCount.current > 0 || peekCurrentUser()) {
         void loadUnreadCount(false);
+        void loadUnreadMessages();
       }
     };
     const onChanged = () => {
       void loadUnreadCount(true);
     };
+    const onMessagesChanged = () => {
+      void loadUnreadMessages();
+    };
     const onSignedOut = () => {
       previousCount.current = null;
       seen.current.clear();
       setUnreadCount(0);
+      setUnreadMessages(0);
       setToastNotice(null);
     };
     window.addEventListener('focus', onResume);
     document.addEventListener('visibilitychange', onResume);
     window.addEventListener('fc-arena:notifications-changed', onChanged);
+    window.addEventListener('fc-arena:messages-changed', onMessagesChanged);
     window.addEventListener('fc-arena:signed-out', onSignedOut);
     return () => {
       active.current = false;
@@ -102,9 +123,10 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', onResume);
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('fc-arena:notifications-changed', onChanged);
+      window.removeEventListener('fc-arena:messages-changed', onMessagesChanged);
       window.removeEventListener('fc-arena:signed-out', onSignedOut);
     };
-  }, [loadUnreadCount]);
+  }, [loadUnreadCount, loadUnreadMessages]);
 
   useEffect(() => {
     if (!toastNotice) return;
@@ -116,17 +138,21 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
   const refreshNotifications = useCallback((force = false) => {
     void loadUnreadCount(force);
   }, [loadUnreadCount]);
+  const refreshMessages = useCallback(() => {
+    void loadUnreadMessages();
+  }, [loadUnreadMessages]);
   const registerBell = useCallback(() => {
     activeBellCount.current += 1;
     void loadUnreadCount(false);
+    void loadUnreadMessages();
     return () => {
       activeBellCount.current = Math.max(0, activeBellCount.current - 1);
     };
-  }, [loadUnreadCount]);
+  }, [loadUnreadCount, loadUnreadMessages]);
 
   const contextValue = useMemo(
-    () => ({ unreadCount, toastNotice, dismissToast, refreshNotifications, registerBell }),
-    [unreadCount, toastNotice, dismissToast, refreshNotifications, registerBell],
+    () => ({ unreadCount, unreadMessages, toastNotice, dismissToast, refreshNotifications, refreshMessages, registerBell }),
+    [unreadCount, unreadMessages, toastNotice, dismissToast, refreshNotifications, refreshMessages, registerBell],
   );
 
   return (

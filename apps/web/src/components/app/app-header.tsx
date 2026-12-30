@@ -79,6 +79,11 @@ const quickSearchItems = [
     href: '/arena-talk',
   },
   {
+    label: 'Messages',
+    keywords: 'messages dm chat inbox direct league',
+    href: '/messages',
+  },
+  {
     label: 'Awards',
     keywords: 'awards honours trophies ballon golden boot glove',
     href: '/awards',

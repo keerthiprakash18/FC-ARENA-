@@ -123,7 +123,7 @@ export function TournamentNavigation({ tournamentId }: Props) {
           {moreItems.map(([label, suffix]) => (
             <Link key={suffix} href={base + suffix} aria-current={isActive(suffix) ? 'page' : undefined}
               className={`inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-bold transition-colors ${isActive(suffix)
-                ? 'border-amber-400/40 bg-amber-400/10 text-amber-200'
+                ? 'border-sky-400/40 bg-sky-400/10 text-[var(--theme-primary)]'
                 : 'border-white/10 text-slate-300 hover:border-white/25'}`}>
               {label}
             </Link>

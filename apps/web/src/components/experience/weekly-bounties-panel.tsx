@@ -130,7 +130,7 @@ export function WeeklyBountiesPanel() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-500/10 text-amber-300">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-[var(--theme-primary)]">
               <FcIcon name="trophy" size={16} />
             </span>
             <div>
@@ -141,7 +141,7 @@ export function WeeklyBountiesPanel() {
             </div>
           </div>
           {bounties ? (
-            <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-black text-amber-200">
+            <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-black text-[var(--theme-primary)]">
               {bounties.balance} Coins
             </span>
           ) : null}
@@ -161,7 +161,7 @@ export function WeeklyBountiesPanel() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="theme-text text-sm font-black leading-snug">{b.title}</h3>
-                    <span className="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-black text-amber-300">
+                    <span className="shrink-0 rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-black text-[var(--theme-primary)]">
                       +{b.rewardCoins}
                     </span>
                   </div>
@@ -289,7 +289,7 @@ export function WeeklyBountiesPanel() {
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="theme-muted font-semibold">{row.won}/{row.total} ({row.accuracy}%)</span>
-                    <span className="font-black text-amber-300">+{row.coins}</span>
+                    <span className="font-black text-[var(--theme-primary)]">+{row.coins}</span>
                   </div>
                 </div>
               ))}

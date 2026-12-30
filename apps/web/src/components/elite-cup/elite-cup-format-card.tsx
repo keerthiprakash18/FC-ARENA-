@@ -50,7 +50,7 @@ export function EliteCupFormatCard({
               {competitionName} format guide
             </p>
             <h2 className="mt-2 text-xl font-black text-white">{title}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
               {getEliteCupRecommendationMessage(approvedTeams).replaceAll('Elite Cup', competitionName)}
             </p>
           </div>
@@ -63,7 +63,7 @@ export function EliteCupFormatCard({
         <div className="rounded-2xl border border-sky-400/25 bg-sky-400/[0.06] p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
                 For {approvedTeams} approved {approvedTeams === 1 ? 'team' : 'teams'}
               </p>
               <p className="mt-2 text-2xl font-black text-sky-200">
@@ -74,7 +74,7 @@ export function EliteCupFormatCard({
               {recommendedFormat === 'KNOCKOUT' ? '◇' : '↻'}
             </span>
           </div>
-          <p className="mt-3 text-sm leading-6 text-slate-400">
+          <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
             {recommendation.description}
           </p>
           <p className="mt-3 text-[11px] font-semibold text-sky-300">
@@ -83,7 +83,7 @@ export function EliteCupFormatCard({
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
             Saved format
           </p>
           <p className="mt-2 text-lg font-black text-slate-200">
@@ -92,7 +92,7 @@ export function EliteCupFormatCard({
               : 'Not set'}
           </p>
           {hasSavedFormat && !matches ? (
-            <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-200" role="status">
+            <p className="mt-3 rounded-xl border border-sky-300/25 bg-sky-300/[0.06] p-3 text-xs leading-5 text-[var(--theme-primary)]" role="status">
               Saved format differs from the current recommendation for the approved team count.
             </p>
           ) : hasSavedFormat ? (
@@ -100,7 +100,7 @@ export function EliteCupFormatCard({
               Saved format matches the current recommendation.
             </p>
           ) : (
-            <p className="mt-3 text-xs leading-5 text-slate-500">
+            <p className="mt-3 text-xs leading-5 text-[var(--theme-text-secondary)]">
               A saved format will appear here when the tournament has one.
             </p>
           )}

@@ -1763,7 +1763,7 @@ export default function FixturePreviewPage() {
                       }
                     </p>
 
-                    <span className="ml-auto rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1 text-xs font-medium text-amber-300">
+                    <span className="ml-auto rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-3 py-1 text-xs font-medium text-[var(--theme-primary)]">
                       BYE
                     </span>
                   </div>

@@ -20,7 +20,7 @@ interface PublicTournamentSummary {
 
 function statusTone(status: string) {
   if (status === 'ACTIVE') return 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200';
-  if (status === 'COMPLETED') return 'border-amber-400/35 bg-amber-500/12 text-amber-200';
+  if (status === 'COMPLETED') return 'border-sky-400/35 bg-sky-500/12 text-[var(--theme-primary)]';
   return 'border-sky-400/35 bg-sky-500/12 text-sky-200';
 }
 

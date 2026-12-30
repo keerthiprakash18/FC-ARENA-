@@ -738,7 +738,7 @@ function ShareCardContent({
       {busy && uploadPct !== null && (
         <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-500/20" aria-label="Upload progress">
           <motion.div
-            className="h-full origin-left rounded-full bg-gradient-to-r from-amber-400 via-sky-400 to-emerald-400"
+            className="h-full origin-left rounded-full bg-gradient-to-r from-sky-400 via-sky-400 to-emerald-400"
             initial={{ scaleX: 0.08 }}
             animate={{ scaleX: Math.max(0.08, uploadPct / 100) }}
             transition={{ duration: 0.2, ease: FC_EASE_OUT }}

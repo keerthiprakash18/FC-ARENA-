@@ -246,7 +246,7 @@ export default function PublicPlayerPage() {
     >
       {!data &&
       !error ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Loading public player profile...
         </FcPanel>
       ) : null}
@@ -364,7 +364,7 @@ export default function PublicPlayerPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                           {
                             membership
                               .league
@@ -392,7 +392,7 @@ export default function PublicPlayerPage() {
                 {data.leagues
                   .length ===
                   0 ? (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[var(--theme-text-secondary)]">
                     No current League membership.
                   </p>
                 ) : null}
@@ -400,7 +400,7 @@ export default function PublicPlayerPage() {
             </FcPanel>
 
             <FcPanel className="p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Ballon History
               </p>
 
@@ -435,7 +435,7 @@ export default function PublicPlayerPage() {
                             }
                           </p>
 
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                             Rating{' '}
                             {
                               row.rating
@@ -443,7 +443,7 @@ export default function PublicPlayerPage() {
                           </p>
                         </div>
 
-                        <span className="text-xl font-black text-amber-300">
+                        <span className="text-xl font-black text-[var(--theme-primary)]">
                           #
                           {
                             row.rank
@@ -457,7 +457,7 @@ export default function PublicPlayerPage() {
                   .ballonHistory
                   .length ===
                   0 ? (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[var(--theme-text-secondary)]">
                     No locked Ballon ranking history yet.
                   </p>
                 ) : null}
@@ -468,7 +468,7 @@ export default function PublicPlayerPage() {
           <section>
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Trophy Cabinet
                 </p>
 
@@ -479,7 +479,7 @@ export default function PublicPlayerPage() {
 
               <Link
                 href="/awards/hall-of-fame"
-                className="text-xs font-black text-amber-300"
+                className="text-xs font-black text-[var(--theme-primary)]"
               >
                 Hall of Fame →
               </Link>
@@ -500,10 +500,10 @@ export default function PublicPlayerPage() {
                         `/awards/ballon/${award.season.id}`
                       }
                     >
-                      <FcPanel className="premium-honour-row h-full border-amber-400/15 p-4">
+                      <FcPanel className="premium-honour-row h-full border-sky-400/15 p-4">
                         <AwardEmblem kind={awardEmblemKind(award.type)} />
                         <div>
-                        <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
                           Seasonal Honour
                         </p>
 
@@ -511,7 +511,7 @@ export default function PublicPlayerPage() {
                           {cleanHonourTitle(award.title)}
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                           {
                             award
                               .season
@@ -546,7 +546,7 @@ export default function PublicPlayerPage() {
                         {cleanHonourTitle(achievement.title)}
                       </p>
 
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                         {
                           achievement
                             .tournament
@@ -573,7 +573,7 @@ export default function PublicPlayerPage() {
                 .achievements
                 .length ===
                 0 ? (
-                <FcPanel className="p-8 text-center text-sm text-slate-500 md:col-span-2">
+                <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)] md:col-span-2">
                   No major honours recorded yet.
                 </FcPanel>
               ) : null}

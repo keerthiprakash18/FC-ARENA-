@@ -300,7 +300,7 @@ export function ReplaceTournamentPlayer({
                   {preview.confirmedMatchCount} confirmed results kept
                 </p>
                 {preview.liveSavedGameCount && preview.liveSavedGameCount > 0 ? (
-                  <p className="text-xs text-amber-300">
+                  <p className="text-xs text-[var(--theme-primary)]">
                     {preview.liveSavedGameCount} in-progress saved game(s) stay attributed to {preview.outgoing.name}.
                   </p>
                 ) : null}

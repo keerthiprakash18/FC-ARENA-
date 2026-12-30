@@ -72,7 +72,7 @@ export function LeaguePlayoffSetup({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
           <h2 className="text-lg font-black">{mode === 'edit' ? '⚙️ Customize Playoff Format' : 'Change to League + Playoffs'}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
+          <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
             {mode === 'edit'
               ? 'You can change the qualifier count or bracket format while the tournament is active, but only before playoff fixtures are created. Existing league fixtures, scores and standings stay untouched.'
               : 'Currently, first place in the league wins. You can instead qualify a chosen number of teams from the final league standings and decide the champion through knockout playoffs. Existing scheduled matches and verified results are preserved.'}
@@ -112,8 +112,8 @@ export function LeaguePlayoffSetup({
             };
             const guide = describeSavedPlayoffs(previewSettings);
             return (
-              <div aria-label="Your selected playoff format preview" className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 sm:col-span-2">
-                <p className="text-xs font-black uppercase tracking-widest text-amber-300">Before you save · what happens next?</p>
+              <div aria-label="Your selected playoff format preview" className="rounded-xl border border-sky-400/20 bg-sky-400/[0.04] p-4 sm:col-span-2">
+                <p className="text-xs font-black uppercase tracking-widest text-[var(--theme-primary)]">Before you save · what happens next?</p>
                 <h3 className="mt-2 text-lg font-bold">Top {count} → {guide.formatName}</h3>
                 <div className="mt-3"><PlayoffFlowDiagram guide={guide} tournament={previewSettings} /></div>
                 <p className="mt-2 text-sm font-semibold text-emerald-300">{guide.winnerRule}</p>
@@ -121,7 +121,7 @@ export function LeaguePlayoffSetup({
             );
           })() : null}
           <div className="sm:col-span-2">
-            <p className="text-xs leading-5 text-amber-500">
+            <p className="text-xs leading-5 text-[var(--theme-primary)]">
               {mode === 'edit'
                 ? 'Changes apply only to the saved rules. They do not redraw fixtures, and the server blocks edits once any playoff fixture exists. No existing league match is deleted or reset.'
                 : 'This changes the official championship rule. It does not generate or reset fixtures. The playoff bracket can be generated only after all league matches finish.'}

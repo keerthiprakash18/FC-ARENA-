@@ -352,7 +352,7 @@ export default function TournamentHistoryPage() {
                           />
                         </div>
 
-                        <p className="relative z-10 mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+                        <p className="relative z-10 mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
                           🏆 Champion
                         </p>
 
@@ -440,7 +440,7 @@ export default function TournamentHistoryPage() {
                         </div>
 
                         <div className="mt-5 flex items-center justify-between">
-                          <span className="text-xs font-black text-slate-500">
+                          <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                             {
                               item.legacyDerived
                                 ? 'Legacy tournament · recap generated on open'

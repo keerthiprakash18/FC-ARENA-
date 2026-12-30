@@ -258,7 +258,7 @@ export default function BallonPlayerPage() {
           href={
             `/awards/ballon/${seasonId}`
           }
-          className="text-sm font-black text-slate-500"
+          className="text-sm font-black text-[var(--theme-text-secondary)]"
         >
           ← Rankings
         </Link>
@@ -322,7 +322,7 @@ export default function BallonPlayerPage() {
           href={
             `/awards/ballon/${seasonId}`
           }
-          className="text-sm font-black text-slate-500 transition hover:text-amber-300"
+          className="text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-[var(--theme-primary)]"
         >
           ← Ballon Rankings
         </Link>
@@ -331,7 +331,7 @@ export default function BallonPlayerPage() {
           season?.status ===
           'LIVE'
             ? 'rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300'
-            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-slate-400'
+            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
         }>
           {season?.status ===
           'LIVE'
@@ -346,11 +346,11 @@ export default function BallonPlayerPage() {
         </span>
       </div>
 
-      <section className="relative overflow-hidden rounded-[30px] border border-amber-400/20 bg-[#0B0F14] p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-amber-300/10 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[30px] border border-sky-400/20 bg-[#0B0F14] p-6 sm:p-8">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-300/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-amber-300/50 bg-white/[0.05]">
+          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-sky-300/50 bg-white/[0.05]">
             {ranking.profileImageUrl ? (
               <Image
                 src={
@@ -370,7 +370,7 @@ export default function BallonPlayerPage() {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
               FC Arena Ballon
             </p>
 
@@ -380,7 +380,7 @@ export default function BallonPlayerPage() {
               }
             </h2>
 
-            <p className="mt-2 font-mono text-xs text-slate-500">
+            <p className="mt-2 font-mono text-xs text-[var(--theme-text-secondary)]">
               {
                 ranking.playerCode ||
                 'FC Arena Player'
@@ -389,13 +389,13 @@ export default function BallonPlayerPage() {
           </div>
 
           <div className="sm:text-right">
-            <p className="text-5xl font-black text-amber-300">
+            <p className="text-5xl font-black text-[var(--theme-primary)]">
               {
                 ranking.rating
               }
             </p>
 
-            <p className="mt-1 text-xs font-black uppercase tracking-widest text-slate-500">
+            <p className="mt-1 text-xs font-black uppercase tracking-widest text-[var(--theme-text-secondary)]">
               / 100 Rating
             </p>
           </div>
@@ -506,17 +506,17 @@ export default function BallonPlayerPage() {
         ) : null}
       </section>
 
-      <details className="overflow-hidden rounded-[24px] border border-amber-400/15 bg-amber-400/[0.035]">
+      <details className="overflow-hidden rounded-[24px] border border-sky-400/15 bg-sky-400/[0.035]">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               Why this rating?
             </p>
             <h2 className="mt-1 text-base font-black">
               Scoring formula
             </h2>
           </div>
-          <span className="text-sm font-black text-amber-300">
+          <span className="text-sm font-black text-[var(--theme-primary)]">
             / 100
           </span>
         </summary>
@@ -541,11 +541,11 @@ export default function BallonPlayerPage() {
                 <p className="text-xs font-black">
                   {rule[0]}
                 </p>
-                <span className="text-xs font-black text-amber-300">
+                <span className="text-xs font-black text-[var(--theme-primary)]">
                   {rule[1]}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] leading-5 text-slate-500">
+              <p className="mt-1 text-[11px] leading-5 text-[var(--theme-text-secondary)]">
                 {rule[2]}
               </p>
             </div>
@@ -555,7 +555,7 @@ export default function BallonPlayerPage() {
 
       <FcPanel className="overflow-hidden">
         <div className="border-b border-white/[0.07] p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
             Transparent Rating
           </p>
 
@@ -637,7 +637,7 @@ export default function BallonPlayerPage() {
 
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]">
                     <div
-                      className="h-full rounded-full bg-amber-300"
+                      className="h-full rounded-full bg-sky-300"
                       style={{
                         width:
                           width +

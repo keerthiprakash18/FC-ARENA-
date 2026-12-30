@@ -36,7 +36,7 @@ export function PenaltyInputs({
       <legend className="px-2 text-sm font-bold text-sky-300">
         Penalty shoot-out (if needed)
       </legend>
-      <p className="text-xs leading-5 text-slate-400">
+      <p className="text-xs leading-5 text-[var(--theme-text-secondary)]">
         Enter match goals above, including extra time. Add penalties separately
         only if the aggregate score or single-match final is tied. Away goals do
         not break a tie.

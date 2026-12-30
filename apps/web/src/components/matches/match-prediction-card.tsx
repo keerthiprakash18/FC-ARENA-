@@ -108,7 +108,7 @@ export function MatchPredictionCard({
           <div>
             <h2 className="theme-text text-sm font-black tracking-tight">Pick&apos;em Prediction</h2>
             <p className="theme-muted text-[11px]">
-              Correct pick earns <span className="font-bold text-amber-300">+{state.rewardCoins} Coins</span>
+              Correct pick earns <span className="font-bold text-[var(--theme-primary)]">+{state.rewardCoins} Coins</span>
             </p>
           </div>
         </div>

@@ -544,7 +544,7 @@ export default function AdminSystemPage() {
               </h2>
 
               <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                <span className="text-sm text-slate-400">
+                <span className="text-sm text-[var(--theme-text-secondary)]">
                   Firebase Admin
                 </span>
 
@@ -642,7 +642,7 @@ export default function AdminSystemPage() {
           <FcPanel className="p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Disaster Recovery
                 </p>
 
@@ -650,7 +650,7 @@ export default function AdminSystemPage() {
                   PostgreSQL Backup Health
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Daily backup runner validates the pg_dump archive before reporting metadata. Database contents never pass through this monitoring endpoint.
                 </p>
               </div>
@@ -755,7 +755,7 @@ export default function AdminSystemPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-5 rounded-xl border border-dashed border-amber-400/20 p-5 text-sm text-slate-500">
+              <div className="mt-5 rounded-xl border border-dashed border-sky-400/20 p-5 text-sm text-[var(--theme-text-secondary)]">
                 No successful production backup has reported yet. Configure the backup runner before launch.
               </div>
             )}
@@ -767,7 +767,7 @@ export default function AdminSystemPage() {
                   Latest backup failure
                 </summary>
 
-                <p className="mt-3 text-xs leading-5 text-slate-500">
+                <p className="mt-3 text-xs leading-5 text-[var(--theme-text-secondary)]">
                   {new Date(
                     data.backup
                       .latestFailure
@@ -786,7 +786,7 @@ export default function AdminSystemPage() {
           </FcPanel>
         </>
       ) : !error ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Checking production services...
         </FcPanel>
       ) : null}

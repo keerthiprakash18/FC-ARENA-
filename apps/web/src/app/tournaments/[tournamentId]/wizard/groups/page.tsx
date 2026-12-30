@@ -697,7 +697,7 @@ export default function GroupsWizardPage() {
         <FcNotice>{message}</FcNotice>
         <FcNotice tone="error">{error}</FcNotice>
         <div className="theme-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm">
-          <p className="max-w-2xl leading-6 text-slate-500">Groups must be balanced before fixtures can be generated. The Group Manager also lets admins review and apply group changes after fixture generation.</p>
+          <p className="max-w-2xl leading-6 text-[var(--theme-text-secondary)]">Groups must be balanced before fixtures can be generated. The Group Manager also lets admins review and apply group changes after fixture generation.</p>
           <Link href={`/tournaments/${tournamentId}/groups`} className="theme-text-link inline-flex min-h-11 items-center font-semibold">Open Group Manager →</Link>
         </div>
 
@@ -715,7 +715,7 @@ export default function GroupsWizardPage() {
               } Groups
             </h2>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
               {
                 data.unassigned.length
               } team(s) unassigned
@@ -810,14 +810,14 @@ export default function GroupsWizardPage() {
 
         {data.unassigned.length >
         0 ? (
-          <section className="mt-7 rounded-[22px] border border-amber-400/20 bg-amber-400/[0.03] p-5">
+          <section className="mt-7 rounded-[22px] border border-sky-400/20 bg-sky-400/[0.03] p-5">
 
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Unassigned Teams
               </p>
 
-              <p className="mt-2 text-sm text-slate-500">
+              <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                 Manually choose a group for each team or use Auto Distribute / Random Draw.
               </p>
             </div>
@@ -847,7 +847,7 @@ export default function GroupsWizardPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="text-xs font-black text-slate-500">
+                        <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                           {entry.entryName
                             ?.slice(
                               0,
@@ -1086,7 +1086,7 @@ export default function GroupsWizardPage() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <span className="text-[10px] font-black text-slate-500">
+                              <span className="text-[10px] font-black text-[var(--theme-text-secondary)]">
                                 {entry.entryName
                                   ?.slice(
                                     0,
@@ -1179,7 +1179,7 @@ export default function GroupsWizardPage() {
                 `/tournaments/${tournamentId}/wizard/teams`,
               )
             }
-            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-slate-400"
+            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
           >
             ← Back
           </button>

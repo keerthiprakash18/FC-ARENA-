@@ -122,7 +122,7 @@ export default function EliteCupTournamentPage() {
   return (
     <AppShell playerName={user.player?.identity?.inGameName}>
       <div className="space-y-7">
-        <Link href="/elite-cup" className="inline-flex text-sm font-black text-slate-500 transition hover:text-sky-300">
+        <Link href="/elite-cup" className="inline-flex text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-sky-300">
           ← Elite Cup hub
         </Link>
 
@@ -150,7 +150,7 @@ export default function EliteCupTournamentPage() {
                 </div>
               </div>
             </div>
-            <p className="text-sm font-black text-slate-400">
+            <p className="text-sm font-black text-[var(--theme-text-secondary)]">
               {tournament.approvedEntries} approved / {tournament.maxEntries} capacity
             </p>
           </div>
@@ -168,7 +168,7 @@ export default function EliteCupTournamentPage() {
         <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-slate-500">Canonical tournament destinations</p>
+              <p className="text-xs font-medium text-[var(--theme-text-secondary)]">Canonical tournament destinations</p>
               <h2 className="mt-1 text-xl font-black text-white">Open the existing FC ARENA views</h2>
             </div>
             <Link href={basePath} className="text-sm font-black text-sky-300">Tournament overview →</Link>

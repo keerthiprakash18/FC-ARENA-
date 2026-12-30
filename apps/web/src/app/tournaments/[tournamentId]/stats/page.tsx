@@ -311,7 +311,7 @@ export default function TournamentStatsPage() {
                     }
                     className="grid grid-cols-[auto_1fr_auto] items-center gap-4 p-4 sm:grid-cols-[auto_1fr_auto_auto_auto]"
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.035] text-xs font-black text-slate-500">
+                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.035] text-xs font-black text-[var(--theme-text-secondary)]">
                       {
                         index +
                         1
@@ -330,13 +330,13 @@ export default function TournamentStatsPage() {
                       } pts
                     </p>
 
-                    <p className="hidden text-xs text-slate-500 sm:block">
+                    <p className="hidden text-xs text-[var(--theme-text-secondary)] sm:block">
                       {
                         row.wins
                       } W
                     </p>
 
-                    <p className="hidden text-xs text-slate-500 sm:block">
+                    <p className="hidden text-xs text-[var(--theme-text-secondary)] sm:block">
                       GD{' '}
                       {row.goalDifference >
                       0
@@ -352,7 +352,7 @@ export default function TournamentStatsPage() {
 
             {ranked.length ===
             0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
+              <div className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                 Statistics will appear after confirmed results update the standings.
               </div>
             ) : null}
@@ -361,7 +361,7 @@ export default function TournamentStatsPage() {
 
 
         <FcPanel className="p-5">
-          <p className="text-sm leading-6 text-slate-500">
+          <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
             Individual goal-scorer, assist, rating and Player of the Match leaderboards are not exposed by the current Tournament statistics API, so this page only displays metrics supported by existing data.
           </p>
         </FcPanel>

@@ -297,15 +297,15 @@ export default function TournamentOverviewPage() {
         <section aria-label="Tournament awards and Duo honours" className="theme-panel rounded-2xl border p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-widest text-amber-300">Awards &amp; Honours</p>
+              <p className="text-xs font-black uppercase tracking-widest text-[var(--theme-primary)]">Awards &amp; Honours</p>
               <h2 className="mt-1 text-lg font-black">{tournament.mode === 'DUO' ? 'DUO Player + Team Awards' : tournament.mode === 'TEAM' ? 'Team Player + Team Awards' : 'Player Awards'}</h2>
-              <p className="mt-1 max-w-xl text-sm leading-6 text-slate-400">
+              <p className="mt-1 max-w-xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                 {tournament.status === 'COMPLETED'
                   ? 'Official winners are published. See the awards page, plus the saved team trophy archive in Tournament Summary.'
                   : 'Live award races are provisional. Golden Boot, defensive honours and the champion are finalised only after verified matches and the official final.'}
               </p>
             </div>
-            <span className="rounded-full border border-amber-400/25 px-3 py-1 text-xs font-bold text-amber-200">
+            <span className="rounded-full border border-sky-400/25 px-3 py-1 text-xs font-bold text-[var(--theme-primary)]">
               {tournament.status === 'COMPLETED' ? 'OFFICIAL' : 'LIVE / PROVISIONAL'}
             </span>
           </div>
@@ -318,7 +318,7 @@ export default function TournamentOverviewPage() {
                 Official Team Trophy Archive →
               </Link>
             ) : (tournament.mode === 'DUO' || tournament.mode === 'TEAM') ? (
-              <span className="inline-flex items-center rounded-xl border border-white/10 px-4 text-xs text-slate-400">
+              <span className="inline-flex items-center rounded-xl border border-white/10 px-4 text-xs text-[var(--theme-text-secondary)]">
                 Team trophy archive unlocks after tournament finalisation
               </span>
             ) : null}
@@ -372,7 +372,7 @@ export default function TournamentOverviewPage() {
 
                 <Link
                   href={`/tournaments/${tournamentId}/poster`}
-                  className="rounded-xl border border-amber-400/25 bg-amber-400/[0.04] px-5 py-3 text-sm font-black text-amber-300"
+                  className="rounded-xl border border-sky-400/25 bg-sky-400/[0.04] px-5 py-3 text-sm font-black text-[var(--theme-primary)]"
                 >
                   Auto Poster
                 </Link>
@@ -404,7 +404,7 @@ export default function TournamentOverviewPage() {
             </div>
 
             <div className="mt-6">
-              <div className="flex justify-between text-xs font-black text-slate-500">
+              <div className="flex justify-between text-xs font-black text-[var(--theme-text-secondary)]">
                 <span>Approved Entry Progress</span>
 
                 <span>

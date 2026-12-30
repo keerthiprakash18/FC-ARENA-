@@ -65,7 +65,7 @@ export default function PublicH2hPage() {
     <main className="fc-public-home min-h-screen px-5 py-8 text-white sm:px-8 lg:px-10">
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/public/tournaments" className="text-xs font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+          <Link href="/public/tournaments" className="text-xs font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
             ← FC ARENA
           </Link>
           <div className="flex gap-2">
@@ -73,7 +73,7 @@ export default function PublicH2hPage() {
               <button
                 type="button"
                 onClick={() => setShowShare(true)}
-                className="min-h-10 rounded-xl bg-[#e5c77f] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#050c14] hover:bg-[#f5d77a]"
+                className="min-h-10 rounded-xl bg-[#7dd3fc] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#050c14] hover:bg-[#bae6fd]"
               >
                 Share H2H Card
               </button>
@@ -90,20 +90,20 @@ export default function PublicH2hPage() {
           </div>
         ) : (
           <>
-            <section className="mt-6 rounded-3xl border border-[#e5c77f]/25 bg-[#081320]/90 p-6 text-center sm:p-8">
+            <section className="mt-6 rounded-3xl border border-[#7dd3fc]/25 bg-[#081320]/90 p-6 text-center sm:p-8">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9fb1c2]">
                 {data.summary.totalMatches} Verified Public Meetings
               </p>
               <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
                 <div>
-                  <Link href={`/public/players/${encodeURIComponent(data.playerA.playerCode)}`} className="text-lg font-black text-white hover:text-[#f5d77a] sm:text-2xl">
+                  <Link href={`/public/players/${encodeURIComponent(data.playerA.playerCode)}`} className="text-lg font-black text-white hover:text-[#bae6fd] sm:text-2xl">
                     {data.playerA.displayName}
                   </Link>
                   <p className="text-xs text-[#9fb1c2]">{data.playerA.playerCode}</p>
                 </div>
-                <span className="rounded-full border border-[#e5c77f]/40 bg-[#e5c77f]/12 px-3 py-1 text-xs font-black text-[#f5d77a]">VS</span>
+                <span className="rounded-full border border-[#7dd3fc]/40 bg-[#7dd3fc]/12 px-3 py-1 text-xs font-black text-[#bae6fd]">VS</span>
                 <div>
-                  <Link href={`/public/players/${encodeURIComponent(data.playerB.playerCode)}`} className="text-lg font-black text-white hover:text-[#f5d77a] sm:text-2xl">
+                  <Link href={`/public/players/${encodeURIComponent(data.playerB.playerCode)}`} className="text-lg font-black text-white hover:text-[#bae6fd] sm:text-2xl">
                     {data.playerB.displayName}
                   </Link>
                   <p className="text-xs text-[#9fb1c2]">{data.playerB.playerCode}</p>
@@ -125,7 +125,7 @@ export default function PublicH2hPage() {
                 </div>
               </div>
 
-              <p className="mt-5 text-sm font-semibold text-[#f5d77a]">
+              <p className="mt-5 text-sm font-semibold text-[#bae6fd]">
                 Total Goals: {data.summary.playerAGoals} – {data.summary.playerBGoals}
               </p>
             </section>
@@ -139,12 +139,12 @@ export default function PublicH2hPage() {
                   {data.recentMeetings.map((meeting) => (
                     <div key={meeting.matchId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-[#050c14]/65 px-4 py-3">
                       <div>
-                        <Link href={`/public/tournaments/${encodeURIComponent(meeting.tournamentCode)}`} className="text-sm font-semibold hover:text-[#f5d77a]">
+                        <Link href={`/public/tournaments/${encodeURIComponent(meeting.tournamentCode)}`} className="text-sm font-semibold hover:text-[#bae6fd]">
                           {meeting.tournamentName}
                         </Link>
                         <p className="text-xs text-[#9fb1c2]">{meeting.roundName}</p>
                       </div>
-                      <span className="font-mono text-lg font-black text-[#f5d77a]">
+                      <span className="font-mono text-lg font-black text-[#bae6fd]">
                         {meeting.scoreA} – {meeting.scoreB}
                       </span>
                     </div>

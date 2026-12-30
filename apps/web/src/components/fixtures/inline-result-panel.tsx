@@ -475,7 +475,7 @@ export function InlineResultPanel({
             </div>
           </div>
           {officialScore?.hasAdjustment && officialScore.labels.length > 0 ? (
-            <p className="mt-2 text-center text-[11px] font-semibold text-amber-300">
+            <p className="mt-2 text-center text-[11px] font-semibold text-[var(--theme-primary)]">
               {officialScore.labels.join(' · ')}
             </p>
           ) : null}

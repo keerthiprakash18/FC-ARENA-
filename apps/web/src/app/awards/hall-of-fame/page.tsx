@@ -200,7 +200,7 @@ export default function HallOfFamePage() {
                   }
                   className="p-4 text-center"
                 >
-                  <p className="text-2xl font-black text-amber-300">
+                  <p className="text-2xl font-black text-[var(--theme-primary)]">
                     {
                       item[1]
                     }
@@ -216,7 +216,7 @@ export default function HallOfFamePage() {
             )}
           </section>
 
-          <FcPanel className="p-4 text-xs leading-5 text-slate-500">
+          <FcPanel className="p-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
             {
               data.scoringNote
             }
@@ -225,7 +225,7 @@ export default function HallOfFamePage() {
           <section>
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Legacy Board
                 </p>
 
@@ -257,7 +257,7 @@ export default function HallOfFamePage() {
                         }
                         className="grid grid-cols-[34px_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-white/[0.025] sm:px-5"
                       >
-                        <span className="text-center text-sm font-black text-amber-300">
+                        <span className="text-center text-sm font-black text-[var(--theme-primary)]">
                           #
                           {
                             index +
@@ -331,7 +331,7 @@ export default function HallOfFamePage() {
                   .legends
                   .length ===
                   0 ? (
-                  <p className="p-8 text-center text-sm text-slate-500">
+                  <p className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                     Hall of Fame entries will appear after official honours are awarded.
                   </p>
                 ) : null}
@@ -342,7 +342,7 @@ export default function HallOfFamePage() {
           <section>
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Season Archive
                 </p>
 
@@ -353,7 +353,7 @@ export default function HallOfFamePage() {
 
               <Link
                 href="/awards/ballon"
-                className="text-xs font-black text-amber-300"
+                className="text-xs font-black text-[var(--theme-primary)]"
               >
                 All Seasons →
               </Link>
@@ -381,7 +381,7 @@ export default function HallOfFamePage() {
                             }
                           </p>
 
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                             {new Date(
                               season.startAt,
                             ).toLocaleDateString()}{' '}
@@ -401,8 +401,8 @@ export default function HallOfFamePage() {
                       </div>
 
                       {season.winner ? (
-                        <div className="mt-5 rounded-xl border border-amber-400/15 bg-amber-300/[0.04] p-4">
-                          <p className="text-[9px] font-black uppercase tracking-wider text-amber-300">
+                        <div className="mt-5 rounded-xl border border-sky-400/15 bg-sky-300/[0.04] p-4">
+                          <p className="text-[9px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
                             👑 Ballon Winner
                           </p>
 
@@ -445,7 +445,7 @@ export default function HallOfFamePage() {
                                   }
                                 </p>
 
-                                <p className="mt-1 text-[10px] font-black text-amber-300">
+                                <p className="mt-1 text-[10px] font-black text-[var(--theme-primary)]">
                                   {
                                     row.rating
                                   }
@@ -463,7 +463,7 @@ export default function HallOfFamePage() {
               {data.seasons
                 .length ===
                 0 ? (
-                <FcPanel className="p-8 text-center text-sm text-slate-500 lg:col-span-2">
+                <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)] lg:col-span-2">
                   No locked or archived Ballon season yet.
                 </FcPanel>
               ) : null}
@@ -507,7 +507,7 @@ export default function HallOfFamePage() {
                             }
                           </p>
 
-                          <p className="mt-1 truncate text-xs text-slate-500">
+                          <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                             {
                               champion
                                 .tournament
@@ -536,7 +536,7 @@ export default function HallOfFamePage() {
           </section>
         </>
       ) : !error ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Loading Hall of Fame...
         </FcPanel>
       ) : null}

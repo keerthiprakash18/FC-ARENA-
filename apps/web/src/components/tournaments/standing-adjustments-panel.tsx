@@ -218,7 +218,7 @@ export function StandingAdjustmentsPanel({
           </p>
         </div>
         {activeAdjustments.length > 0 ? (
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+          <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-[var(--theme-primary)]">
             {activeAdjustments.length} Active
           </span>
         ) : null}
@@ -332,7 +332,7 @@ export function StandingAdjustmentsPanel({
             )}
           </div>
           {scorePreview ? (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-[var(--theme-primary)]">
               Match official score preview: <span className="font-black tabular-nums">{scorePreview}</span> (clamped at 0; updates team W/D/L &amp; standings)
             </p>
           ) : null}
@@ -352,7 +352,7 @@ export function StandingAdjustmentsPanel({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="theme-muted text-xs">
               Preview:{' '}
-              <span className="font-bold text-amber-700 dark:text-amber-300">
+              <span className="font-bold text-amber-700 dark:text-[var(--theme-primary)]">
                 {previewLabels.length > 0 ? previewLabels.join(' · ') : 'No change'}
               </span>
             </p>
@@ -375,7 +375,7 @@ export function StandingAdjustmentsPanel({
               className={`rounded-2xl border p-3 text-xs ${
                 item.revokedAt
                   ? 'border-[var(--theme-border)] opacity-60'
-                  : 'border-amber-500/25 bg-amber-500/[0.04]'
+                  : 'border-sky-500/25 bg-sky-500/[0.04]'
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -397,7 +397,7 @@ export function StandingAdjustmentsPanel({
                     {item.labels.map(label => (
                       <span
                         key={label}
-                        className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                        className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-[var(--theme-primary)]"
                       >
                         {label}
                       </span>

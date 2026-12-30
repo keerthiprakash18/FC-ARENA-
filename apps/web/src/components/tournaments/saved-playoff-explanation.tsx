@@ -23,10 +23,10 @@ export function SavedPlayoffExplanation({
     <section aria-label="How your saved playoff format works" className="theme-panel space-y-4 rounded-2xl border p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-amber-300">Your saved format explained</p>
+          <p className="text-xs font-black uppercase tracking-widest text-[var(--theme-primary)]">Your saved format explained</p>
           <h2 className="mt-1 text-xl font-black">{guide.formatName} — how it works</h2>
         </div>
-        <span className="rounded-lg border border-amber-300/30 px-3 py-1 text-xs font-bold text-amber-200">
+        <span className="rounded-lg border border-sky-300/30 px-3 py-1 text-xs font-bold text-[var(--theme-primary)]">
           {bracketFixtures ? 'Bracket published' : stageIncomplete || !stageTotal ? 'League / group stage in progress' : 'Stage finished · bracket not yet published'}
         </span>
       </div>
@@ -40,10 +40,10 @@ export function SavedPlayoffExplanation({
           {bracketFixtures ? ' The knockout bracket is available below.' : ' Bracket creation unlocks after the stage is finished and verified.'}
         </p>
       ) : null}
-      <p className="text-xs leading-5 text-slate-400">{guide.reminder}</p>
+      <p className="text-xs leading-5 text-[var(--theme-text-secondary)]">{guide.reminder}</p>
       <div className="flex flex-wrap gap-3 text-sm font-bold">
         <Link href={`/tournaments/${tournamentId}/standings`} className="text-sky-300 underline underline-offset-4">View official standings</Link>
-        <Link href={`/tournaments/${tournamentId}/achievements`} className="text-amber-300 underline underline-offset-4">Awards &amp; DUO team honours →</Link>
+        <Link href={`/tournaments/${tournamentId}/achievements`} className="text-[var(--theme-primary)] underline underline-offset-4">Awards &amp; DUO team honours →</Link>
       </div>
     </section>
   );

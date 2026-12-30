@@ -78,19 +78,19 @@ export function TournamentFormatOverview({
       <div className="theme-panel rounded-2xl border p-5">
         <p className="text-xs font-black uppercase tracking-widest text-sky-400">Tournament Format</p>
         <h2 className="mt-2 text-xl font-black">{mode}</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">{route}</p>
-        <p className="mt-3 text-xs font-semibold text-slate-500">
+        <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">{route}</p>
+        <p className="mt-3 text-xs font-semibold text-[var(--theme-text-secondary)]">
           {tournament.approvedEntries} approved entries
           {groupCount !== null ? ` · ${groupCount > 0 ? `${groupCount} groups` : format === 'SINGLE_ELIMINATION' ? 'Direct knockout' : 'One overall table'}` : ''}
         </p>
       </div>
       <div className="theme-panel rounded-2xl border p-5">
-        <p className="text-xs font-black uppercase tracking-widest text-amber-400">Playoff Format</p>
+        <p className="text-xs font-black uppercase tracking-widest text-[var(--theme-primary)]">Playoff Format</p>
         <h2 className="mt-2 text-xl font-black">{playoff}</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">{playoffDescription}</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">{playoffDescription}</p>
         {knockout && (
           <div className="mt-3 flex flex-wrap items-center gap-4">
-            <Link href={`/tournaments/${tournamentId}/playoffs`} className="inline-flex min-h-9 items-center text-sm font-black text-amber-400 underline underline-offset-4">
+            <Link href={`/tournaments/${tournamentId}/playoffs`} className="inline-flex min-h-9 items-center text-sm font-black text-[var(--theme-primary)] underline underline-offset-4">
               See How This Playoff Works →
             </Link>
             {leagueStage && tournament.canManageSettings && tournament.canManageFixtures ? (

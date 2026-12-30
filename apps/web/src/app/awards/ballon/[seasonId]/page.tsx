@@ -405,7 +405,7 @@ export default function BallonRankingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/awards"
-          className="text-sm font-black text-slate-500 transition hover:text-amber-300"
+          className="text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-[var(--theme-primary)]"
         >
           ← Hall of Honours
         </Link>
@@ -423,7 +423,7 @@ export default function BallonRankingsPage() {
         <span className={
           live
             ? 'rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300'
-            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-slate-400'
+            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
         }>
           {live
             ? '● LIVE · refresh 10s'
@@ -461,8 +461,8 @@ export default function BallonRankingsPage() {
                 className={
                   limit ===
                   value
-                    ? 'rounded-lg bg-amber-300 px-4 py-2 text-xs font-black text-[#151006]'
-                    : 'rounded-lg px-4 py-2 text-xs font-black text-slate-500'
+                    ? 'rounded-lg bg-sky-300 px-4 py-2 text-xs font-black text-[#151006]'
+                    : 'rounded-lg px-4 py-2 text-xs font-black text-[var(--theme-text-secondary)]'
                 }
               >
                 {value ===
@@ -480,15 +480,15 @@ export default function BallonRankingsPage() {
       <FcPanel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">Ranking Scope</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">Ranking Scope</p>
             <h2 className="mt-1 text-lg font-black">{tournamentView ? 'Tournament performance' : 'Official season Ballon standings'}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
               {tournamentView
                 ? 'Tournament-only form table. At least 3 verified matches are needed for a tournament position. This table does not award the Ballon or change the season winner.'
                 : 'Only verified results from this season count. A player needs ' + minimumNeeded + ' matches and the required tournament mix to enter the ranked contenders list. Everyone else remains unranked.'}
             </p>
           </div>
-          <label className="min-w-[220px] text-xs font-bold text-slate-400">
+          <label className="min-w-[220px] text-xs font-bold text-[var(--theme-text-secondary)]">
             Choose competition
             <select aria-label="Choose Ballon ranking scope" value={tournamentId} onChange={(event) => setTournamentId(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#121821] px-4 py-3 text-sm text-white">
               <option value="">All eligible tournaments · Season award</option>
@@ -507,7 +507,7 @@ export default function BallonRankingsPage() {
           </p>
         ) : null}
         {eligible.length === 0 ? (
-          <p role="status" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-sm font-semibold text-amber-200">
+          <p role="status" className="mt-4 rounded-xl border border-sky-300/20 bg-sky-300/[0.06] p-3 text-sm font-semibold text-[var(--theme-primary)]">
             No qualified contenders yet. No player is #1 until the eligibility rules are met.
           </p>
         ) : null}
@@ -516,14 +516,14 @@ export default function BallonRankingsPage() {
       <details className="premium-admin-controls overflow-hidden rounded-xl border">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               Transparent Scoring
             </p>
             <h2 className="mt-1 text-base font-black">
               How is the performance rating calculated?
             </h2>
           </div>
-          <span className="text-sm font-black text-amber-300">
+          <span className="text-sm font-black text-[var(--theme-primary)]">
             100 pts
           </span>
         </summary>
@@ -577,18 +577,18 @@ export default function BallonRankingsPage() {
                   <p className="text-sm font-black">
                     {rule.label}
                   </p>
-                  <span className="text-sm font-black text-amber-300">
+                  <span className="text-sm font-black text-[var(--theme-primary)]">
                     {rule.value}
                   </span>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-slate-500">
+                <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                   {rule.detail}
                 </p>
               </div>
             ))}
           </div>
 
-          <p className="mt-4 text-xs leading-5 text-slate-500">
+          <p className="mt-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
              Canonical confirmed results inside the selected season date window count. The latest <strong className="text-slate-300">{season?.maximumMatches ?? '—'} matches</strong> per player are counted. {tournamentView ? <>A player needs <strong className="text-slate-300">3 matches in this tournament</strong> to enter its performance table. This view does not decide the Ballon.</> : <>The season award requires <strong className="text-slate-300">{minimumNeeded} matches</strong> and the configured mix: <strong className="text-slate-300">{season?.tournamentRequirements?.SOLO ?? 0} SOLO · {season?.tournamentRequirements?.DUO ?? 0} DUO · {season?.tournamentRequirements?.TEAM ?? 0} TEAM</strong>.</>} Ineligible players have no ranking position even if their form rating is high. Qualified ties are resolved by rating, wins, goal difference and goals scored.
           </p>
         </div>
@@ -599,7 +599,7 @@ export default function BallonRankingsPage() {
           <AwardEmblem />
 
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
               Seasonal Player Honour
             </p>
 
@@ -607,13 +607,13 @@ export default function BallonRankingsPage() {
               {tournamentView ? 'Tournament Performance Table' : 'Season Ballon Rankings'}
             </h2>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                {tournamentView ? 'Only matches in the selected tournament count. This is an insights table, not the official season award.' : 'Official standings include all verified in-scope competitions. Only qualified players can claim a position.'} Rankings refresh every 10 seconds.
             </p>
           </div>
 
           <div className="sm:text-right">
-            <p className="text-3xl font-black text-amber-300">
+            <p className="text-3xl font-black text-[var(--theme-primary)]">
               {
                 eligible.length
               }
@@ -626,7 +626,7 @@ export default function BallonRankingsPage() {
         </div>
 
         {qualifiers.length > 0 ? (
-          <div className="border-b border-amber-300/15 bg-amber-300/[0.035] px-5 py-3 text-xs font-semibold text-amber-200">
+          <div className="border-b border-sky-300/15 bg-sky-300/[0.035] px-5 py-3 text-xs font-semibold text-[var(--theme-primary)]">
             {qualifiers.length} player{qualifiers.length === 1 ? '' : 's'} are still qualifying. They are visible for progress, but have no official rank.
           </div>
         ) : null}
@@ -644,9 +644,9 @@ export default function BallonRankingsPage() {
               return (
                 <Fragment key={row.userId}>
                 {!row.eligible && index === eligible.length ? (
-                  <div className="border-y border-amber-300/15 bg-amber-300/[0.045] px-5 py-3">
-                    <p className="text-sm font-black text-amber-200">Qualification queue · Unranked</p>
-                    <p className="mt-1 text-xs text-slate-400">Complete the conditions below to enter the season table. Form scores alone do not grant a position.</p>
+                  <div className="border-y border-sky-300/15 bg-sky-300/[0.045] px-5 py-3">
+                    <p className="text-sm font-black text-[var(--theme-primary)]">Qualification queue · Unranked</p>
+                    <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">Complete the conditions below to enter the season table. Form scores alone do not grant a position.</p>
                   </div>
                 ) : null}
                 <Link
@@ -658,8 +658,8 @@ export default function BallonRankingsPage() {
                   <span className={
                     row.eligible && row.position <=
                     3
-                      ? 'text-center text-lg font-black text-amber-300'
-                      : 'text-center text-sm font-black text-slate-500'
+                      ? 'text-center text-lg font-black text-[var(--theme-primary)]'
+                      : 'text-center text-sm font-black text-[var(--theme-text-secondary)]'
                   }>
                     {row.eligible ? '#' + row.position : '—'}
                   </span>
@@ -699,7 +699,7 @@ export default function BallonRankingsPage() {
                       </span>
 
                        {!row.eligible ? (
-                         <span className="mt-1 block text-[9px] font-black uppercase tracking-wider text-amber-500">
+                         <span className="mt-1 block text-[9px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
                            Qualifying · {row.eligibilityReasons?.join(' · ') || metric(row, 'matches') + '/' + minimumNeeded + ' matches'}
                           </span>
                        ) : null}
@@ -711,7 +711,7 @@ export default function BallonRankingsPage() {
                   </span>
 
                   <span className="text-right">
-                    <span className="block text-xl font-black text-amber-300">
+                    <span className="block text-xl font-black text-[var(--theme-primary)]">
                       {
                         row.rating
                       }
@@ -722,7 +722,7 @@ export default function BallonRankingsPage() {
                     </span>
                   </span>
 
-                  <span className="hidden text-center text-xs font-bold text-slate-400 sm:block">
+                  <span className="hidden text-center text-xs font-bold text-[var(--theme-text-secondary)] sm:block">
                     {
                       metric(
                         row,
@@ -759,7 +759,7 @@ export default function BallonRankingsPage() {
 
           {rows.length ===
           0 ? (
-            <div className="p-10 text-center text-sm text-slate-500">
+            <div className="p-10 text-center text-sm text-[var(--theme-text-secondary)]">
               No verified matches are available for this selection yet.
             </div>
           ) : null}

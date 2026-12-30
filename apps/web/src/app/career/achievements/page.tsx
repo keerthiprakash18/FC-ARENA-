@@ -213,7 +213,7 @@ export default function CareerAchievementsPage() {
                   }
                 </p>
 
-                <p className="text-2xl font-black text-amber-500 dark:text-amber-300 tabular-nums">
+                <p className="text-2xl font-black text-[var(--theme-primary)] dark:text-[var(--theme-primary)] tabular-nums">
                   {
                     awards
                       .trophyCabinet[
@@ -241,7 +241,7 @@ export default function CareerAchievementsPage() {
               .length >
             0 ? (
               <section>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
                   Seasonal Honours
                 </p>
 
@@ -259,10 +259,10 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-amber-400/20 p-5 transition group-hover:border-amber-400/45">
+                        <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-400/45">
                           <AwardEmblem kind={awardEmblemKind(award.type)} className="!h-16 !w-[54px]" />
 
-                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-amber-600 dark:text-amber-300">
+                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)] dark:text-[var(--theme-primary)]">
                             {publicName(
                               award.type,
                             )}
@@ -273,7 +273,7 @@ export default function CareerAchievementsPage() {
                           </h2>
 
                           {award.description ? (
-                            <p className="mt-3 text-sm leading-6 text-slate-500">
+                            <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
                               {
                                 award.description
                               }
@@ -297,7 +297,7 @@ export default function CareerAchievementsPage() {
               .length >
             0 ? (
               <section>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
                   Tournament Honours
                 </p>
 
@@ -315,10 +315,10 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-amber-400/20 p-5 transition group-hover:border-amber-400/45">
+                        <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-400/45">
                           <AwardEmblem kind={awardEmblemKind(achievement.type)} className="!h-16 !w-[54px]" />
 
-                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
+                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
                             {publicName(
                               achievement.type,
                             )}
@@ -337,7 +337,7 @@ export default function CareerAchievementsPage() {
                           </p>
 
                           {achievement.description ? (
-                            <p className="mt-3 text-sm leading-6 text-slate-500">
+                            <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
                               {
                                 achievement.description
                               }

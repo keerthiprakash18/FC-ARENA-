@@ -102,7 +102,7 @@ export function PullToRefresh() {
   const label = context?.refreshing ? 'Refreshing…' : distance >= PULL_THRESHOLD ? 'Release to refresh' : 'Pull to refresh';
   return <>
     <button type="button" aria-label="Refresh app" disabled={!context || context.refreshing}
-      onClick={context?.refresh} className="sr-only focus:not-sr-only focus:fixed focus:left-1/2 focus:top-20 focus:z-[70] focus:rounded-xl focus:bg-slate-900 focus:p-3 focus:text-white">Refresh app</button>
+      onClick={context?.refresh} className="sr-only focus:not-sr-only focus:fixed focus:left-1/2 focus:top-20 focus:z-[70] focus:rounded-xl focus:bg-[var(--theme-elevated)] focus:p-3 focus:text-white">Refresh app</button>
     <div role="status" aria-live="polite" aria-hidden={!(distance > 0 || refreshing || context?.notice)}
       data-phase={refreshing ? 'refreshing' : context?.notice ? 'error' : distance >= PULL_THRESHOLD ? 'ready' : distance > 0 ? 'pulling' : 'idle'}
       className={styles.indicator} style={{ transform: `translate3d(-50%, ${distance > 0 ? Math.min(12, distance * 0.14) : 0}px, 0)` }}>

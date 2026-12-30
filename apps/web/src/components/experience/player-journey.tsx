@@ -430,7 +430,7 @@ export function PlayerJourney({
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {data.milestones.map(milestone => (
                 <article key={milestone.id} className={`rounded-xl border p-3 ${milestone.unlocked
-                  ? 'border-amber-400/25 bg-amber-400/[0.05]' : 'border-white/10'}`}>
+                  ? 'border-sky-400/25 bg-sky-400/[0.05]' : 'border-white/10'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-sm">{milestone.unlocked ? '🏅 ' : '○ '}{milestone.title}</strong>
                     <span className="text-xs font-bold">{milestone.progress}/{milestone.verifiedMatches}</span>

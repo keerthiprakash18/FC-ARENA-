@@ -15,23 +15,23 @@ function FlowNode({ eyebrow, title, detail, accent = 'sky' }: {
   accent?: 'sky' | 'amber' | 'emerald';
 }) {
   const tone = accent === 'amber'
-    ? 'border-amber-400/40 bg-amber-400/10'
+    ? 'border-sky-400/40 bg-sky-400/10'
     : accent === 'emerald'
       ? 'border-emerald-400/40 bg-emerald-400/10'
       : 'border-sky-400/30 bg-sky-400/[0.06]';
   return (
     <li className={`flex w-44 shrink-0 flex-col justify-center rounded-2xl border p-4 text-center ${tone}`}>
-      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{eyebrow}</span>
+      <span className="text-[10px] font-black uppercase tracking-widest text-[var(--theme-text-secondary)]">{eyebrow}</span>
       <strong className="mt-1 text-sm font-black">{title}</strong>
-      <span className="mt-1 text-xs leading-5 text-slate-400">{detail}</span>
+      <span className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">{detail}</span>
     </li>
   );
 }
 
 function Arrow({ label }: { label?: string }) {
   return (
-    <li aria-hidden="true" className="flex w-12 shrink-0 flex-col items-center justify-center gap-1 text-amber-300">
-      {label ? <small className="text-center text-[9px] font-bold uppercase text-slate-400">{label}</small> : null}
+    <li aria-hidden="true" className="flex w-12 shrink-0 flex-col items-center justify-center gap-1 text-[var(--theme-primary)]">
+      {label ? <small className="text-center text-[9px] font-bold uppercase text-[var(--theme-text-secondary)]">{label}</small> : null}
       <span className="text-xl">→</span>
     </li>
   );
@@ -48,22 +48,22 @@ function DoubleChanceFlow({ qualifierCount, rules }: { qualifierCount: number | 
       <li className="flex w-48 shrink-0 flex-col gap-2">
         <div className="flex flex-1 flex-col justify-center rounded-xl border border-violet-400/30 bg-violet-400/10 p-3 text-center">
           <strong className="text-xs">Top {eliteCount} seeds</strong>
-          <span className="mt-1 text-[11px] leading-4 text-slate-400">Qualifying finals</span>
+          <span className="mt-1 text-[11px] leading-4 text-[var(--theme-text-secondary)]">Qualifying finals</span>
         </div>
         <div className="flex flex-1 flex-col justify-center rounded-xl border border-sky-400/30 bg-sky-400/10 p-3 text-center">
           <strong className="text-xs">Other qualified seeds</strong>
-          <span className="mt-1 text-[11px] leading-4 text-slate-400">Lower-seed elimination path</span>
+          <span className="mt-1 text-[11px] leading-4 text-[var(--theme-text-secondary)]">Lower-seed elimination path</span>
         </div>
       </li>
       <Arrow />
       <li className="flex w-52 shrink-0 flex-col gap-2">
         <div className="flex flex-1 flex-col justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-center">
           <strong className="text-xs">Qualifying-final winners</strong>
-          <span className="mt-1 text-[11px] text-slate-400">Advance to later knockout round</span>
+          <span className="mt-1 text-[11px] text-[var(--theme-text-secondary)]">Advance to later knockout round</span>
         </div>
-        <div className="flex flex-1 flex-col justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-center">
+        <div className="flex flex-1 flex-col justify-center rounded-xl border border-sky-400/30 bg-sky-400/10 p-3 text-center">
           <strong className="text-xs">Second chance</strong>
-          <span className="mt-1 text-[11px] leading-4 text-slate-400">Qualifying-final losers vs lower-path survivors</span>
+          <span className="mt-1 text-[11px] leading-4 text-[var(--theme-text-secondary)]">Qualifying-final losers vs lower-path survivors</span>
         </div>
       </li>
       <Arrow label="winners" />
@@ -91,7 +91,7 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
     <figure aria-label="Visual playoff progression diagram" className="rounded-2xl border border-white/10 bg-black/10 p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-black">🏟️ Road to the Trophy</h3>
-        <span className="rounded-full border border-amber-400/30 px-3 py-1 text-[11px] font-bold text-amber-300">
+        <span className="rounded-full border border-sky-400/30 px-3 py-1 text-[11px] font-bold text-[var(--theme-primary)]">
           Format illustration · not live fixtures
         </span>
       </div>
@@ -119,7 +119,7 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
           </ol>
         )}
       </div>
-      <p className="mt-2 text-xs leading-5 text-slate-400">↔ Scroll sideways on mobile to view the full progression. {rules.qualificationNote}</p>
+      <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">↔ Scroll sideways on mobile to view the full progression. {rules.qualificationNote}</p>
       {pairs.length ? (
         <section className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-secondary-background)] p-3" aria-label="Example seeded knockout bracket">
           <h4 className="text-sm font-bold">Example seed-to-final bracket</h4>
@@ -132,7 +132,7 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
                   {index > 0 ? <div aria-hidden="true" className="flex w-6 shrink-0 items-center justify-center text-lg text-[var(--theme-primary)]">→</div> : null}
                   <div className="flex w-48 shrink-0 flex-col rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3">
                     <h5 className="border-b border-[var(--theme-border)] pb-2 text-center text-xs font-black text-[var(--theme-text)]">{round.title}</h5>
-                    {round.byes ? <p className="mt-3 rounded-lg border border-amber-400/30 p-2 text-xs leading-5 text-[var(--theme-text)]">Byes to quarter-finals: {round.byes.map(seed => `#${seed}`).join(', ')}</p> : null}
+                    {round.byes ? <p className="mt-3 rounded-lg border border-sky-400/30 p-2 text-xs leading-5 text-[var(--theme-text)]">Byes to quarter-finals: {round.byes.map(seed => `#${seed}`).join(', ')}</p> : null}
                     <ol className="flex flex-1 flex-col justify-around gap-3 py-3">
                       {round.matches.map((match) => (
                         <li key={match} className="rounded-lg border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-2 text-xs leading-5 text-[var(--theme-text)]">
@@ -153,7 +153,7 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
           </div>
         </section>
       ) : null}
-      <figcaption className="mt-3 text-xs leading-5 text-slate-400">
+      <figcaption className="mt-3 text-xs leading-5 text-[var(--theme-text-secondary)]">
         {guide.mechanism} {guide.reminder}
       </figcaption>
     </figure>

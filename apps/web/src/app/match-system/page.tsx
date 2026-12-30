@@ -47,7 +47,7 @@ export default function MatchSystemPage() {
       </div>
 
       <FcPanel className="p-5">
-        <p className="text-sm leading-6 text-slate-500">
+        <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
           Match evidence, verification and dispute data remains on each existing Match Details screen so the normal fixture list stays focused.
         </p>
       </FcPanel>

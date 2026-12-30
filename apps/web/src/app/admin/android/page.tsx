@@ -505,7 +505,7 @@ export default function AdminAndroidReleasesPage() {
       <FcPanel className="p-5 sm:p-6">
         <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               New Play Build
             </p>
 
@@ -513,7 +513,7 @@ export default function AdminAndroidReleasesPage() {
               Register Release
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Android package version is source-controlled in apps/android/version.properties. Register the tested artifact here before promoting it through Play tracks.
             </p>
 
@@ -843,7 +843,7 @@ export default function AdminAndroidReleasesPage() {
                       />
                     </div>
 
-                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                    <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                       {
                         release.releaseNotes ||
                         'No release notes recorded.'
@@ -952,14 +952,14 @@ export default function AdminAndroidReleasesPage() {
           ) : null}
 
           {loading ? (
-            <FcPanel className="p-8 text-center text-sm text-slate-500">
+            <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
               Loading Android release registry...
             </FcPanel>
           ) : null}
         </div>
       </section>
 
-      <FcPanel className="p-5 text-xs leading-5 text-slate-500">
+      <FcPanel className="p-5 text-xs leading-5 text-[var(--theme-text-secondary)]">
         <b className="text-slate-300">
           Release safety:
         </b>{' '}

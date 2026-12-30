@@ -23,7 +23,7 @@ export function CompactTeamCard({ name, logoUrl, status, fixtureCount, memberCou
       <FcCrest name={name} imageUrl={logoUrl} size="sm" />
       <div className="min-w-0 flex-1">
         <h2 className="break-words text-sm font-black leading-5 md:text-base">{name}</h2>
-        <p className="mt-1 text-[11px] text-slate-500">{memberCount} {memberCount === 1 ? 'player' : 'players'} · {fixtureCount} fixtures</p>
+        <p className="mt-1 text-[11px] text-[var(--theme-text-secondary)]">{memberCount} {memberCount === 1 ? 'player' : 'players'} · {fixtureCount} fixtures</p>
       </div>
     </div>
     <div className="mt-2"><FcStatusBadge label={status} tone={status === 'APPROVED' ? 'emerald' : 'amber'} /></div>

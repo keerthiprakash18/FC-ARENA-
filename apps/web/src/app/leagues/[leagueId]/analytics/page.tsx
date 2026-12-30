@@ -81,7 +81,7 @@ export default function LeagueAnalyticsPage() {
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {cards.map(([label, value]) => (
             <FcPanel key={String(label)} className="p-5">
-              <p className="text-xs font-black uppercase tracking-wider text-slate-500">{label}</p>
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">{label}</p>
               <p className="mt-3 text-3xl font-black text-sky-300">{value}</p>
             </FcPanel>
           ))}
@@ -95,9 +95,9 @@ export default function LeagueAnalyticsPage() {
               <div key={tournament.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div>
                   <p className="font-black">{tournament.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">{tournament.competitionFormat.replaceAll('_', ' ')} · {tournament.status}</p>
+                  <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">{tournament.competitionFormat.replaceAll('_', ' ')} · {tournament.status}</p>
                 </div>
-                <div className="flex flex-wrap gap-4 text-right text-xs text-slate-400">
+                <div className="flex flex-wrap gap-4 text-right text-xs text-[var(--theme-text-secondary)]">
                   <span><strong className="block text-lg text-slate-100">{tournament.approvedEntries}</strong>entries</span>
                   <span><strong className="block text-lg text-slate-100">{tournament.completedFixtures}/{tournament.fixtures}</strong>fixtures</span>
                   <span><strong className="block text-lg text-slate-100">{tournament.awards}</strong>awards</span>

@@ -723,7 +723,7 @@ export default function AdminFairPlayPage() {
               className="grid gap-4 xl:grid-cols-[0.8fr_1.2fr]"
             >
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Record Event
                 </p>
 
@@ -731,7 +731,7 @@ export default function AdminFairPlayPage() {
                   Fair Play Action
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Pick a League member and an event type. Point value and expiry are fixed by FC Arena policy; admins cannot edit them.
                 </p>
 
@@ -743,7 +743,7 @@ export default function AdminFairPlayPage() {
                       }
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                       {
                         selectedPolicy.points >
                         0
@@ -1016,7 +1016,7 @@ export default function AdminFairPlayPage() {
           <section>
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                   Appeals
                 </p>
 
@@ -1056,7 +1056,7 @@ export default function AdminFairPlayPage() {
                           }
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                           {
                             appeal
                               .event
@@ -1085,7 +1085,7 @@ export default function AdminFairPlayPage() {
                       />
                     </div>
 
-                    <p className="mt-3 text-sm leading-6 text-slate-400">
+                    <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
                       <b className="text-slate-300">
                         Appeal:
                       </b>{' '}
@@ -1239,7 +1239,7 @@ export default function AdminFairPlayPage() {
                           />
                         </div>
 
-                        <p className="mt-1 truncate text-xs text-slate-500">
+                        <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                           {
                             item
                               .league
@@ -1271,11 +1271,11 @@ export default function AdminFairPlayPage() {
                           className={
                             item.pointsDelta <
                             0
-                              ? 'font-black text-amber-300'
+                              ? 'font-black text-[var(--theme-primary)]'
                               : item.pointsDelta >
                                   0
                                 ? 'font-black text-emerald-400'
-                                : 'font-black text-slate-500'
+                                : 'font-black text-[var(--theme-text-secondary)]'
                           }
                         >
                           {
@@ -1338,7 +1338,7 @@ export default function AdminFairPlayPage() {
                         null,
                       )
                     }
-                    className="text-xs font-black text-slate-500"
+                    className="text-xs font-black text-[var(--theme-text-secondary)]"
                   >
                     Cancel
                   </button>
@@ -1379,7 +1379,7 @@ export default function AdminFairPlayPage() {
           ) : null}
         </>
       ) : !error ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Loading Fair Play administration...
         </FcPanel>
       ) : null}

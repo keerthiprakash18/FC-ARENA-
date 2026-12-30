@@ -108,7 +108,7 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
             return (
               <li
                 key={member.id}
-                className="flex flex-col gap-2.5 rounded-2xl border border-slate-700/60 bg-gradient-to-br from-[#0e1b33] to-[#091222] px-3.5 py-3 text-slate-100"
+                className="flex flex-col gap-2.5 rounded-2xl border border-[var(--theme-border)] bg-gradient-to-br from-[#0e1b33] to-[#091222] px-3.5 py-3 text-slate-100"
               >
                 <div className="flex items-start gap-3">
                   <span
@@ -116,7 +116,7 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
                     className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border text-xs font-black tracking-wide ${
                       index === 0 && entry.members.length > 1
                         ? 'border-sky-300/65 bg-sky-500/20 text-sky-100'
-                        : 'border-slate-500/45 bg-slate-800/80 text-slate-200'
+                        : 'border-slate-500/45 bg-[var(--theme-surface)] text-slate-200'
                     }`}
                   >
                     {initials(avatarLabel)}
@@ -132,12 +132,12 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
                           {roleText}
                         </span>
                       ) : null}
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Account name</span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--theme-text-secondary)]">Account name</span>
                     </div>
                     <p className="mt-1 break-words text-sm font-extrabold text-white">{member.fullName || 'Not added'}</p>
                     <p className="mt-0.5 break-words text-xs font-medium text-sky-200/90">In-game name: {member.inGameName || 'Not added'}</p>
                     {member.playerCode ? (
-                      <p className="mt-0.5 break-all font-mono text-[10.5px] text-slate-400">Player ID: {member.playerCode}</p>
+                      <p className="mt-0.5 break-all font-mono text-[10.5px] text-[var(--theme-text-secondary)]">Player ID: {member.playerCode}</p>
                     ) : null}
                   </div>
                 </div>
@@ -152,7 +152,7 @@ export function FixtureTeamButton({ entry, name, fixtureId, side, stacked = fals
                       <span aria-hidden="true">↗</span> Chat on WhatsApp
                     </a>
                   ) : (
-                    <p className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-400" role="status">
+                    <p className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[var(--theme-text-secondary)]" role="status">
                       {checkingContacts ? 'Checking WhatsApp availability…' : 'WhatsApp contact not shared with you'}
                     </p>
                   )

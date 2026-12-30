@@ -383,7 +383,7 @@ export default function TournamentSummaryPage() {
 
         <Link href={`/tournaments/${tournamentId}/report`} className="theme-primary-button inline-flex min-h-12 items-center rounded-xl px-5 text-sm font-bold">View & Export Full Report →</Link>
 
-        <section className="fc-stadium-surface relative overflow-hidden rounded-[30px] border border-amber-300/20 p-6 sm:p-8">
+        <section className="fc-stadium-surface relative overflow-hidden rounded-[30px] border border-sky-300/20 p-6 sm:p-8">
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex flex-wrap gap-2">
@@ -406,7 +406,7 @@ export default function TournamentSummaryPage() {
                 ) : null}
               </div>
 
-              <p className="mt-7 text-[10px] font-black uppercase tracking-[0.24em] text-amber-300">
+              <p className="mt-7 text-[10px] font-black uppercase tracking-[0.24em] text-[var(--theme-primary)]">
                 🏆 Champions
               </p>
 
@@ -419,7 +419,7 @@ export default function TournamentSummaryPage() {
                 }
               </h1>
 
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                 {
                   summary.tournament
                     .completedAt
@@ -454,7 +454,7 @@ export default function TournamentSummaryPage() {
         <section>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
                 Final Standings
               </p>
               <h2 className="mt-1 text-2xl font-black">
@@ -508,7 +508,7 @@ export default function TournamentSummaryPage() {
 
           {thirdPlace.length >
           1 ? (
-            <p className="mt-3 text-center text-xs text-slate-500">
+            <p className="mt-3 text-center text-xs text-[var(--theme-text-secondary)]">
               Joint third: {
                 thirdPlace
                   .map(
@@ -526,9 +526,9 @@ export default function TournamentSummaryPage() {
         {summary.teamHonours ? (
           <section id="team-honours" aria-label="Official team honours" className="scroll-mt-24 space-y-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">Verified Team Honours</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">Verified Team Honours</p>
               <h2 className="mt-1 text-xl font-black">Official DUO / TEAM Trophy Archive</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-400">
+              <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
                 Recorded at finalisation from confirmed team fixtures. Individual awards below use separate verified player data.
               </p>
             </div>
@@ -558,7 +558,7 @@ export default function TournamentSummaryPage() {
         ) : null}
 
         <section>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
             Tournament Honours
           </p>
           <h2 className="mt-1 text-2xl font-black">
@@ -596,7 +596,7 @@ export default function TournamentSummaryPage() {
         </section>
 
         <section>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
             Competition Numbers
           </p>
           <h2 className="mt-1 text-2xl font-black">
@@ -650,7 +650,7 @@ export default function TournamentSummaryPage() {
                   '—'
                 }
               </p>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
                 {
                   summary.stats
                     .highestScoringTeam
@@ -672,7 +672,7 @@ export default function TournamentSummaryPage() {
                   '—'
                 }
               </p>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
                 {
                   summary.stats
                     .bestDefence
@@ -683,7 +683,7 @@ export default function TournamentSummaryPage() {
             </FcPanel>
 
             <FcPanel className="p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Biggest Win
               </p>
               {summary.stats
@@ -714,7 +714,7 @@ export default function TournamentSummaryPage() {
                       'Away'
                     }
                   </p>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
                     {
                       summary.stats
                         .biggestWin
@@ -723,7 +723,7 @@ export default function TournamentSummaryPage() {
                   </p>
                 </>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">
+                <p className="mt-3 text-sm text-[var(--theme-text-secondary)]">
                   No verified data
                 </p>
               )}

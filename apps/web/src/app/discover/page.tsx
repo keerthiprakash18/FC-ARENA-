@@ -629,7 +629,7 @@ export default function DiscoverPage() {
           sections.players.length >
             0 ? (
             <section>
-              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-slate-500">
+              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">
                 Players
               </h3>
 
@@ -698,7 +698,7 @@ export default function DiscoverPage() {
           sections.leagues.length >
             0 ? (
             <section>
-              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-slate-500">
+              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">
                 Leagues
               </h3>
 
@@ -731,7 +731,7 @@ export default function DiscoverPage() {
                             ) : null}
                           </div>
 
-                          <p className="mt-1 truncate text-xs text-slate-500">
+                          <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                             {
                               league.region ||
                               'FC Arena League'
@@ -796,7 +796,7 @@ export default function DiscoverPage() {
             .length >
             0 ? (
             <section>
-              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-slate-500">
+              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">
                 Tournaments
               </h3>
 
@@ -820,7 +820,7 @@ export default function DiscoverPage() {
                               }
                             </p>
 
-                            <p className="mt-1 truncate text-xs text-slate-500">
+                            <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                               {
                                 tournament
                                   .league
@@ -893,7 +893,7 @@ export default function DiscoverPage() {
           sections.seasons.length >
             0 ? (
             <section>
-              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-slate-500">
+              <h3 className="mb-3 text-sm font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">
                 Ballon Seasons
               </h3>
 
@@ -919,7 +919,7 @@ export default function DiscoverPage() {
                               }
                             </p>
 
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                               {new Date(
                                 season.startAt,
                               ).toLocaleDateString()}{' '}
@@ -1004,7 +1004,7 @@ export default function DiscoverPage() {
                               }
                             </p>
 
-                            <p className="mt-1 truncate text-xs text-slate-500">
+                            <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                               {
                                 tournament
                                   .league
@@ -1064,7 +1064,7 @@ export default function DiscoverPage() {
                   .tournaments
                   .length ===
                   0 ? (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[var(--theme-text-secondary)]">
                     No active competitions are visible right now.
                   </p>
                 ) : null}
@@ -1072,7 +1072,7 @@ export default function DiscoverPage() {
             </FcPanel>
 
             <FcPanel className="p-5 sm:p-6">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Legacy
               </p>
 
@@ -1080,7 +1080,7 @@ export default function DiscoverPage() {
                 Hall of Fame
               </h2>
 
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                 Explore Ballon winners, season podiums, tournament champions and major award history.
               </p>
 
@@ -1138,7 +1138,7 @@ export default function DiscoverPage() {
                               }
                             </p>
 
-                            <p className="mt-1 truncate text-xs text-slate-500">
+                            <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                               {
                                 league.region ||
                                 'FC Arena League'
@@ -1227,7 +1227,7 @@ export default function DiscoverPage() {
                               }
                             </p>
 
-                            <p className="mt-1 truncate text-xs text-amber-300">
+                            <p className="mt-1 truncate text-xs text-[var(--theme-primary)]">
                               {
                                 honour.title
                               }{' '}

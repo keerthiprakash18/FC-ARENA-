@@ -185,14 +185,14 @@ export default function BallonSeasonsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/awards"
-            className="text-sm font-black text-slate-500 transition hover:text-amber-300"
+            className="text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-[var(--theme-primary)]"
           >
             ← Awards
           </Link>
 
           <Link
             href="/awards/hall-of-fame"
-            className="text-sm font-black text-amber-300 transition hover:text-amber-200"
+            className="text-sm font-black text-[var(--theme-primary)] transition hover:text-[var(--theme-primary)]"
           >
             Hall of Fame →
           </Link>
@@ -267,10 +267,10 @@ export default function BallonSeasonsPage() {
               }
               className="group"
             >
-              <FcPanel className="h-full p-5 transition group-hover:border-amber-400/25">
+              <FcPanel className="h-full p-5 transition group-hover:border-sky-400/25">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
                       Seasonal Player Honour
                     </p>
 
@@ -299,7 +299,7 @@ export default function BallonSeasonsPage() {
                   />
                 </div>
 
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-[var(--theme-text-secondary)]">
                   {new Date(
                     season.startAt,
                   ).toLocaleDateString()}{' '}
@@ -366,7 +366,7 @@ export default function BallonSeasonsPage() {
 
         {visibleSeasons.length ===
         0 ? (
-          <FcPanel className="p-10 text-center text-sm text-slate-500">
+          <FcPanel className="p-10 text-center text-sm text-[var(--theme-text-secondary)]">
             {seasons.length === 0
               ? 'No FC Arena Ballon seasons have been created yet.'
               : 'No seasons match this archive filter.'}

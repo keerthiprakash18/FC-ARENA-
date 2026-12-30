@@ -163,7 +163,7 @@ export function EntryLogoUpload({
       />
 
       {locked ? (
-        <p className="text-xs text-amber-500">
+        <p className="text-xs text-[var(--theme-primary)]">
           {lockedMessage}
         </p>
       ) : null}

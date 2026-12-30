@@ -1226,7 +1226,7 @@ export default function LeagueWarDetailPage() {
             <div className="text-center">
               <span className="premium-war-divider" aria-hidden="true">vs</span>
 
-              <p className="mt-3 text-xs font-black text-slate-400">
+              <p className="mt-3 text-xs font-black text-[var(--theme-text-secondary)]">
                 {
                   war.summary
                     .completedMatches
@@ -1301,7 +1301,7 @@ export default function LeagueWarDetailPage() {
 
           {war.status ===
           'COMPLETED' ? (
-            <div className="relative mt-7 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-center">
+            <div className="relative mt-7 rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-center">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
                 Final Result
               </p>
@@ -1444,7 +1444,7 @@ export default function LeagueWarDetailPage() {
 
         {war.status ===
           'INVITED' ? (
-          <FcPanel className="border-amber-400/20 p-5 sm:p-6">
+          <FcPanel className="border-sky-400/20 p-5 sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
@@ -1455,7 +1455,7 @@ export default function LeagueWarDetailPage() {
                   Waiting for decision
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Opponent League owner/admin can Accept or Reject. Challenger can Cancel before the War starts.
                 </p>
               </div>
@@ -1519,7 +1519,7 @@ export default function LeagueWarDetailPage() {
                         'cancel',
                       )
                     }
-                    className="min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-slate-400 disabled:opacity-40"
+                    className="min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)] disabled:opacity-40"
                   >
                     Cancel Challenge
                   </button>
@@ -1545,7 +1545,7 @@ export default function LeagueWarDetailPage() {
 
             {war.rejectionReason ||
             war.cancellationReason ? (
-              <p className="mt-2 text-sm text-slate-500">
+              <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                 Reason: {
                   war.rejectionReason ||
                   war.cancellationReason
@@ -1635,7 +1635,7 @@ export default function LeagueWarDetailPage() {
                             }
                           </h2>
 
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[var(--theme-text-secondary)]">
                             Roster {
                               side.roster
                                 .length
@@ -1660,7 +1660,7 @@ export default function LeagueWarDetailPage() {
 
                   {side.canManage ? (
                     <div className="p-5">
-                      <p className="text-xs leading-5 text-slate-500">
+                      <p className="text-xs leading-5 text-[var(--theme-text-secondary)]">
                         {war.pairingMode ===
                         'RANDOM'
                           ? 'Select the roster. Opponent pairings will be randomized when the War starts.'
@@ -1780,7 +1780,7 @@ export default function LeagueWarDetailPage() {
                         }
                         className={
                           side.ready
-                            ? 'mt-2 min-h-11 w-full rounded-xl border border-white/10 px-5 text-sm font-black text-slate-400 disabled:opacity-40'
+                            ? 'mt-2 min-h-11 w-full rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)] disabled:opacity-40'
                             : 'mt-2 min-h-11 w-full rounded-xl bg-emerald-400 px-5 text-sm font-black text-[#04130d] disabled:opacity-40'
                         }
                       >
@@ -1822,7 +1822,7 @@ export default function LeagueWarDetailPage() {
                       {side.roster
                         .length ===
                       0 ? (
-                        <p className="p-5 text-sm text-slate-500">
+                        <p className="p-5 text-sm text-[var(--theme-text-secondary)]">
                           Waiting for opponent roster.
                         </p>
                       ) : null}
@@ -1843,7 +1843,7 @@ export default function LeagueWarDetailPage() {
                     Start League War
                   </h2>
 
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                  <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                     Home: {
                       war.readiness
                         .home
@@ -1873,7 +1873,7 @@ export default function LeagueWarDetailPage() {
                           'cancel',
                         )
                       }
-                      className="min-h-12 rounded-xl border border-white/10 px-5 text-sm font-black text-slate-500"
+                      className="min-h-12 rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)]"
                     >
                       Cancel War
                     </button>
@@ -1925,7 +1925,7 @@ export default function LeagueWarDetailPage() {
                 </h2>
               </div>
 
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-[var(--theme-text-secondary)]">
                 Submitted result → opponent confirm → official War Points
               </p>
             </div>
@@ -1987,7 +1987,7 @@ export default function LeagueWarDetailPage() {
                         'DISPUTED'
                           ? 'border-red-400/25 p-4 sm:p-5'
                           : pending
-                            ? 'border-amber-400/20 p-4 sm:p-5'
+                            ? 'border-sky-400/20 p-4 sm:p-5'
                             : confirmed
                               ? 'border-emerald-400/15 p-4 sm:p-5'
                               : 'p-4 sm:p-5'
@@ -2232,7 +2232,7 @@ export default function LeagueWarDetailPage() {
                                   match.homeLeagueId,
                                 )
                               }
-                              className="min-h-10 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-2 text-[10px] font-black text-amber-300"
+                              className="min-h-10 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] px-2 text-[10px] font-black text-[var(--theme-primary)]"
                             >
                               {homeLeague.name} Walkover
                             </button>
@@ -2250,7 +2250,7 @@ export default function LeagueWarDetailPage() {
                                   match.awayLeagueId,
                                 )
                               }
-                              className="min-h-10 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-2 text-[10px] font-black text-amber-300"
+                              className="min-h-10 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] px-2 text-[10px] font-black text-[var(--theme-primary)]"
                             >
                               {awayLeague.name} Walkover
                             </button>
@@ -2263,8 +2263,8 @@ export default function LeagueWarDetailPage() {
                       ) : null}
 
                       {pending ? (
-                        <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
-                          <p className="text-xs font-black text-amber-300">
+                        <div className="mt-4 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
+                          <p className="text-xs font-black text-[var(--theme-primary)]">
                             Waiting for opponent confirmation
                           </p>
 
@@ -2358,7 +2358,7 @@ export default function LeagueWarDetailPage() {
                             Result disputed
                           </p>
 
-                          <p className="mt-1 text-xs leading-5 text-slate-500">
+                          <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
                             {
                               match.disputeReason ||
                               'Opponent requested a corrected result.'
@@ -2374,7 +2374,7 @@ export default function LeagueWarDetailPage() {
                           </span>
 
                           {match.walkoverLeagueId ? (
-                            <span className="text-amber-300">
+                            <span className="text-[var(--theme-primary)]">
                               Walkover
                             </span>
                           ) : null}
@@ -2405,7 +2405,7 @@ export default function LeagueWarDetailPage() {
               <FcPanel className="mt-4 p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                       Final Whistle
                     </p>
 
@@ -2413,7 +2413,7 @@ export default function LeagueWarDetailPage() {
                       Complete League War
                     </h2>
 
-                    <p className="mt-2 text-sm text-slate-500">
+                    <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                       Verified {war.completionReadiness.verified}/{war.completionReadiness.required} matches
                       {war.completionReadiness.disputes > 0 ? ` · ${war.completionReadiness.disputes} dispute(s) awaiting resolution` : ''}.
                       Winner: War Points → GD → Goals Scored → Wins.
@@ -2469,7 +2469,7 @@ export default function LeagueWarDetailPage() {
                 {war.mvp ? (
                   <div className="mt-5 grid grid-cols-3 gap-2">
                     <div className="rounded-xl border border-white/[0.07] bg-black/10 p-3 text-center">
-                      <p className="text-xl font-black text-amber-300">
+                      <p className="text-xl font-black text-[var(--theme-primary)]">
                         {
                           war.mvp.wins
                         }
@@ -2630,7 +2630,7 @@ export default function LeagueWarDetailPage() {
             </div>
 
             <div>
-              <p className="text-2xl font-black text-amber-300">
+              <p className="text-2xl font-black text-[var(--theme-primary)]">
                 {
                   war.rivalry
                     .awayWins
@@ -2645,7 +2645,7 @@ export default function LeagueWarDetailPage() {
             </div>
           </div>
 
-          <div className="border-t border-white/[0.07] px-5 py-4 text-xs text-slate-500">
+          <div className="border-t border-white/[0.07] px-5 py-4 text-xs text-[var(--theme-text-secondary)]">
             Previous wars: <strong className="text-slate-300">{war.rivalry.previousWars}</strong> · Historical battle points: <strong className="text-slate-300">{war.rivalry.homeBattlePoints} – {war.rivalry.awayBattlePoints}</strong>
           </div>
         </FcPanel>
@@ -2697,7 +2697,7 @@ export default function LeagueWarDetailPage() {
                     }
                   </p>
 
-                  <p className="mt-2 text-xs leading-5 text-slate-500">
+                  <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                     {
                       rule[1]
                     }

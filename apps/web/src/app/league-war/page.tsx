@@ -794,7 +794,7 @@ export default function LeagueWarPage() {
                       false,
                     )
                   }
-                  className="min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-slate-400"
+                  className="min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)]"
                 >
                   Cancel
                 </button>
@@ -818,7 +818,7 @@ export default function LeagueWarPage() {
         <section className="premium-spread mt-5">
           <FcPanel className="overflow-hidden">
             <div className="border-b border-white/[0.07] p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
                 League Power
               </p>
 
@@ -826,7 +826,7 @@ export default function LeagueWarPage() {
                 League War Rankings
               </h2>
 
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                 War Win = 3 ranking pts · Draw = 1 · Loss = 0
               </p>
             </div>
@@ -851,7 +851,7 @@ export default function LeagueWarPage() {
                       <span className={
                         row.position <=
                         3
-                          ? 'text-center text-sm font-black text-amber-300'
+                          ? 'text-center text-sm font-black text-[var(--theme-primary)]'
                           : 'text-center text-xs font-black theme-muted'
                       }>
                         #{
@@ -905,7 +905,7 @@ export default function LeagueWarPage() {
 
               {leagueRankings.length ===
               0 ? (
-                <p className="p-6 text-center text-sm text-slate-500">
+                <p className="p-6 text-center text-sm text-[var(--theme-text-secondary)]">
                   Complete the first League War to start rankings.
                 </p>
               ) : null}
@@ -922,7 +922,7 @@ export default function LeagueWarPage() {
                 War Player Leaders
               </h2>
 
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                 Wins → GD → Goals For → fewer losses
               </p>
             </div>
@@ -984,7 +984,7 @@ export default function LeagueWarPage() {
 
               {playerRankings.length ===
               0 ? (
-                <p className="p-6 text-center text-sm text-slate-500">
+                <p className="p-6 text-center text-sm text-[var(--theme-text-secondary)]">
                   Player leaders appear after confirmed War results.
                 </p>
               ) : null}
@@ -1096,7 +1096,7 @@ export default function LeagueWarPage() {
                                 }
                               </p>
 
-                              <p className="mt-1 text-xs text-slate-500">
+                              <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                                 {
                                   war.playerCount
                                 }v{
@@ -1190,7 +1190,7 @@ export default function LeagueWarPage() {
                           </div>
 
                           <div className="text-center">
-                            <span className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] font-black text-slate-500">
+                            <span className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] font-black text-[var(--theme-text-secondary)]">
                               WAR PTS
                             </span>
 

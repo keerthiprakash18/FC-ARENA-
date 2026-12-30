@@ -786,7 +786,7 @@ export default function FixturePreviewPage() {
         </FcNotice>
 
         {linkedPlayoffTopology ? (
-          <div className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-sm leading-6 text-amber-300">
+          <div className="mb-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
             Automatic playoff topology is protected because later rounds contain linked winner/loser paths. Use Regenerate or Reset to change the bracket safely.
           </div>
         ) : null}

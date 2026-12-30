@@ -204,7 +204,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
   return (
     <FcPanel className="overflow-hidden">
       <div className="border-b border-white/[0.07] p-5">
-        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
           Live Race
         </p>
 
@@ -214,7 +214,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
           </span>
           {title}
         </h2>
-        <p className="mt-2 text-xs text-slate-400" role="status">
+        <p className="mt-2 text-xs text-[var(--theme-text-secondary)]" role="status">
           All {rows.length} verified {rows.length === 1 ? 'entry' : 'entries'} ranked · Scroll to see the complete race
         </p>
       </div>
@@ -233,7 +233,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                 <span className={
                   row.position <=
                   3
-                    ? 'text-center text-sm font-black text-amber-300'
+                    ? 'text-center text-sm font-black text-[var(--theme-primary)]'
                     : 'text-center text-xs font-black theme-muted'
                 }>
                   #
@@ -273,7 +273,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
 
         {rows.length ===
         0 ? (
-          <div className="p-6 text-center text-sm text-slate-500">
+          <div className="p-6 text-center text-sm text-[var(--theme-text-secondary)]">
             Verified results will populate this race.
           </div>
         ) : null}
@@ -480,7 +480,7 @@ export default function AchievementsPage() {
     !data
   ) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#05080d] text-slate-500">
+      <div className="grid min-h-screen place-items-center bg-[#05080d] text-[var(--theme-text-secondary)]">
         {
           error ||
           'Loading Awards...'
@@ -525,14 +525,14 @@ export default function AchievementsPage() {
             href={
               `/tournaments/${params.tournamentId}`
             }
-            className="text-sm font-black text-slate-500 transition hover:text-white"
+            className="text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-white"
           >
             ← Tournament
           </Link>
 
           <Link
             href="/awards"
-            className="text-sm font-black text-amber-300"
+            className="text-sm font-black text-[var(--theme-primary)]"
           >
             Hall of Honours →
           </Link>
@@ -576,19 +576,19 @@ export default function AchievementsPage() {
         <section aria-label="Awards guide and current status" className="theme-panel rounded-2xl border p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-widest text-amber-300">Your tournament awards</p>
+              <p className="text-xs font-black uppercase tracking-widest text-[var(--theme-primary)]">Your tournament awards</p>
               <h2 className="mt-1 text-xl font-black">
                 {data.tournament.mode === 'DUO' ? 'DUO: Individual + Team Honours' : data.tournament.mode === 'TEAM' ? 'Team Honours' : 'SOLO: Player Honours'}
               </h2>
             </div>
-            <span className="rounded-full border border-amber-400/30 px-3 py-1 text-xs font-bold text-amber-200">
+            <span className="rounded-full border border-sky-400/30 px-3 py-1 text-xs font-bold text-[var(--theme-primary)]">
               {isCompleted ? 'OFFICIAL WINNERS PUBLISHED' : 'LIVE RACES · NOT FINAL'}
             </span>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 p-3">
               <h3 className="font-bold">Available now · Award Races</h3>
-              <p className="mt-1 text-sm leading-5 text-slate-400">
+              <p className="mt-1 text-sm leading-5 text-[var(--theme-text-secondary)]">
                 Verified goals and clean sheets show provisional leaders while matches are ongoing.
                 DUO and aggregate TEAM player results are individual when per-player 1v1 game scores are verified.
               </p>
@@ -596,23 +596,23 @@ export default function AchievementsPage() {
             </div>
             <div className="rounded-xl border border-white/10 p-3">
               <h3 className="font-bold">After the final · Official Awards</h3>
-              <p className="mt-1 text-sm leading-5 text-slate-400">
+              <p className="mt-1 text-sm leading-5 text-[var(--theme-text-secondary)]">
                 Champion, player honours and, for DUO/TEAM tournaments, separate official Team Golden Boot
                 and Team Defensive Record are available after finalisation.
               </p>
               {isCompleted && (data.tournament.mode === 'DUO' || data.tournament.mode === 'TEAM') ? (
                 <Link href={`/tournaments/${params.tournamentId}/summary#team-honours`}
-                  className="mt-2 inline-block text-sm font-bold text-amber-300 underline underline-offset-4">
+                  className="mt-2 inline-block text-sm font-bold text-[var(--theme-primary)] underline underline-offset-4">
                   Open Official Team Trophy Archive →
                 </Link>
               ) : (
-                <span className="mt-2 block text-xs font-semibold text-amber-300">
+                <span className="mt-2 block text-xs font-semibold text-[var(--theme-primary)]">
                   {isCompleted ? 'See Final Honours below.' : 'Team trophy archive unlocks after completion.'}
                 </span>
               )}
             </div>
           </div>
-          {!isCompleted ? <p className="mt-3 text-xs text-slate-400">Official awards are locked until all required stage and playoff results are verified. Do not use provisional standings as trophy winners.</p> : null}
+          {!isCompleted ? <p className="mt-3 text-xs text-[var(--theme-text-secondary)]">Official awards are locked until all required stage and playoff results are verified. Do not use provisional standings as trophy winners.</p> : null}
         </section>
 
         <FcNotice>{message}</FcNotice>
@@ -621,14 +621,14 @@ export default function AchievementsPage() {
         {!isCompleted &&
         races?.available ? (
           <section id="live-award-races" className="scroll-mt-24">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
               Live Performance
             </p>
 
             <h2 className="mt-1 text-2xl font-black">
               Award Races
             </h2>
-             <p className="mt-2 text-xs text-slate-400">Provisional. Only confirmed results count; official honours are issued after tournament finalisation.</p>
+             <p className="mt-2 text-xs text-[var(--theme-text-secondary)]">Provisional. Only confirmed results count; official honours are issued after tournament finalisation.</p>
 
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <RaceList
@@ -681,7 +681,7 @@ export default function AchievementsPage() {
             <h2 className="text-2xl font-black">
               {races.verifiedScoreRaces.scope === 'TEAM' ? 'DUO / TEAM Award Races' : 'Verified DUO Player Award Races'}
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
               {races.verifiedScoreRaces.scope === 'TEAM'
                 ? 'Provisional team records from confirmed aggregate scores. These are not individual player awards.'
                 : 'Matches count the completed fixtures you played. Games, goals and rates use only your own confirmed Duo games. Official honours are awarded at tournament finalisation.'}
@@ -712,7 +712,7 @@ export default function AchievementsPage() {
         !races.available &&
         !races.verifiedScoreRaces ? (
           <FcPanel className="p-5">
-            <p className="text-sm leading-6 text-slate-500">
+            <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
               {
                 races.reason
               }
@@ -722,7 +722,7 @@ export default function AchievementsPage() {
 
         {isCompleted ? (
           <section>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
               Official Awards
             </p>
 
@@ -787,7 +787,7 @@ export default function AchievementsPage() {
                 )}
               </div>
             ) : (
-              <FcPanel className="mt-4 p-8 text-center text-sm text-slate-500">
+              <FcPanel className="mt-4 p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                 No final awards were generated.
               </FcPanel>
             )}
@@ -802,7 +802,7 @@ export default function AchievementsPage() {
               Tournament Still Active
             </h2>
 
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--theme-text-secondary)]">
               Final achievements are locked only after tournament matches are complete and verified.
             </p>
           </FcPanel>
@@ -811,7 +811,7 @@ export default function AchievementsPage() {
         {participation.length >
         0 ? (
           <section>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
               Participants
             </p>
 

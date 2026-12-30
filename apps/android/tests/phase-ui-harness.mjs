@@ -64,6 +64,7 @@ export async function createUiContext(browser, { width, native = false, direct =
         '/api/auth/me': { user: { ...user, role, themePreference: theme } },
         '/api/auth/social/providers':{google:false,facebook:false},
         '/api/notifications': { notifications: [], unreadCount: 0 },
+        '/api/messages/unread-count': { unreadCount: 0 },
         '/api/players/me/career': career,
         '/api/players/me/dashboard': { career, memberships: [], tournaments: [], fixtures: [] },
       };

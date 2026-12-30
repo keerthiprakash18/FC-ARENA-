@@ -1,0 +1,209 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useParams } from 'next/navigation';
+import Link from 'next/link';
+import { AppShell } from '@/components/app/app-shell';
+import { LeagueNavigation } from '@/components/leagues/league-navigation';
+import { FcPageHeader } from '@/components/fc/fc-ui';
+import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
+
+interface LeagueChatMessage {
+  id: string;
+  senderUserId: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+  reported: boolean;
+  canDelete: boolean;
+  canReport: boolean;
+}
+
+interface LeagueChatPayload {
+  leagueId: string;
+  leagueName: string;
+  myUserId: string;
+  isAdmin: boolean;
+  messages: LeagueChatMessage[];
+}
+
+function formatTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+export default function LeagueGroupChatPage() {
+  const params = useParams<{ leagueId: string }>();
+  const leagueId = String(params.leagueId);
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [data, setData] = useState<LeagueChatPayload | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [me, res] = await Promise.all([
+        getCurrentUser(),
+        authenticatedRequest<{ success: true; data: LeagueChatPayload }>(
+          `/leagues/${encodeURIComponent(leagueId)}/chat`,
+          { cache: 'no-store' },
+        ),
+      ]);
+      setUser(me);
+      setData(res.data);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load league group chat.');
+    }
+  }, [leagueId]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [data?.messages.length]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      });
+      setDraft('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send message.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteMsg(id: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete message.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reportMsg(id: string) {
+    if (busy) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat/${encodeURIComponent(id)}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Flagged in league chat' }),
+      });
+      setNotice('Message reported for admin review.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not report message.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AppShell currentUser={user || undefined}>
+      <div className="space-y-4">
+        <FcPageHeader
+          eyebrow="League Chat"
+          title={data?.leagueName || 'League Group Chat'}
+          icon="announcement"
+          subtitle="Private chat for active league members and admins."
+          action={<Link href="/messages" className="theme-secondary-button inline-flex min-h-10 items-center rounded-xl border px-3 text-xs font-bold">Direct Messages</Link>}
+        />
+        <LeagueNavigation leagueId={leagueId} canManageMembers={Boolean(data?.isAdmin)} />
+        {notice ? <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200" role="status">{notice}</p> : null}
+        {error ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200" role="alert">{error}</p> : null}
+
+        <section className="theme-card overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
+          <div ref={listRef} className="max-h-[420px] min-h-[220px] space-y-2.5 overflow-y-auto p-3.5 sm:p-4">
+            {data && data.messages.length === 0 ? (
+              <p className="theme-muted py-12 text-center text-xs">No messages yet. Say hi to your league!</p>
+            ) : null}
+            {(data?.messages ?? []).map((msg) => {
+              const mine = msg.senderUserId === data?.myUserId;
+              return (
+                <article
+                  key={msg.id}
+                  className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+                >
+                  <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold">
+                    <span className={mine ? 'text-sky-300' : 'text-slate-300'}>{mine ? 'You' : msg.senderName}</span>
+                    <span className="theme-muted">{formatTime(msg.createdAt)}</span>
+                  </div>
+                  <div
+                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed sm:max-w-[70%] ${
+                      mine
+                        ? 'border-sky-400/40 bg-sky-500/20 text-white'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-100'
+                    }`}
+                  >
+                    {msg.body}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 px-1 text-[10px]">
+                    {msg.canDelete ? (
+                      <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted hover:text-rose-300">Delete</button>
+                    ) : null}
+                    {msg.canReport && !msg.reported ? (
+                      <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted hover:text-amber-300">Report</button>
+                    ) : msg.reported ? (
+                      <span className="text-amber-300/80">Reported</span>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[var(--theme-border)] bg-[var(--theme-bg)] p-3">
+            <input
+              type="text"
+              maxLength={400}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Message your league…"
+              aria-label="Message your league"
+              className="theme-input min-h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={busy || !draft.trim()}
+              className="theme-primary-button min-h-11 shrink-0 rounded-xl px-4 text-xs font-black disabled:opacity-50"
+            >
+              Send
+            </button>
+          </form>
+        </section>
+      </div>
+    </AppShell>
+  );
+}

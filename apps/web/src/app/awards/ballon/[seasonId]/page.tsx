@@ -414,7 +414,7 @@ export default function BallonRankingsPage() {
           <button
             type="button"
             onClick={() => setShowRaceCard(true)}
-            className="min-h-10 rounded-xl border border-[#e5c77f]/50 bg-[#e5c77f]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] transition hover:bg-[#e5c77f]/20"
+            className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#0369a1] transition hover:bg-[#38bdf8]/20 dark:text-[#bae6fd]"
           >
             Share Top 5 Race Card
           </button>
@@ -461,7 +461,7 @@ export default function BallonRankingsPage() {
                 className={
                   limit ===
                   value
-                    ? 'rounded-lg bg-sky-300 px-4 py-2 text-xs font-black text-[#151006]'
+                    ? 'rounded-lg bg-[#38bdf8] px-4 py-2 text-xs font-black text-[#050c14]'
                     : 'rounded-lg px-4 py-2 text-xs font-black text-[var(--theme-text-secondary)]'
                 }
               >

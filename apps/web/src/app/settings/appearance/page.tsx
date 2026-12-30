@@ -245,7 +245,7 @@ export default function AppearancePage() {
             <h2 className="font-semibold">Reset Appearance</h2>
 
             <p className="mt-1 text-sm text-[var(--theme-text-muted)]">
-              Reset your saved colour palette to Luxury Gold (Cream, Navy and Gold).
+              Reset your saved colour palette to the FC ARENA default theme.
             </p>
           </div>
 

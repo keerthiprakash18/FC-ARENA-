@@ -507,9 +507,11 @@ describe('Fantasy transfer cadence windows (weekly and every 5 rounds)', () => {
     vi.spyOn(internal, 'initializeAssets').mockResolvedValue();
     vi.spyOn(internal, 'load').mockResolvedValueOnce({ assets });
     await internal.openRound(prisma, contest, draftRound, now, 'admin');
-    // Fixture query omitted tournament.mode & leagueId restriction for cross-mode PLAYERS pricing
+    // Fixture query omits tournament.mode for cross-mode PLAYERS pricing while keeping league/PUBLIC privacy scope
     const findManyArg = (prisma.fixture as { findMany: ReturnType<typeof vi.fn> }).findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
-    expect(findManyArg.where.tournament).toBeUndefined();
+    expect(findManyArg.where.tournament).toEqual({
+      OR: [{ leagueId: 'league' }, { visibility: 'PUBLIC' }],
+    });
     const createdVals = await Promise.all((prisma.fantasyValuation as { create: ReturnType<typeof vi.fn> }).create.mock.results.map(r => r.value as Promise<Record<string, unknown>>));
     const p1Snap = ((createdVals[0].stats as { players: Array<{ userId: string; price: number; position: string }> }).players).find(p => p.userId === 'p1')!;
     const p8Snap = ((createdVals[1].stats as { players: Array<{ userId: string; price: number; position: string }> }).players).find(p => p.userId === 'p8')!;

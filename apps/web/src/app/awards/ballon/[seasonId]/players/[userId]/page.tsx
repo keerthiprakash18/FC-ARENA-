@@ -346,7 +346,7 @@ export default function BallonPlayerPage() {
         </span>
       </div>
 
-      <section className="relative overflow-hidden rounded-[30px] border border-sky-400/20 bg-[#0B0F14] p-6 sm:p-8">
+      <section className="relative overflow-hidden rounded-[30px] border border-sky-400/25 bg-[#081320] p-6 text-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.3)] sm:p-8">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-300/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">

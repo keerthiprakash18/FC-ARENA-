@@ -696,6 +696,8 @@ export async function authenticatedUpload<T>(
   ) => void,
 ): Promise<T> {
   invalidateCurrentUser();
+  swrReadCaches.clear();
+  pendingReads.clear();
   let token =
     await refreshAccessToken();
 

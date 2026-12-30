@@ -269,13 +269,13 @@
 .matchupStage :global(.theme-crest),
 .matchupStage :global(.theme-crest span) {
   color: #f8fafc !important;
-  border-color: rgba(217, 185, 119, 0.35) !important;
+  border-color: rgba(125, 211, 252, 0.35) !important;
 }
 
 .matchupStage :global(.theme-neutral-block) {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(217, 185, 119, 0.32) !important;
-  color: #f6dc9c !important;
+  background: rgba(56, 189, 248, 0.1) !important;
+  border-color: rgba(125, 211, 252, 0.36) !important;
+  color: #bae6fd !important;
 }
 
 .vsBadge {
@@ -284,13 +284,13 @@
   width: 42px;
   height: 42px;
   border-radius: 999px;
-  border: 1.5px solid rgba(217, 185, 119, 0.65);
-  background: radial-gradient(circle, rgba(217, 185, 119, 0.22) 0%, rgba(11, 22, 34, 0.85) 100%);
-  color: #f6dc9c;
+  border: 1.5px solid rgba(56, 189, 248, 0.7);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(8, 19, 32, 0.9) 100%);
+  color: #bae6fd;
   font-size: 12px;
   font-weight: 850;
   letter-spacing: 0.06em;
-  box-shadow: 0 0 18px rgba(217, 185, 119, 0.18);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
 }
 
 .heroMetaLine {
@@ -329,9 +329,9 @@
 }
 
 .heroPrimaryBtn {
-  background: linear-gradient(135deg, #e7c985 0%, #c89d45 100%);
-  color: #0b1622;
-  box-shadow: 0 6px 16px rgba(217, 185, 119, 0.25);
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+  color: #050c14;
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.32);
 }
 
 .heroSecondaryBtn {
@@ -350,7 +350,7 @@
 
 .heroPrimaryBtn:focus-visible,
 .heroSecondaryBtn:focus-visible {
-  outline: 2px solid #f6dc9c;
+  outline: 2px solid #7dd3fc;
   outline-offset: 2px;
 }
 
@@ -398,14 +398,14 @@
 
 .carouselDotActive {
   width: 18px;
-  background: #d9b977;
+  background: #38bdf8;
 }
 
 .guidanceStrip {
   border-radius: 12px;
   padding: 9px 11px;
-  border: 1px solid rgba(217, 185, 119, 0.24);
-  background: rgba(8, 17, 27, 0.62);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  background: rgba(8, 19, 32, 0.72);
 }
 
 .guidanceTitle {
@@ -415,7 +415,7 @@
   font-weight: 760 !important;
   letter-spacing: 0.07em !important;
   text-transform: uppercase;
-  color: #f6dc9c !important;
+  color: #7dd3fc !important;
 }
 
 .guidanceBody {

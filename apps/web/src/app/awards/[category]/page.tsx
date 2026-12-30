@@ -610,14 +610,14 @@ export default function AwardCategoryPage() {
         </span>
       }
     >
-      <section className="relative overflow-hidden rounded-[22px] border border-[rgba(217,185,119,0.35)] bg-[#0c1722] p-4 text-[#f6f8f7] sm:p-6">
-        <div className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-[#d9b977]/12 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[22px] border border-[#38bdf8]/35 bg-[#081320] p-4 text-[#f6f8f7] shadow-[0_18px_40px_rgba(0,0,0,0.28)] sm:p-6">
+        <div className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-[#38bdf8]/16 blur-3xl" />
 
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <AwardTrophyArt kind={heroArtKind} size={60} />
             <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d9b977]">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7dd3fc]">
                 FC Arena Honours
               </p>
               <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">
@@ -629,8 +629,8 @@ export default function AwardCategoryPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-center">
-            <p className="text-2xl font-black tabular-nums text-[#d9b977]">
+          <div className="rounded-2xl border border-[#38bdf8]/25 bg-[#38bdf8]/[0.06] px-4 py-3 text-center">
+            <p className="text-2xl font-black tabular-nums text-[#bae6fd]">
               {myHonourCount}
             </p>
             <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#b9c7d0]">

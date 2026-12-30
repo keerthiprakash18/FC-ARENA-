@@ -511,7 +511,7 @@ export default function SafetyPage() {
         />
 
         {message ? (
-          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-4 text-sm text-emerald-700">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
             {
               message
             }

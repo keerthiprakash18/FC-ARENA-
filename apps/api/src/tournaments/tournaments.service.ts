@@ -1768,61 +1768,55 @@ export class TournamentsService {
   ) {
     await this.getTournamentForAdmin(adminUserId, tournamentId, 'MANAGE_PARTICIPANTS');
 
-    const registration =
-      await this.prisma.tournamentRegistration.findUnique({
-        where: {
-          id: registrationId,
-        },
+    const memberUserIds = await this.prisma.$transaction(async (tx) => {
+      const registration = await tx.tournamentRegistration.findUnique({
+        where: { id: registrationId },
         include: { members: { select: { userId: true } } },
       });
 
-    if (
-      !registration ||
-      registration.tournamentId !== tournamentId
-    ) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'REGISTRATION_NOT_FOUND',
-          message:
-            'Tournament registration could not be found.',
-        },
-      });
-    }
+      if (!registration || registration.tournamentId !== tournamentId) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_FOUND',
+            message: 'Tournament registration could not be found.',
+          },
+        });
+      }
 
-    if (registration.status !== 'PENDING') {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code: 'REGISTRATION_NOT_PENDING',
-          message:
-            'This registration is no longer pending.',
-        },
-      });
-    }
-
-    await this.prisma.$transaction([
-      this.prisma.tournamentRegistrationMember.deleteMany({
-        where: {
-          registrationId,
-        },
-      }),
-      this.prisma.tournamentRegistration.update({
+      const ids = registration.members.map((member) => member.userId);
+      const updated = await tx.tournamentRegistration.updateMany({
         where: {
           id: registrationId,
+          tournamentId,
+          status: 'PENDING',
         },
         data: {
           status: 'REJECTED',
-          notificationMemberIds: registration.members.map(member => member.userId),
+          notificationMemberIds: ids,
           reviewedByUserId: adminUserId,
           reviewedAt: new Date(),
         },
-      }),
-    ]);
+      });
+      if (updated.count === 0) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'REGISTRATION_NOT_PENDING',
+            message: 'This registration is no longer pending.',
+          },
+        });
+      }
 
-    await this.registrationNotifications?.notify(registrationId, registration.members.map(member => member.userId)).catch(() => {});
+      await tx.tournamentRegistrationMember.deleteMany({
+        where: { registrationId },
+      });
+      return ids;
+    });
+
+    await this.registrationNotifications?.notify(registrationId, memberUserIds).catch(() => {});
     return {
       success: true,
       data: {

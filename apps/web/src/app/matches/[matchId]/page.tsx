@@ -1232,13 +1232,13 @@ function MatchRoom() {
 
           {confirmed && officialScore?.hasAdjustment ? (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center" role="status">
-              <span className="rounded-full border border-sky-500/35 bg-sky-500/12 px-3 py-1 text-xs font-bold text-amber-700 dark:text-[var(--theme-primary)]">
+              <span className="rounded-full border border-sky-500/35 bg-sky-500/12 px-3 py-1 text-xs font-bold text-sky-700 dark:text-[#bae6fd]">
                 {officialScore.hasGoalAdjustment
                   ? `Official score · On-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore}`
                   : 'Match penalty active'}
               </span>
               {officialScore.labels.map(label => (
-                <span key={label} className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-[var(--theme-primary)]">
+                <span key={label} className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-[#7dd3fc]">
                   {label}
                 </span>
               ))}
@@ -1250,7 +1250,7 @@ function MatchRoom() {
               <button
                 type="button"
                 onClick={() => setShowSharePoster(true)}
-                className="min-h-10 rounded-xl border border-[#e5c77f]/50 bg-[#e5c77f]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] transition hover:bg-[#e5c77f]/20"
+                className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#0369a1] transition hover:bg-[#38bdf8]/20 dark:text-[#bae6fd]"
               >
                 Share Result Story Card
               </button>

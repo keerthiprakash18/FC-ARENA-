@@ -78,7 +78,7 @@ export function CompactStandingsTable({
                           {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
                             <span className="mt-0.5 inline-flex flex-wrap gap-1">
                               {row.adjustmentLabels.map(label => (
-                                <span key={label} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-[var(--theme-primary)]">
+                                <span key={label} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-sky-700 dark:text-[#7dd3fc]">
                                   {label}
                                 </span>
                               ))}
@@ -102,7 +102,7 @@ export function CompactStandingsTable({
                         <div><dt>Goals against</dt><dd>{row.goalsAgainst}</dd></div>
                         <div><dt>Goal difference</dt><dd>{row.goalDifference > 0 ? '+' : ''}{row.goalDifference}</dd></div>
                         {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
-                          <div><dt>Penalties / adj.</dt><dd className="font-bold text-amber-700 dark:text-[var(--theme-primary)]">{row.adjustmentLabels.join(' · ')}</dd></div>
+                          <div><dt>Penalties / adj.</dt><dd className="font-bold text-sky-700 dark:text-[#7dd3fc]">{row.adjustmentLabels.join(' · ')}</dd></div>
                         ) : null}
                         <div><dt>Recent form</dt><dd className="fc-compact-form">{row.form ? [...row.form.replace(/[^WDL]/g, '').slice(-5)].map((result, index) => <span key={index} data-result={result} title={result === 'W' ? 'Win' : result === 'D' ? 'Draw' : 'Loss'}>{result}</span>) : '—'}</dd></div>
                       </dl>

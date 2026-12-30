@@ -230,11 +230,11 @@ function StandingTable({
       <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label={`${title} detailed standings`}>
         <table className="w-full min-w-[650px] text-sm" aria-label={`${title} points table`}>
           <caption className="sr-only">{title} standings — rank, entry, points, played, wins, draws, losses and goal difference</caption>
-          <thead className="border-b border-white/10 bg-white/[0.025] text-xs uppercase text-[var(--theme-text-secondary)]">
+          <thead className="border-b border-[var(--theme-border)] bg-[var(--theme-elevated)] text-xs uppercase text-[var(--theme-text-secondary)]">
             <tr>
               <th scope="col" className="px-3 py-3 text-left">#</th>
               <th scope="col" className="px-3 py-3 text-left">Team / Duo</th>
-              <th scope="col" className="bg-sky-400/[0.10] px-3 py-3 text-sky-200" title="Points: win 3, draw 1, loss 0" aria-label="Points">PTS</th>
+              <th scope="col" className="bg-sky-500/12 px-3 py-3 text-sky-700 dark:text-[#bae6fd]" title="Points: win 3, draw 1, loss 0" aria-label="Points">PTS</th>
               <th scope="col" className="px-2 py-3" title="Played">P</th>
               <th scope="col" className="px-2 py-3" title="Won">W</th>
               <th scope="col" className="px-2 py-3" title="Drawn">D</th>
@@ -246,10 +246,10 @@ function StandingTable({
             {rows.map((row) => {
               const band = bands.find(item => row.position >= item.from && row.position <= item.to);
               return (
-                <tr key={row.registrationId} className="border-b border-white/5 text-center last:border-0">
+                <tr key={row.registrationId} className="border-b border-[var(--theme-border)] text-center transition hover:bg-[var(--theme-elevated)] last:border-0">
                   <td className="px-3 py-3 text-left">
                     <span title={band?.label} data-qualification={band?.tone}
-                      className={`inline-grid h-8 w-8 place-items-center rounded-xl font-black ${band ? 'fc-qualification-rank' : 'bg-white/[0.03] text-[var(--theme-text-secondary)]'}`}>
+                      className={`inline-grid h-8 w-8 place-items-center rounded-xl font-black ${band ? 'fc-qualification-rank' : 'bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'}`}>
                       {row.position}
                     </span>
                   </td>
@@ -261,7 +261,7 @@ function StandingTable({
                         {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
                           <span className="mt-0.5 inline-flex flex-wrap gap-1">
                             {row.adjustmentLabels.map(label => (
-                              <span key={label} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-[var(--theme-primary)]">
+                              <span key={label} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-sky-700 dark:text-[#7dd3fc]">
                                 {label}
                               </span>
                             ))}
@@ -270,7 +270,7 @@ function StandingTable({
                       </span>
                     </span>
                   </th>
-                  <td className="bg-sky-400/[0.08] px-3 py-3 text-xl font-black tabular-nums text-sky-200" aria-label={`${row.points} points`}>
+                  <td className="bg-sky-500/10 px-3 py-3 text-xl font-black tabular-nums text-sky-700 dark:text-[#bae6fd]" aria-label={`${row.points} points`}>
                     {row.points}
                   </td>
                   <td className="px-2 py-3 tabular-nums">{row.played}</td>

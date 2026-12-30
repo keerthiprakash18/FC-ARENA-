@@ -50,7 +50,7 @@ export function AdminPromoKit({
     <FcPanel className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#e5c77f]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#7dd3fc]">
             ADMIN PROMO KIT
           </p>
           <h2 className="theme-text mt-1 text-lg font-bold">Share this tournament</h2>
@@ -65,7 +65,7 @@ export function AdminPromoKit({
           <button
             type="button"
             onClick={() => void copyText(announcementText, 'Announcement copied for Discord / WhatsApp / Telegram.')}
-            className="min-h-10 rounded-xl bg-[#e5c77f] px-4 text-xs font-bold text-[#050c14] hover:bg-[#f5d77a]"
+            className="min-h-10 rounded-xl bg-[#38bdf8] px-4 text-xs font-bold text-[#050c14] hover:bg-[#7dd3fc]"
           >
             Copy Announcement
           </button>

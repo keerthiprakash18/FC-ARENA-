@@ -57,7 +57,7 @@ export function PenaltyInputs({
                     onChange?.("homePenaltyScore", e.target.value),
                 }
               : { defaultValue: homeScore ?? "" })}
-            className="min-w-0 rounded-lg border border-white/10 bg-[#080e15] px-3 py-2"
+            className="theme-input min-w-0 rounded-lg border px-3 py-2"
           />
         </label>
         <label className="grid min-w-0 gap-2 text-xs">
@@ -75,7 +75,7 @@ export function PenaltyInputs({
                     onChange?.("awayPenaltyScore", e.target.value),
                 }
               : { defaultValue: awayScore ?? "" })}
-            className="min-w-0 rounded-lg border border-white/10 bg-[#080e15] px-3 py-2"
+            className="theme-input min-w-0 rounded-lg border px-3 py-2"
           />
         </label>
       </div>

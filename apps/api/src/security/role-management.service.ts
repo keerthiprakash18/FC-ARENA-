@@ -313,6 +313,8 @@ export class RoleManagementService {
       scopeId,
     );
 
+    const canViewEmail = await this.authorization.isSuperAdmin(actorUserId);
+
     const assignments =
       await this.prisma.roleAssignment.findMany({
         where: {
@@ -325,7 +327,7 @@ export class RoleManagementService {
             select: {
               id: true,
               fullName: true,
-              email: true,
+              ...(canViewEmail ? { email: true } : {}),
 
               player: {
                 select: {
@@ -455,7 +457,7 @@ export class RoleManagementService {
       'LEAGUE'
     ) {
       const allowed =
-        await this.authorization.isLeagueAdmin(
+        await this.authorization.canManageLeagueAdmins(
           actorUserId,
           scopeId,
         );
@@ -468,7 +470,7 @@ export class RoleManagementService {
     }
 
     const allowed =
-      await this.authorization.canManageTournament(
+      await this.authorization.canManageTournamentAdmins(
         actorUserId,
         scopeId,
       );

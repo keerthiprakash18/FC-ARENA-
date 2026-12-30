@@ -553,7 +553,7 @@ function PostCard({
           target="_blank"
           rel="noopener noreferrer nofollow"
         >
-          Read source ↗ · {new URL(post.sourceUrl).hostname}
+          Read source ↗ · {(() => { try { return new URL(post.sourceUrl).hostname; } catch { return post.sourceUrl; } })()}
         </a>
       )}
       {post.imageUrl &&

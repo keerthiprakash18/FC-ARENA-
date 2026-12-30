@@ -357,7 +357,7 @@ export class TournamentEntryLogoService {
         data: null,
         error: {
           code: 'IMAGE_STORAGE_NOT_CONFIGURED',
-          message: 'Team logo storage is not configured. Add CLOUDINARY_URL to the Railway API service.',
+          message: 'Team logo storage is not configured. Configure CLOUDINARY_URL on the API service.',
         },
       });
     }

@@ -118,9 +118,16 @@ export class AnnouncementsSupportService {
     if (ticket.status === 'CLOSED') {
       throw new ForbiddenException({ success: false, data: null, error: { code: 'TICKET_CLOSED', message: 'Closed tickets cannot receive new messages.' } });
     }
-    const message = await this.prisma.supportTicketMessage.create({
-      data: { ticketId, authorUserId: userId, body: dto.body.trim() },
-      include: { author: { select: userSelect } },
+    const message = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.supportTicketMessage.create({
+        data: { ticketId, authorUserId: userId, body: dto.body.trim() },
+        include: { author: { select: userSelect } },
+      });
+      await tx.supportTicket.update({
+        where: { id: ticketId },
+        data: { updatedAt: new Date() },
+      });
+      return created;
     });
     return { success: true, data: { message }, error: null };
   }
@@ -145,8 +152,7 @@ export class AnnouncementsSupportService {
 
   private async isManager(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-    if (user?.role === 'SUPER_ADMIN') return true;
-    return Boolean(await this.prisma.leagueAdmin.findFirst({ where: { userId }, select: { id: true } }));
+    return user?.role === 'SUPER_ADMIN';
   }
 
   private async assertManager(userId: string) {

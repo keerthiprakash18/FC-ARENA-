@@ -728,7 +728,7 @@ export default function LeagueWarPage() {
                               value,
                             )
                           }
-                          className="min-h-12 rounded-xl border theme-input border-[var(--theme-control-border)] bg-[var(--theme-surface)] px-3 text-sm text-slate-200 outline-none"
+                          className="min-h-12 rounded-xl border theme-input border-[var(--theme-control-border)] bg-[var(--theme-surface)] px-3 text-sm text-[var(--theme-text)] outline-none"
                         />
                       </label>
                     ),

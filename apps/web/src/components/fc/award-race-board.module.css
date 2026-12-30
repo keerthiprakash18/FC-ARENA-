@@ -1,12 +1,12 @@
 .board {
-  --race-accent: #8a631f;
-  --race-accent-bright: #d9b977;
-  --race-soft: var(--theme-warning-soft);
+  --race-accent: #0284c7;
+  --race-accent-bright: #38bdf8;
+  --race-soft: var(--theme-primary-soft);
   color: var(--theme-text);
   container-type: inline-size;
 }
 :root[data-mode="dark"] .board {
-  --race-accent: #e6c681;
+  --race-accent: #7dd3fc;
 }
 .board[data-award='glove'],
 :root[data-mode="dark"] .board[data-award='glove'] {

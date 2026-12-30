@@ -81,7 +81,7 @@ export default async function TournamentOpenGraphImage({
           justifyContent: 'space-between',
           padding: '56px 68px',
           background:
-            'radial-gradient(circle at 86% 14%, rgba(212, 175, 55, 0.28), transparent 42%), radial-gradient(circle at 12% 90%, rgba(56, 189, 248, 0.18), transparent 44%), linear-gradient(145deg, #050C14 0%, #0C1A2A 55%, #102438 100%)',
+            'radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.28), transparent 42%), radial-gradient(circle at 12% 90%, rgba(14, 165, 233, 0.2), transparent 44%), linear-gradient(145deg, #050C14 0%, #0C1A2A 55%, #102438 100%)',
           color: '#F8FAFC',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         }}
@@ -96,8 +96,8 @@ export default async function TournamentOpenGraphImage({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'linear-gradient(135deg, #D4AF37 0%, #F5D77A 55%, #9E7C1F 100%)',
-                color: '#060D14',
+                background: 'linear-gradient(135deg, #0EA5E9 0%, #7DD3FC 55%, #0284C7 100%)',
+                color: '#050C14',
                 fontSize: '24px',
                 fontWeight: 900,
               }}
@@ -105,7 +105,7 @@ export default async function TournamentOpenGraphImage({
               FC
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#F5D77A' }}>
+              <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#7DD3FC' }}>
                 FC ARENA
               </span>
               <span style={{ fontSize: '14px', letterSpacing: '0.18em', color: 'rgba(203, 213, 225, 0.78)' }}>
@@ -120,9 +120,9 @@ export default async function TournamentOpenGraphImage({
                 display: 'flex',
                 padding: '8px 18px',
                 borderRadius: '999px',
-                border: '1px solid rgba(212, 175, 55, 0.5)',
-                background: 'rgba(212, 175, 55, 0.14)',
-                color: '#F5D77A',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                background: 'rgba(56, 189, 248, 0.14)',
+                color: '#BAE6FD',
                 fontSize: '16px',
                 fontWeight: 800,
                 letterSpacing: '0.12em',
@@ -176,11 +176,11 @@ export default async function TournamentOpenGraphImage({
                 width: '380px',
                 padding: '22px',
                 borderRadius: '22px',
-                border: '1px solid rgba(212, 175, 55, 0.32)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
                 background: 'rgba(7, 17, 28, 0.84)',
               }}
             >
-              <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.18em', color: '#F5D77A' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.18em', color: '#7DD3FC' }}>
                 TOP STANDINGS
               </div>
               {topStandings.map((row) => (
@@ -196,7 +196,7 @@ export default async function TournamentOpenGraphImage({
                   }}
                 >
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <span style={{ color: '#F5D77A', fontWeight: 900, width: '24px' }}>{row.position}</span>
+                    <span style={{ color: '#7DD3FC', fontWeight: 900, width: '24px' }}>{row.position}</span>
                     <span style={{ color: '#F8FAFC', fontWeight: 700 }}>
                       {row.name.length > 18 ? `${row.name.slice(0, 17)}…` : row.name}
                     </span>
@@ -220,7 +220,7 @@ export default async function TournamentOpenGraphImage({
           }}
         >
           <span>{`fcarena.in/public/tournaments/${code}`}</span>
-          <span style={{ color: '#F5D77A', fontWeight: 700 }}>EA FC Mobile Competitions</span>
+          <span style={{ color: '#7DD3FC', fontWeight: 700 }}>EA FC Mobile Competitions</span>
         </div>
       </div>
     ),

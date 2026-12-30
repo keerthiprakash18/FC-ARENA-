@@ -284,7 +284,7 @@ export function MatchdayDatesPanel({
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : inlineNotice.tone === 'error'
                   ? 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
-                  : 'border-sky-500/35 bg-sky-500/10 text-amber-700 dark:text-[var(--theme-primary)]'
+                  : 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-[#7dd3fc]'
             }`}
           >
             {inlineNotice.text}

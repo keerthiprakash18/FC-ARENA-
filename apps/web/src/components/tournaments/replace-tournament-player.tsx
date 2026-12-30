@@ -182,6 +182,7 @@ export function ReplaceTournamentPlayer({
                   setDialogMode('REPLACE');
                   setPreview(null);
                   setError('');
+                  setReason((prev) => (prev === 'Category / slot reorder' ? '' : prev));
                 }}
                 className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
                   dialogMode === 'REPLACE' ? 'theme-primary-button' : 'theme-secondary-button'

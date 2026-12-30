@@ -156,42 +156,50 @@ export class CoinBountiesService {
     }
 
     const window = currentIstWeekWindow();
-    const result = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.coinBountyClaim.findUnique({
-        where: { userId_weekKey_bountyKey: { userId, weekKey: window.weekKey, bountyKey: def.key } },
+    let result: { balance: number };
+    try {
+      result = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.coinBountyClaim.findUnique({
+          where: { userId_weekKey_bountyKey: { userId, weekKey: window.weekKey, bountyKey: def.key } },
+        });
+        if (existing) {
+          throw new ConflictException('Bounty already claimed for this week.');
+        }
+
+        const progress = await this.measureProgress(tx, userId, window);
+        if ((progress[def.key] ?? 0) < def.target) {
+          throw new BadRequestException(`Complete this challenge first (${progress[def.key] ?? 0}/${def.target}).`);
+        }
+
+        await tx.coinBountyClaim.create({
+          data: {
+            userId,
+            weekKey: window.weekKey,
+            bountyKey: def.key,
+            rewardCoins: def.rewardCoins,
+          },
+        });
+
+        await creditArenaCoinsIdempotent(
+          tx,
+          userId,
+          'WEEKLY_BOUNTY',
+          `bounty:${window.weekKey}:${def.key}`,
+          def.rewardCoins,
+        );
+
+        const wallet = await tx.playerRewardWallet.findUnique({
+          where: { userId },
+          select: { balance: true },
+        });
+        return { balance: wallet?.balance ?? 0 };
       });
-      if (existing) {
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
         throw new ConflictException('Bounty already claimed for this week.');
       }
-
-      const progress = await this.measureProgress(tx, userId, window);
-      if ((progress[def.key] ?? 0) < def.target) {
-        throw new BadRequestException(`Complete this challenge first (${progress[def.key] ?? 0}/${def.target}).`);
-      }
-
-      await tx.coinBountyClaim.create({
-        data: {
-          userId,
-          weekKey: window.weekKey,
-          bountyKey: def.key,
-          rewardCoins: def.rewardCoins,
-        },
-      });
-
-      await creditArenaCoinsIdempotent(
-        tx,
-        userId,
-        'WEEKLY_BOUNTY',
-        `bounty:${window.weekKey}:${def.key}`,
-        def.rewardCoins,
-      );
-
-      const wallet = await tx.playerRewardWallet.findUnique({
-        where: { userId },
-        select: { balance: true },
-      });
-      return { balance: wallet?.balance ?? 0 };
-    });
+      throw error;
+    }
 
     return {
       success: true,

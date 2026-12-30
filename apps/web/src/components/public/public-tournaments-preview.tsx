@@ -73,7 +73,7 @@ export function PublicTournamentsPreview() {
           <Link
             key={item.code}
             href={`/public/tournaments/${encodeURIComponent(item.code)}`}
-            className="group rounded-2xl border border-white/10 bg-[#0b1624]/80 p-5 transition hover:border-[#e5c77f]/50 hover:bg-[#102033]/90"
+            className="group rounded-2xl border border-[#38bdf8]/16 bg-[#081320]/82 p-5 transition hover:border-[#38bdf8]/50 hover:bg-[#0d2036]/92"
           >
             <div className="flex items-center justify-between gap-2">
               <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${statusTone(item.status)}`}>
@@ -83,7 +83,7 @@ export function PublicTournamentsPreview() {
                 {item.mode}
               </span>
             </div>
-            <h3 className="mt-4 truncate text-base font-semibold text-white group-hover:text-[#f5d77a]">
+            <h3 className="mt-4 truncate text-base font-semibold text-white group-hover:text-[#bae6fd]">
               {item.name}
             </h3>
             <p className="mt-1 truncate text-xs text-[#9fb1c2]">
@@ -92,7 +92,7 @@ export function PublicTournamentsPreview() {
             </p>
             <div className="mt-4 flex items-center justify-between border-t border-white/8 pt-3 text-xs text-[#c4d0dd]">
               <span>{item.approvedEntries}/{item.maxEntries} entries</span>
-              <span className="font-semibold text-[#e5c77f]">Open →</span>
+              <span className="font-semibold text-[#7dd3fc]">Open →</span>
             </div>
           </Link>
         ))}

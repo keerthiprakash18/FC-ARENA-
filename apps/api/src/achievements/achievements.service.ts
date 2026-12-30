@@ -761,7 +761,7 @@ export class AchievementsService {
         data: {
           tournament,
           available: false,
-          reason: 'Update FC Arena to view the verified score races.',
+          reason: 'Verified score races are shown below.',
           verifiedScoreRaces: await this.getVerifiedScoreRaces(tournament),
           goldenBoot: [],
           goldenGlove: [],

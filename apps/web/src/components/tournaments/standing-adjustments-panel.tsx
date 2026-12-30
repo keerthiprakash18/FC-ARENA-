@@ -218,7 +218,7 @@ export function StandingAdjustmentsPanel({
           </p>
         </div>
         {activeAdjustments.length > 0 ? (
-          <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-[var(--theme-primary)]">
+          <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-700 dark:text-[#7dd3fc]">
             {activeAdjustments.length} Active
           </span>
         ) : null}
@@ -265,7 +265,7 @@ export function StandingAdjustmentsPanel({
               <select
                 value={registrationId}
                 onChange={e => setRegistrationId(e.target.value)}
-                className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-3 text-sm"
+                className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 text-sm"
               >
                 {entries.map(entry => (
                   <option key={entry.registrationId} value={entry.registrationId}>
@@ -285,7 +285,7 @@ export function StandingAdjustmentsPanel({
                     max={100}
                     value={customPoints}
                     onChange={e => setCustomPoints(e.target.value)}
-                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-sm tabular-nums"
+                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-2.5 text-sm tabular-nums"
                   />
                 </label>
                 <label className="block space-y-1 text-xs font-semibold">
@@ -296,7 +296,7 @@ export function StandingAdjustmentsPanel({
                     max={100}
                     value={customGF}
                     onChange={e => setCustomGF(e.target.value)}
-                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-sm tabular-nums"
+                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-2.5 text-sm tabular-nums"
                   />
                 </label>
                 <label className="block space-y-1 text-xs font-semibold">
@@ -307,7 +307,7 @@ export function StandingAdjustmentsPanel({
                     max={100}
                     value={customGA}
                     onChange={e => setCustomGA(e.target.value)}
-                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-sm tabular-nums"
+                    className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-2.5 text-sm tabular-nums"
                   />
                 </label>
               </div>
@@ -326,13 +326,13 @@ export function StandingAdjustmentsPanel({
                   max={100}
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
-                  className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-3 text-sm tabular-nums"
+                  className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 text-sm tabular-nums"
                 />
               </label>
             )}
           </div>
           {scorePreview ? (
-            <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-[var(--theme-primary)]">
+            <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 dark:text-[#bae6fd]">
               Match official score preview: <span className="font-black tabular-nums">{scorePreview}</span> (clamped at 0; updates team W/D/L &amp; standings)
             </p>
           ) : null}
@@ -352,7 +352,7 @@ export function StandingAdjustmentsPanel({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="theme-muted text-xs">
               Preview:{' '}
-              <span className="font-bold text-amber-700 dark:text-[var(--theme-primary)]">
+              <span className="font-bold text-sky-700 dark:text-[#7dd3fc]">
                 {previewLabels.length > 0 ? previewLabels.join(' · ') : 'No change'}
               </span>
             </p>
@@ -397,7 +397,7 @@ export function StandingAdjustmentsPanel({
                     {item.labels.map(label => (
                       <span
                         key={label}
-                        className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-[var(--theme-primary)]"
+                        className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:text-[#7dd3fc]"
                       >
                         {label}
                       </span>

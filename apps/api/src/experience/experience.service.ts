@@ -53,7 +53,9 @@ export class ExperienceService {
                   END
                 ), 0)
                 FROM jsonb_array_elements(result."duoGames") AS g
-                WHERE g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text
+                WHERE (g->>'homePlayerId' = ${userId}::text OR g->>'awayPlayerId' = ${userId}::text)
+                  AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+                  AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
               )
             WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
               THEN result."homeScore" > result."awayScore"

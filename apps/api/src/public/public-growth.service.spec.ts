@@ -89,9 +89,10 @@ describe('PublicGrowthService', () => {
     const achievementFindMany = vi.fn().mockResolvedValue([
       {
         id: 'ach-1',
-        title: 'Golden Boot',
-        type: 'GOLDEN_BOOT',
+        title: 'ðŸ † Secret League Champion',
+        type: 'TOURNAMENT_CHAMPION',
         awardedAt: new Date('2026-10-01T00:00:00.000Z'),
+        tournament: { visibility: 'LEAGUE', name: 'Secret League' },
       },
     ]);
     const memberCount = vi.fn().mockResolvedValue(3);
@@ -188,6 +189,7 @@ describe('PublicGrowthService', () => {
       opponentName: 'RivalFC',
     });
     expect(res.data.recentMatches[1].opponentName).toBe('FCA-P-000003');
+    expect(res.data.achievements[0].title).toBe('League Champion');
   });
 
   it('returns zeroed stats cleanly when a player has no confirmed matches', async () => {

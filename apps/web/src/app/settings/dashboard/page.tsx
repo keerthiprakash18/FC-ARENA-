@@ -67,9 +67,9 @@ export default function DashboardPreferencesPage() {
         {message ? <p role="status" className="theme-success rounded-xl border p-4 text-sm">{message}</p> : null}
         <FcPanel className="divide-y p-2 sm:p-3">
           {ITEMS.map(({ key, title, description }) => (
-            <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-white/[0.03]">
+            <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-[var(--theme-elevated)]">
               <span><span className="theme-text block text-sm font-semibold">{title}</span><span className="theme-muted mt-1 block text-sm leading-6">{description}</span></span>
-              <input type="checkbox" checked={!hiddenSections.includes(key)} disabled={saving !== null} onChange={() => void toggle(key)} className="h-5 w-5 accent-[#A06B13]" aria-label={`${title} visible`} />
+              <input type="checkbox" checked={!hiddenSections.includes(key)} disabled={saving !== null} onChange={() => void toggle(key)} className="h-5 w-5 accent-[#38BDF8]" aria-label={`${title} visible`} />
             </label>
           ))}
         </FcPanel>

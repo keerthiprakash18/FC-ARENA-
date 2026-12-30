@@ -281,7 +281,7 @@ export default function FixtureRulesPage() {
         <FcPanel className="p-5 sm:p-6">
           <div className="grid gap-5 md:grid-cols-2">
             <section>
-              <p className="text-sm font-semibold text-[#F8FAFC]">
+              <p className="text-sm font-semibold text-[var(--theme-text)]">
                 Meetings
               </p>
 
@@ -314,8 +314,8 @@ export default function FixtureRulesPage() {
                       className={`rounded-[10px] border p-4 text-left text-sm font-medium ${
                         draft.meetings ===
                         value
-                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
+                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'
                       }`}
                     >
                       {
@@ -329,7 +329,7 @@ export default function FixtureRulesPage() {
 
 
             <section>
-              <p className="text-sm font-semibold text-[#F8FAFC]">
+              <p className="text-sm font-semibold text-[var(--theme-text)]">
                 Fixture Order
               </p>
 
@@ -366,8 +366,8 @@ export default function FixtureRulesPage() {
                       className={`rounded-[10px] border px-4 py-3 text-left text-sm font-medium ${
                         draft.method ===
                         value
-                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
+                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'
                       }`}
                     >
                       {
@@ -381,7 +381,7 @@ export default function FixtureRulesPage() {
 
 
             <section className="md:col-span-2">
-              <p className="text-sm font-semibold text-[#F8FAFC]">
+              <p className="text-sm font-semibold text-[var(--theme-text)]">
                 Home / Away
               </p>
 
@@ -426,13 +426,13 @@ export default function FixtureRulesPage() {
                           : 'border-[var(--theme-border)] bg-[var(--theme-elevated)]'
                       }`}
                     >
-                      <p className="text-sm font-semibold text-[#F8FAFC]">
+                      <p className="text-sm font-semibold text-[var(--theme-text)]">
                         {
                           title
                         }
                       </p>
 
-                      <p className="mt-1 text-xs leading-5 text-[#6F7B8A]">
+                      <p className="mt-1 text-xs leading-5 text-[var(--theme-text-muted)]">
                         {
                           description
                         }
@@ -444,9 +444,9 @@ export default function FixtureRulesPage() {
             </section>
 
 
-            <details open className="fc-help-disclosure md:col-span-2"><summary>Matchday dates &amp; naming (day-by-day schedule)</summary><p className="mt-2 text-xs text-[#A7B0BE]">Pick a start date to automatically assign dates across Matchdays (MD 1 = Start Date, MD 2 = +interval days, …).</p><div className="mt-4 grid gap-5 md:grid-cols-2">
+            <details open className="fc-help-disclosure md:col-span-2"><summary>Matchday dates &amp; naming (day-by-day schedule)</summary><p className="mt-2 text-xs text-[var(--theme-text-secondary)]">Pick a start date to automatically assign dates across Matchdays (MD 1 = Start Date, MD 2 = +interval days, …).</p><div className="mt-4 grid gap-5 md:grid-cols-2">
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Matchday Naming
               </span>
 
@@ -475,7 +475,7 @@ export default function FixtureRulesPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Start Date
               </span>
 
@@ -501,7 +501,7 @@ export default function FixtureRulesPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Matchday Interval
               </span>
 
@@ -529,7 +529,7 @@ export default function FixtureRulesPage() {
                   className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 />
 
-                <span className="text-sm text-[#6F7B8A]">
+                <span className="text-sm text-[var(--theme-text-muted)]">
                   days
                 </span>
               </div>
@@ -537,7 +537,7 @@ export default function FixtureRulesPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Default Match Time
               </span>
 
@@ -568,7 +568,7 @@ export default function FixtureRulesPage() {
           'MANUAL' ? (
             <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <div>
-                <p className="text-xs text-[#6F7B8A]">
+                <p className="text-xs text-[var(--theme-text-muted)]">
                   Participants
                 </p>
 
@@ -580,7 +580,7 @@ export default function FixtureRulesPage() {
               </div>
 
               <div>
-                <p className="text-xs text-[#6F7B8A]">
+                <p className="text-xs text-[var(--theme-text-muted)]">
                   Matchdays
                 </p>
 
@@ -592,7 +592,7 @@ export default function FixtureRulesPage() {
               </div>
 
               <div>
-                <p className="text-xs text-[#6F7B8A]">
+                <p className="text-xs text-[var(--theme-text-muted)]">
                   Matches
                 </p>
 
@@ -623,7 +623,7 @@ export default function FixtureRulesPage() {
                 '/fixtures/generate/participants',
               );
             }}
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[var(--theme-text-secondary)] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

@@ -3772,7 +3772,7 @@ export class BallonService {
 
     // Legacy 6-metric configurations are scaled to 70% so Arena Fantasy
     // consistently contributes 30% of the Ballon d'Or rating.
-    return {
+    const scaled = {
       matchPerformance: Number((merged.matchPerformance * 0.7).toFixed(2)),
       attack: Number((merged.attack * 0.7).toFixed(2)),
       defence: Number((merged.defence * 0.7).toFixed(2)),
@@ -3781,6 +3781,14 @@ export class BallonService {
       consistency: Number((merged.consistency * 0.7).toFixed(2)),
       fantasy: 30,
     };
+    const keys = ['matchPerformance', 'attack', 'defence', 'goalDifference', 'bigMatches', 'consistency'] as const;
+    const sumSix = keys.reduce((acc, k) => acc + scaled[k], 0);
+    const diff = Number((70 - sumSix).toFixed(2));
+    if (diff !== 0) {
+      const largest = keys.reduce((best, k) => (scaled[k] > scaled[best] ? k : best), keys[0]);
+      scaled[largest] = Number((scaled[largest] + diff).toFixed(2));
+    }
+    return scaled;
   }
 
   private normalizeTournamentRequirements(

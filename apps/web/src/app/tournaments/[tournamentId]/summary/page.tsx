@@ -21,6 +21,7 @@ import {
 import {
   FcCrest,
   FcEmptyState,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatCard,
@@ -137,14 +138,14 @@ function PodiumCard({
     <FcPanel
       className={
         featured
-          ? 'fc-award-reveal relative overflow-hidden border-[#d9b977]/50 bg-[#0c1722] p-5 text-center text-[#f6f8f7] md:-translate-y-2'
+          ? 'fc-award-reveal relative overflow-hidden border-[#38bdf8]/45 bg-[#081320] p-5 text-center text-[#f6f8f7] shadow-[0_18px_40px_rgba(56,189,248,0.14)] md:-translate-y-2'
           : 'fc-award-reveal relative overflow-hidden p-5 text-center'
       }
     >
       <div className="mx-auto flex justify-center">
         <AwardTrophyArt kind={kind} size={featured ? 56 : 46} />
       </div>
-      <p className={`mt-3 text-[10px] font-black uppercase tracking-[0.2em] ${featured ? 'text-[#d9b977]' : 'theme-muted'}`}>
+      <p className={`mt-3 text-[10px] font-black uppercase tracking-[0.2em] ${featured ? 'text-[#7dd3fc]' : 'theme-muted'}`}>
         {label}
       </p>
       <div className="mt-3 flex justify-center">
@@ -154,7 +155,7 @@ function PodiumCard({
           size="lg"
         />
       </div>
-      <h3 className={`mt-3 font-black ${featured ? 'text-xl text-[#f5d892]' : 'theme-text text-lg'}`}>
+      <h3 className={`mt-3 font-black ${featured ? 'text-xl text-[#bae6fd]' : 'theme-text text-lg'}`}>
         {entry?.name ?? 'Not awarded'}
       </h3>
       {entry?.members?.length ? (
@@ -179,7 +180,7 @@ function AwardCard({
     <FcPanel className="fc-award-reveal relative overflow-hidden p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <AwardTrophyArt kind={kind} size={46} />
-        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#8a631f] dark:text-[#e6c681]">
+        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#0369a1] dark:text-[#7dd3fc]">
           {title}
         </p>
       </div>
@@ -287,16 +288,21 @@ export default function TournamentSummaryPage() {
     tournamentId,
   ]);
 
+  if (error && (!user || !data)) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
+
   if (
     !user ||
     !data
   ) {
     return (
       <FcLoadingScreen
-        label={
-          error ||
-          'Loading Tournament Summary...'
-        }
+        label="Loading Tournament Summary..."
       />
     );
   }

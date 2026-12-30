@@ -1076,7 +1076,7 @@ export default function FixturePreviewPage() {
         <FcPanel className="p-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <p className="text-xs text-[#6F7B8A]">
+              <p className="text-xs text-[var(--theme-text-muted)]">
                 Fixture List
               </p>
 
@@ -1088,7 +1088,7 @@ export default function FixturePreviewPage() {
             </div>
 
             <div>
-              <p className="text-xs text-[#6F7B8A]">
+              <p className="text-xs text-[var(--theme-text-muted)]">
                 Participants
               </p>
 
@@ -1100,7 +1100,7 @@ export default function FixturePreviewPage() {
             </div>
 
             <div>
-              <p className="text-xs text-[#6F7B8A]">
+              <p className="text-xs text-[var(--theme-text-muted)]">
                 Matchdays
               </p>
 
@@ -1113,7 +1113,7 @@ export default function FixturePreviewPage() {
             </div>
 
             <div>
-              <p className="text-xs text-[#6F7B8A]">
+              <p className="text-xs text-[var(--theme-text-muted)]">
                 Matches
               </p>
 
@@ -1153,7 +1153,7 @@ export default function FixturePreviewPage() {
               onClick={() =>
                 void regenerate()
               }
-              className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[#A7B0BE]"
+              className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[var(--theme-text-secondary)]"
             >
               Regenerate
             </button>
@@ -1182,7 +1182,7 @@ export default function FixturePreviewPage() {
 
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               <label className="grid gap-2">
-                <span className="text-xs font-medium text-[#A7B0BE]">
+                <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                   Home
                 </span>
 
@@ -1229,7 +1229,7 @@ export default function FixturePreviewPage() {
 
 
               <label className="grid gap-2">
-                <span className="text-xs font-medium text-[#A7B0BE]">
+                <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                   Away
                 </span>
 
@@ -1276,7 +1276,7 @@ export default function FixturePreviewPage() {
 
 
               <label className="grid gap-2">
-                <span className="text-xs font-medium text-[#A7B0BE]">
+                <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                   Matchday
                 </span>
 
@@ -1304,7 +1304,7 @@ export default function FixturePreviewPage() {
 
 
               <label className="grid gap-2">
-                <span className="text-xs font-medium text-[#A7B0BE]">
+                <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                   Date & Time
                 </span>
 
@@ -1336,7 +1336,7 @@ export default function FixturePreviewPage() {
                     false,
                   )
                 }
-                className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE]"
+                className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[var(--theme-text-secondary)]"
               >
                 Cancel
               </button>
@@ -1388,7 +1388,7 @@ export default function FixturePreviewPage() {
                     );
                   }
                 }}
-                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
+                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[var(--theme-text-secondary)] disabled:opacity-30"
               >
                 ←
               </button>
@@ -1466,7 +1466,7 @@ export default function FixturePreviewPage() {
                     );
                   }
                 }}
-                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
+                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[var(--theme-text-secondary)] disabled:opacity-30"
               >
                 →
               </button>
@@ -1522,7 +1522,7 @@ export default function FixturePreviewPage() {
                   >
                     <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end">
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Home
                         </span>
 
@@ -1568,13 +1568,13 @@ export default function FixturePreviewPage() {
                       </label>
 
 
-                      <span className="pb-3 text-center text-xs font-medium text-[#6F7B8A]">
+                      <span className="pb-3 text-center text-xs font-medium text-[var(--theme-text-muted)]">
                         VS
                       </span>
 
 
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Away
                         </span>
 
@@ -1623,7 +1623,7 @@ export default function FixturePreviewPage() {
 
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Matchday
                         </span>
 
@@ -1655,7 +1655,7 @@ export default function FixturePreviewPage() {
 
 
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Date & Time
                         </span>
 
@@ -1695,7 +1695,7 @@ export default function FixturePreviewPage() {
                             fixture.id,
                           )
                         }
-                        className="min-h-10 rounded-[10px] border border-[var(--theme-border)] px-3 text-xs font-medium text-[#A7B0BE]"
+                        className="min-h-10 rounded-[10px] border border-[var(--theme-border)] px-3 text-xs font-medium text-[var(--theme-text-secondary)]"
                       >
                         Swap Home/Away
                       </button>
@@ -1773,11 +1773,11 @@ export default function FixturePreviewPage() {
           </section>
         ) : (
           <FcPanel className="border-dashed p-8 text-center">
-            <p className="text-sm font-medium text-[#F8FAFC]">
+            <p className="text-sm font-medium text-[var(--theme-text)]">
               No draft matches yet
             </p>
 
-            <p className="mt-2 text-sm text-[#6F7B8A]">
+            <p className="mt-2 text-sm text-[var(--theme-text-muted)]">
               {draft.method ===
               'MANUAL'
                 ? 'Use Add Match to create the manual fixture list.'
@@ -1795,7 +1795,7 @@ export default function FixturePreviewPage() {
                 '/fixtures/generate/rules',
               )
             }
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[var(--theme-text-secondary)] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

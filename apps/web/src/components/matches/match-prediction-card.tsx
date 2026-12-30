@@ -102,7 +102,7 @@ export function MatchPredictionCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-sky-300">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300">
             <FcIcon name="sparkle" size={16} />
           </span>
           <div>
@@ -114,26 +114,26 @@ export function MatchPredictionCard({
         </div>
         <Link
           href="/experience#predictions"
-          className="inline-flex min-h-9 items-center rounded-lg border border-[var(--theme-border)] px-2.5 text-[11px] font-bold text-sky-300 transition hover:bg-white/[0.04]"
+          className="inline-flex min-h-9 items-center rounded-lg border border-[var(--theme-border)] px-2.5 text-[11px] font-bold text-sky-700 transition hover:bg-[var(--theme-surface)] dark:text-sky-300"
         >
           Leaderboard
         </Link>
       </div>
 
       {myPick?.status === 'WON' ? (
-        <p className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200" role="status">
+        <p className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-200" role="status">
           Prediction hit! +{myPick.rewardCoins} Arena Coins credited to your wallet.
         </p>
       ) : myPick?.status === 'LOST' ? (
-        <p className="mt-3 rounded-xl border border-slate-400/25 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300" role="status">
+        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs font-semibold text-[var(--theme-text-secondary)]" role="status">
           Match finished. Your pick ({myPick.pick}) did not land this time.
         </p>
       ) : state.lockReason === 'PARTICIPANT' ? (
-        <p className="mt-3 rounded-xl border border-sky-400/20 bg-sky-500/[0.06] px-3 py-2 text-xs text-slate-300">
+        <p className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-xs text-[var(--theme-text-secondary)]">
           You&apos;re playing in this match — predictions are open to spectators only.
         </p>
       ) : state.locked ? (
-        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-white/[0.03] px-3 py-2 text-xs text-slate-300">
+        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs text-[var(--theme-text-secondary)]">
           Predictions are locked ({state.lockReason === 'RESULT_SUBMITTED' ? 'result awaiting review' : state.lockReason === 'CANCELLED' ? 'match cancelled' : 'match completed'}).
         </p>
       ) : null}
@@ -156,8 +156,8 @@ export function MatchPredictionCard({
               onClick={() => void submitPick(opt.key)}
               className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition ${
                 selected
-                  ? 'border-sky-400 bg-sky-500/20 text-white shadow-[0_0_0_1px_rgba(56,189,248,0.35)]'
-                  : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-200 hover:border-sky-400/40'
+                  ? 'border-sky-500 bg-sky-600 text-white shadow-[0_0_0_1px_rgba(56,189,248,0.35)] dark:border-sky-400 dark:bg-sky-500/20 dark:text-[#e0f2fe]'
+                  : 'border-[var(--theme-border)] bg-[var(--theme-background)] text-[var(--theme-text)] hover:border-sky-400/50'
               } disabled:cursor-not-allowed disabled:opacity-70`}
             >
               <span className="max-w-full truncate text-[11px] font-black">{saving === opt.key ? 'Saving…' : opt.label}</span>

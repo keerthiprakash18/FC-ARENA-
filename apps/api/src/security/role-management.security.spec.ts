@@ -13,7 +13,9 @@ describe('Role management mutation authorization', () => {
     const authorization = {
       isSuperAdmin: vi.fn().mockResolvedValue(superAdmin),
       isLeagueAdmin: vi.fn().mockResolvedValue(false),
+      canManageLeagueAdmins: vi.fn().mockResolvedValue(false),
       canManageTournament: vi.fn().mockResolvedValue(false),
+      canManageTournamentAdmins: vi.fn().mockResolvedValue(false),
     };
     const record = vi.fn();
     return { prisma, record, service: new RoleManagementService(prisma as never, authorization as never, { record } as never) };

@@ -62,15 +62,15 @@ export default async function PlayerOpenGraphImage({
           justifyContent: 'space-between',
           padding: '60px 72px',
           background:
-            'radial-gradient(circle at 85% 15%, rgba(212, 175, 55, 0.28), transparent 44%), linear-gradient(145deg, #050C14 0%, #0C1A2A 60%, #10253A 100%)',
+            'radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.28), transparent 44%), linear-gradient(145deg, #050C14 0%, #0C1A2A 60%, #10253A 100%)',
           color: '#F8FAFC',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5D77A', color: '#050C14', fontSize: '24px', fontWeight: 900 }}>FC</div>
-            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#F5D77A' }}>FC ARENA</span>
+            <div style={{ width: '56px', height: '56px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#7DD3FC', color: '#050C14', fontSize: '24px', fontWeight: 900 }}>FC</div>
+            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.16em', color: '#7DD3FC' }}>FC ARENA</span>
           </div>
           <span style={{ fontSize: '18px', fontWeight: 700, color: '#CBD5E1', letterSpacing: '0.14em' }}>{code.toUpperCase()}</span>
         </div>
@@ -94,12 +94,12 @@ export default async function PlayerOpenGraphImage({
                   flexDirection: 'column',
                   padding: '20px 28px',
                   borderRadius: '20px',
-                  border: '1px solid rgba(245, 215, 122, 0.32)',
+                  border: '1px solid rgba(125, 211, 252, 0.32)',
                   background: 'rgba(7, 17, 28, 0.85)',
                   minWidth: '175px',
                 }}
               >
-                <span style={{ fontSize: '44px', fontWeight: 900, color: '#F5D77A' }}>{value}</span>
+                <span style={{ fontSize: '44px', fontWeight: 900, color: '#7DD3FC' }}>{value}</span>
                 <span style={{ fontSize: '14px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.14em', marginTop: '6px' }}>{label}</span>
               </div>
             ))}
@@ -108,7 +108,7 @@ export default async function PlayerOpenGraphImage({
 
         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '20px', fontSize: '18px', color: '#CBD5E1' }}>
           <span>{`fcarena.in/public/players/${code.toUpperCase()}`}</span>
-          <span style={{ color: '#F5D77A', fontWeight: 700 }}>Verified Career Card</span>
+          <span style={{ color: '#7DD3FC', fontWeight: 700 }}>Verified Career Card</span>
         </div>
       </div>
     ),

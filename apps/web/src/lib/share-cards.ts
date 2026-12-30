@@ -49,12 +49,12 @@ export type ShareCardSpec =
       shareUrl: string;
     };
 
-const GOLD = '#F5D77A';
-const GOLD_DEEP = '#C99B2E';
+const GOLD = '#7DD3FC';
+const GOLD_DEEP = '#0EA5E9';
 const INK = '#F8FAFC';
 const MUTED = '#A8B8CA';
 const PANEL = 'rgba(10, 22, 36, 0.88)';
-const LINE = 'rgba(245, 215, 122, 0.28)';
+const LINE = 'rgba(125, 211, 252, 0.28)';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -95,8 +95,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillRect(0, 0, w, h);
 
   const glow1 = ctx.createRadialGradient(w * 0.85, h * 0.14, 10, w * 0.85, h * 0.14, w * 0.65);
-  glow1.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
-  glow1.addColorStop(1, 'rgba(212, 175, 55, 0)');
+  glow1.addColorStop(0, 'rgba(56, 189, 248, 0.26)');
+  glow1.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.fillStyle = glow1;
   ctx.fillRect(0, 0, w, h);
 
@@ -149,9 +149,9 @@ function drawBrandHeader(ctx: CanvasRenderingContext2D, w: number, padX: number,
   const pillW = Math.min(ctx.measureText(badgeText).width + 44, 340);
   const pillX = w - padX - pillW;
   drawRoundedRect(ctx, pillX, topY + 12, pillW, 48, 24);
-  ctx.fillStyle = 'rgba(245, 215, 122, 0.14)';
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(245, 215, 122, 0.55)';
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -275,7 +275,7 @@ export async function renderShareCardBlob(
     ctx.fillText('AWAY', w - padX - 190, cardY + 192);
 
     drawRoundedRect(ctx, w / 2 - 135, cardY + 86, 270, 148, 28);
-    ctx.fillStyle = 'rgba(245, 215, 122, 0.14)';
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
     ctx.fill();
     ctx.strokeStyle = GOLD;
     ctx.lineWidth = 3;
@@ -429,7 +429,7 @@ export async function renderShareCardBlob(
     visibleRows.forEach((row, index) => {
       const y = listTop + index * (rowH + gap);
       drawRoundedRect(ctx, padX, y, w - padX * 2, rowH, 24);
-      ctx.fillStyle = index === 0 ? 'rgba(245, 215, 122, 0.14)' : PANEL;
+      ctx.fillStyle = index === 0 ? 'rgba(125, 211, 252, 0.14)' : PANEL;
       ctx.fill();
       ctx.strokeStyle = index === 0 ? GOLD : 'rgba(148, 163, 184, 0.22)';
       ctx.lineWidth = index === 0 ? 3 : 2;

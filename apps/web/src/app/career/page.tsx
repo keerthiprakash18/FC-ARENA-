@@ -312,8 +312,12 @@ export default function CareerPage() {
             label="Share my career card"
             eyebrow="PLAYER WRAPPED"
             aspect="story"
-            accent="gold"
-            shareUrl="https://fcarena.in/career"
+            accent="cyan"
+            shareUrl={
+              profile.playerCode
+                ? `https://fcarena.in/public/players/${encodeURIComponent(profile.playerCode)}`
+                : 'https://fcarena.in/career'
+            }
             title={`${ign} · Career`}
             filename="fc-arena-career-snapshot"
             lines={[

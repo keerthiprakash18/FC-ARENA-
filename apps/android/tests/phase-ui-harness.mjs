@@ -48,6 +48,7 @@ export async function createUiContext(browser, { width, native = false, direct =
         '/api/fantasy/config': { enabled: false, virtualCurrency: true },
         '/api/awards/live-races': { races: [], failed: [], pagination: { offset: 0, limit: 6, total: 0, nextOffset: null } },
         '/api/matches/phase3/scheduling': { enabled: false, proposals: [] },
+        '/api/matches/phase3/chat': { myUserId: 'phase3', mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
         '/api/experience/me/check-in': collectedDailyFixture(),
         '/api/experience/me': emptyExperience,
         '/api/fc-mobile/items': { tab: 'ALL', counts: { live: 0, upcoming: 0, leaks: 0, codes: 0 }, officialRedeemUrl: 'https://redeem.fcm.ea.com/', disclaimer: 'Unofficial community hub.', lastSync: null, items: [] },

@@ -72,6 +72,7 @@ async function prepare(page) {
         case '/api/notifications': data = { notifications: [], unreadCount: 0 }; break;
         case '/api/notifications/push/status': data = { configured: false, bound: false }; break;
         case '/api/matches/result-test/scheduling': data = { enabled: false, proposals: [] }; break;
+        case '/api/matches/result-test/chat': data = { myUserId: 'smoke', mySide: 'HOME', isAdmin: false, canSend: true, messages: [] }; break;
         case '/api/telemetry/web-vitals': data = { accepted: true }; break;
         case '/api/awards/overview': data = { currentBallon: null, trophyCabinet: {}, myTournamentAwards: [], mySeasonalAwards: [], activeAwardTournaments: [], recentSeasonalWinners: [] }; break;
         case '/api/awards/live-races': data = { races: [] }; break;

@@ -132,6 +132,7 @@ try {
         },
         '/api/matches/other-match/ocr/latest': { extraction: null },
         '/api/matches/other-match/scheduling': { enabled: false, proposals: [] },
+        '/api/matches/other-match/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
         '/api/matches/other-match/events': (route, headers) =>
           route.fulfill({
             headers: { ...headers, 'content-type': 'text/event-stream' },
@@ -146,6 +147,7 @@ try {
         },
         '/api/matches/third-match/ocr/latest': { extraction: null },
         '/api/matches/third-match/scheduling': { enabled: false, proposals: [] },
+        '/api/matches/third-match/chat': { myUserId: user.id, mySide: 'HOME', isAdmin: false, canSend: true, messages: [] },
         '/api/matches/third-match/events': (route, headers) =>
           route.fulfill({
             headers: { ...headers, 'content-type': 'text/event-stream' },

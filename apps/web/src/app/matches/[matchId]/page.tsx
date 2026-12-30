@@ -6,6 +6,7 @@ import { useAppRefresh } from '@/lib/app-refresh';
 
 import { TournamentFormatGuide } from '@/components/tournaments/tournament-format-guide';
 import { MatchTimeCoordination } from '@/components/matches/match-time-coordination';
+import { MatchRoomChat } from '@/components/matches/match-room-chat';
 import { DuoAggregateInputs, readDuoAggregateForm, type DuoGame } from '@/components/matches/duo-aggregate-inputs';
 import { DuoResultPanel, type DuoProgressContext } from '@/components/matches/duo-result-panel';
 import type { TournamentFormatDescription } from '@/lib/tournament-format-guide';
@@ -363,6 +364,7 @@ function MatchRoom() {
 
   const [realtimeState, setRealtimeState] =
     useState<RealtimeConnectionState>("connecting");
+  const [chatRefreshKey, setChatRefreshKey] = useState(0);
 
   const [retry, setRetry] = useState(0);
   const readEpoch = useRef({ match: 0, results: 0, ocr: 0 });
@@ -483,12 +485,20 @@ function MatchRoom() {
           return;
         }
 
+        if (payload.type === "chat_message" || payload.type === "chat_message_deleted") {
+          setChatRefreshKey((k) => k + 1);
+          return;
+        }
+
         refresh();
       },
       state => {
         setRealtimeState(state);
         if (state === 'connected') {
-          if (hasConnected || Date.now() - started > 5_000) refresh();
+          if (hasConnected || Date.now() - started > 5_000) {
+            refresh();
+            setChatRefreshKey((k) => k + 1);
+          }
           hasConnected = true;
         }
       },
@@ -1090,6 +1100,13 @@ function MatchRoom() {
             matchId={match.id}
             isParticipant={match.isParticipant}
             status={match.status}
+          />
+        ) : null}
+        {match.isParticipant || match.isLeagueAdmin ? (
+          <MatchRoomChat
+            matchId={match.id}
+            enabled={Boolean(match.isParticipant || match.isLeagueAdmin)}
+            refreshKey={chatRefreshKey}
           />
         ) : null}
         {returnLegLocked ? (

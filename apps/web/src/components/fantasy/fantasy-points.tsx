@@ -19,6 +19,13 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
   const verifiedCount = fixtures.filter(f => f.status === 'COMPLETED').length;
   const liveCount = fixtures.filter(f => f.status === 'LIVE').length;
   const upcomingCount = fixtures.filter(f => !['COMPLETED', 'LIVE', 'CANCELLED'].includes(f.status)).length;
+  const unassignedActive = detail.fixtures.filter(f => !f.assigned && f.published !== false && ['LIVE', 'COMPLETED'].includes(f.status));
+  const unassignedRoundRange = unassignedActive.length
+    ? (() => {
+        const nums = [...new Set(unassignedActive.map(f => f.roundNumber).filter((n): n is number => typeof n === 'number'))].sort((a, b) => a - b);
+        return nums.length > 1 ? `MD ${nums[0]}–${nums[nums.length - 1]}` : nums.length === 1 ? `MD ${nums[0]}` : 'upcoming';
+      })()
+    : '';
   const isLiveRound = round?.status === 'LOCKED' || liveCount > 0;
   const roundBadge = round?.status === 'OPEN'
     ? { label: 'Open for picks', tone: 'emerald' as const }
@@ -28,6 +35,9 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
         ? { label: 'Completed', tone: 'emerald' as const }
         : { label: round?.status ?? 'Awaiting round', tone: 'slate' as const };
   return <div className={styles.stack}>
+    {unassignedActive.length > 0 && <p role="status" className={styles.notice}>
+      {unassignedActive.length} live/completed match{unassignedActive.length === 1 ? '' : 'es'} ({unassignedRoundRange}) {unassignedActive.length === 1 ? 'is' : 'are'} not assigned to any Fantasy round yet. Points update automatically once the organiser adds {unassignedActive.length === 1 ? 'it' : 'them'} to the round.
+    </p>}
     <FcReveal y={8}><FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>{round?.name ?? 'Points & matches'}</p><h2 className={styles.sectionTitle}>Performance, verified.</h2></div><div className={styles.actions}>{isLiveRound && <span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span>}<FcStatusBadge label={roundBadge.label} tone={roundBadge.tone} />{onRefresh && <button type="button" className={styles.textButton} onClick={() => void onRefresh()}>Refresh</button>}</div></div>
       <p className={styles.sectionCopy}>{fixtures.length > 0 ? `${verifiedCount} verified · ${liveCount} live · ${upcomingCount} upcoming. ` : ''}{detail.scoringNotice}</p>
       <dl className={styles.metrics} style={{ marginTop: 22 }}><div className={styles.metric}><dt>Round points</dt><dd>{squad ? fantasyPoints(squad.points) : '—'}</dd></div><div className={styles.metric}><dt>Tournament total</dt><dd>{detail.myEntry ? fantasyPoints(detail.myEntry.totalPoints) : '—'}</dd></div><div className={styles.metric}><dt>Transfer deduction</dt><dd>{squad?.transferPenalty ? `−${fantasyPoints(squad.transferPenalty)}` : '0'}</dd></div></dl>

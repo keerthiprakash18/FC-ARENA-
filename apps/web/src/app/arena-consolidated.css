@@ -4629,7 +4629,7 @@ html[data-native-app="android"] .theme-bottom-item {
   --theme-header-alpha: rgba(255,255,255,.88);
   --theme-primary: #0f2957;
   --theme-primary-hover: #173a75;
-  --theme-primary-bright: #3b82f6;
+  --theme-primary-bright: #60a5fa;
   --theme-primary-soft: #edf4ff;
   --theme-primary-soft-strong: #dbeafe;
   --theme-on-primary: #ffffff;
@@ -4647,7 +4647,7 @@ html[data-native-app="android"] .theme-bottom-item {
   --theme-card-shadow-hover: 0 12px 28px rgba(11,22,34,.1);
   --fc-navy: #0b1622;
   --fc-gold: #1d4ed8;
-  --fc-gold-bright: #3b82f6;
+  --fc-gold-bright: #60a5fa;
   --fc-gold-soft: #eff6ff;
 }
 :root[data-theme="luxury-gold"][data-mode="dark"] {

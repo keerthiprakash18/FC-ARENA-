@@ -338,7 +338,7 @@ export default function LeagueFixturesPage() {
                     filter ===
                     value
                       ? 'border-sky-400/30 bg-sky-400/[0.08] text-sky-300'
-                      : 'border-white/[0.07] text-slate-500'
+                      : 'border-white/[0.07] text-[var(--theme-text-secondary)]'
                   }`}
                 >
                   {
@@ -461,7 +461,7 @@ export default function LeagueFixturesPage() {
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-4">
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[var(--theme-text-secondary)]">
                         {fixture.scheduledAt
                           ? new Date(
                               fixture.scheduledAt,

@@ -77,13 +77,13 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
   }
 
   return <div className="min-w-0 space-y-3" data-no-pull-refresh>
-    <label htmlFor={inputId} className="block text-xs font-black uppercase tracking-wider text-slate-500">{label}</label>
+    <label htmlFor={inputId} className="block text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">{label}</label>
     <input ref={input} id={inputId} name={name} value={value} defaultValue={value === undefined ? defaultValue : undefined}
       onChange={event => { setDraft(event.target.value); onChange?.(event.target.value); }} required={required} disabled={disabled} maxLength={120}
       aria-invalid={duplicate || undefined} aria-describedby={duplicate ? `${inputId}-taken` : undefined}
       placeholder="Choose a club, country or enter your own team name"
       className="w-full min-w-0 rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50 disabled:opacity-50" />
-    {duplicate ? <p id={`${inputId}-taken`} role="alert" className="text-sm text-amber-300">Already chosen in this tournament. Choose another team.</p> : null}
+    {duplicate ? <p id={`${inputId}-taken`} role="alert" className="text-sm text-[var(--theme-primary)]">Already chosen in this tournament. Choose another team.</p> : null}
     <button type="button" disabled={disabled} aria-expanded={open} aria-controls={panelId}
       onClick={() => setOpen(current => !current)} className="min-h-11 rounded-xl border border-sky-400/30 px-4 py-2 text-sm font-semibold text-sky-300 disabled:opacity-50">
       {open ? 'Close team choices' : 'Choose football team'}
@@ -97,11 +97,11 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
           {type === 'CLUB' ? 'Clubs' : 'National teams'}
         </button>)}
       </div>
-      {!catalog && !error ? <p role="status" className="text-sm text-slate-400">Loading team choices…</p> : null}
-      {error ? <div role="alert" className="space-y-2 text-sm text-amber-300"><p>{error}</p><button type="button" onClick={() => { setError(''); setAttempt(current => current + 1); }} className="min-h-11 underline">Retry team choices</button></div> : null}
-      {choices.error ? <div role="alert" className="text-sm text-amber-300"><p>{choices.error}</p><button type="button" onClick={() => void choices.refresh()} className="min-h-11 underline">Retry chosen teams</button></div> : !choices.ready ? <p role="status" className="text-sm text-slate-400">Checking chosen teams…</p> : null}
+      {!catalog && !error ? <p role="status" className="text-sm text-[var(--theme-text-secondary)]">Loading team choices…</p> : null}
+      {error ? <div role="alert" className="space-y-2 text-sm text-[var(--theme-primary)]"><p>{error}</p><button type="button" onClick={() => { setError(''); setAttempt(current => current + 1); }} className="min-h-11 underline">Retry team choices</button></div> : null}
+      {choices.error ? <div role="alert" className="text-sm text-[var(--theme-primary)]"><p>{choices.error}</p><button type="button" onClick={() => void choices.refresh()} className="min-h-11 underline">Retry chosen teams</button></div> : !choices.ready ? <p role="status" className="text-sm text-[var(--theme-text-secondary)]">Checking chosen teams…</p> : null}
       {catalog ? <>
-        <p className="text-xs text-slate-400">{catalog.leagues.length} leagues · {catalog.nationalTeams.length} national teams. You can also use a custom team name.</p>
+        <p className="text-xs text-[var(--theme-text-secondary)]">{catalog.leagues.length} leagues · {catalog.nationalTeams.length} national teams. You can also use a custom team name.</p>
         {kind === 'CLUB' ? <label className="grid gap-2 text-sm">Football league
           <select value={league} onChange={event => { setLeague(event.target.value); setQuery(''); setLimit(40); }} className="min-h-11 w-full min-w-0 rounded-lg border border-white/10 bg-[var(--theme-panel,#102033)] px-3 py-2">
             <option value="">All leagues</option>
@@ -113,7 +113,7 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
             onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
             className="min-h-11 w-full min-w-0 rounded-lg border border-white/10 bg-black/20 px-3 py-2" />
         </label>
-        <p role="status" className="text-xs text-slate-400">{results.length} {kind === 'CLUB' ? 'clubs' : 'national teams'} found</p>
+        <p role="status" className="text-xs text-[var(--theme-text-secondary)]">{results.length} {kind === 'CLUB' ? 'clubs' : 'national teams'} found</p>
         <ul aria-label="Football team results" className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
           {results.slice(0, limit).map(team => {
             const normalized = normalizeTeamName(team.name);
@@ -121,12 +121,12 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
             const canJoin = taken && Boolean(joinableTeamNames?.has(normalized));
             return <li key={team.id} className="min-w-0"><button type="button" onClick={() => select(team.name)} disabled={!choices.ready || (taken && !canJoin)}
               className="h-full min-h-11 w-full break-words rounded-lg border border-white/10 p-3 text-left hover:border-sky-400/50 focus-visible:outline-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60">
-              <span className="block text-sm font-semibold">{team.name}</span><span className="mt-1 block text-xs text-slate-500">{team.group}</span>
-              {canJoin ? <span className="mt-2 block text-xs font-bold text-sky-300">Open squad · click to join</span> : taken ? <span className="mt-2 block text-xs font-bold text-amber-300">Already chosen</span> : null}
+              <span className="block text-sm font-semibold">{team.name}</span><span className="mt-1 block text-xs text-[var(--theme-text-secondary)]">{team.group}</span>
+              {canJoin ? <span className="mt-2 block text-xs font-bold text-sky-300">Open squad · click to join</span> : taken ? <span className="mt-2 block text-xs font-bold text-[var(--theme-primary)]">Already chosen</span> : null}
             </button></li>;
           })}
         </ul>
-        {!results.length ? <p className="text-sm text-slate-400">No teams match this search. Try another league or enter a custom name above.</p> : null}
+        {!results.length ? <p className="text-sm text-[var(--theme-text-secondary)]">No teams match this search. Try another league or enter a custom name above.</p> : null}
         {results.length > limit ? <button type="button" onClick={() => setLimit(current => current + 40)} className="min-h-11 text-sm text-sky-300 underline">Show more teams</button> : null}
       </> : null}
     </fieldset> : null}

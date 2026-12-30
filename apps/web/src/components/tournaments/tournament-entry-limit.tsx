@@ -62,7 +62,7 @@ export function TournamentEntryLimit({ tournament, onUpdated }: {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-black">Entry Limit</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
             Current limit: <strong className="text-slate-200">{tournament.maxEntries}</strong> player or team entries.
           </p>
         </div>
@@ -74,18 +74,18 @@ export function TournamentEntryLimit({ tournament, onUpdated }: {
         ) : null}
       </div>
       {canEdit ? (
-        <p className="mt-3 text-sm leading-6 text-slate-400">
+        <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
           Increase or reduce the limit before generating fixtures. Minimum: {minimum}, based on approved entries. Existing entries stay in place.
         </p>
       ) : (
-        <p className="mt-3 text-sm leading-6 text-amber-300">
+        <p className="mt-3 text-sm leading-6 text-[var(--theme-primary)]">
           {tournament.entryLimitLockedReason || 'Entry limit changes are currently unavailable.'}
         </p>
       )}
       {editing && canEdit ? (
         <form onSubmit={save} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="grid gap-2 sm:max-w-xs">
-            <span className="text-xs font-black text-slate-400">New entry limit</span>
+            <span className="text-xs font-black text-[var(--theme-text-secondary)]">New entry limit</span>
             <input name="maxEntries" type="number" inputMode="numeric" required step="1"
               min={minimum} max={128} defaultValue={tournament.maxEntries}
               disabled={busy} className="min-h-11 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" />

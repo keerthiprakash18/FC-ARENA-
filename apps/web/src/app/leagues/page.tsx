@@ -464,7 +464,7 @@ export default function LeaguesPage() {
             <FcSectionHeading eyebrow="Join" title="League Code" />
 
             {atLimit ? (
-              <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-400/[0.05] p-4">
+              <div className="mt-5 rounded-2xl border border-sky-400/20 bg-sky-400/[0.05] p-4">
                 <p className="font-semibold text-[var(--theme-warning)]">
                   Four-League limit reached
                 </p>

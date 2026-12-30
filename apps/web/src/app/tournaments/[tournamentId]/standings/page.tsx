@@ -230,7 +230,7 @@ function StandingTable({
       <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label={`${title} detailed standings`}>
         <table className="w-full min-w-[650px] text-sm" aria-label={`${title} points table`}>
           <caption className="sr-only">{title} standings — rank, entry, points, played, wins, draws, losses and goal difference</caption>
-          <thead className="border-b border-white/10 bg-white/[0.025] text-xs uppercase text-slate-400">
+          <thead className="border-b border-white/10 bg-white/[0.025] text-xs uppercase text-[var(--theme-text-secondary)]">
             <tr>
               <th scope="col" className="px-3 py-3 text-left">#</th>
               <th scope="col" className="px-3 py-3 text-left">Team / Duo</th>
@@ -249,7 +249,7 @@ function StandingTable({
                 <tr key={row.registrationId} className="border-b border-white/5 text-center last:border-0">
                   <td className="px-3 py-3 text-left">
                     <span title={band?.label} data-qualification={band?.tone}
-                      className={`inline-grid h-8 w-8 place-items-center rounded-xl font-black ${band ? 'fc-qualification-rank' : 'bg-white/[0.03] text-slate-500'}`}>
+                      className={`inline-grid h-8 w-8 place-items-center rounded-xl font-black ${band ? 'fc-qualification-rank' : 'bg-white/[0.03] text-[var(--theme-text-secondary)]'}`}>
                       {row.position}
                     </span>
                   </td>
@@ -261,7 +261,7 @@ function StandingTable({
                         {row.adjustmentLabels && row.adjustmentLabels.length > 0 ? (
                           <span className="mt-0.5 inline-flex flex-wrap gap-1">
                             {row.adjustmentLabels.map(label => (
-                              <span key={label} className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-amber-300">
+                              <span key={label} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-700 dark:text-[var(--theme-primary)]">
                                 {label}
                               </span>
                             ))}

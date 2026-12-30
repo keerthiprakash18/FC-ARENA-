@@ -902,7 +902,7 @@ export default function TournamentSettingsPage() {
                   }
                   className="flex items-center justify-between gap-4 py-3"
                 >
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[var(--theme-text-secondary)]">
                     {
                       label
                     }
@@ -939,7 +939,7 @@ export default function TournamentSettingsPage() {
           {tournament.canManageAdmins ? (
             <Link
               href={`/tournaments/${tournamentId}/admins`}
-              className="mt-3 inline-flex rounded-xl border border-amber-300/20 px-4 py-3 text-sm font-black text-amber-200"
+              className="mt-3 inline-flex rounded-xl border border-sky-300/20 px-4 py-3 text-sm font-black text-[var(--theme-primary)]"
             >
               Manage Admins
             </Link>
@@ -973,7 +973,7 @@ export default function TournamentSettingsPage() {
               balanced draw. Works even if the previous tournament has played
               matches, submitted results, disputes or statistics.
             </p>
-            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-[var(--theme-elevated)] dark:text-slate-100">
               No scores are deleted. The original tournament remains available
               for history. The fresh tournament has a new code and link, so
               players must use the new tournament going forward.
@@ -1000,7 +1000,7 @@ export default function TournamentSettingsPage() {
               draw and schedule in one action, then create a new group setup
               and generate fresh matches.
             </p>
-            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-[var(--theme-elevated)] dark:text-slate-100">
               Keeps the tournament, all registered players and approved teams.
               Clears group names, team assignments, fixtures, schedules and draw progress.
             </p>
@@ -1082,7 +1082,7 @@ export default function TournamentSettingsPage() {
                         'close',
                       )
                     }
-                    className="rounded-xl border border-amber-400/20 px-4 py-3 text-sm font-black text-amber-300 disabled:opacity-40"
+                    className="rounded-xl border border-sky-400/20 px-4 py-3 text-sm font-black text-[var(--theme-primary)] disabled:opacity-40"
                   >
                     Close Registration
                   </button>
@@ -1121,7 +1121,7 @@ export default function TournamentSettingsPage() {
                 className="mt-4 grid gap-4 lg:grid-cols-3"
               >
                 <label className="grid gap-2">
-                  <span className="text-xs font-black text-slate-500">
+                  <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                     Daily Match Limit
                   </span>
 
@@ -1137,7 +1137,7 @@ export default function TournamentSettingsPage() {
                 </label>
 
                 <label className="grid gap-2">
-                  <span className="text-xs font-black text-slate-500">
+                  <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                     Result Deadline Hours
                   </span>
 
@@ -1151,7 +1151,7 @@ export default function TournamentSettingsPage() {
                 </label>
 
                 <label className="grid gap-2">
-                  <span className="text-xs font-black text-slate-500">
+                  <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                     Matches Per Participant / Day
                   </span>
 
@@ -1167,7 +1167,7 @@ export default function TournamentSettingsPage() {
                 </label>
 
                 <label className="grid gap-2">
-                  <span className="text-xs font-black text-slate-500">
+                  <span className="text-xs font-black text-[var(--theme-text-secondary)]">
                     Match Duration Minutes
                   </span>
 
@@ -1199,7 +1199,7 @@ export default function TournamentSettingsPage() {
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
                 Organizer Tools
               </p>
-              <p className="mt-2 text-sm text-slate-400">
+              <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                 Preview a schedule before applying it. The planner respects daily capacity, participant limits and result deadlines.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
@@ -1215,7 +1215,7 @@ export default function TournamentSettingsPage() {
                 <button type="button" disabled={busy} onClick={() => void exportVerifiedResults()} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-200 disabled:opacity-40">
                   Export Verified CSV
                 </button>
-                <button type="button" disabled={busy} onClick={() => void loadDeadlineCases()} className="rounded-xl border border-amber-400/20 px-4 py-3 text-sm font-black text-amber-300 disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void loadDeadlineCases()} className="rounded-xl border border-sky-400/20 px-4 py-3 text-sm font-black text-[var(--theme-primary)] disabled:opacity-40">
                   Review Deadlines
                 </button>
               </div>
@@ -1225,16 +1225,16 @@ export default function TournamentSettingsPage() {
                   <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.04] p-4">
                     <p className="text-xs font-black uppercase tracking-wider text-emerald-300">Proposed slots</p>
                     <p className="mt-2 text-2xl font-black">{smartSchedule.proposals.length}</p>
-                    <ul className="mt-3 space-y-1 text-xs text-slate-400">
+                    <ul className="mt-3 space-y-1 text-xs text-[var(--theme-text-secondary)]">
                       {smartSchedule.proposals.slice(0, 5).map((proposal) => (
                         <li key={proposal.fixtureId}>{proposal.fixtureCode} · {new Date(proposal.scheduledAt).toLocaleString()}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.04] p-4">
-                    <p className="text-xs font-black uppercase tracking-wider text-amber-300">Conflicts requiring attention</p>
+                  <div className="rounded-2xl border border-sky-400/20 bg-sky-400/[0.04] p-4">
+                    <p className="text-xs font-black uppercase tracking-wider text-[var(--theme-primary)]">Conflicts requiring attention</p>
                     <p className="mt-2 text-2xl font-black">{smartSchedule.conflicts.length}</p>
-                    <ul className="mt-3 space-y-1 text-xs text-slate-400">
+                    <ul className="mt-3 space-y-1 text-xs text-[var(--theme-text-secondary)]">
                       {smartSchedule.conflicts.slice(0, 5).map((conflict) => (
                         <li key={conflict.fixtureId}>{conflict.fixtureCode} · {conflict.message}</li>
                       ))}
@@ -1249,7 +1249,7 @@ export default function TournamentSettingsPage() {
                     <div key={deadlineCase.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 p-4 text-sm">
                       <div>
                         <p className="font-black">{deadlineCase.fixture.fixtureCode} · {deadlineCase.fixture.homeRegistration?.entryName ?? 'TBD'} vs {deadlineCase.fixture.awayRegistration?.entryName ?? 'TBD'}</p>
-                        <p className="mt-1 text-xs text-slate-500">Due {new Date(deadlineCase.dueAt).toLocaleString()} · {deadlineCase.status}</p>
+                        <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">Due {new Date(deadlineCase.dueAt).toLocaleString()} · {deadlineCase.status}</p>
                       </div>
                       {deadlineCase.status === 'OPEN' ? (
                         <div className="flex gap-2">
@@ -1368,7 +1368,7 @@ export default function TournamentSettingsPage() {
 
                 {pending.length ===
                 0 ? (
-                  <FcPanel className="border-dashed p-8 text-center text-sm text-slate-500">
+                  <FcPanel className="border-dashed p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                     No pending Tournament registrations.
                   </FcPanel>
                 ) : null}
@@ -1377,7 +1377,7 @@ export default function TournamentSettingsPage() {
           </>
         ) : (
           <FcPanel className="p-5">
-            <p className="text-sm leading-6 text-slate-500">
+            <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
               Only authorized League admins can change Tournament registration and scheduling settings.
             </p>
           </FcPanel>

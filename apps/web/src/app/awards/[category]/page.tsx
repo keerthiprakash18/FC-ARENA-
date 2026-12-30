@@ -525,7 +525,7 @@ export default function AwardCategoryPage() {
         <FcPanel className="p-8 text-center">
           <Link
             href="/awards"
-            className="text-sm font-black text-amber-300"
+            className="text-sm font-black text-[var(--theme-primary)]"
           >
             ← Back to Awards
           </Link>
@@ -553,10 +553,10 @@ export default function AwardCategoryPage() {
     overview?.trophyCabinet[config.backendTypes[config.backendTypes.length - 1]] ??
     config.backendTypes.reduce((total, type) => total + (overview?.trophyCabinet[type] ?? 0), 0);
   const scoringDetails = (
-      <details className="overflow-hidden rounded-[24px] border border-amber-400/15 bg-amber-400/[0.035]" open={!scoreRace}>
+      <details className="overflow-hidden rounded-[24px] border border-sky-400/15 bg-sky-400/[0.035]" open={!scoreRace}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               How scoring works
             </p>
             <h2 className="mt-1 text-base font-black">
@@ -577,14 +577,14 @@ export default function AwardCategoryPage() {
               <p className="text-sm font-black text-slate-200">
                 {rule.label}
               </p>
-              <p className="mt-2 text-xs leading-5 text-slate-500">
+              <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                 {rule.detail}
               </p>
             </div>
           ))}
         </div>
 
-        <p className="border-t border-white/[0.07] px-5 py-4 text-xs leading-5 text-slate-500">
+        <p className="border-t border-white/[0.07] px-5 py-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
           Individual races use verified SOLO results or verified individual DUO games. Aggregate DUO and TEAM scores appear as team records. Unverified, cancelled or duplicate fixtures do not count.
           {' '}DUO matches count the fixtures you played; games, goals and rates use only your own individual games.
         </p>
@@ -695,14 +695,14 @@ export default function AwardCategoryPage() {
               <button type="button" disabled={loading || raceOffset === 0}
                 onClick={() => { setLoading(true); setRaces([]); setRaceOffset(Math.max(0, raceOffset - 6)); }}
                 className="theme-secondary-button min-h-11 rounded-lg border px-3 text-sm font-semibold disabled:opacity-40">Previous races</button>
-              <span aria-live="polite" className="text-xs text-slate-400">{raceOffset + 1}–{Math.min(raceOffset + 6, pagination.total)} of {pagination.total} tournaments</span>
+              <span aria-live="polite" className="text-xs text-[var(--theme-text-secondary)]">{raceOffset + 1}–{Math.min(raceOffset + 6, pagination.total)} of {pagination.total} tournaments</span>
               <button type="button" disabled={loading || pagination.nextOffset === null}
                 onClick={() => { if (pagination.nextOffset !== null) { setLoading(true); setRaces([]); setRaceOffset(pagination.nextOffset); } }}
                 className="theme-secondary-button min-h-11 rounded-lg border px-3 text-sm font-semibold disabled:opacity-40">Next races</button>
             </nav>
           ) : null}
 
-          {loading && races.length === 0 ? <p role="status" className="mt-4 text-sm text-slate-400">Loading verified races…</p> : null}
+          {loading && races.length === 0 ? <p role="status" className="mt-4 text-sm text-[var(--theme-text-secondary)]">Loading verified races…</p> : null}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {filteredRaces.map(
               (
@@ -734,7 +734,7 @@ export default function AwardCategoryPage() {
                           }
                         </h3>
 
-                        <p className="mt-1 truncate text-xs text-slate-500">
+                        <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                           {
                             race.tournament
                               .league.name
@@ -755,7 +755,7 @@ export default function AwardCategoryPage() {
                       </Link>
                     </div>
 
-                    {verified ? <p className="border-b border-white/[0.07] px-5 py-3 text-xs text-slate-400">{verified.scope === 'TEAM'
+                    {verified ? <p className="border-b border-white/[0.07] px-5 py-3 text-xs text-[var(--theme-text-secondary)]">{verified.scope === 'TEAM'
                       ? 'Team record · aggregate scores; individual player honours are separate.'
                       : race.tournament.mode === 'TEAM'
                         ? 'Player record · verified individual Team games.'
@@ -767,7 +767,7 @@ export default function AwardCategoryPage() {
                           detail: verified ? undefined : row.playerCode ?? undefined }))} />
                     ) : (
                       <div className="divide-y divide-white/[0.06]">
-                        <p className="px-5 py-3 text-xs text-slate-400" role="status">
+                        <p className="px-5 py-3 text-xs text-[var(--theme-text-secondary)]" role="status">
                           All {rows.length} verified {verified?.scope === 'TEAM' ? (rows.length === 1 ? 'team' : 'teams') : (rows.length === 1 ? 'player' : 'players')} ranked
                         </p>
                         {rows.map(
@@ -783,7 +783,7 @@ export default function AwardCategoryPage() {
                                 <span className={
                                   row.position <=
                                   3
-                                    ? 'text-center text-sm font-black text-amber-300'
+                                    ? 'text-center text-sm font-black text-[var(--theme-primary)]'
                                     : 'text-center text-xs font-black theme-muted'
                                 }>
                                   #{
@@ -811,7 +811,7 @@ export default function AwardCategoryPage() {
                                     }
                                   </p>
                                   {row.games !== undefined ? (
-                                    <p className="mt-1 text-[10px] leading-4 text-slate-400">
+                                    <p className="mt-1 text-[10px] leading-4 text-[var(--theme-text-secondary)]">
                                       {row.matches} {row.matches === 1 ? 'match' : 'matches'} · {row.games} {row.games === 1 ? 'game' : 'games'}
                                     </p>
                                   ) : null}
@@ -829,13 +829,13 @@ export default function AwardCategoryPage() {
 
                         {rows.length ===
                         0 ? (
-                          <p className="p-6 text-center text-sm text-slate-500">
+                          <p className="p-6 text-center text-sm text-[var(--theme-text-secondary)]">
                             Verified results will populate this race.
                           </p>
                         ) : null}
                       </div>)
                     ) : (
-                      <p className="p-5 text-sm leading-6 text-slate-500">
+                      <p className="p-5 text-sm leading-6 text-[var(--theme-text-secondary)]">
                         {
                           race.data
                             .reason ||
@@ -851,7 +851,7 @@ export default function AwardCategoryPage() {
             {!loading && !error &&
             races.length ===
               0 ? (
-              <FcPanel className="p-8 text-center text-sm text-slate-500 lg:col-span-2">
+              <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)] lg:col-span-2">
                 No active tournament race is available in your leagues right now.
               </FcPanel>
             ) : null}
@@ -863,7 +863,7 @@ export default function AwardCategoryPage() {
 
       {config.seasonal ? (
         <section>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
             Recent Winners
           </p>
 
@@ -906,7 +906,7 @@ export default function AwardCategoryPage() {
                         </span>
                       </p>
 
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                         {cleanHonourTitle(award.title)}
                       </p>
 
@@ -926,7 +926,7 @@ export default function AwardCategoryPage() {
             {!loading &&
             recentSeasonal.length ===
               0 ? (
-              <FcPanel className="p-8 text-center text-sm text-slate-500 md:col-span-2">
+              <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)] md:col-span-2">
                 No locked seasonal winner is available yet.
               </FcPanel>
             ) : null}
@@ -937,7 +937,7 @@ export default function AwardCategoryPage() {
       <section>
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
               My Record
             </p>
 
@@ -948,7 +948,7 @@ export default function AwardCategoryPage() {
 
           <Link
             href="/career/achievements"
-            className="text-xs font-black text-amber-300"
+            className="text-xs font-black text-[var(--theme-primary)]"
           >
             Trophy cabinet →
           </Link>
@@ -974,7 +974,7 @@ export default function AwardCategoryPage() {
                     </p>
 
                     {award.description ? (
-                      <p className="mt-2 text-xs leading-5 text-slate-500">
+                      <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                         {
                           award.description
                         }
@@ -997,7 +997,7 @@ export default function AwardCategoryPage() {
           {!loading &&
           myAwards.length ===
             0 ? (
-            <FcPanel className="p-8 text-center text-sm text-slate-500 md:col-span-2">
+            <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)] md:col-span-2">
               You have not earned this honour yet.
             </FcPanel>
           ) : null}
@@ -1008,7 +1008,7 @@ export default function AwardCategoryPage() {
       overview?.activeAwardTournaments
         .length ? (
         <section>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
             Explore
           </p>
 
@@ -1030,7 +1030,7 @@ export default function AwardCategoryPage() {
                   }
                   className="group"
                 >
-                  <FcPanel className="h-full p-5 transition group-hover:border-amber-400/25">
+                  <FcPanel className="h-full p-5 transition group-hover:border-sky-400/25">
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-black">
@@ -1039,7 +1039,7 @@ export default function AwardCategoryPage() {
                           }
                         </p>
 
-                        <p className="mt-1 truncate text-xs text-slate-500">
+                        <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                           {
                             tournament
                               .league.name
@@ -1049,7 +1049,7 @@ export default function AwardCategoryPage() {
                         </p>
                       </div>
 
-                      <span className="text-amber-300">
+                      <span className="text-[var(--theme-primary)]">
                         →
                       </span>
                     </div>
@@ -1069,7 +1069,7 @@ export default function AwardCategoryPage() {
       ) : null}
 
       {loading ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Loading live award data...
         </FcPanel>
       ) : null}

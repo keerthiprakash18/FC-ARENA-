@@ -148,7 +148,7 @@ export default function CareerTournamentsPage() {
                   />
                 </div>
 
-                <p className="mt-4 text-xs text-slate-500">
+                <p className="mt-4 text-xs text-[var(--theme-text-secondary)]">
                   Goals {entry.statistics.goalsFor}
                   {" · "}
                   GD {entry.statistics.goalDifference > 0 ? "+" : ""}

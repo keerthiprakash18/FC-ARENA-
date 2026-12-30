@@ -573,7 +573,7 @@ export default function AdminBallonPage() {
       ) : null}
 
       <FcPanel className="p-5 sm:p-6">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
           New Season
         </p>
 
@@ -602,7 +602,7 @@ export default function AdminBallonPage() {
                     months,
                   )
                 }
-                className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-2.5 text-xs font-black text-amber-200"
+                className="rounded-xl border border-sky-300/20 bg-sky-300/[0.06] px-4 py-2.5 text-xs font-black text-[var(--theme-primary)]"
               >
                 {
                   months
@@ -616,7 +616,7 @@ export default function AdminBallonPage() {
             ),
           )}
 
-          <span className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-2.5 text-xs font-bold text-slate-500">
+          <span className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-2.5 text-xs font-bold text-[var(--theme-text-secondary)]">
             Or choose custom dates below
           </span>
         </div>
@@ -638,7 +638,7 @@ export default function AdminBallonPage() {
                       .value,
                   )
               }
-              className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm outline-none focus:border-amber-300/40"
+              className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm outline-none focus:border-sky-300/40"
             />
           </label>
 
@@ -758,21 +758,21 @@ export default function AdminBallonPage() {
         </div>
 
         {!matchCountsValid && (
-          <p role="alert" className="mt-3 text-sm text-amber-200">
+          <p role="alert" className="mt-3 text-sm text-[var(--theme-primary)]">
             Enter whole numbers: minimum 3–100, maximum up to 200 and at least the minimum.
           </p>
         )}
 
-        <div className="mt-5 rounded-xl border border-amber-300/15 bg-amber-300/[0.04] p-4">
-          <p className="text-sm font-black text-amber-200">
+        <div className="mt-5 rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
+          <p className="text-sm font-black text-[var(--theme-primary)]">
             Tournament eligibility mix
           </p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
+          <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
             A player must complete this many tournaments of each mode, in addition to the match requirement. Set any value to 0 to disable that mode requirement.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {(['SOLO', 'DUO', 'TEAM'] as const).map((mode) => (
-              <label key={mode} className="text-xs font-black uppercase tracking-wider text-slate-400">
+              <label key={mode} className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                 {mode} tournaments
                 <input
                   type="number"
@@ -823,8 +823,8 @@ export default function AdminBallonPage() {
                     }
                     className={
                       selected
-                        ? 'rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-sm font-black text-amber-200'
-                        : 'rounded-xl border border-white/10 bg-white/[0.025] px-4 py-2.5 text-sm font-black text-slate-500'
+                        ? 'rounded-xl border border-sky-300/30 bg-sky-300/10 px-4 py-2.5 text-sm font-black text-[var(--theme-primary)]'
+                        : 'rounded-xl border border-white/10 bg-white/[0.025] px-4 py-2.5 text-sm font-black text-[var(--theme-text-secondary)]'
                     }
                   >
                     {
@@ -840,16 +840,16 @@ export default function AdminBallonPage() {
 
           {leagues.length ===
           0 ? (
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
               You need League admin access to create a scoped Ballon season. Global seasons require Super Admin access.
             </p>
           ) : null}
         </div>
 
 
-        <div className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4">
-          <p className="text-sm font-black text-amber-200">Season competition scope</p>
-          <p className="mt-1 text-xs leading-5 text-slate-400">
+        <div className="mt-5 rounded-xl border border-sky-300/20 bg-sky-300/[0.04] p-4">
+          <p className="text-sm font-black text-[var(--theme-primary)]">Season competition scope</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
             League-wide counts all verified competitions from the selected leagues.
             Selected tournaments counts only named competitions. The two scopes are not mixed.
           </p>
@@ -858,7 +858,7 @@ export default function AdminBallonPage() {
               <button key={mode} type="button" aria-pressed={scopeMode === mode}
                 onClick={() => setScopeMode(mode)}
                 className={scopeMode === mode
-                  ? 'rounded-xl bg-amber-300 px-4 py-2 text-xs font-black text-[#151006]'
+                  ? 'rounded-xl bg-sky-300 px-4 py-2 text-xs font-black text-[#151006]'
                   : 'rounded-xl border border-white/10 px-4 py-2 text-xs font-black text-slate-300'}>
                 {mode === 'LEAGUE' ? 'All league tournaments' : 'Selected tournaments only'}
               </button>
@@ -866,7 +866,7 @@ export default function AdminBallonPage() {
           </div>
           {scopeMode === 'TOURNAMENT' ? (
             <div className="mt-3">
-              <p className="mb-2 text-xs font-semibold text-slate-400">
+              <p className="mb-2 text-xs font-semibold text-[var(--theme-text-secondary)]">
                 Choose eligible competitions ({selectedTournamentIds.length} selected).
               </p>
               <div className="flex flex-wrap gap-2">
@@ -877,21 +877,21 @@ export default function AdminBallonPage() {
                       onClick={() => setSelectedTournamentIds((current) =>
                         checked ? current.filter((id) => id !== tournament.id) : [...current, tournament.id])}
                       className={checked
-                        ? 'rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-xs font-black text-amber-200'
+                        ? 'rounded-lg border border-sky-300/40 bg-sky-300/10 px-3 py-2 text-xs font-black text-[var(--theme-primary)]'
                         : 'rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300'}>
                       {tournament.name} · {tournament.mode}
                     </button>
                   );
                 })}
                 {availableTournaments.length === 0 ? (
-                  <p className="text-xs text-amber-200">No eligible tournaments found in the selected leagues.</p>
+                  <p className="text-xs text-[var(--theme-primary)]">No eligible tournaments found in the selected leagues.</p>
                 ) : null}
               </div>
             </div>
           ) : null}
         </div>
 
-        <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-xs leading-6 text-slate-500">
+        <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-xs leading-6 text-[var(--theme-text-secondary)]">
           Default rating: Match Performance 21 · Attack 14 · Defence 10.5 · Goal Difference 10.5 · Big Matches 10.5 · Consistency 3.5 (70% on-pitch) + Arena Fantasy 30 (30% Fantasy points). These weights are server-validated and become immutable after Start.
         </div>
 
@@ -905,7 +905,7 @@ export default function AdminBallonPage() {
           onClick={() =>
             void createSeason()
           }
-          className="mt-5 rounded-xl bg-amber-300 px-5 py-3 text-sm font-black text-[#151006] disabled:opacity-40"
+          className="mt-5 rounded-xl bg-sky-300 px-5 py-3 text-sm font-black text-[#151006] disabled:opacity-40"
         >
           {
             busy ===
@@ -917,7 +917,7 @@ export default function AdminBallonPage() {
       </FcPanel>
 
       <section>
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
           Ballon Seasons
         </p>
 
@@ -940,7 +940,7 @@ export default function AdminBallonPage() {
                       }
                     </h2>
 
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-[var(--theme-text-secondary)]">
                       {isoDate(
                         season.startAt,
                       )}{' '}
@@ -982,7 +982,7 @@ export default function AdminBallonPage() {
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-[var(--theme-text-secondary)]">
                   Tournament mix: {season.tournamentRequirements?.SOLO ?? 0} SOLO · {season.tournamentRequirements?.DUO ?? 0} DUO · {season.tournamentRequirements?.TEAM ?? 0} TEAM
                 </p>
 
@@ -1029,7 +1029,7 @@ export default function AdminBallonPage() {
                           'finalize',
                         )
                       }
-                      className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-xs font-black text-amber-200"
+                      className="rounded-xl border border-sky-300/30 bg-sky-300/10 px-4 py-2.5 text-xs font-black text-[var(--theme-primary)]"
                     >
                       Finalize
                     </button>
@@ -1050,7 +1050,7 @@ export default function AdminBallonPage() {
                           'lock',
                         )
                       }
-                      className="rounded-xl bg-amber-300 px-4 py-2.5 text-xs font-black text-[#151006]"
+                      className="rounded-xl bg-sky-300 px-4 py-2.5 text-xs font-black text-[#151006]"
                     >
                       Lock Final Ranking
                     </button>
@@ -1095,7 +1095,7 @@ export default function AdminBallonPage() {
 
           {seasons.length ===
           0 ? (
-            <FcPanel className="p-8 text-center text-sm text-slate-500">
+            <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
               No Ballon seasons created yet.
             </FcPanel>
           ) : null}

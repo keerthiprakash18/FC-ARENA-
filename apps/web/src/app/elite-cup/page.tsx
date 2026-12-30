@@ -187,7 +187,7 @@ export default function EliteCupHubPage() {
                         <div className="min-w-0">
                           <p className="font-mono text-[10px] text-sky-400">{tournament.code}</p>
                           <h3 className="mt-1 truncate text-xl font-black text-white">{tournament.name}</h3>
-                          <p className="mt-1 truncate text-xs text-slate-500">{tournament.league?.name ?? 'League tournament'}</p>
+                          <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">{tournament.league?.name ?? 'League tournament'}</p>
                         </div>
                       </div>
                       <FcStatusBadge label={tournament.status} tone={statusTone(tournament.status)} />
@@ -215,7 +215,7 @@ export default function EliteCupHubPage() {
                       tournament.competitionFormat,
                       tournament.approvedEntries,
                     ) ? (
-                      <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-200" role="status">
+                      <p className="mt-4 rounded-xl border border-sky-300/25 bg-sky-300/[0.06] p-3 text-xs leading-5 text-[var(--theme-primary)]" role="status">
                         Saved format differs from the current recommendation for {tournament.approvedEntries} approved teams.
                       </p>
                     ) : null}

@@ -174,7 +174,7 @@ export default function ResetPasswordPage() {
               {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
+          <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
             Must be at least 8 characters with one uppercase letter, one lowercase letter and one number. Maximum 72 UTF-8 bytes.
           </p>
         </div>

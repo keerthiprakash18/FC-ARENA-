@@ -136,7 +136,7 @@ export function MatchdayDatesPanel({
           </p>
         </div>
         {unscheduledEditable > 0 ? (
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-600 dark:text-amber-300">
+          <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-bold text-[var(--theme-primary)] dark:text-[var(--theme-primary)]">
             {unscheduledEditable} upcoming matchday{unscheduledEditable === 1 ? '' : 's'} need dates
           </span>
         ) : lockedUndatedMatchdays > 0 ? (
@@ -284,7 +284,7 @@ export function MatchdayDatesPanel({
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : inlineNotice.tone === 'error'
                   ? 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
-                  : 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  : 'border-sky-500/35 bg-sky-500/10 text-amber-700 dark:text-[var(--theme-primary)]'
             }`}
           >
             {inlineNotice.text}

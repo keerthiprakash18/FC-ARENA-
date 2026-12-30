@@ -843,7 +843,7 @@ export default function AwardsPage() {
                 </p>
 
                 <div className="mt-6 flex flex-wrap gap-2">
-                  <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-black text-amber-200">
+                  <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-3 py-1.5 text-xs font-black text-[var(--theme-primary)]">
                     {
                       data.currentBallon
                         .season.status
@@ -888,13 +888,13 @@ export default function AwardsPage() {
 
           <FcPanel className="premium-awards-leader overflow-hidden">
             <div className="border-b border-white/[0.07] p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 {qualifiedLeader ? 'Current Leader' : 'Top Qualifying Player'}
               </p>
 
               {leader ? (
                 <div className="mt-4 flex items-center gap-4">
-                  <div className="relative h-14 w-14 overflow-hidden rounded-full border border-amber-300/40 bg-white/[0.05]">
+                  <div className="relative h-14 w-14 overflow-hidden rounded-full border border-sky-300/40 bg-white/[0.05]">
                     {leader.profileImageUrl ? (
                       <Image
                         src={
@@ -919,7 +919,7 @@ export default function AwardsPage() {
                       )}
                     </p>
 
-                    <p className="mt-1 font-mono text-[10px] text-slate-500">
+                    <p className="mt-1 font-mono text-[10px] text-[var(--theme-text-secondary)]">
                       {
                         leader.playerCode ||
                         'FC Arena Player'
@@ -928,7 +928,7 @@ export default function AwardsPage() {
                   </div>
 
                   <div className="text-right">
-                    <p className="text-3xl font-black text-amber-300">
+                    <p className="text-3xl font-black text-[var(--theme-primary)]">
                       {
                         leader.rating
                       }
@@ -940,7 +940,7 @@ export default function AwardsPage() {
                   </div>
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">
+                <p className="mt-3 text-sm text-[var(--theme-text-secondary)]">
                   Rankings will appear after eligible verified matches.
                 </p>
               )}
@@ -974,7 +974,7 @@ export default function AwardsPage() {
                       className="grid grid-cols-[32px_auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition hover:bg-white/[0.025]"
                     >
                       <span
-                        className="text-center text-sm font-black text-amber-300"
+                        className="text-center text-sm font-black text-[var(--theme-primary)]"
                         aria-label={row.eligible && row.position > 0 ? `Rank ${row.position}` : 'Unranked, still qualifying'}
                       >
                         {row.eligible && row.position > 0 ? `#${row.position}` : '—'}
@@ -1037,11 +1037,11 @@ export default function AwardsPage() {
       {adminLeagues.length >
       0 ? (
         <details className="premium-admin-controls"><summary>Administrator controls · {selectedAdminLeague?.adminRole}</summary>
-        <FcPanel className="overflow-hidden border-amber-400/20">
+        <FcPanel className="overflow-hidden border-sky-400/20">
           <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-amber-200">
+                <span className="rounded-full border border-sky-300/25 bg-sky-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--theme-primary)]">
                   Admin Only
                 </span>
 
@@ -1057,7 +1057,7 @@ export default function AwardsPage() {
                 Ballon Admin Controls
               </h2>
 
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                 {data
                   ?.currentBallon
                    ? 'A Ballon season is already active. Live rankings update automatically from verified SOLO, DUO and TEAM results.'
@@ -1089,7 +1089,7 @@ export default function AwardsPage() {
               !data
                 ?.currentBallon ? (
                 <label className="grid gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-500">
+                  <span className="text-[10px] font-black uppercase tracking-[0.15em] text-[var(--theme-text-secondary)]">
                     Ballon League
                   </span>
 
@@ -1187,7 +1187,7 @@ export default function AwardsPage() {
 
                 <Link
                   href="/admin/ballon"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.025] px-5 text-sm font-black text-slate-300 transition hover:border-amber-400/25"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.025] px-5 text-sm font-black text-slate-300 transition hover:border-sky-400/25"
                 >
                   Advanced Settings
                 </Link>
@@ -1239,7 +1239,7 @@ export default function AwardsPage() {
                         }
                       </p>
 
-                      <p className="mt-1 truncate text-xs text-slate-500">
+                      <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">
                          {
                            tournament
                              .league.name
@@ -1273,7 +1273,7 @@ export default function AwardsPage() {
         </FcPanel>
 
         <FcPanel className="p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
             Recent Winners
           </p>
 
@@ -1330,7 +1330,7 @@ export default function AwardsPage() {
                             .fullName}
                       </p>
 
-                      <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--theme-text-secondary)]">
                         {award.type.replaceAll(
                           '_',
                           ' ',
@@ -1358,7 +1358,7 @@ export default function AwardsPage() {
       <section>
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-text-secondary)]">
               FC Arena
             </p>
 
@@ -1367,7 +1367,7 @@ export default function AwardsPage() {
             </h2>
           </div>
 
-          <p className="text-xs font-semibold text-slate-500">
+          <p className="text-xs font-semibold text-[var(--theme-text-secondary)]">
             {
               cabinetTotal
             }{' '}
@@ -1406,8 +1406,8 @@ export default function AwardsPage() {
           href="/awards/hall-of-fame"
           className="group block"
         >
-          <FcPanel className="h-full border-amber-400/20 p-5 transition group-hover:border-amber-300/40">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+          <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-300/40">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               FC Arena Legacy
             </p>
 
@@ -1415,11 +1415,11 @@ export default function AwardsPage() {
               Hall of Fame
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Ballon champions, season podiums, tournament winners and historic major honours.
             </p>
 
-            <p className="mt-4 text-sm font-black text-amber-300">
+            <p className="mt-4 text-sm font-black text-[var(--theme-primary)]">
               Explore history →
             </p>
           </FcPanel>
@@ -1438,7 +1438,7 @@ export default function AwardsPage() {
               ⌕ Search FC Arena
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Find players, Leagues, Tournaments and Ballon seasons across FC Arena.
             </p>
 

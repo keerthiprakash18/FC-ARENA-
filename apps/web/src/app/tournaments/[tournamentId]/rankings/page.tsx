@@ -339,7 +339,7 @@ export default function RankingsPage() {
         {tab === 'GOALS' &&
         !categories.topGoals
           .available ? (
-          <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm text-amber-300">
+          <div className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-5 text-sm text-[var(--theme-primary)]">
             {
               categories.topGoals
                 .reason
@@ -350,7 +350,7 @@ export default function RankingsPage() {
         {tab === 'TEAMS' &&
         !categories.bestTeams
           .available ? (
-          <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm text-amber-300">
+          <div className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-5 text-sm text-[var(--theme-primary)]">
             {
               categories.bestTeams
                 .reason
@@ -431,7 +431,7 @@ export default function RankingsPage() {
                           <span className={`font-black ${
                             player.position ===
                             1
-                              ? 'text-amber-300'
+                              ? 'text-[var(--theme-primary)]'
                               : player.position ===
                                   2
                                 ? 'text-slate-300'

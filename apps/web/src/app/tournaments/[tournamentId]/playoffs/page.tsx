@@ -946,7 +946,7 @@ export default function PlayoffsPage() {
           tournament.canManageFixtures && playoffFixtures.length > 0 ? (
           <section aria-label="Playoff edit protection" className="theme-panel rounded-2xl border p-4 text-sm">
             <strong>🔒 Playoff format locked</strong>
-            <p className="mt-1 text-slate-400">A playoff bracket has already been generated.
+            <p className="mt-1 text-[var(--theme-text-secondary)]">A playoff bracket has already been generated.
               Changing the qualifier count or format here could invalidate official fixture links,
               so editing is disabled. Existing match results remain protected.</p>
           </section>
@@ -1079,7 +1079,7 @@ export default function PlayoffsPage() {
               (
                 stageReady
                   ? "border-emerald-400/20 bg-emerald-400/[0.04]"
-                  : "border-amber-400/20 bg-amber-400/[0.04]"
+                  : "border-sky-400/20 bg-sky-400/[0.04]"
               )
             }
           >

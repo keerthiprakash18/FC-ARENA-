@@ -83,7 +83,7 @@ function BirthdayCardDialog({
             you a winning year ahead on and off the virtual pitch.
           </p>
           {playerCode ? (
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-amber-200">
+            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-[var(--theme-primary)]">
               FC ARENA Player · {playerCode}
             </span>
           ) : null}

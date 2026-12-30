@@ -215,7 +215,7 @@ function MiniBracket({
           <div className="theme-soft-accent rounded-lg border p-2">Elite Seed 2 vs Elite Seed 3</div>
         </div>
         <div className="space-y-2">
-          <div className="rounded-lg border border-amber-400/25 bg-amber-400/10 p-2 text-amber-300">
+          <div className="rounded-lg border border-sky-400/25 bg-sky-400/10 p-2 text-[var(--theme-primary)]">
             Qualifying losers → Second Chance
           </div>
           <div className="theme-soft-accent rounded-lg border p-2">Semi Final</div>

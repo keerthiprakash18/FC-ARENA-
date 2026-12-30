@@ -256,7 +256,7 @@ export default function LeagueStandingsPage() {
 
 
         <FcPanel className="p-5">
-          <p className="text-sm leading-6 text-slate-500">
+          <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
             Standings stay Tournament-specific. For combined player performance across this League’s verified Tournament results, open the League Leaderboard.
           </p>
 

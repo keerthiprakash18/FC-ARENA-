@@ -382,7 +382,7 @@ export default function LeagueMembersPage() {
 
         {members.length ===
         0 ? (
-          <FcPanel className="border-dashed p-10 text-center text-sm text-slate-500">
+          <FcPanel className="border-dashed p-10 text-center text-sm text-[var(--theme-text-secondary)]">
             No matching League members.
           </FcPanel>
         ) : null}

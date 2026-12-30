@@ -518,7 +518,7 @@ export default function LeagueTournamentsPage() {
           href={
             `/leagues/${leagueId}`
           }
-          className="inline-flex text-sm font-black text-slate-500 transition hover:text-sky-300"
+          className="inline-flex text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-sky-300"
         >
           ← Back to League
         </Link>
@@ -566,7 +566,7 @@ export default function LeagueTournamentsPage() {
                 Create Tournament
               </h2>
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                 Choose the competition structure, create the draft, then continue through Teams, Groups when required, Fixture Settings, Preview, Qualification and Review.
               </p>
             </div>
@@ -580,7 +580,7 @@ export default function LeagueTournamentsPage() {
             >
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="grid gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                     Tournament Name
                   </span>
 
@@ -597,7 +597,7 @@ export default function LeagueTournamentsPage() {
 
 
                 <label className="grid gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                     Number of Entries
                   </span>
 
@@ -615,7 +615,7 @@ export default function LeagueTournamentsPage() {
 
                 {templates.length ? (
                   <label className="grid gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                       Start from Template
                     </span>
                     <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
@@ -631,7 +631,7 @@ export default function LeagueTournamentsPage() {
 
               <div>
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  <p className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                     Competition Format
                   </p>
 
@@ -736,7 +736,7 @@ export default function LeagueTournamentsPage() {
 
 
               <div>
-                <p className="mb-3 text-xs font-black uppercase tracking-wider text-slate-500">
+                <p className="mb-3 text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                   Participation Type
                 </p>
 
@@ -791,7 +791,7 @@ export default function LeagueTournamentsPage() {
               {mode ===
               'TEAM' ? (
                 <label className="grid max-w-sm gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                     Players Per Team
                   </span>
 
@@ -821,7 +821,7 @@ export default function LeagueTournamentsPage() {
                         false,
                       )
                     }
-                    className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-400"
+                    className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
                   >
                     Cancel
                   </button>
@@ -1037,7 +1037,7 @@ export default function LeagueTournamentsPage() {
                             type="button"
                             disabled={cloningTournamentId === tournament.id}
                             onClick={() => void cloneTournament(tournament)}
-                            className="rounded-xl border border-amber-400/30 bg-amber-400/[0.04] px-4 py-3 text-sm font-black text-amber-200 transition hover:bg-amber-400/[0.08] disabled:opacity-40"
+                            className="rounded-xl border border-sky-400/30 bg-sky-400/[0.04] px-4 py-3 text-sm font-black text-[var(--theme-primary)] transition hover:bg-sky-400/[0.08] disabled:opacity-40"
                           >
                             {cloningTournamentId === tournament.id ? 'Cloning...' : 'Clone Tournament'}
                           </button>

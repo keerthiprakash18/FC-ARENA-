@@ -400,8 +400,8 @@ export default function AdminResultsPage() {
                   </span>
                 </div>
                 {Boolean(item.duoGames?.length) && (
-                  <section aria-label="Team game breakdown" className="rounded-xl border border-amber-400/25 bg-amber-400/[.05] p-4">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-300">Aggregate · Individual games</p>
+                  <section aria-label="Team game breakdown" className="rounded-xl border border-sky-400/25 bg-sky-400/[.05] p-4">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--theme-primary)]">Aggregate · Individual games</p>
                     <ol className="grid gap-2 text-sm">
                       {item.duoGames?.map((game, index) => <li key={index} className="flex flex-wrap items-start justify-between gap-2">
                         <span className="break-words">Game {index + 1} · {duoPlayerName(item.match.fixture.homeRegistration, game.homePlayerId)}

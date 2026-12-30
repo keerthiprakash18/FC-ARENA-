@@ -936,7 +936,7 @@ export default function TeamsWizardPage() {
                 Player Self-Registration
               </h2>
 
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                 League players join this Tournament from their own account, submit their Game Name and Team Name, and wait for admin approval. You do not need to create every participant manually.
               </p>
             </div>
@@ -1012,7 +1012,7 @@ export default function TeamsWizardPage() {
                 Pending
               </p>
 
-              <p className="mt-2 text-3xl font-black text-amber-300">
+              <p className="mt-2 text-3xl font-black text-[var(--theme-primary)]">
                 {pendingEntries.length}
               </p>
             </div>
@@ -1035,15 +1035,15 @@ export default function TeamsWizardPage() {
             </div>
           ) : tournament.status ===
               'REGISTRATION_CLOSED' ? (
-            <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-sm leading-6 text-amber-300">
+            <div className="mt-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
               Registration is closed. Resolve all pending applications, then continue with approved participants only.
             </div>
           ) : selfRegistrationEnabled ? (
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-black/10 p-4 text-sm leading-6 text-slate-500">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-black/10 p-4 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Click <span className="font-black text-slate-300">Open Player Registration</span>. Players will register themselves; this page will then use the approved list automatically.
             </div>
           ) : (
-            <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-sm leading-6 text-amber-300">
+            <div className="mt-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
               This Tournament is configured as Admin Only. Use the manual entry tools below or change Registration Mode in Setup.
             </div>
           )}
@@ -1085,7 +1085,7 @@ export default function TeamsWizardPage() {
                     `/tournaments/${tournamentId}/registration`,
                   )
                 }
-                className="rounded-xl border border-amber-400/25 px-4 py-3 text-sm font-black text-amber-300"
+                className="rounded-xl border border-sky-400/25 px-4 py-3 text-sm font-black text-[var(--theme-primary)]"
               >
                 Review {pendingEntries.length} Pending
               </button>
@@ -1101,7 +1101,7 @@ export default function TeamsWizardPage() {
                   No registrations yet
                 </p>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                   Open player registration and let League members submit their own Tournament entry.
                 </p>
               </div>
@@ -1142,7 +1142,7 @@ export default function TeamsWizardPage() {
                           className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3"
                         />
 
-                        <label className="grid gap-2 text-xs text-slate-400">
+                        <label className="grid gap-2 text-xs text-[var(--theme-text-secondary)]">
                           FC ARENA Player IDs ({tournament.teamSize} per entry)
                           <textarea
                             aria-label={`Player IDs for ${entry.entryName || 'unnamed team'}`}
@@ -1219,7 +1219,7 @@ export default function TeamsWizardPage() {
                                 (entry.status ===
                                 'APPROVED'
                                   ? 'border-emerald-400/20 text-emerald-300'
-                                  : 'border-amber-400/20 text-amber-300')
+                                  : 'border-sky-400/20 text-[var(--theme-primary)]')
                               }
                             >
                               {entry.status}
@@ -1313,7 +1313,7 @@ export default function TeamsWizardPage() {
                 Admin Manual Entry — Optional
               </p>
 
-              <p className="mt-2 text-sm text-slate-500">
+              <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                 Use this only when you want to add entries yourself. Manual participant management stays available until fixtures are generated.
               </p>
             </summary>
@@ -1362,7 +1362,7 @@ export default function TeamsWizardPage() {
                       Bulk Add / Import
                     </p>
 
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
                       One team per line. TXT and CSV import supported.
                     </p>
                   </div>
@@ -1432,7 +1432,7 @@ Team Three`}
                 `/tournaments/${tournamentId}/wizard/setup`,
               )
             }
-            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-slate-400"
+            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
           >
             ← Back
           </button>

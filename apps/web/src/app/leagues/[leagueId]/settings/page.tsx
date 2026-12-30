@@ -725,7 +725,7 @@ export default function LeagueSettingsPage() {
                     League Logo
                   </h2>
 
-                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                     Upload a PNG, JPG or WEBP logo from your device. FC ARENA optimizes it automatically.
                   </p>
                 </div>
@@ -862,14 +862,14 @@ export default function LeagueSettingsPage() {
             }
           </h2>
 
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
             {
               league.region ||
               'Region not specified'
             }
           </p>
 
-          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-500">
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[var(--theme-text-secondary)]">
             {league.rules ||
               'No League rules have been added.'}
           </p>
@@ -888,7 +888,7 @@ export default function LeagueSettingsPage() {
                   Roles & Audit
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Assign scoped responsibilities and review permission changes recorded by FC ARENA.
                 </p>
               </div>
@@ -912,7 +912,7 @@ export default function LeagueSettingsPage() {
                        `/leagues/${leagueId}/admins`,
                      )
                    }
-                   className="min-h-11 shrink-0 rounded-xl border border-amber-300/20 px-4 text-sm font-black text-amber-200"
+                   className="min-h-11 shrink-0 rounded-xl border border-sky-300/20 px-4 text-sm font-black text-[var(--theme-primary)]"
                  >
                    Manage Admins
                  </button>
@@ -967,7 +967,7 @@ export default function LeagueSettingsPage() {
                               .fullName}
                         </p>
 
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
                           {
                             application
                               .user
@@ -1024,7 +1024,7 @@ export default function LeagueSettingsPage() {
 
               {applications.length ===
               0 ? (
-                <FcPanel className="border-dashed p-8 text-center text-sm text-slate-500">
+                <FcPanel className="border-dashed p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                   No pending join requests.
                 </FcPanel>
               ) : null}

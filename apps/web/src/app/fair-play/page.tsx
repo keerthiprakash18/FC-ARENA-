@@ -327,7 +327,7 @@ export default function FairPlayPage() {
                   }
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Every player starts at 100. Only explicit admin-issued Fair Play events can change the score. Reports, disputes, losses and normal result corrections never reduce it automatically.
                 </p>
 
@@ -443,7 +443,7 @@ export default function FairPlayPage() {
                             />
                           </div>
 
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">
                             {
                               item
                                 .league
@@ -465,8 +465,8 @@ export default function FairPlayPage() {
                               ? 'text-xl font-black text-emerald-400'
                               : item.pointsDelta <
                                   0
-                                ? 'text-xl font-black text-amber-300'
-                                : 'text-xl font-black text-slate-500'
+                                ? 'text-xl font-black text-[var(--theme-primary)]'
+                                : 'text-xl font-black text-[var(--theme-text-secondary)]'
                           }
                         >
                           {
@@ -481,7 +481,7 @@ export default function FairPlayPage() {
                         </span>
                       </div>
 
-                      <p className="mt-3 text-sm leading-6 text-slate-400">
+                      <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
                         {
                           item.reason
                         }
@@ -557,7 +557,7 @@ export default function FairPlayPage() {
                           {item
                             .appeal
                             .resolutionNote ? (
-                            <p className="mt-2 text-xs leading-5 text-slate-500">
+                            <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                               {
                                 item
                                   .appeal
@@ -599,7 +599,7 @@ export default function FairPlayPage() {
                 {data.events
                   .length ===
                   0 ? (
-                  <p className="p-8 text-center text-sm text-slate-500">
+                  <p className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
                     No Fair Play events recorded. Your record is clean.
                   </p>
                 ) : null}
@@ -607,7 +607,7 @@ export default function FairPlayPage() {
             </FcPanel>
 
             <FcPanel className="p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Transparent Policy
               </p>
 
@@ -615,7 +615,7 @@ export default function FairPlayPage() {
                 Fixed Values
               </h2>
 
-              <p className="mt-2 text-xs leading-5 text-slate-500">
+              <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
                 Admins choose an event type and provide a reason. They cannot manually change its point value or expiry period.
               </p>
 
@@ -653,8 +653,8 @@ export default function FairPlayPage() {
                             ? 'font-black text-emerald-400'
                             : policy.points <
                                 0
-                              ? 'font-black text-amber-300'
-                              : 'font-black text-slate-500'
+                              ? 'font-black text-[var(--theme-primary)]'
+                              : 'font-black text-[var(--theme-text-secondary)]'
                         }
                       >
                         {
@@ -679,7 +679,7 @@ export default function FairPlayPage() {
           </section>
 
           {appealEventId ? (
-            <FcPanel className="border-amber-400/20 p-5">
+            <FcPanel className="border-sky-400/20 p-5">
               <form
                 onSubmit={
                   submitAppeal
@@ -687,7 +687,7 @@ export default function FairPlayPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                       Appeal
                     </p>
 
@@ -703,7 +703,7 @@ export default function FairPlayPage() {
                         null,
                       )
                     }
-                    className="text-xs font-black text-slate-500"
+                    className="text-xs font-black text-[var(--theme-text-secondary)]"
                   >
                     Cancel
                   </button>
@@ -746,7 +746,7 @@ export default function FairPlayPage() {
           ) : null}
         </>
       ) : !error ? (
-        <FcPanel className="p-8 text-center text-sm text-slate-500">
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
           Loading Fair Play record...
         </FcPanel>
       ) : null}

@@ -14,7 +14,7 @@ export function TournamentRegistrationSummary({ tournament }: { tournament: Regi
   const registered = tournament.registeredEntries ?? tournament.approvedEntries + pending;
   return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-xs" aria-label="Tournament registrations">
     <p className="theme-muted"><strong className="theme-text">{registered} registered</strong>{' · '}{tournament.approvedEntries} approved{' · '}
-      <span className={pending ? 'font-bold text-amber-400' : undefined}>{pending} pending approval</span>
+      <span className={pending ? 'font-bold text-[var(--theme-primary)]' : undefined}>{pending} pending approval</span>
     </p>
     {tournament.canManageParticipants ? <Link
       href={`/tournaments/${tournament.id}/registration${pending ? '?view=pending#pending-approvals' : ''}`}

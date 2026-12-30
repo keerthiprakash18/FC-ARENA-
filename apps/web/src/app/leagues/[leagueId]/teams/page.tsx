@@ -302,7 +302,7 @@ export default function LeagueTeamsPage() {
 
 
         <FcPanel className="p-5">
-          <p className="text-sm leading-6 text-slate-500">
+          <p className="text-sm leading-6 text-[var(--theme-text-secondary)]">
             The current backend has Tournament entries rather than a separate persistent League Team model, so this page aggregates real Tournament team data instead of inventing a second team system.
           </p>
         </FcPanel>

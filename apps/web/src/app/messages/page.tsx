@@ -222,7 +222,7 @@ function MessagesPageInner() {
                     </div>
                     <div className="mt-0.5 flex items-center gap-2 px-1 text-[10px]">
                       {msg.canDelete ? <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted hover:text-rose-300">Delete</button> : null}
-                      {msg.canReport && !msg.reported ? <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted hover:text-amber-300">Report</button> : msg.reported ? <span className="text-amber-300/80">Reported</span> : null}
+                      {msg.canReport && !msg.reported ? <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted hover:text-[var(--theme-primary)]">Report</button> : msg.reported ? <span className="text-[var(--theme-primary)]/80">Reported</span> : null}
                     </div>
                   </article>
                 );

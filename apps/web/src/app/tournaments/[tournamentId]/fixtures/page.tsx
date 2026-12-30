@@ -865,7 +865,7 @@ export default function TournamentFixturesPage() {
               }
               className="mt-5 grid gap-3 md:grid-cols-3"
             >
-              <label className="grid gap-2 text-xs font-bold text-slate-500">
+              <label className="grid gap-2 text-xs font-bold text-[var(--theme-text-secondary)]">
                 DAILY MATCH LIMIT
 
                 <input
@@ -882,7 +882,7 @@ export default function TournamentFixturesPage() {
               </label>
 
 
-              <label className="grid gap-2 text-xs font-bold text-slate-500">
+              <label className="grid gap-2 text-xs font-bold text-[var(--theme-text-secondary)]">
                 MATCHES / ENTRY / DAY
 
                 <input
@@ -899,7 +899,7 @@ export default function TournamentFixturesPage() {
               </label>
 
 
-              <label className="grid gap-2 text-xs font-bold text-slate-500">
+              <label className="grid gap-2 text-xs font-bold text-[var(--theme-text-secondary)]">
                 MATCH DURATION
 
                 <input
@@ -934,7 +934,7 @@ export default function TournamentFixturesPage() {
         <section className="theme-panel rounded-2xl border p-5">
 
           {!isLeagueTable ? <>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
             Group Filter
           </p>
 
@@ -951,7 +951,7 @@ export default function TournamentFixturesPage() {
                 selectedGroup ===
                 'ALL'
                   ? 'bg-sky-400 text-[#041019]'
-                  : 'border border-white/10 text-slate-400'
+                  : 'border border-white/10 text-[var(--theme-text-secondary)]'
               }`}
             >
               All Groups
@@ -974,7 +974,7 @@ export default function TournamentFixturesPage() {
                     selectedGroup ===
                     group.id
                       ? 'bg-sky-400 text-[#041019]'
-                      : 'border border-white/10 text-slate-400'
+                      : 'border border-white/10 text-[var(--theme-text-secondary)]'
                   }`}
                 >
                   {
@@ -990,7 +990,7 @@ export default function TournamentFixturesPage() {
           </> : null}
           <div className={isLeagueTable ? 'pt-1' : 'mt-5 border-t border-white/10 pt-5'}>
 
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
               Matchday
             </p>
 
@@ -1237,7 +1237,7 @@ export default function TournamentFixturesPage() {
                                     {headerDate}
                                   </span>
                                 ) : tournament.canManageFixtures ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300">
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold text-[var(--theme-primary)] dark:text-[var(--theme-primary)]">
                                     Date not set
                                   </span>
                                 ) : null}
@@ -1246,7 +1246,7 @@ export default function TournamentFixturesPage() {
                                 legBoundaryByGroup.get(
                                   group.groupId,
                                 ) ? (
-                                  <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                                  <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
                                     {
                                       matchday <=
                                       legBoundaryByGroup.get(

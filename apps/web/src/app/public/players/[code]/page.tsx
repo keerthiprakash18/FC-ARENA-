@@ -91,7 +91,7 @@ export default function PublicPlayerProfilePage() {
     <main className="fc-public-home min-h-screen px-5 py-8 text-white sm:px-8 lg:px-10">
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/public/tournaments" className="text-xs font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+          <Link href="/public/tournaments" className="text-xs font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
             ← FC ARENA
           </Link>
           <div className="flex gap-2">
@@ -99,7 +99,7 @@ export default function PublicPlayerProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowShare(true)}
-                className="min-h-10 rounded-xl bg-[#e5c77f] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#050c14] hover:bg-[#f5d77a]"
+                className="min-h-10 rounded-xl bg-[#7dd3fc] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#050c14] hover:bg-[#bae6fd]"
               >
                 Share Card
               </button>
@@ -121,10 +121,10 @@ export default function PublicPlayerProfilePage() {
           </div>
         ) : (
           <>
-            <section className="mt-6 rounded-3xl border border-[#e5c77f]/25 bg-[#081320]/90 p-6 sm:p-8">
+            <section className="mt-6 rounded-3xl border border-[#7dd3fc]/25 bg-[#081320]/90 p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
                     {data.player.playerCode}
                     {data.player.isVerified ? ' · VERIFIED' : ''}
                   </p>
@@ -157,7 +157,7 @@ export default function PublicPlayerProfilePage() {
                   />
                   <button
                     type="submit"
-                    className="min-h-10 rounded-xl border border-[#e5c77f]/50 px-3 text-xs font-bold text-[#f5d77a] hover:bg-[#e5c77f]/10"
+                    className="min-h-10 rounded-xl border border-[#7dd3fc]/50 px-3 text-xs font-bold text-[#bae6fd] hover:bg-[#7dd3fc]/10"
                   >
                     Compare H2H
                   </button>
@@ -174,7 +174,7 @@ export default function PublicPlayerProfilePage() {
                   ['Trophies', data.stats.achievements],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-2xl border border-white/10 bg-[#050c14]/70 p-4 text-center">
-                    <p className="text-2xl font-black text-[#f5d77a]">{value}</p>
+                    <p className="text-2xl font-black text-[#bae6fd]">{value}</p>
                     <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#9fb1c2]">{label}</p>
                   </div>
                 ))}
@@ -199,13 +199,13 @@ export default function PublicPlayerProfilePage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="font-mono text-base font-black text-[#f5d77a]">
+                          <span className="font-mono text-base font-black text-[#bae6fd]">
                             {match.playerScore}–{match.opponentScore}
                           </span>
                           {match.opponentPlayerCode ? (
                             <Link
                               href={`/public/h2h/${encodeURIComponent(data.player.playerCode)}/${encodeURIComponent(match.opponentPlayerCode)}`}
-                              className="rounded-lg border border-white/12 px-2.5 py-1 text-[11px] font-bold text-[#cbd5e1] hover:border-[#e5c77f]/50"
+                              className="rounded-lg border border-white/12 px-2.5 py-1 text-[11px] font-bold text-[#cbd5e1] hover:border-[#7dd3fc]/50"
                             >
                               H2H
                             </Link>
@@ -224,8 +224,8 @@ export default function PublicPlayerProfilePage() {
                 ) : (
                   <ul className="mt-4 space-y-2">
                     {data.achievements.map((item) => (
-                      <li key={item.id} className="rounded-xl border border-[#e5c77f]/20 bg-[#e5c77f]/8 px-4 py-3">
-                        <p className="text-sm font-bold text-[#f5d77a]">{item.title}</p>
+                      <li key={item.id} className="rounded-xl border border-[#7dd3fc]/20 bg-[#7dd3fc]/8 px-4 py-3">
+                        <p className="text-sm font-bold text-[#bae6fd]">{item.title}</p>
                         <p className="mt-0.5 text-[11px] text-[#9fb1c2]">
                           {item.type.replaceAll('_', ' ')}
                         </p>

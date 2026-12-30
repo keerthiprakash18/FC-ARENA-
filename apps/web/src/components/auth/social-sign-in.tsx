@@ -39,7 +39,7 @@ export function SocialSignIn() {
   if (!ready || available.length === 0) return null;
   return (
     <section className="mt-5 space-y-3" aria-label="Other sign-in options">
-      <div className="flex items-center gap-3 text-xs text-slate-500">
+      <div className="flex items-center gap-3 text-xs text-[var(--theme-text-secondary)]">
         <span className="h-px flex-1 bg-slate-300/30" />
         or continue with
         <span className="h-px flex-1 bg-slate-300/30" />

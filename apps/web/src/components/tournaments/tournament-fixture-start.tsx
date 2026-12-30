@@ -39,11 +39,11 @@ export function TournamentFixtureStart({ tournament }: { tournament: EntryLimitT
 
   return <FcPanel className="p-5 sm:p-6">
     <h2 className="text-lg font-black">Create Fixtures</h2>
-    <p className="mt-2 text-sm leading-6 text-slate-400">
+    <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
       {approved} approved teams · Entry limit {tournament.maxEntries}. Start when your teams are ready; unused slots can stay empty.
     </p>
-    {approved < 2 ? <p className="mt-2 text-sm text-amber-300">Approve at least two teams to start.</p> : null}
-    {pending > 0 ? <p className="mt-2 text-sm text-amber-300">
+    {approved < 2 ? <p className="mt-2 text-sm text-[var(--theme-primary)]">Approve at least two teams to start.</p> : null}
+    {pending > 0 ? <p className="mt-2 text-sm text-[var(--theme-primary)]">
       Review {pending} pending registration(s) first. <Link className="underline" href={`/tournaments/${tournament.id}/registration`}>Review Registrations</Link>
     </p> : null}
     <button type="button" disabled={!ready || busy} onClick={() => void start()}

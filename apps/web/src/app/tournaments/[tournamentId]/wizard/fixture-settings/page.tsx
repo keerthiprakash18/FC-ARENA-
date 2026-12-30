@@ -421,7 +421,7 @@ export default function FixtureSettingsPage() {
               onClick={() =>
                 router.back()
               }
-              className="rounded-xl border border-white/10 px-5 py-3 font-black text-slate-400"
+              className="rounded-xl border border-white/10 px-5 py-3 font-black text-[var(--theme-text-secondary)]"
             >
               ← Back
             </button>

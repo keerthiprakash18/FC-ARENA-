@@ -272,7 +272,7 @@ function confidenceLabel(confidence: number | null) {
 
 function confidenceClass(confidence: number | null) {
   if (confidence === null) {
-    return "border-white/10 bg-white/5 text-slate-400";
+    return "border-white/10 bg-white/5 text-[var(--theme-text-secondary)]";
   }
 
   if (confidence >= 0.85) {
@@ -280,7 +280,7 @@ function confidenceClass(confidence: number | null) {
   }
 
   if (confidence >= 0.5) {
-    return "border-amber-400/20 bg-amber-400/5 text-amber-300";
+    return "border-sky-400/20 bg-sky-400/5 text-[var(--theme-primary)]";
   }
 
   return "border-red-400/20 bg-red-400/5 text-red-300";
@@ -292,10 +292,10 @@ function realtimeBadgeClass(state: RealtimeConnectionState) {
   }
 
   if (state === "reconnecting" || state === "connecting") {
-    return "border-amber-400/20 bg-amber-400/[0.07] text-amber-300";
+    return "border-sky-400/20 bg-sky-400/[0.07] text-[var(--theme-primary)]";
   }
 
-  return "border-white/10 bg-white/[0.04] text-slate-500";
+  return "border-white/10 bg-white/[0.04] text-[var(--theme-text-secondary)]";
 }
 
 function MatchScheduleLabel({ schedule, status }: { schedule: MatchCenter['schedule']; status: string }) {
@@ -1227,13 +1227,13 @@ function MatchRoom() {
 
           {confirmed && officialScore?.hasAdjustment ? (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center" role="status">
-              <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+              <span className="rounded-full border border-sky-500/35 bg-sky-500/12 px-3 py-1 text-xs font-bold text-amber-700 dark:text-[var(--theme-primary)]">
                 {officialScore.hasGoalAdjustment
                   ? `Official score · On-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore}`
                   : 'Match penalty active'}
               </span>
               {officialScore.labels.map(label => (
-                <span key={label} className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <span key={label} className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-[var(--theme-primary)]">
                   {label}
                 </span>
               ))}
@@ -1285,7 +1285,7 @@ function MatchRoom() {
                   <p className="text-sm font-black text-slate-200">
                     Ready to Play
                   </p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                  <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
                     Mark Ready when your side is available. Both players can see the status instantly.
                   </p>
                 </div>
@@ -1302,7 +1302,7 @@ function MatchRoom() {
                     }
                     className={
                       participantReady
-                        ? "min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-slate-400 disabled:opacity-40"
+                        ? "min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)] disabled:opacity-40"
                         : "min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-black text-[#04130d] disabled:opacity-40"
                     }
                   >
@@ -1351,7 +1351,7 @@ function MatchRoom() {
                 <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${realtimeBadgeClass(realtimeState)}`}>
                   {realtimeState === "connected" ? "● LIVE SYNC" : realtimeState === "reconnecting" ? "● RECONNECTING" : realtimeState === "connecting" ? "● CONNECTING" : "● OFFLINE"}
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{match.status.replaceAll("_", " ")}</span>
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">{match.status.replaceAll("_", " ")}</span>
               </div>
               <p className="fc-match-task-title mt-3 text-sm font-semibold" role="status">{roomTitle}</p>
               <p className="theme-secondary-text mt-1 text-sm">{roomHint}</p>
@@ -1442,7 +1442,7 @@ function MatchRoom() {
               {draft.file ? <p className="theme-muted break-words text-sm">Selected screenshot: {draft.file.name} · {(draft.file.size / 1024).toFixed(0)} KB</p> : null}
               {uploadProgress > 0 ? (
                 <div>
-                  <div className="mb-2 flex justify-between text-xs text-slate-500">
+                  <div className="mb-2 flex justify-between text-xs text-[var(--theme-text-secondary)]">
                     <span>Upload</span>
 
                     <span>{uploadProgress}%</span>
@@ -1488,7 +1488,7 @@ function MatchRoom() {
                   Processing Match Result...
                 </p>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                   OCR worker is analysing the screenshot.
                 </p>
               </div>
@@ -1578,12 +1578,12 @@ function MatchRoom() {
                 </div>
 
                 {(latestOcr.scoreConfidence ?? 0) < 0.5 ? (
-                  <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-300">
+                  <div className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-sm text-[var(--theme-primary)]">
                     The score or home/away order could not be verified reliably.
                     Check the screenshot and enter each team&apos;s score below.
                   </div>
                 ) : (latestOcr.scoreConfidence ?? 0) < 0.85 ? (
-                  <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-300">
+                  <div className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-sm text-[var(--theme-primary)]">
                     OCR confidence is moderate. Verify the score carefully
                     before submitting.
                   </div>
@@ -1599,14 +1599,14 @@ function MatchRoom() {
                     onSubmit={submitOcrResult}
                     className="rounded-2xl border border-white/10 bg-black/10 p-5"
                   >
-                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
                       Verify Detected Result
                     </p>
 
                     {(latestOcr.scoreConfidence ?? 0) < 0.5 &&
                       latestOcr.detectedHomeScore !== null && latestOcr.detectedAwayScore !== null ? (
                       <div className="mt-4 grid gap-2" role="group" aria-label="Choose detected score order">
-                        <p className="text-sm text-slate-400">Choose the correct team order, then review the scores below.</p>
+                        <p className="text-sm text-[var(--theme-text-secondary)]">Choose the correct team order, then review the scores below.</p>
                         {([false, true] as const).map((swapped) => {
                           const homeScore = swapped ? latestOcr.detectedAwayScore! : latestOcr.detectedHomeScore!;
                           const awayScore = swapped ? latestOcr.detectedHomeScore! : latestOcr.detectedAwayScore!;
@@ -1624,7 +1624,7 @@ function MatchRoom() {
 
                     <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
                       <label className="grid min-w-0 gap-2 break-words text-sm font-bold">
-                        <span><span className="block text-xs text-slate-500">Home</span>{home}</span>
+                        <span><span className="block text-xs text-[var(--theme-text-secondary)]">Home</span>{home}</span>
 
                         <input
                           value={ocrHomeScore}
@@ -1644,7 +1644,7 @@ function MatchRoom() {
                       <span className="pb-4 font-black theme-muted">-</span>
 
                       <label className="grid min-w-0 gap-2 break-words text-sm font-bold">
-                        <span><span className="block text-xs text-slate-500">Away</span>{away}</span>
+                        <span><span className="block text-xs text-[var(--theme-text-secondary)]">Away</span>{away}</span>
 
                         <input
                           value={ocrAwayScore}
@@ -1684,11 +1684,11 @@ function MatchRoom() {
                 ) : null}
 
                 <details className="rounded-2xl border border-white/10 bg-black/10 p-5">
-                  <summary className="cursor-pointer text-sm font-black text-slate-400">
+                  <summary className="cursor-pointer text-sm font-black text-[var(--theme-text-secondary)]">
                     OCR Raw Text
                   </summary>
 
-                  <pre className="mt-4 whitespace-pre-wrap text-xs leading-6 text-slate-500">
+                  <pre className="mt-4 whitespace-pre-wrap text-xs leading-6 text-[var(--theme-text-secondary)]">
                     {latestOcr.rawText || "No OCR text extracted."}
                   </pre>
                 </details>
@@ -1762,9 +1762,9 @@ function MatchRoom() {
         ) : null}
 
         {confirmed && isLeagueAdmin ? (
-          <details className="rounded-[24px] border border-amber-400/20 bg-amber-400/[0.03] p-6">
+          <details className="rounded-[24px] border border-sky-400/20 bg-sky-400/[0.03] p-6">
             <summary className="cursor-pointer font-semibold">Manage verified result</summary>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               Admin Result Integrity
             </p>
 
@@ -1889,7 +1889,7 @@ function MatchRoom() {
                           {submission.awayScore}
                         </p>
 
-                        <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-slate-400">
+                        <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-[var(--theme-text-secondary)]">
                           {submission.status.replaceAll("_", " ")}
                         </span>
 
@@ -1906,15 +1906,15 @@ function MatchRoom() {
                         ) : null}
                       </div>
 
-                      <p className="mt-2 text-sm text-slate-500">
+                      <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                         Submitted by{" "}
                         {submission.submittedBy.player?.identity?.inGameName ||
                           submission.submittedBy.fullName}
                       </p>
 
                       {Boolean(submission.duoGames?.length) && (
-                        <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[.05] p-3">
-                          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-300">Verified {match.tournament.mode === 'TEAM' ? 'Team' : 'Duo'} game breakdown</p>
+                        <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/[.05] p-3">
+                          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--theme-primary)]">Verified {match.tournament.mode === 'TEAM' ? 'Team' : 'Duo'} game breakdown</p>
                           <ol className="grid gap-2">
                             {submission.duoGames?.map((game, index) => <li key={index} className="flex flex-wrap justify-between gap-2 text-sm">
                               <span className="break-words">{duoMemberName(match.fixture.home, game.homePlayerId)} vs {duoMemberName(match.fixture.away, game.awayPlayerId)}</span>

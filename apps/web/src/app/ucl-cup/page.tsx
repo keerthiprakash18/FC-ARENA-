@@ -138,7 +138,7 @@ export default function UclCupHubPage() {
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex min-w-0 items-center gap-4">
                         <FcCrest name={tournament.name} imageUrl={tournament.logoUrl || '/branding/ucl-cup.svg'} size="lg" />
-                        <div className="min-w-0"><p className="font-mono text-[10px] text-sky-400">{tournament.code}</p><h3 className="mt-1 truncate text-xl font-black text-white">{tournament.name}</h3><p className="mt-1 truncate text-xs text-slate-500">{tournament.league?.name ?? 'League tournament'}</p></div>
+                        <div className="min-w-0"><p className="font-mono text-[10px] text-sky-400">{tournament.code}</p><h3 className="mt-1 truncate text-xl font-black text-white">{tournament.name}</h3><p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">{tournament.league?.name ?? 'League tournament'}</p></div>
                       </div>
                       <FcStatusBadge label={tournament.status} tone={statusTone(tournament.status)} />
                     </div>
@@ -149,7 +149,7 @@ export default function UclCupHubPage() {
                       <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider theme-muted">Format</p><p className="mt-1 text-xs font-black text-slate-200">UCL Cup</p></div>
                       <div className="rounded-xl bg-white/[0.025] p-3"><p className="text-[9px] font-black uppercase tracking-wider theme-muted">Start</p><p className="mt-1 text-xs font-black text-slate-200">{tournament.startAt ? new Date(tournament.startAt).toLocaleDateString() : 'TBD'}</p></div>
                     </div>
-                    {!savedEliteCupFormatMatchesRecommendation(tournament.competitionFormat, tournament.approvedEntries) ? <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-200">Saved format differs from the current team-count recommendation.</p> : null}
+                    {!savedEliteCupFormatMatchesRecommendation(tournament.competitionFormat, tournament.approvedEntries) ? <p className="mt-4 rounded-xl border border-sky-300/25 bg-sky-300/[0.06] p-3 text-xs leading-5 text-[var(--theme-primary)]">Saved format differs from the current team-count recommendation.</p> : null}
                     <div className="mt-4 flex flex-wrap gap-2"><Link href={`/ucl-cup/${tournament.id}`} className="inline-flex min-h-10 items-center rounded-xl bg-sky-400 px-4 py-2 text-sm font-black text-[#031019]">Open UCL Cup</Link><Link href={`/tournaments/${tournament.id}`} className="inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 py-2 text-sm font-black text-slate-300">Tournament Overview</Link></div>
                     <div className="mt-4"><TournamentRegistrationSummary tournament={tournament} /></div>
                     <div className="mt-5 grid gap-2 sm:grid-cols-2">{destinations.map(([label, description, icon, suffix, tone]) => <FcActionRow key={label} href={`/tournaments/${tournament.id}/${suffix}`} icon={icon} title={label} description={description} tone={tone} />)}</div>

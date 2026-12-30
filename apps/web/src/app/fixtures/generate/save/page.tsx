@@ -286,7 +286,7 @@ export default function FixtureSavePage() {
 
               <Link
                 href="/fixtures"
-                className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[#253140] bg-[#151C26] px-5 text-sm font-medium text-[#F8FAFC]"
+                className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-5 text-sm font-medium text-[#F8FAFC]"
               >
                 Back to Fixtures
               </Link>
@@ -347,7 +347,7 @@ export default function FixtureSavePage() {
 
 
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#253140] bg-[#151C26] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-xs text-[#6F7B8A]">
                 Participants
               </p>
@@ -359,7 +359,7 @@ export default function FixtureSavePage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#253140] bg-[#151C26] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-xs text-[#6F7B8A]">
                 Meetings
               </p>
@@ -372,7 +372,7 @@ export default function FixtureSavePage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#253140] bg-[#151C26] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-xs text-[#6F7B8A]">
                 Draft Matches
               </p>
@@ -384,7 +384,7 @@ export default function FixtureSavePage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#253140] bg-[#151C26] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-xs text-[#6F7B8A]">
                 Expected
               </p>
@@ -399,7 +399,7 @@ export default function FixtureSavePage() {
           </div>
 
 
-          <div className="mt-6 space-y-2 border-t border-[#253140] pt-5 text-sm text-[#A7B0BE]">
+          <div className="mt-6 space-y-2 border-t border-[var(--theme-border)] pt-5 text-sm text-[#A7B0BE]">
             <p>
               ✓ No participant may play itself.
             </p>
@@ -430,7 +430,7 @@ export default function FixtureSavePage() {
                 '/fixtures/generate/preview',
               )
             }
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[#151C26]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
           >
             ← Back to Preview
           </button>

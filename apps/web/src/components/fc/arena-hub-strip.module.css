@@ -148,20 +148,39 @@
   color: #fda4af !important;
 }
 
-.tickerCodeChip {
+.tickerCodeBtn {
   flex-shrink: 0;
-  padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px !important;
+  height: 22px;
+  padding: 0 7px !important;
   border-radius: 6px;
   background: #064e3b;
   border: 1px solid #34d399;
   color: #ecfdf5 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 850;
   letter-spacing: 0.05em;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.tickerCodeBtn:active {
+  transform: scale(0.95);
+  background: #059669;
+}
+
+.tickerCodeBtn code {
+  font: inherit;
+  color: inherit;
 }
 
 .tickerTitle {
+  display: block;
+  text-decoration: none;
   font-size: 13.5px;
   font-weight: 800;
   line-height: 1.24;

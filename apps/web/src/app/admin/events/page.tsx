@@ -37,6 +37,10 @@ export default function AdminFcMobileEventsPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [presetType, setPresetType] = useState("REDEEM_CODE");
+  const [presetSourceLabel, setPresetSourceLabel] = useState("Official EA");
+  const [presetSourceUrl, setPresetSourceUrl] = useState("https://redeem.fcm.ea.com/");
+  const [notifyAll, setNotifyAll] = useState(true);
 
   const load = useCallback(async () => {
     setError("");
@@ -98,7 +102,7 @@ export default function AdminFcMobileEventsPage() {
     setError("");
     setMessage("");
     try {
-      await authenticatedRequest("/fc-mobile/admin/items", {
+      const res = await authenticatedRequest<ApiData<{ notifiedCount?: number }>>("/fc-mobile/admin/items", {
         method: "POST",
         body: JSON.stringify({
           title: String(form.get("title") ?? ""),
@@ -108,10 +112,12 @@ export default function AdminFcMobileEventsPage() {
           redeemCode: String(form.get("redeemCode") ?? "").trim() || undefined,
           sourceLabel: String(form.get("sourceLabel") ?? ""),
           sourceUrl: String(form.get("sourceUrl") ?? ""),
+          notifyAll,
         }),
       });
       event.currentTarget.reset();
-      setMessage("Published to FC Mobile Hub.");
+      const alerted = res.data?.notifiedCount ?? 0;
+      setMessage(alerted > 0 ? `Published & alerted ${alerted} active players.` : "Published to FC Mobile Hub.");
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -143,10 +149,48 @@ export default function AdminFcMobileEventsPage() {
         {message && <div role="status" className={styles.disclaimer} style={{ borderColor: "var(--theme-success)" }}>{message}</div>}
 
         <form onSubmit={(e) => void create(e)} className={styles.card}>
-          <h3>Quick Manual Entry</h3>
+          <h3>Quick Publish (Codes, Leaks &amp; Drops)</h3>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => {
+                setPresetType("REDEEM_CODE");
+                setPresetSourceLabel("Official EA");
+                setPresetSourceUrl("https://redeem.fcm.ea.com/");
+                setNotifyAll(true);
+              }}
+            >
+              Redeem Code Preset
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => {
+                setPresetType("LEAK");
+                setPresetSourceLabel("Community Leak");
+                setPresetSourceUrl("https://fcarena.in/events");
+                setNotifyAll(false);
+              }}
+            >
+              Leak / Rumor Preset
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => {
+                setPresetType("LIVE");
+                setPresetSourceLabel("RenderZ Programs");
+                setPresetSourceUrl("https://renderz.app/24/programs");
+                setNotifyAll(false);
+              }}
+            >
+              Player Drop Preset
+            </button>
+          </div>
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            <input name="title" required placeholder="Title (e.g. Winter Promo Drop)" className="theme-input min-h-11 rounded-xl border px-3" />
-            <select name="type" defaultValue="REDEEM_CODE" className="theme-input min-h-11 rounded-xl border px-3">
+            <input name="title" required placeholder="Title (e.g. WINTERBREAK — Gems Pack)" className="theme-input min-h-11 rounded-xl border px-3" />
+            <select name="type" value={presetType} onChange={(e) => setPresetType(e.target.value)} className="theme-input min-h-11 rounded-xl border px-3">
               <option value="LIVE">LIVE</option>
               <option value="UPCOMING">UPCOMING</option>
               <option value="LEAK">LEAK</option>
@@ -160,10 +204,14 @@ export default function AdminFcMobileEventsPage() {
               <option value="RUMOR">RUMOR</option>
             </select>
             <input name="redeemCode" placeholder="Redeem code (optional)" className="theme-input min-h-11 rounded-xl border px-3" />
-            <input name="sourceLabel" required placeholder="Source label (e.g. Official EA)" className="theme-input min-h-11 rounded-xl border px-3" />
-            <input name="sourceUrl" required type="url" placeholder="https://..." className="theme-input min-h-11 rounded-xl border px-3" />
+            <input name="sourceLabel" required value={presetSourceLabel} onChange={(e) => setPresetSourceLabel(e.target.value)} placeholder="Source label" className="theme-input min-h-11 rounded-xl border px-3" />
+            <input name="sourceUrl" required type="url" value={presetSourceUrl} onChange={(e) => setPresetSourceUrl(e.target.value)} placeholder="https://..." className="theme-input min-h-11 rounded-xl border px-3" />
           </div>
           <textarea name="summary" required maxLength={280} placeholder="Short original 1–2 line summary (no copied text)..." className="theme-input rounded-xl border p-3" rows={2} />
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" checked={notifyAll} onChange={(e) => setNotifyAll(e.target.checked)} className="h-4 w-4 accent-[#38bdf8]" />
+            Send push notification alert to all active players
+          </label>
           <button type="submit" disabled={busy} className={`${styles.btn} ${styles.btnPrimary}`} style={{ alignSelf: "flex-start" }}>
             Publish Entry
           </button>

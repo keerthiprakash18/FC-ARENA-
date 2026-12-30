@@ -11,7 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -57,6 +57,7 @@ class CreateItemDto {
   @IsOptional() @IsString() endsAt?: string;
   @IsString() @MaxLength(80) sourceLabel!: string;
   @IsString() @MaxLength(500) sourceUrl!: string;
+  @IsOptional() @IsBoolean() notifyAll?: boolean;
 }
 
 class UpdateStatusDto {

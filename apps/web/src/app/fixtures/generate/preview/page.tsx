@@ -1138,7 +1138,7 @@ export default function FixturePreviewPage() {
                   !value,
               )
             }
-            className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-sm font-medium"
+            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-sm font-medium"
           >
             + Add Match
           </button>
@@ -1153,7 +1153,7 @@ export default function FixturePreviewPage() {
               onClick={() =>
                 void regenerate()
               }
-              className="min-h-11 rounded-[10px] border border-[#253140] px-4 text-sm font-medium text-[#A7B0BE]"
+              className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[#A7B0BE]"
             >
               Regenerate
             </button>
@@ -1200,7 +1200,7 @@ export default function FixturePreviewPage() {
                           .value,
                       )
                   }
-                  className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                  className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 >
                   <option value="">
                     Select Home
@@ -1247,7 +1247,7 @@ export default function FixturePreviewPage() {
                           .value,
                       )
                   }
-                  className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                  className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 >
                   <option value="">
                     Select Away
@@ -1298,7 +1298,7 @@ export default function FixturePreviewPage() {
                         ),
                       )
                   }
-                  className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                  className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 />
               </label>
 
@@ -1323,7 +1323,7 @@ export default function FixturePreviewPage() {
                           .value,
                       )
                   }
-                  className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                  className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                 />
               </label>
             </div>
@@ -1388,7 +1388,7 @@ export default function FixturePreviewPage() {
                     );
                   }
                 }}
-                className="h-10 shrink-0 rounded-[10px] border border-[#253140] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
+                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
               >
                 ←
               </button>
@@ -1410,7 +1410,7 @@ export default function FixturePreviewPage() {
                       ),
                     )
                 }
-                className="min-h-10 min-w-[180px] flex-1 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-sm font-medium"
+                className="min-h-10 min-w-[180px] flex-1 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-sm font-medium"
               >
                 {rounds.map(
                   (
@@ -1466,7 +1466,7 @@ export default function FixturePreviewPage() {
                     );
                   }
                 }}
-                className="h-10 shrink-0 rounded-[10px] border border-[#253140] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
+                className="h-10 shrink-0 rounded-[10px] border border-[var(--theme-border)] px-3 text-sm text-[#A7B0BE] disabled:opacity-30"
               >
                 →
               </button>
@@ -1544,7 +1544,7 @@ export default function FixturePreviewPage() {
                                 },
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                         >
                           {participants.map(
                             (
@@ -1596,7 +1596,7 @@ export default function FixturePreviewPage() {
                                 },
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                         >
                           {participants.map(
                             (
@@ -1649,7 +1649,7 @@ export default function FixturePreviewPage() {
                                 },
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                         />
                       </label>
 
@@ -1678,13 +1678,13 @@ export default function FixturePreviewPage() {
                                 },
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                         />
                       </label>
                     </div>
 
 
-                    <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-[#253140] pt-4">
+                    <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-[var(--theme-border)] pt-4">
                       <button
                         type="button"
                         disabled={
@@ -1695,7 +1695,7 @@ export default function FixturePreviewPage() {
                             fixture.id,
                           )
                         }
-                        className="min-h-10 rounded-[10px] border border-[#253140] px-3 text-xs font-medium text-[#A7B0BE]"
+                        className="min-h-10 rounded-[10px] border border-[var(--theme-border)] px-3 text-xs font-medium text-[#A7B0BE]"
                       >
                         Swap Home/Away
                       </button>
@@ -1795,7 +1795,7 @@ export default function FixturePreviewPage() {
                 '/fixtures/generate/rules',
               )
             }
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[#151C26]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

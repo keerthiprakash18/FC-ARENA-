@@ -17,6 +17,7 @@ import {
   type FcMobileStatus,
 } from './fc-mobile-policy.js';
 import { fetchWithTimeout } from '../security/external-request.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { FcMobileSyncService } from './fc-mobile-sync.service.js';
 
 export type EventsTab = 'ALL' | 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
@@ -65,6 +66,7 @@ export class FcMobileService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sync: FcMobileSyncService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private invalidatePublicCache() {
@@ -234,32 +236,58 @@ export class FcMobileService {
                 ...(typeFilter ? { type: { in: typeFilter } } : {}),
               };
 
+      const selectFields = {
+        id: true,
+        title: true,
+        type: true,
+        confidence: true,
+        status: true,
+        summary: true,
+        keyRewards: true,
+        redeemCode: true,
+        startsAt: true,
+        endsAt: true,
+        sourceLabel: true,
+        sourceUrl: true,
+        votesWorked: true,
+        votesExpired: true,
+        createdAt: true,
+      };
+
       const [items, lastSync, grouped, validCodesCount] = await Promise.all([
-        this.prisma.fcMobileItem.findMany({
-          where: whereClause,
-          orderBy:
-            tab === 'CODES'
-              ? [{ startsAt: 'desc' }, { createdAt: 'desc' }]
-              : [{ confidence: 'asc' }, { startsAt: 'desc' }, { createdAt: 'desc' }],
-          take: tab === 'ALL' ? 12 : 40,
-          select: {
-            id: true,
-            title: true,
-            type: true,
-            confidence: true,
-            status: true,
-            summary: true,
-            keyRewards: true,
-            redeemCode: true,
-            startsAt: true,
-            endsAt: true,
-            sourceLabel: true,
-            sourceUrl: true,
-            votesWorked: true,
-            votesExpired: true,
-            createdAt: true,
-          },
-        }),
+        tab === 'ALL'
+          ? Promise.all([
+              // Always guarantee every active Redeem Code reaches the Home ticker first!
+              this.prisma.fcMobileItem.findMany({
+                where: {
+                  status: 'PUBLISHED',
+                  type: 'REDEEM_CODE',
+                  redeemCode: { not: null },
+                },
+                orderBy: [{ startsAt: 'desc' }, { createdAt: 'desc' }],
+                take: 10,
+                select: selectFields,
+              }),
+              // Follow with freshest player drops, upcoming promos, leaks & live events.
+              this.prisma.fcMobileItem.findMany({
+                where: {
+                  status: 'PUBLISHED',
+                  type: { not: 'REDEEM_CODE' },
+                },
+                orderBy: [{ createdAt: 'desc' }],
+                take: 25,
+                select: selectFields,
+              }),
+            ]).then(([codes, others]) => [...codes, ...others])
+          : this.prisma.fcMobileItem.findMany({
+              where: whereClause,
+              orderBy:
+                tab === 'CODES'
+                  ? [{ startsAt: 'desc' }, { createdAt: 'desc' }]
+                  : [{ confidence: 'asc' }, { startsAt: 'desc' }, { createdAt: 'desc' }],
+              take: 40,
+              select: selectFields,
+            }),
         this.prisma.fcMobileSyncRun.findFirst({
           orderBy: { startedAt: 'desc' },
           select: { startedAt: true, finishedAt: true, status: true, publishedCount: true },
@@ -495,6 +523,7 @@ export class FcMobileService {
     endsAt?: string | null;
     sourceLabel: string;
     sourceUrl: string;
+    notifyAll?: boolean;
   }) {
     const safeUrl = validateHttpsSourceUrl(input.sourceUrl);
     if (!safeUrl) throw new BadRequestException('Provide a valid public https:// source URL.');
@@ -527,7 +556,54 @@ export class FcMobileService {
       },
     });
     this.invalidatePublicCache();
-    return { success: true, data: item, error: null };
+    let notifiedCount = 0;
+    if (input.notifyAll || (item.type === 'REDEEM_CODE' && item.redeemCode && input.notifyAll !== false)) {
+      notifiedCount = await this.broadcastItemAlert(item);
+    }
+    return { success: true, data: { ...item, notifiedCount }, error: null };
+  }
+
+  private async broadcastItemAlert(item: { id: string; title: string; type: string; redeemCode: string | null }): Promise<number> {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true },
+        take: 1000,
+      });
+      const isCode = Boolean(item.redeemCode);
+      const alertTitle = isCode ? `New Redeem Code: ${item.redeemCode}` : `FC Mobile Update: ${item.title.slice(0, 70)}`;
+      const alertMessage = isCode
+        ? `Tap to copy ${item.redeemCode} and claim your reward on the official EA portal.`
+        : item.title.slice(0, 140);
+      const href = isCode ? '/events?tab=CODES' : item.type === 'LEAK' || item.type === 'RUMOR' ? '/events?tab=LEAKS' : '/events?tab=LIVE';
+      const now = new Date();
+      let sent = 0;
+      for (let i = 0; i < users.length; i += 20) {
+        const batch = users.slice(i, i + 20);
+        await Promise.all(
+          batch.map((u) =>
+            this.notifications
+              .createForUser(u.id, {
+                type: 'ANNOUNCEMENT_PUBLISHED',
+                title: alertTitle,
+                message: alertMessage,
+                href,
+                entityType: 'FC_MOBILE_ITEM',
+                entityId: item.id,
+                dedupeKey: `fc-mobile-alert:${item.id}`,
+                eventAt: now,
+              })
+              .then(() => {
+                sent += 1;
+              })
+              .catch(() => {}),
+          ),
+        );
+      }
+      return sent;
+    } catch {
+      return 0;
+    }
   }
 
   async adminUpdateStatus(id: string, status: FcMobileStatus) {

@@ -1277,7 +1277,7 @@ export default function FixtureParticipantsPage() {
                 inputMode ===
                 'MANUAL'
                   ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                  : 'border-[#253140] text-[#A7B0BE]'
+                  : 'border-[var(--theme-border)] text-[#A7B0BE]'
               }`}
             >
               Manual Entry
@@ -1294,7 +1294,7 @@ export default function FixtureParticipantsPage() {
                 inputMode ===
                 'IMPORT'
                   ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                  : 'border-[#253140] text-[#A7B0BE]'
+                  : 'border-[var(--theme-border)] text-[#A7B0BE]'
               }`}
             >
               Import Existing
@@ -1334,7 +1334,7 @@ export default function FixtureParticipantsPage() {
                         entry,
                       )
                     }
-                    className="flex items-center gap-3 rounded-xl border border-[#253140] bg-[#151C26] p-3 text-left disabled:opacity-40"
+                    className="flex items-center gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 text-left disabled:opacity-40"
                   >
                     <FcCrest
                       name={
@@ -1389,7 +1389,7 @@ export default function FixtureParticipantsPage() {
                             team,
                           )
                         }
-                        className="flex items-center gap-3 rounded-xl border border-[#253140] bg-[#151C26] p-3 text-left"
+                        className="flex items-center gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 text-left"
                       >
                         <FcCrest
                           name={
@@ -1444,7 +1444,7 @@ export default function FixtureParticipantsPage() {
                             member,
                           )
                         }
-                        className="rounded-xl border border-[#253140] bg-[#151C26] p-3 text-left"
+                        className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 text-left"
                       >
                         <p className="truncate text-sm font-medium">
                           {member.user.inGameName ||
@@ -1512,7 +1512,7 @@ export default function FixtureParticipantsPage() {
                           -1,
                         )
                       }
-                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[#253140] text-[#A7B0BE]"
+                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[#A7B0BE]"
                     >
                       ↑
                     </button>
@@ -1525,7 +1525,7 @@ export default function FixtureParticipantsPage() {
                           1,
                         )
                       }
-                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[#253140] text-[#A7B0BE]"
+                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[#A7B0BE]"
                     >
                       ↓
                     </button>
@@ -1573,7 +1573,7 @@ export default function FixtureParticipantsPage() {
                           )
                       }
                       placeholder={`Enter ${draft.participantType === 'TEAM' ? 'team' : 'player'} ${index + 1}`}
-                      className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                      className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                     />
                   </label>
 
@@ -1605,7 +1605,7 @@ export default function FixtureParticipantsPage() {
                         12
                       }
                       placeholder="Optional"
-                      className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                      className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                     />
                   </label>
 
@@ -1641,7 +1641,7 @@ export default function FixtureParticipantsPage() {
                               )
                           }
                           placeholder="https://..."
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                         />
                       </label>
 
@@ -1664,7 +1664,7 @@ export default function FixtureParticipantsPage() {
                                   .files?.[0],
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-3 py-2 text-xs text-[#A7B0BE]"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-xs text-[#A7B0BE]"
                         />
                       </label>
                     </>
@@ -1700,7 +1700,7 @@ export default function FixtureParticipantsPage() {
                               },
                             )
                         }
-                        className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4"
+                        className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4"
                       >
                         <option value="">
                           Unassigned
@@ -1761,7 +1761,7 @@ export default function FixtureParticipantsPage() {
             onClick={
               addParticipant
             }
-            className="min-h-11 rounded-[10px] border border-[#253140] bg-[#151C26] px-4 text-sm font-medium text-[#F8FAFC]"
+            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-sm font-medium text-[#F8FAFC]"
           >
             + Add Participant
           </button>
@@ -1771,7 +1771,7 @@ export default function FixtureParticipantsPage() {
             onClick={
               clearParticipants
             }
-            className="min-h-11 rounded-[10px] border border-[#253140] px-4 text-sm font-medium text-[#A7B0BE]"
+            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[#A7B0BE]"
           >
             Clear
           </button>
@@ -1786,7 +1786,7 @@ export default function FixtureParticipantsPage() {
                 '/fixtures/generate',
               )
             }
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[#151C26]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

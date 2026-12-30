@@ -361,7 +361,7 @@ export default function CareerAchievementsPage() {
 
         <Link
           href="/awards"
-          className="inline-flex rounded-xl bg-amber-300 px-5 py-3 text-sm font-black text-[#151006]"
+          className="inline-flex min-h-11 items-center rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30"
         >
           Open Hall of Honours →
         </Link>

@@ -115,26 +115,26 @@ export default function MorePage() {
   const inGameName = user.player?.identity?.inGameName || user.fullName;
   const groups: { title: string; items: Parameters<typeof FcMenuRow>[0][] }[] = [
     { title: "Player essentials", items: [
-      ...(fantasyEnabled ? [{ href: "/fantasy", icon: "trophy", title: "Arena Fantasy", description: "Build your squad, choose a captain and follow verified round points", tone: "amber" as const }] : []),
+      ...(fantasyEnabled ? [{ href: "/fantasy", icon: "trophy", title: "Arena Fantasy", description: "Build your squad, choose a captain and follow verified round points", tone: "cyan" as const }] : []),
       { href: "/fixtures", icon: "📅", title: "Matches & Fixtures", description: "Upcoming fixtures, live match rooms and schedules", tone: "cyan" as const },
-      { href: "/experience", icon: "↗", title: "Player Journey", description: "Levels, weekly missions and your player card", tone: "amber" as const },
-      { href: "/store", icon: "✦", title: "Arena Store", description: "Spend Arena Coins on original card themes, badges and view Trophy Prestige", tone: "amber" as const },
-      { href: "/events", icon: "◉", title: "FC Mobile Hub", description: "Live events, upcoming promos, leaks and active redeem codes", tone: "cyan" as const },
+      { href: "/experience", icon: "↗", title: "Player Journey", description: "Levels, weekly missions and your player card", tone: "emerald" as const },
+      { href: "/store", icon: "✦", title: "Arena Store", description: "Spend Arena Coins on original card themes, badges and view Trophy Prestige", tone: "cyan" as const },
+      { href: "/events", icon: "◉", title: "FC Mobile Hub", description: "Live events, upcoming promos, leaks and active redeem codes", tone: "emerald" as const },
       { href: "/awards", icon: "🏆", title: "Awards & DUO/TEAM Honours", description: "Live Golden Boot races, official team trophies and Ballon d’Or", tone: "amber" as const },
-      { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "amber" as const },
+      { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "cyan" as const },
       { href: "/career/season-recaps", icon: "▥", title: "Season Recaps", description: "Verified results by official Ballon season", tone: "cyan" as const },
       { href: "/arena-talk", icon: "◉", title: "Arena Talk", description: "Your league conversations and the football community", tone: "cyan" as const },
       ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/community", icon: "◎", title: "Community Reports", description: "Review reported posts and comments" }] : []),
     ] },
     { title: "Competition Hubs", items: [
-      { href: "/elite-cup", icon: "★", title: "Elite Cup", description: "Open Elite Cup competitions and league-phase playoffs", tone: "amber" as const },
+      { href: "/elite-cup", icon: "★", title: "Elite Cup", description: "Open Elite Cup competitions and league-phase playoffs", tone: "cyan" as const },
       { href: "/ucl-cup", icon: "✦", title: "UCL Cup", description: "Open Champions League-style league phases and knockout finals", tone: "cyan" as const },
     ] },
     { title: "Career & Identity", items: [
       { href: "/profile", icon: "◎", title: "My Profile", description: "Player identity and account details" },
       { href: "/career", icon: "▥", title: "Career Stats", description: "Matches, wins, goals and form" },
       { href: "/career/matches", icon: "↺", title: "Match History", description: "Verified result history", tone: "emerald" as const },
-      { href: "/career/achievements", icon: "★", title: "Achievements", description: "Trophies, awards and milestones", tone: "amber" as const },
+      { href: "/career/achievements", icon: "★", title: "Achievements", description: "Trophies, awards and milestones", tone: "emerald" as const },
     ] },
     { title: "Results & Records", items: [
       { href: "/matches", icon: "⚔", title: "Results", description: "Match result and verification center" },
@@ -152,13 +152,13 @@ export default function MorePage() {
     ] },
     ...(isAdmin ? [{ title: "Admin", items: [
       { href: "/admin/analytics", icon: "↗", title: "Admin Analytics", description: "Operational metrics, competition load and audit activity", tone: "cyan" as const },
-      ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/system", icon: "◉", title: "System Monitoring", description: "API, database, push delivery and backup health", tone: "emerald" as const }, { href: "/admin/android", icon: "⚙", title: "Android Releases", description: "Play versionCodes, release channels and update policy", tone: "amber" as const }] : []),
-      { href: "/admin/leagues", icon: "⚙", title: "League Management", description: "Members, applications and League controls", tone: "amber" as const },
-      { href: "/admin/tournaments", icon: "◇", title: "Tournament Management", description: "Competition setup and administration", tone: "amber" as const },
-      { href: "/admin/teams", icon: "◎", title: "Team Management", description: "Tournament team administration", tone: "amber" as const },
+      ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/system", icon: "◉", title: "System Monitoring", description: "API, database, push delivery and backup health", tone: "emerald" as const }, { href: "/admin/android", icon: "⚙", title: "Android Releases", description: "Play versionCodes, release channels and update policy", tone: "slate" as const }] : []),
+      { href: "/admin/leagues", icon: "⚙", title: "League Management", description: "Members, applications and League controls", tone: "cyan" as const },
+      { href: "/admin/tournaments", icon: "◇", title: "Tournament Management", description: "Competition setup and administration", tone: "cyan" as const },
+      { href: "/admin/teams", icon: "◎", title: "Team Management", description: "Tournament team administration", tone: "slate" as const },
       { href: "/admin/results", icon: "✓", title: "Result Verification", description: "Match results and verification workflow", tone: "emerald" as const },
       { href: "/admin/disputes", icon: "!", title: "Disputes", description: "Match-level dispute access", tone: "red" as const },
-      { href: "/admin/fair-play", icon: "◉", title: "Fair Play Management", description: "Conduct events, fixed policy points and player appeals", tone: "amber" as const },
+      { href: "/admin/fair-play", icon: "◉", title: "Fair Play Management", description: "Conduct events, fixed policy points and player appeals", tone: "emerald" as const },
     ] } satisfies { title: string; items: Parameters<typeof FcMenuRow>[0][] }] : []),
     { title: "App & Support", items: [
       { href: "/ai", icon: "✦", title: "FC ARENA AI", description: "Read-only help, match context and stats assistant", tone: "cyan" as const },

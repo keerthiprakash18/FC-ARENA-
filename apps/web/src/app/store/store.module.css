@@ -414,7 +414,7 @@
   width: 68px;
   height: 88px;
   border-radius: 10px;
-  border: 1.5px solid #f6ce7a;
+  border: 1.5px solid #cbd5e1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -544,8 +544,8 @@
   gap: 6px;
   padding: 7px 12px;
   border-radius: 9px;
-  border: 1.5px solid #f6ce7a;
-  background: rgb(0 0 0 / 50%);
+  border: 1.5px solid #93c5fd;
+  background: rgb(10 20 38 / 72%);
   font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
@@ -557,8 +557,8 @@
   width: 58px;
   height: 58px;
   border-radius: 999px;
-  border: 2px solid #f6ce7a;
-  background: rgb(0 0 0 / 45%);
+  border: 2px solid #93c5fd;
+  background: rgb(10 20 38 / 65%);
   display: grid;
   place-items: center;
   font-size: 26px;
@@ -925,14 +925,15 @@
   }
 
   .packGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 }
 
-@media (max-width: 350px) {
+@media (min-width: 391px) and (max-width: 520px) {
   .packGrid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 

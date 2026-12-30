@@ -111,7 +111,7 @@ export default function NotificationPreferencesPage() {
                 checked={preferences[key]}
                 disabled={saving !== null}
                 onChange={() => void toggle(key)}
-                className="h-5 w-5 accent-[#A06B13]"
+                className="h-5 w-5 accent-[#38bdf8]"
                 aria-label={title}
               />
             </label>
@@ -132,7 +132,7 @@ export default function NotificationPreferencesPage() {
               checked={preferences.quietHours.enabled}
               disabled={saving !== null}
               onChange={event => void saveQuietHours({ ...preferences.quietHours, enabled: event.target.checked })}
-              className="h-5 w-5 accent-[#A06B13]"
+              className="h-5 w-5 accent-[#38bdf8]"
             />
             <span className="theme-text font-semibold">Enable quiet hours (IST)</span>
           </label>

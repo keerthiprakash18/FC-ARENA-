@@ -973,8 +973,8 @@ export default function DashboardPage() {
                     {equippedCosmetics && (cosmeticTitle(equippedCosmetics.title) || cosmeticBadge(equippedCosmetics.badge)) ? (
                       <Link
                         href="/experience"
-                        style={{ color: "#fde68a", backgroundColor: "rgba(45, 33, 9, 0.85)", borderColor: "rgba(212, 166, 68, 0.65)" }}
-                        className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold no-underline"
+                        style={{ color: "#e0f2fe", backgroundColor: "rgba(15, 35, 66, 0.92)", borderColor: "rgba(96, 165, 250, 0.58)" }}
+                        className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold no-underline shadow-sm"
                       >
                         {cosmeticBadge(equippedCosmetics.badge) ? (
                           <span>{cosmeticGlyph(equippedCosmetics.badge)} {cosmeticBadge(equippedCosmetics.badge)}</span>

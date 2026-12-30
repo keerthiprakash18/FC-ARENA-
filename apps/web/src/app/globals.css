@@ -821,11 +821,14 @@ body {
 .fc-main [class~="text-[#19B7FF]"],
 .fc-main [class~="text-[#38BDF8]"],
 .fc-main [class~="text-sky-300"],
-.fc-main [class~="text-sky-400"],
+.fc-main [class~="text-sky-400"] {
+  color: #1D4ED8 !important;
+}
+
 .fc-main [class~="text-[#F3B326]"],
 .fc-main [class~="text-amber-300"],
 .fc-main [class~="text-amber-400"] {
-  color: #C9972D !important;
+  color: #B45309 !important;
 }
 
 .fc-main [class~="text-[#1FD18A]"],
@@ -843,9 +846,9 @@ body {
 .fc-main [class~="bg-[#19B7FF]"],
 .fc-main [class~="bg-[#38BDF8]"],
 .fc-main [class~="bg-sky-400"] {
-  background: linear-gradient(135deg, #B9811E, #D5A33D) !important;
+  background: linear-gradient(135deg, #1D4ED8, #0284C7) !important;
   color: #FFFFFF !important;
-  box-shadow: none !important;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22) !important;
 }
 
 .fc-main [class~="bg-[#1FD18A]"],

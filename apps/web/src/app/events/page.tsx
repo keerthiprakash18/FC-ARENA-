@@ -493,8 +493,21 @@ export default function FcMobileEventsPage() {
   }
 
   const redeemPortalUrl = data?.officialRedeemUrl || "https://redeem.fcm.ea.com/";
-  const visibleItems =
-    tab === "CODES" ? (data?.items ?? []).filter((item) => Boolean(item.redeemCode)) : (data?.items ?? []);
+  const visibleItems = useMemo(() => {
+    const base =
+      tab === "CODES" ? (data?.items ?? []).filter((item) => Boolean(item.redeemCode)) : [...(data?.items ?? [])];
+    if (tab !== "LIVE") return base;
+    const rank = (item: FcMobileItemView) => {
+      if (/\bplayer\s*drop\b|\bpotm\b|\btoty\b|\btots\b|\bicons?\b|\bheroes?\b|\bsignature\s*series\b|\bballon\s*d'?or\b/i.test(item.title)) {
+        return 4;
+      }
+      if (/\bdeep\s*dive\b|\bpatch\s*notes?\b|\bhandbook\b/i.test(item.title)) {
+        return 0;
+      }
+      return item.confidence === "CONFIRMED" ? 2 : 3;
+    };
+    return base.sort((a, b) => rank(b) - rank(a));
+  }, [data?.items, tab]);
 
   return (
     <AppShell currentUser={user || undefined}>

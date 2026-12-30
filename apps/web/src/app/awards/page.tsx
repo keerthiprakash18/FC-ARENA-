@@ -945,7 +945,7 @@ export default function AwardsPage() {
                 </p>
               )}
               {leader && !qualifiedLeader ? (
-                <p className="mt-3 text-xs leading-5 text-amber-700">
+                <p className="theme-secondary-text mt-3 text-xs leading-5">
                   No player has qualified for an official position yet. These form scores are provisional.
                 </p>
               ) : null}
@@ -1161,7 +1161,7 @@ export default function AwardsPage() {
                         draftSeason.id,
                       )
                     }
-                    className="min-h-11 rounded-xl bg-amber-300 px-5 text-sm font-black text-[#151006] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {adminBusy
                       ? 'Starting...'
@@ -1177,7 +1177,7 @@ export default function AwardsPage() {
                     onClick={() =>
                       void quickCreateAndStart()
                     }
-                    className="min-h-11 rounded-xl bg-amber-300 px-5 text-sm font-black text-[#151006] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {adminBusy
                       ? 'Starting...'

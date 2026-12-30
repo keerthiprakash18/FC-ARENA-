@@ -1,11 +1,11 @@
 .center,.studio {
-  --cup-navy: var(--arena-navy);
-  --cup-deep: var(--arena-deep);
-  --cup-panel: var(--arena-raised);
-  --cup-line: var(--arena-line);
-  --cup-gold: var(--arena-gold);
-  --cup-white: var(--arena-ivory);
-  --cup-muted: var(--arena-muted);
+  --cup-navy: #0b182c;
+  --cup-deep: #07101f;
+  --cup-panel: #12233d;
+  --cup-line: rgb(96 165 250 / 24%);
+  --cup-gold: #7cb7ff;
+  --cup-white: #f1f5f9;
+  --cup-muted: #a9bbd0;
   width: min(100%, 61rem);
   margin-inline: auto;
   min-width: 0;
@@ -53,16 +53,17 @@
   font-weight: 700;
   transition: transform .17s ease, background-color .17s ease, border-color .17s ease;
 }
-.goldButton { background: var(--cup-gold); color: #161608; }
-.goldButton:hover { background: #ffe4a9; }
+.goldButton { background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%); color: #ffffff; border: 1px solid #60a5fa; box-shadow: 0 8px 20px rgb(37 99 235 / 30%); }
+.goldButton:hover { background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%); }
 .subButton { border: 1px solid var(--cup-line); color: var(--cup-white); background: var(--cup-panel); }
 .subButton:hover { border-color: var(--cup-gold); }
 .goldButton:active,.subButton:active,.modeGrid a:active { transform: scale(.98); }
 .studio button:disabled { opacity: .5; cursor: not-allowed; }
 .leagueBar,.statusBar,.empty,.feature,.tournamentRow,.modeGrid a,.library > *,.formatList {
-  background: var(--cup-navy);
+  background: linear-gradient(160deg, #0d1d35 0%, #091426 100%);
   border: 1px solid var(--cup-line);
-  border-radius: .85rem;
+  border-radius: 1rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 10px 24px rgb(2 6 23 / 26%);
 }
 .leagueBar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .7rem; padding: .4rem .55rem .4rem .7rem; }
 .leagueBar label { display: grid; min-width: 0; }
@@ -72,7 +73,7 @@
 .leagueBar > a { display: grid; place-items: center; width: 44px; height: 44px; color: var(--cup-gold); }
 .statusBar { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: .25rem; gap: .18rem; }
 .statusBar button { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 1vw, 8px); min-height: 44px; padding: .25rem; border-radius: .6rem; color: var(--cup-muted); font-size: clamp(.69rem, 2.7vw, .88rem); transition: background-color .2s ease, color .2s ease; }
-.statusBar button[aria-pressed=true],.library [aria-pressed=true] { background: #f3ce7f19; color: var(--cup-gold); box-shadow: inset 0 -2px var(--cup-gold); }
+.statusBar button[aria-pressed=true],.library [aria-pressed=true] { background: rgb(59 130 246 / 18%); color: #dbeafe; box-shadow: inset 0 -2px #60a5fa; }
 .statusBar strong { font-variant-numeric: tabular-nums; }
 .liveDot { width: 6px; height: 6px; border-radius: 50%; background: #74d7ac; }
 .statusBar button[aria-pressed=true] .liveDot { animation: liveOn .58s ease-out 2; }
@@ -85,7 +86,7 @@
 .empty h3,.tournamentMeta h3 { font-weight: 710; overflow-wrap: anywhere; }
 .empty p,.tournamentMeta p { margin-top: .2rem; color: var(--cup-muted); font-size: .76rem; line-height: 1.45; }
 .tournamentList { display: grid; gap: .65rem; animation: cupEnter .23s ease-out both; }
-.feature { border-color: #b5965c80; background: linear-gradient(120deg,#15243a,#0b1625 71%); }
+.feature { border-color: rgb(96 165 250 / 48%); background: radial-gradient(circle at 92% 0%, rgb(56 189 248 / 16%), transparent 48%), linear-gradient(125deg, #102546 0%, #091426 72%); }
 .tournamentLink { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .75rem; padding: .9rem; border-radius: .8rem; }
 .tournamentLink > svg,.modeGrid svg,.library svg { color: var(--cup-gold); }
 .tournamentMeta h3 { font-size: clamp(1rem, 5vw, 1.45rem); line-height: 1.15; }

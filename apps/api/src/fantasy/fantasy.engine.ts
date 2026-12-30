@@ -103,11 +103,16 @@ export function fixtureAssetPoints(fixture: ScoringFixture, asset: AssetRound, m
   const result = fixture.match!.confirmedResult!;
   const payload = record(result.statEvents.find(event => event.type === 'APPLY')?.payload);
   const side = record(payload[home ? 'home' : 'away']);
-  // A registration can be substituted in place. Its frozen round roster must
-  // match the verified APPLY snapshot, rather than today's mutable membership.
+  // A registration can be substituted in place. In registration mode the frozen
+  // round roster must match the verified APPLY snapshot; in PLAYERS mode each
+  // player is scored strictly on whether they personally played for this club.
   const actualMembers = ids(side.userIds).sort();
-  if (side.registrationId !== asset.registrationId || !actualMembers.length ||
-    actualMembers.join(',') !== [...asset.memberIds].sort().join(',')) return null;
+  if (side.registrationId !== asset.registrationId || !actualMembers.length) return null;
+  if (asset.playerUserId) {
+    if (!actualMembers.includes(asset.playerUserId)) return null;
+  } else if (actualMembers.join(',') !== [...asset.memberIds].sort().join(',')) {
+    return null;
+  }
   const scored = home ? result.homeScore : result.awayScore;
   const conceded = home ? result.awayScore : result.homeScore;
   if (![scored, conceded].every(value => Number.isInteger(value) && value >= 0 && value <= 396)) return null;

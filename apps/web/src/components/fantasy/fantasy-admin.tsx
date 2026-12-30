@@ -305,6 +305,13 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   const noLockedRounds = !detail.rounds.some(r => ['LOCKED', 'FINALIZED'].includes(r.status));
   const canSwitchPlayers = detail.rules.selectionMode !== 'PLAYERS' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && noLockedRounds;
   const canRefreshPlayers = detail.rules.selectionMode === 'PLAYERS' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && noLockedRounds;
+  const unassignedPlayed = detail.fixtures.filter(f => !f.assigned && f.published !== false && ['LIVE', 'COMPLETED'].includes(f.status));
+  const unassignedRange = unassignedPlayed.length
+    ? (() => {
+        const nums = [...new Set(unassignedPlayed.map(f => f.roundNumber).filter((n): n is number => typeof n === 'number'))].sort((a, b) => a - b);
+        return nums.length > 1 ? `MD ${nums[0]}–${nums[nums.length - 1]}` : nums.length === 1 ? `MD ${nums[0]}` : 'upcoming';
+      })()
+    : '';
   async function perform() {
     if (!action || busy) return;
     setBusy(true); setError('');
@@ -363,6 +370,10 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     </FcPanel>
     {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.contest.id} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}
+    {unassignedPlayed.length > 0 && <p role="status" className={styles.notice}>
+      <strong>{unassignedPlayed.length} live/completed match{unassignedPlayed.length === 1 ? '' : 'es'} ({unassignedRange}) not in any Fantasy round yet.</strong>{' '}
+      To score {unassignedPlayed.length === 1 ? 'it' : 'them'} fairly, attach to a locked round below via <strong>Add more fixtures</strong> (or finalize the current round first).
+    </p>}
     <div className={styles.row}><h2 className={styles.sectionTitle}>Rounds & deadlines</h2>{!['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.button} onClick={() => setEdit('new')}>Prepare round</button>}</div>
     {edit && <RoundForm key={edit === 'new' ? 'new' : `${edit.id}:${edit.revision}`} detail={detail} round={edit === 'new' ? undefined : edit} onChanged={refresh} onClose={() => setEdit(null)} />}
     {attach && <AttachFixturesForm key={`attach-${attach.id}`} detail={detail} round={attach} onChanged={async () => { setSuccess('Official fixtures attached.'); return refresh(); }} onClose={() => setAttach(null)} />}

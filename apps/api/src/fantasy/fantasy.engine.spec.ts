@@ -51,6 +51,31 @@ describe('Fantasy normalized scoring', () => {
   });
   it('does not infer a forfeit from an ordinary 3–0 result', () => { expect(performancePoints(3, 0)).toBe(23); });
   it('excludes a substitute from an earlier frozen roster', () => { expect(fixtureAssetPoints(fixture('f1', 'a', 'b'), asset('a', ['replacement']), 'SOLO')).toBeNull(); });
+  it('scores unchanged players in PLAYERS mode when a teammate is replaced mid-round', () => {
+    const game = fixture('f1', 'barca', 'juve', 8, 5);
+    game.match!.confirmedResult!.duoGames = [
+      { homePlayerId: 'aruns', awayPlayerId: 'j1', homeGoals: 3, awayGoals: 0 },
+      { homePlayerId: 'thowfiq', awayPlayerId: 'j2', homeGoals: 3, awayGoals: 0 },
+      { homePlayerId: 'madhan', awayPlayerId: 'j3', homeGoals: 1, awayGoals: 4 },
+      { homePlayerId: 'yugesh-new', awayPlayerId: 'j4', homeGoals: 1, awayGoals: 1 },
+    ];
+    game.match!.confirmedResult!.statEvents[0].payload = {
+      home: { registrationId: 'barca', userIds: ['aruns', 'thowfiq', 'madhan', 'yugesh-new'] },
+      away: { registrationId: 'juve', userIds: ['j1', 'j2', 'j3', 'j4'] },
+    };
+    const frozenRoster = ['aruns', 'thowfiq', 'madhan', 'vexu-old'];
+    // Unchanged players keep their verified individual game points
+    const aruns = fixtureAssetPoints(game, { id: 'aruns', registrationId: 'barca', name: 'Aruns', memberIds: frozenRoster, playerUserId: 'aruns' }, 'TEAM');
+    expect(aruns?.points).toBe(23); // 2 + 5 + 9 + 4 CS + 3 bonus
+    const madhan = fixtureAssetPoints(game, { id: 'madhan', registrationId: 'barca', name: 'Madhancr7', memberIds: frozenRoster, playerUserId: 'madhan' }, 'TEAM');
+    expect(madhan?.points).toBe(3); // 2 + 3 - 2 conceded
+    // Departed player who did not play scores null
+    const departed = fixtureAssetPoints(game, { id: 'vexu-old', registrationId: 'barca', name: 'VEXU', memberIds: frozenRoster, playerUserId: 'vexu-old' }, 'TEAM');
+    expect(departed).toBeNull();
+    // Strict club-registration mode still requires exact frozen roster equality
+    const clubMode = fixtureAssetPoints(game, { id: 'barca', registrationId: 'barca', name: 'Barcelona', memberIds: frozenRoster }, 'TEAM');
+    expect(clubMode).toBeNull();
+  });
   it('does not multiply TEAM performance by roster size', () => {
     const game = fixture('f1', 'a', 'b', 2, 0);
     game.match!.confirmedResult!.statEvents[0].payload = { home: { registrationId: 'a', userIds: ['p1', 'p2', 'p3'] }, away: { registrationId: 'b', userIds: ['q1', 'q2', 'q3'] } };

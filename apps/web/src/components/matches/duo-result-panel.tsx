@@ -234,11 +234,15 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
                           onChange={event => pickPlayer(index, 'homeId', event.target.value)}
                           className={styles.pickSelect}
                         >
-                          {homeCandidates.map(member => (
-                            <option key={member.id} value={member.id}>
-                              {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
-                            </option>
-                          ))}
+                          {homeCandidates.map(member => {
+                            const roleText = member.roleLabel ?? (member.isHistorical ? 'Former player' : squadSlotLabel(member.slotIndex ?? 0, 'TEAM'));
+                            const usedElsewhere = Object.entries(slotPicks).some(([rowIdx, val]) => Number(rowIdx) !== index && val.homeId === member.id);
+                            return (
+                              <option key={member.id} value={member.id} disabled={usedElsewhere}>
+                                {roleText} · {name(member)}{usedElsewhere ? ' (selected)' : ''}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
                     ) : null}
@@ -252,11 +256,15 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
                           onChange={event => pickPlayer(index, 'awayId', event.target.value)}
                           className={styles.pickSelect}
                         >
-                          {awayCandidates.map(member => (
-                            <option key={member.id} value={member.id}>
-                              {squadSlotLabel(member.slotIndex ?? 0, 'TEAM')} · {name(member)}
-                            </option>
-                          ))}
+                          {awayCandidates.map(member => {
+                            const roleText = member.roleLabel ?? (member.isHistorical ? 'Former player' : squadSlotLabel(member.slotIndex ?? 0, 'TEAM'));
+                            const usedElsewhere = Object.entries(slotPicks).some(([rowIdx, val]) => Number(rowIdx) !== index && val.awayId === member.id);
+                            return (
+                              <option key={member.id} value={member.id} disabled={usedElsewhere}>
+                                {roleText} · {name(member)}{usedElsewhere ? ' (selected)' : ''}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
                     ) : null}

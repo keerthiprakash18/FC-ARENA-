@@ -582,7 +582,8 @@ export class FantasyService {
       const picks: FantasyEntrySquadPick[] = rawPicks.map(pick => {
         const totalForPick = Math.round((pickTotalPoints.get(pick.assetId) ?? breakdownPoints.get(pick.assetId) ?? 0) * 100) / 100;
         if (selectionMode === 'PLAYERS') {
-          const asset = contest.assets.find(a => a.registration.members.some(m => m.userId === pick.assetId));
+          const asset = contest.assets.find(a => a.registration.members.some(m => m.userId === pick.assetId))
+            ?? contest.assets.find(a => a.initialMemberIds.includes(pick.assetId) || round.valuations.some(v => v.assetId === a.id && v.memberIds.includes(pick.assetId)));
           const member = asset?.registration.members.find(m => m.userId === pick.assetId);
           const valuation = asset ? round.valuations.find(v => v.assetId === asset.id) : undefined;
           const snapshots = playerSnapshotsFrom(valuation?.stats ?? asset?.stats);
@@ -639,11 +640,12 @@ export class FantasyService {
     const live: LiveScoringFixture[] = ['DUO', 'TEAM'].includes(contest.tournament.mode)
       ? round.fixtures.flatMap(item => {
           const fx = item.fixture;
-          if (canonicalIds.has(fx.id) || fx.status !== 'LIVE' || fx.match?.status !== 'LIVE' || fx.match?.confirmedResultSubmissionId) return [];
+          if (canonicalIds.has(fx.id) || fx.match?.confirmedResultSubmissionId) return [];
+          if (!['LIVE', 'SCHEDULED'].includes(fx.status) || !['LIVE', 'SCHEDULED'].includes(fx.match?.status ?? '')) return [];
           if (fx.homeRegistrationId !== item.homeRegistrationId || fx.awayRegistrationId !== item.awayRegistrationId) return [];
-          if (fx.match.disputes.some(dispute => dispute.status === 'OPEN')) return [];
+          if (fx.match!.disputes.some(dispute => dispute.status === 'OPEN')) return [];
           try {
-            const progress = readDuoProgress(fx.match.duoGameProgress);
+            const progress = readDuoProgress(fx.match!.duoGameProgress);
             if (!progress.games.length) return [];
             return [{ id: fx.id, status: fx.status, homeRegistrationId: item.homeRegistrationId, awayRegistrationId: item.awayRegistrationId, games: progress.games }];
           } catch { return []; }
@@ -654,7 +656,7 @@ export class FantasyService {
     const assets: AssetRound[] = resolveFantasyRules(contest.rules).selectionMode === 'PLAYERS'
       ? contest.assets.flatMap(asset => {
           const val = round.valuations.find(item => item.assetId === asset.id);
-          const roster = val?.memberIds ?? asset.registration.members.map(m => m.userId);
+          const roster = [...new Set([...(val?.memberIds ?? []), ...asset.registration.members.map(m => m.userId)])];
           return roster.map(playerId => {
             const member = asset.registration.members.find(m => m.userId === playerId);
             return { id: playerId, registrationId: asset.registrationId,
@@ -1078,7 +1080,7 @@ export class FantasyService {
   }
   private async recalculate(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string | null = null) {
     const scoring = this.scoringData(contest, round);
-    const source = hash({ rules: contest.rules, opportunities: scoring.opportunities.map(fixture => [fixture.id, fixture.status === 'CANCELLED', fixture.homeRegistrationId, fixture.awayRegistrationId]),
+    const source = hash({ scoringEngine: 2, rules: contest.rules, opportunities: scoring.opportunities.map(fixture => [fixture.id, fixture.status === 'CANCELLED', fixture.homeRegistrationId, fixture.awayRegistrationId]),
       results: scoring.canonical.map(fixture => [fixture.id, fixture.match!.confirmedResult]),
       live: scoring.live.map(fixture => [fixture.id, fixture.games]),
       rosters: scoring.assets.map(asset => [asset.id, asset.memberIds]) });

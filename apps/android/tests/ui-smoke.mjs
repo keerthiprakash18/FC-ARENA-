@@ -180,6 +180,10 @@ async function prepare(page) {
         }; break;
         case '/api/matches/result-test/scheduling': data = { enabled: false, proposals: [] }; break;
         case '/api/matches/result-test/chat': data = { myUserId: 'smoke', mySide: 'HOME', isAdmin: false, canSend: true, messages: [] }; break;
+        case '/api/matches/result-test/prediction': data = { matchId: 'result-test', homeName: 'Home Player', awayName: 'Away Player', tournamentName: 'Arena Cup', scheduledAt: null, rewardCoins: 25, locked: false, canPredict: false, lockReason: 'PARTICIPANT', myPick: null, summary: { total: 0, home: 0, draw: 0, away: 0 } }; break;
+        case '/api/experience/bounties': data = { weekKey: '2026-12-28', resetsAt: '2027-01-03T18:30:00.000Z', balance: 0, bounties: [] }; break;
+        case '/api/matches/predictions/upcoming': data = { rewardCoins: 25, items: [] }; break;
+        case '/api/matches/predictions/leaderboard': data = { rewardCoins: 25, leaders: [], mine: { rank: null, userId: 'smoke', name: '', won: 0, total: 0, coins: 0, accuracy: 0, pending: 0 } }; break;
         case '/api/telemetry/web-vitals': data = { accepted: true }; break;
         default:
           data = phaseData[url.pathname];

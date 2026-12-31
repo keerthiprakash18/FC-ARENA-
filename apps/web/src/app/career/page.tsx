@@ -300,27 +300,37 @@ export default function CareerPage() {
             <h2>{leagueId ? 'League Career Snapshot' : 'Career Snapshot'}</h2>
             <p>Share your verified career with your community.</p>
           </div>
-          <ShareCard
-            label="Share my career card"
-            eyebrow="PLAYER WRAPPED"
-            aspect="story"
-            accent="cyan"
-            shareUrl={
-              profile.playerCode
-                ? `https://fcarena.in/public/players/${encodeURIComponent(profile.playerCode)}`
-                : 'https://fcarena.in/career'
-            }
-            title={`${ign} · Career`}
-            filename="fc-arena-career-snapshot"
-            lines={[
-              leagueId ? 'Selected league career' : 'Verified overall career',
-              `Matches: ${stats.matches}`,
-              `Wins: ${stats.wins} · Draws: ${stats.draws}`,
-              `Goals: ${stats.goalsFor} · GD: ${stats.goalDifference > 0 ? '+' : ''}${stats.goalDifference}`,
-              `Win rate: ${stats.winRate}%`,
-              `Tournaments: ${stats.tournaments} · Achievements: ${stats.achievements}`,
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            {profile.playerCode ? (
+              <Link
+                href={`/public/players/${encodeURIComponent(profile.playerCode)}#compare-h2h`}
+                className="inline-flex min-h-10 items-center rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.08em] text-[#0369a1] transition hover:bg-[#38bdf8]/22 dark:text-[#bae6fd]"
+              >
+                Compare H2H
+              </Link>
+            ) : null}
+            <ShareCard
+              label="Share my career card"
+              eyebrow="PLAYER WRAPPED"
+              aspect="story"
+              accent="cyan"
+              shareUrl={
+                profile.playerCode
+                  ? `https://fcarena.in/public/players/${encodeURIComponent(profile.playerCode)}`
+                  : 'https://fcarena.in/career'
+              }
+              title={`${ign} · Career`}
+              filename="fc-arena-career-snapshot"
+              lines={[
+                leagueId ? 'Selected league career' : 'Verified overall career',
+                `Matches: ${stats.matches}`,
+                `Wins: ${stats.wins} · Draws: ${stats.draws}`,
+                `Goals: ${stats.goalsFor} · GD: ${stats.goalDifference > 0 ? '+' : ''}${stats.goalDifference}`,
+                `Win rate: ${stats.winRate}%`,
+                `Tournaments: ${stats.tournaments} · Achievements: ${stats.achievements}`,
+              ]}
+            />
+          </div>
           <details className={styles.about}>
             <summary>About this snapshot</summary>
             <p>

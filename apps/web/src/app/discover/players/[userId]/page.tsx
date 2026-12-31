@@ -25,6 +25,8 @@ import {
 
 import {
   authenticatedRequest,
+  getCurrentUser,
+  type CurrentUser,
 } from '@/lib/auth-client';
 
 interface PublicFairPlay {
@@ -163,6 +165,14 @@ export default function PublicPlayerPage() {
       null,
     );
 
+  const [viewer, setViewer] = useState<CurrentUser | null>(null);
+
+  useEffect(() => {
+    void getCurrentUser()
+      .then((current) => setViewer(current))
+      .catch(() => setViewer(null));
+  }, []);
+
   useEffect(() => {
     void authenticatedRequest<{
       success: true;
@@ -239,7 +249,7 @@ export default function PublicPlayerPage() {
       backHref="/discover"
       backLabel="Discover"
       className="premium-player-page"
-      header={data ? <PremiumHero eyebrow="FC Arena · Player identity" title={nameFor(data)} description="Verified competition statistics and a career built on the pitch." action={<div className="flex flex-col items-start gap-4 lg:items-end"><PublicPlayerCard userId={data.player.userId} player={{ name: nameFor(data), code: data.player.playerCode, avatar: data.player.profileImageUrl, verified: data.player.verified, matches: data.lifetimeStatistics.matches, wins: data.lifetimeStatistics.wins, goals: data.lifetimeStatistics.goalsFor, winRate: data.lifetimeStatistics.winRate }} /><ShareCard label="Share player card" filename="fc-arena-player" aspect="story" accent="cyan" shareUrl={`https://fcarena.in/public/players/${encodeURIComponent(data.player.playerCode)}`} title={nameFor(data)} lines={[data.player.playerCode, `${data.lifetimeStatistics.matches} matches · ${data.lifetimeStatistics.wins} wins`, `${data.lifetimeStatistics.goalsFor} goals · ${data.lifetimeStatistics.winRate}% win rate`]} /></div>}>
+      header={data ? <PremiumHero eyebrow="FC Arena · Player identity" title={nameFor(data)} description="Verified competition statistics and a career built on the pitch." action={<div className="flex flex-col items-start gap-4 lg:items-end"><PublicPlayerCard userId={data.player.userId} player={{ name: nameFor(data), code: data.player.playerCode, avatar: data.player.profileImageUrl, verified: data.player.verified, matches: data.lifetimeStatistics.matches, wins: data.lifetimeStatistics.wins, goals: data.lifetimeStatistics.goalsFor, winRate: data.lifetimeStatistics.winRate }} /><div className="flex flex-wrap gap-2">{viewer?.player?.playerCode && viewer.id !== data.player.userId && !/^DEL-/i.test(data.player.playerCode) ? <Link href={`/public/h2h/${encodeURIComponent(viewer.player.playerCode)}/${encodeURIComponent(data.player.playerCode)}`} className="inline-flex min-h-10 items-center rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-4 text-xs font-bold uppercase tracking-[0.08em] text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-300">H2H vs You</Link> : null}{!/^DEL-/i.test(data.player.playerCode) ? <Link href={`/public/players/${encodeURIComponent(data.player.playerCode)}#compare-h2h`} className="inline-flex min-h-10 items-center rounded-xl border border-sky-400/40 bg-sky-500/12 px-4 text-xs font-bold uppercase tracking-[0.08em] text-sky-700 transition hover:bg-sky-500/22 dark:text-[#bae6fd]">Compare Opponents</Link> : null}<ShareCard label="Share player card" filename="fc-arena-player" aspect="story" accent="cyan" shareUrl={`https://fcarena.in/public/players/${encodeURIComponent(data.player.playerCode)}`} title={nameFor(data)} lines={[data.player.playerCode, `${data.lifetimeStatistics.matches} matches · ${data.lifetimeStatistics.wins} wins`, `${data.lifetimeStatistics.goalsFor} goals · ${data.lifetimeStatistics.winRate}% win rate`]} /></div></div>}>
         <div className="premium-hero-tags"><span>{data.player.playerCode}</span><span>Member since {new Date(data.player.joinedAt).toLocaleDateString()}</span>{data.player.verified ? <FcStatusBadge label="Verified" tone="emerald" /> : null}</div>
         {fairPlay ? <div className="premium-player-fair-play"><strong>{fairPlay.score}</strong><div><p>Fair Play · {fairPlay.status.replaceAll('_', ' ')}</p><small>Summary only · event details private</small></div></div> : null}
       </PremiumHero> : undefined}

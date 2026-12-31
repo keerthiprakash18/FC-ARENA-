@@ -8,10 +8,46 @@ interface H2hSummaryRow {
   tournamentName: string;
   tournamentCode: string;
   roundName: string;
+  mode: string;
   confirmedAt: Date;
   homeScore: number;
   awayScore: number;
   aIsHome: boolean;
+}
+
+interface PlayerOpponentRow {
+  playerCode: string;
+  displayName: string | null;
+  profileImageUrl: string | null;
+  isVerified: boolean | null;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  lastPlayedAt: Date;
+}
+
+function normalizeShorthandPlayerCode(raw: string): string | null {
+  const cleaned = raw.trim().toUpperCase();
+  const fcaShort = /^FCA-(\d{1,6})$/.exec(cleaned);
+  if (fcaShort) {
+    return `FCA-P-${fcaShort[1].padStart(6, '0')}`;
+  }
+  const fcaPShort = /^FCA-P-(\d{1,6})$/.exec(cleaned);
+  if (fcaPShort) {
+    return `FCA-P-${fcaPShort[1].padStart(6, '0')}`;
+  }
+  const digitsOnly = /^(\d{1,6})$/.exec(cleaned);
+  if (digitsOnly) {
+    return `FCA-P-${digitsOnly[1].padStart(6, '0')}`;
+  }
+  return null;
+}
+
+function isDeletedPlayerCode(code: string | null | undefined): boolean {
+  return Boolean(code && /^DEL-/i.test(code.trim()));
 }
 
 interface PlayerMatchRow {
@@ -150,42 +186,283 @@ export class PublicGrowthService {
 
   private async findPublicPlayer(code: string) {
     const cleaned = code.trim().toUpperCase();
-    const player = await this.prisma.player.findFirst({
+    const shorthand = normalizeShorthandPlayerCode(cleaned);
+    const candidates = shorthand && shorthand !== cleaned ? [cleaned, shorthand] : [cleaned];
+    const select = {
+      userId: true,
+      playerCode: true,
+      profileImageUrl: true,
+      createdAt: true,
+      user: {
+        select: {
+          fullName: true,
+          status: true,
+        },
+      },
+      identity: {
+        select: {
+          inGameName: true,
+          isVerified: true,
+        },
+      },
+    } as const;
+
+    let player = await this.prisma.player.findFirst({
       where: {
         playerCode: cleaned,
         user: { status: 'ACTIVE' },
       },
-      select: {
-        userId: true,
-        playerCode: true,
-        profileImageUrl: true,
-        createdAt: true,
-        user: {
-          select: {
-            fullName: true,
-          },
-        },
-        identity: {
-          select: {
-            inGameName: true,
-            isVerified: true,
-          },
-        },
-      },
+      select,
     });
 
+    if (!player && candidates.length > 1) {
+      player = await this.prisma.player.findFirst({
+        where: {
+          playerCode: candidates[1],
+          user: { status: 'ACTIVE' },
+        },
+        select,
+      });
+    }
+
     if (!player) {
+      const inactiveMatch = await this.prisma.player.findFirst({
+        where: {
+          playerCode: { in: candidates },
+          user: { status: { not: 'ACTIVE' } },
+        },
+        select: { id: true },
+      });
+
+      if (inactiveMatch || isDeletedPlayerCode(cleaned)) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'PUBLIC_PLAYER_INACTIVE',
+            message: 'This player account is inactive or removed, so Head-to-Head stats are unavailable.',
+          },
+        });
+      }
+
       throw new NotFoundException({
         success: false,
         data: null,
         error: {
           code: 'PUBLIC_PLAYER_NOT_FOUND',
-          message: 'Public player profile could not be found.',
+          message: `Player ID "${cleaned}" was not found. Use a valid FC ARENA ID like FCA-P-000002 or pick an opponent from the list.`,
         },
       });
     }
 
     return player;
+  }
+
+  async searchPublicPlayers(rawQuery?: string, rawLimit?: string) {
+    const query = (rawQuery ?? '').trim().slice(0, 60);
+    const parsedLimit = Number(rawLimit ?? 12);
+    const take = Number.isFinite(parsedLimit)
+      ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 25)
+      : 12;
+
+    if (query.length < 2) {
+      return {
+        success: true,
+        data: { query, players: [] },
+        error: null,
+      };
+    }
+
+    const shorthand = normalizeShorthandPlayerCode(query);
+    const orFilters: Prisma.PlayerWhereInput[] = [
+      { playerCode: { contains: query, mode: 'insensitive' } },
+      { identity: { is: { inGameName: { contains: query, mode: 'insensitive' } } } },
+      { user: { fullName: { contains: query, mode: 'insensitive' } } },
+    ];
+    if (shorthand) {
+      orFilters.push({ playerCode: shorthand });
+    }
+
+    const rows = await this.prisma.player.findMany({
+      where: {
+        user: { status: 'ACTIVE' },
+        NOT: { playerCode: { startsWith: 'DEL-', mode: 'insensitive' } },
+        OR: orFilters,
+      },
+      take,
+      orderBy: [{ identity: { isVerified: 'desc' } }, { playerCode: 'asc' }],
+      select: {
+        playerCode: true,
+        profileImageUrl: true,
+        user: { select: { fullName: true } },
+        identity: { select: { inGameName: true, isVerified: true } },
+      },
+    });
+
+    return {
+      success: true,
+      data: {
+        query,
+        players: rows.map((row) => ({
+          playerCode: row.playerCode,
+          displayName: row.identity?.inGameName || row.user.fullName,
+          profileImageUrl: row.profileImageUrl,
+          isVerified: row.identity?.isVerified ?? false,
+        })),
+      },
+      error: null,
+    };
+  }
+
+  async listPlayerOpponents(code: string, rawQuery?: string, rawLimit?: string) {
+    const player = await this.findPublicPlayer(code);
+    const userId = player.userId;
+    const query = (rawQuery ?? '').trim().slice(0, 60).toLowerCase();
+    const parsedLimit = Number(rawLimit ?? 40);
+    const take = Number.isFinite(parsedLimit)
+      ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 100)
+      : 40;
+
+    const rows = await this.prisma.$queryRaw<PlayerOpponentRow[]>(Prisma.sql`
+      WITH pair_matches AS (
+        SELECT
+          m.id AS match_id,
+          COALESCE(result."reviewedAt", result."updatedAt") AS confirmed_at,
+          g->>'awayPlayerId' AS opponent_user_id,
+          (g->>'homeGoals')::int AS goals_for,
+          (g->>'awayGoals')::int AS goals_against
+        FROM match_result_stat_events current_event
+        JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
+          AND m.id = current_event."matchId"
+        JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
+        JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
+        JOIN tournaments t ON t.id = m."tournamentId"
+        CROSS JOIN LATERAL jsonb_array_elements(result."duoGames") AS g
+        WHERE current_event.type = 'APPLY'
+          AND m.status = 'COMPLETED'
+          AND result.status = 'CONFIRMED'
+          AND t.visibility IN ('PUBLIC', 'LEAGUE')
+          AND t.status <> 'CANCELLED'
+          AND t."duoAggregateEnabled" = true
+          AND jsonb_typeof(result."duoGames") = 'array'
+          AND g->>'homePlayerId' = ${userId}::text
+          AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+          AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
+
+        UNION ALL
+
+        SELECT
+          m.id AS match_id,
+          COALESCE(result."reviewedAt", result."updatedAt") AS confirmed_at,
+          g->>'homePlayerId' AS opponent_user_id,
+          (g->>'awayGoals')::int AS goals_for,
+          (g->>'homeGoals')::int AS goals_against
+        FROM match_result_stat_events current_event
+        JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
+          AND m.id = current_event."matchId"
+        JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
+        JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
+        JOIN tournaments t ON t.id = m."tournamentId"
+        CROSS JOIN LATERAL jsonb_array_elements(result."duoGames") AS g
+        WHERE current_event.type = 'APPLY'
+          AND m.status = 'COMPLETED'
+          AND result.status = 'CONFIRMED'
+          AND t.visibility IN ('PUBLIC', 'LEAGUE')
+          AND t.status <> 'CANCELLED'
+          AND t."duoAggregateEnabled" = true
+          AND jsonb_typeof(result."duoGames") = 'array'
+          AND g->>'awayPlayerId' = ${userId}::text
+          AND COALESCE(g->>'homeGoals', '') ~ '^[0-9]+$'
+          AND COALESCE(g->>'awayGoals', '') ~ '^[0-9]+$'
+
+        UNION ALL
+
+        SELECT
+          m.id AS match_id,
+          COALESCE(result."reviewedAt", result."updatedAt") AS confirmed_at,
+          CASE
+            WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
+              THEN current_event.payload #>> '{away,userIds,0}'
+            ELSE current_event.payload #>> '{home,userIds,0}'
+          END AS opponent_user_id,
+          CASE
+            WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
+              THEN result."homeScore"
+            ELSE result."awayScore"
+          END AS goals_for,
+          CASE
+            WHEN (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
+              THEN result."awayScore"
+            ELSE result."homeScore"
+          END AS goals_against
+        FROM match_result_stat_events current_event
+        JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
+          AND m.id = current_event."matchId"
+        JOIN result_submissions result ON result.id = m."confirmedResultSubmissionId" AND result."matchId" = m.id
+        JOIN fixtures fixture ON fixture.id = m."fixtureId" AND fixture.status = 'COMPLETED'
+        JOIN tournaments t ON t.id = m."tournamentId"
+        WHERE current_event.type = 'APPLY'
+          AND m.status = 'COMPLETED'
+          AND result.status = 'CONFIRMED'
+          AND t.visibility IN ('PUBLIC', 'LEAGUE')
+          AND t.status <> 'CANCELLED'
+          AND NOT (t."duoAggregateEnabled" = true AND jsonb_typeof(result."duoGames") = 'array')
+          AND (
+            (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
+            OR (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)
+          )
+      )
+      SELECT
+        opp_player."playerCode" AS "playerCode",
+        COALESCE(opp_id."inGameName", opp_user."fullName") AS "displayName",
+        opp_player."profileImageUrl" AS "profileImageUrl",
+        opp_id."isVerified" AS "isVerified",
+        COUNT(*)::int AS matches,
+        COUNT(*) FILTER (WHERE pm.goals_for > pm.goals_against)::int AS wins,
+        COUNT(*) FILTER (WHERE pm.goals_for = pm.goals_against)::int AS draws,
+        COUNT(*) FILTER (WHERE pm.goals_for < pm.goals_against)::int AS losses,
+        COALESCE(SUM(pm.goals_for), 0)::int AS "goalsFor",
+        COALESCE(SUM(pm.goals_against), 0)::int AS "goalsAgainst",
+        MAX(pm.confirmed_at) AS "lastPlayedAt"
+      FROM pair_matches pm
+      JOIN players opp_player ON opp_player."userId"::text = pm.opponent_user_id
+      JOIN users opp_user ON opp_user.id = opp_player."userId" AND opp_user.status = 'ACTIVE'
+      LEFT JOIN player_identities opp_id ON opp_id."playerId" = opp_player.id
+      WHERE opp_player."userId" <> ${userId}::uuid
+        AND opp_player."playerCode" NOT ILIKE 'DEL-%'
+      GROUP BY opp_player."playerCode", opp_id."inGameName", opp_user."fullName", opp_player."profileImageUrl", opp_id."isVerified"
+      ORDER BY COUNT(*) DESC, MAX(pm.confirmed_at) DESC
+    `);
+
+    const filtered = query
+      ? rows.filter(
+          (row) =>
+            row.playerCode.toLowerCase().includes(query) ||
+            (row.displayName ?? '').toLowerCase().includes(query),
+        )
+      : rows;
+
+    return {
+      success: true,
+      data: {
+        playerCode: player.playerCode,
+        opponents: filtered.slice(0, take).map((row) => ({
+          playerCode: row.playerCode,
+          displayName: row.displayName || row.playerCode,
+          profileImageUrl: row.profileImageUrl,
+          isVerified: row.isVerified ?? false,
+          matches: row.matches,
+          wins: row.wins,
+          draws: row.draws,
+          losses: row.losses,
+          goalsFor: row.goalsFor,
+          goalsAgainst: row.goalsAgainst,
+          lastPlayedAt: new Date(row.lastPlayedAt).toISOString(),
+        })),
+        totalOpponents: rows.length,
+      },
+      error: null,
+    };
   }
 
   async getPlayerProfile(code: string) {
@@ -245,6 +522,7 @@ export class PublicGrowthService {
             AND m.status = 'COMPLETED'
             AND result.status = 'CONFIRMED'
             AND t.visibility IN ('PUBLIC', 'LEAGUE')
+            AND t.status <> 'CANCELLED'
             AND (
               (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
               OR (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)
@@ -303,8 +581,16 @@ export class PublicGrowthService {
             WHEN side.is_home THEN result."awayScore"
             ELSE result."homeScore"
           END AS "opponentScore",
-          COALESCE(opp_id."inGameName", opp_user."fullName") AS "opponentName",
-          opp_player."playerCode" AS "opponentPlayerCode"
+          CASE
+            WHEN opp_user.status = 'ACTIVE' THEN COALESCE(opp_id."inGameName", opp_user."fullName")
+            WHEN opp_player.id IS NOT NULL THEN 'Former Player'
+            ELSE NULL
+          END AS "opponentName",
+          CASE
+            WHEN opp_user.status = 'ACTIVE' AND opp_player."playerCode" NOT ILIKE 'DEL-%'
+              THEN opp_player."playerCode"
+            ELSE NULL
+          END AS "opponentPlayerCode"
         FROM match_result_stat_events current_event
         JOIN matches m ON m."confirmedResultSubmissionId" = current_event."resultSubmissionId"
           AND m.id = current_event."matchId"
@@ -343,6 +629,7 @@ export class PublicGrowthService {
           AND m.status = 'COMPLETED'
           AND result.status = 'CONFIRMED'
           AND t.visibility IN ('PUBLIC', 'LEAGUE')
+          AND t.status <> 'CANCELLED'
           AND (
             (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userId}::text)
             OR (current_event.payload #> '{away,userIds}') @> jsonb_build_array(${userId}::text)
@@ -444,6 +731,7 @@ export class PublicGrowthService {
               CASE WHEN t.visibility = 'PUBLIC' THEN t.name ELSE 'FC ARENA League' END AS "tournamentName",
               CASE WHEN t.visibility = 'PUBLIC' THEN t.code ELSE '' END AS "tournamentCode",
               fixture."roundName" AS "roundName",
+              t.mode::text AS "mode",
               COALESCE(result."reviewedAt", result."updatedAt") AS "confirmedAt",
               CASE
                 WHEN dg.direct_game_count > 0 THEN dg.score_a
@@ -486,6 +774,7 @@ export class PublicGrowthService {
               AND m.status = 'COMPLETED'
               AND result.status = 'CONFIRMED'
               AND t.visibility IN ('PUBLIC', 'LEAGUE')
+              AND t.status <> 'CANCELLED'
               AND (
                 (
                   (current_event.payload #> '{home,userIds}') @> jsonb_build_array(${userA}::text)
@@ -501,7 +790,6 @@ export class PublicGrowthService {
                 OR dg.direct_game_count > 0
               )
             ORDER BY COALESCE(result."reviewedAt", result."updatedAt") DESC
-            LIMIT 50
           `);
 
     let playerAWins = 0;
@@ -509,33 +797,121 @@ export class PublicGrowthService {
     let draws = 0;
     let playerAGoals = 0;
     let playerBGoals = 0;
+    let cleanSheetsA = 0;
+    let cleanSheetsB = 0;
+    let biggestWinA: { scoreA: number; scoreB: number; margin: number; roundName: string; tournamentName: string } | null = null;
+    let biggestWinB: { scoreA: number; scoreB: number; margin: number; roundName: string; tournamentName: string } | null = null;
+    const tournamentMap = new Map<
+      string,
+      {
+        tournamentName: string;
+        tournamentCode: string;
+        matches: number;
+        playerAWins: number;
+        playerBWins: number;
+        draws: number;
+        playerAGoals: number;
+        playerBGoals: number;
+      }
+    >();
 
     const normalizedMeetings = meetings.map((row) => {
       const scoreA = row.aIsHome ? row.homeScore : row.awayScore;
       const scoreB = row.aIsHome ? row.awayScore : row.homeScore;
       playerAGoals += scoreA;
       playerBGoals += scoreB;
+      if (scoreB === 0) cleanSheetsA += 1;
+      if (scoreA === 0) cleanSheetsB += 1;
+
       let winnerCode: string | null = null;
+      let outcomeKey: 'A' | 'B' | 'D' = 'D';
       if (scoreA > scoreB) {
         playerAWins += 1;
         winnerCode = playerA.playerCode;
+        outcomeKey = 'A';
+        const margin = scoreA - scoreB;
+        if (!biggestWinA || margin > biggestWinA.margin || (margin === biggestWinA.margin && scoreA > biggestWinA.scoreA)) {
+          biggestWinA = { scoreA, scoreB, margin, roundName: row.roundName, tournamentName: row.tournamentName };
+        }
       } else if (scoreB > scoreA) {
         playerBWins += 1;
         winnerCode = playerB.playerCode;
+        outcomeKey = 'B';
+        const margin = scoreB - scoreA;
+        if (!biggestWinB || margin > biggestWinB.margin || (margin === biggestWinB.margin && scoreB > biggestWinB.scoreB)) {
+          biggestWinB = { scoreA, scoreB, margin, roundName: row.roundName, tournamentName: row.tournamentName };
+        }
       } else {
         draws += 1;
       }
+
+      const tKey = `${row.tournamentCode}::${row.tournamentName}`;
+      const existing = tournamentMap.get(tKey) ?? {
+        tournamentName: row.tournamentName,
+        tournamentCode: row.tournamentCode,
+        matches: 0,
+        playerAWins: 0,
+        playerBWins: 0,
+        draws: 0,
+        playerAGoals: 0,
+        playerBGoals: 0,
+      };
+      existing.matches += 1;
+      existing.playerAGoals += scoreA;
+      existing.playerBGoals += scoreB;
+      if (outcomeKey === 'A') existing.playerAWins += 1;
+      else if (outcomeKey === 'B') existing.playerBWins += 1;
+      else existing.draws += 1;
+      tournamentMap.set(tKey, existing);
+
       return {
         matchId: row.matchId,
         tournamentName: row.tournamentName,
         tournamentCode: row.tournamentCode,
         roundName: row.roundName,
+        mode: row.mode || 'SOLO',
         confirmedAt: new Date(row.confirmedAt).toISOString(),
         scoreA,
         scoreB,
         winnerCode,
       };
     });
+
+    const totalMatches = meetings.length;
+    const form: Array<'A' | 'B' | 'D'> = normalizedMeetings.slice(0, 5).map((m) =>
+      m.scoreA > m.scoreB ? 'A' : m.scoreB > m.scoreA ? 'B' : 'D',
+    );
+    let streakLeader: 'A' | 'B' | 'DRAW' | null = null;
+    let streakCount = 0;
+    if (normalizedMeetings.length > 0) {
+      const first =
+        normalizedMeetings[0].scoreA > normalizedMeetings[0].scoreB
+          ? 'A'
+          : normalizedMeetings[0].scoreB > normalizedMeetings[0].scoreA
+            ? 'B'
+            : 'DRAW';
+      streakLeader = first;
+      for (const m of normalizedMeetings) {
+        const cur = m.scoreA > m.scoreB ? 'A' : m.scoreB > m.scoreA ? 'B' : 'DRAW';
+        if (cur === first) streakCount += 1;
+        else break;
+      }
+    }
+
+    const round1 = (val: number) => Math.round(val * 10) / 10;
+    const winRateA = totalMatches > 0 ? Math.round((playerAWins / totalMatches) * 100) : 0;
+    const winRateB = totalMatches > 0 ? Math.round((playerBWins / totalMatches) * 100) : 0;
+    const drawRate = totalMatches > 0 ? Math.max(0, 100 - winRateA - winRateB) : 0;
+    const leader: 'A' | 'B' | 'LEVEL' | null =
+      totalMatches === 0
+        ? null
+        : playerAWins > playerBWins
+          ? 'A'
+          : playerBWins > playerAWins
+            ? 'B'
+            : 'LEVEL';
+
+    const tournaments = [...tournamentMap.values()].sort((a, b) => b.matches - a.matches);
 
     return {
       success: true,
@@ -553,13 +929,30 @@ export class PublicGrowthService {
           isVerified: playerB.identity?.isVerified ?? false,
         },
         summary: {
-          totalMatches: meetings.length,
+          totalMatches,
           playerAWins,
           playerBWins,
           draws,
           playerAGoals,
           playerBGoals,
         },
+        insights: {
+          winRateA,
+          winRateB,
+          drawRate,
+          avgGoalsA: totalMatches > 0 ? round1(playerAGoals / totalMatches) : 0,
+          avgGoalsB: totalMatches > 0 ? round1(playerBGoals / totalMatches) : 0,
+          avgTotalGoals: totalMatches > 0 ? round1((playerAGoals + playerBGoals) / totalMatches) : 0,
+          cleanSheetsA,
+          cleanSheetsB,
+          biggestWinA,
+          biggestWinB,
+          currentStreak: { leader: streakLeader, count: streakCount },
+          form,
+          leader,
+        },
+        tournaments,
+        meetings: normalizedMeetings.slice(0, 100),
         recentMeetings: normalizedMeetings.slice(0, 8),
       },
       error: null,

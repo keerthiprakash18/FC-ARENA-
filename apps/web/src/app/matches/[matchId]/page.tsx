@@ -1245,17 +1245,40 @@ function MatchRoom() {
             </div>
           ) : null}
 
-          {confirmed ? (
-            <div className="mt-4 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setShowSharePoster(true)}
-                className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#0369a1] transition hover:bg-[#38bdf8]/20 dark:text-[#bae6fd]"
-              >
-                Share Result Story Card
-              </button>
-            </div>
-          ) : null}
+          {(() => {
+            const soloHomeCode =
+              match.tournament.mode === 'SOLO' ? match.fixture.home?.members[0]?.playerCode : null;
+            const soloAwayCode =
+              match.tournament.mode === 'SOLO' ? match.fixture.away?.members[0]?.playerCode : null;
+            const canOpenH2h = Boolean(
+              soloHomeCode &&
+                soloAwayCode &&
+                !/^DEL-/i.test(soloHomeCode) &&
+                !/^DEL-/i.test(soloAwayCode),
+            );
+            if (!confirmed && !canOpenH2h) return null;
+            return (
+              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                {canOpenH2h ? (
+                  <Link
+                    href={`/public/h2h/${encodeURIComponent(soloHomeCode!)}/${encodeURIComponent(soloAwayCode!)}`}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+                  >
+                    Compare Head-to-Head
+                  </Link>
+                ) : null}
+                {confirmed ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowSharePoster(true)}
+                    className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#0369a1] transition hover:bg-[#38bdf8]/20 dark:text-[#bae6fd]"
+                  >
+                    Share Result Story Card
+                  </button>
+                ) : null}
+              </div>
+            );
+          })()}
 
           {showSharePoster && confirmed ? (
             <ShareCardModal
@@ -1921,10 +1944,29 @@ function MatchRoom() {
                         <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/[.05] p-3">
                           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--theme-primary)]">Verified {match.tournament.mode === 'TEAM' ? 'Team' : 'Duo'} game breakdown</p>
                           <ol className="grid gap-2">
-                            {submission.duoGames?.map((game, index) => <li key={index} className="flex flex-wrap justify-between gap-2 text-sm">
-                              <span className="break-words">{duoMemberName(match.fixture.home, game.homePlayerId)} vs {duoMemberName(match.fixture.away, game.awayPlayerId)}</span>
-                              <strong className="tabular-nums">{game.homeGoals} – {game.awayGoals}</strong>
-                            </li>)}
+                            {submission.duoGames?.map((game, index) => {
+                              const homeCode = match.fixture.home?.members.find((m) => m.id === game.homePlayerId)?.playerCode;
+                              const awayCode = match.fixture.away?.members.find((m) => m.id === game.awayPlayerId)?.playerCode;
+                              const pairCanH2h = Boolean(
+                                homeCode && awayCode && !/^DEL-/i.test(homeCode) && !/^DEL-/i.test(awayCode),
+                              );
+                              return (
+                                <li key={index} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                  <span className="break-words">{duoMemberName(match.fixture.home, game.homePlayerId)} vs {duoMemberName(match.fixture.away, game.awayPlayerId)}</span>
+                                  <span className="flex items-center gap-2">
+                                    <strong className="tabular-nums">{game.homeGoals} – {game.awayGoals}</strong>
+                                    {pairCanH2h ? (
+                                      <Link
+                                        href={`/public/h2h/${encodeURIComponent(homeCode!)}/${encodeURIComponent(awayCode!)}`}
+                                        className="rounded-lg border border-sky-400/35 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-700 hover:bg-sky-400/15 dark:text-[#bae6fd]"
+                                      >
+                                        H2H
+                                      </Link>
+                                    ) : null}
+                                  </span>
+                                </li>
+                              );
+                            })}
                           </ol>
                         </div>
                       )}

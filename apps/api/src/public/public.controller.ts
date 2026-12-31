@@ -36,6 +36,23 @@ export class PublicController {
     return this.publicService.exportTournament(code, format);
   }
 
+  @Get('players')
+  searchPlayers(
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.publicGrowth.searchPublicPlayers(q, limit);
+  }
+
+  @Get('players/:code/opponents')
+  listPlayerOpponents(
+    @Param('code') code: string,
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.publicGrowth.listPlayerOpponents(code, q, limit);
+  }
+
   @Get('players/:code')
   getPlayerProfile(@Param('code') code: string) {
     return this.publicGrowth.getPlayerProfile(code);

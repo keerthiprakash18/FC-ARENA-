@@ -71,6 +71,7 @@ async function prepare(page) {
         case '/api/league-wars/rankings': data = { leagueRankings: [], playerRankings: [] }; break;
         case '/api/notifications': data = { notifications: [], unreadCount: 0 }; break;
         case '/api/messages/unread-count': data = { unreadCount: 0 }; break;
+        case '/api/event-cup/active/me': data = { campaign: null, myEntry: null }; break;
         case '/api/notifications/push/status': data = { configured: false, bound: false }; break;
         case '/api/matches/result-test/scheduling': data = { enabled: false, proposals: [] }; break;
         case '/api/matches/result-test/chat': data = { myUserId: 'smoke', mySide: 'HOME', isAdmin: false, canSend: true, messages: [] }; break;

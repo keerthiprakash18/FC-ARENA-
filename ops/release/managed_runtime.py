@@ -340,6 +340,35 @@ def league_chat_dm_baseline_schema(schema):
     assert schema.count(LEAGUE_CHAT_DM_LEAGUE_LINE)==1,'League chat league relation differs from review'
     assert schema.count(LEAGUE_CHAT_DM_MODELS_BLOCK)==1,'League chat/DM models differ from review'
     return schema.replace(LEAGUE_CHAT_DM_USER_LINES,b'',1).replace(LEAGUE_CHAT_DM_LEAGUE_LINE,b'',1).replace(LEAGUE_CHAT_DM_MODELS_BLOCK,b'',1)
+EVENT_CUP_MIGRATION='migrations/20261231140000_monthly_event_cup/migration.sql'
+EVENT_CUP_MIGRATION_HASH='afd61c48a56c4fe6e848f0e2f5655333561374709114024127dd7288283c2156'
+EVENT_CUP_BASELINE_SCHEMA_HASH=LEAGUE_CHAT_DM_SCHEMA_HASH
+EVENT_CUP_SCHEMA_HASH='5fd558dece2b3f075d64a8769d4961a11ccef03196534ee771614535ed8ef60f'
+EVENT_CUP_MODELS_MARKER=b'\n// Additive Monthly Event Cup layer'
+EVENT_CUP_MODELS_SHA256='eb84b1702fde42c8081141217d2663b8d53ccb9426e5440948d95ee8f925ef00'
+EVENT_CUP_USER_LINES=(
+ b'  eventCampaignsCreated  EventCampaign[]      @relation("EventCampaignCreator")\n'
+ b'  eventCampaignEntries   EventCampaignEntry[]\n'
+ b'  eventAlertOptIns       EventCampaignAlertOptIn[]\n'
+ b'  eventRefFlagsReferred  EventCampaignReferralFlag[] @relation("EventRefReferred")\n'
+ b'  eventRefFlagsReferrer  EventCampaignReferralFlag[] @relation("EventRefReferrer")\n'
+ b'  eventRefFlagsReviewed  EventCampaignReferralFlag[] @relation("EventRefReviewer")\n'
+ b'  eventWalkoverClaims    EventCampaignWalkoverClaim[] @relation("EventWalkoverClaimant")\n'
+ b'  eventWalkoverOpponents EventCampaignWalkoverClaim[] @relation("EventWalkoverOpponent")\n'
+ b'  eventWalkoverDecisions EventCampaignWalkoverClaim[] @relation("EventWalkoverDecider")\n'
+)
+EVENT_CUP_TOURNAMENT_LINE=b'  eventCampaign       EventCampaign?\n'
+EVENT_CUP_REGISTRATION_LINE=b'  eventCampaignEntry EventCampaignEntry?\n'
+EVENT_CUP_MATCH_LINE=b'  eventWalkoverClaims EventCampaignWalkoverClaim[]\n'
+def event_cup_baseline_schema(schema):
+    assert schema.count(EVENT_CUP_USER_LINES)==1,'Event Cup user relations differ from review'
+    assert schema.count(EVENT_CUP_TOURNAMENT_LINE)==1,'Event Cup tournament relation differs from review'
+    assert schema.count(EVENT_CUP_REGISTRATION_LINE)==1,'Event Cup registration relation differs from review'
+    assert schema.count(EVENT_CUP_MATCH_LINE)==1,'Event Cup match relation differs from review'
+    assert schema.count(EVENT_CUP_MODELS_MARKER)==1,'Event Cup models marker differs from review'
+    prefix,tail=schema.split(EVENT_CUP_MODELS_MARKER,1)
+    assert hashlib.sha256(EVENT_CUP_MODELS_MARKER+tail).hexdigest()==EVENT_CUP_MODELS_SHA256,'Event Cup models differ from review'
+    return prefix.replace(EVENT_CUP_USER_LINES,b'',1).replace(EVENT_CUP_TOURNAMENT_LINE,b'',1).replace(EVENT_CUP_REGISTRATION_LINE,b'',1).replace(EVENT_CUP_MATCH_LINE,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -384,7 +413,8 @@ REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:S
  STANDING_ADJ_MATCH_MIGRATION:STANDING_ADJ_MATCH_MIGRATION_HASH,COIN_ECONOMY_MIGRATION:COIN_ECONOMY_MIGRATION_HASH,
  FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH,
  PREDICTIONS_BOUNTIES_MIGRATION:PREDICTIONS_BOUNTIES_MIGRATION_HASH,
- LEAGUE_CHAT_DM_MIGRATION:LEAGUE_CHAT_DM_MIGRATION_HASH}
+ LEAGUE_CHAT_DM_MIGRATION:LEAGUE_CHAT_DM_MIGRATION_HASH,
+ EVENT_CUP_MIGRATION:EVENT_CUP_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -485,6 +515,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==LEAGUE_CHAT_DM_BASELINE_SCHEMA_HASH,'League chat/DM baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==LEAGUE_CHAT_DM_SCHEMA_HASH,'League chat/DM changed unrelated schema'
         assert league_chat_dm_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'League chat/DM migration changed unrelated schema'
+    if migration==EVENT_CUP_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==EVENT_CUP_BASELINE_SCHEMA_HASH,'Event Cup baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==EVENT_CUP_SCHEMA_HASH,'Event Cup changed unrelated schema'
+        assert event_cup_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Event Cup migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

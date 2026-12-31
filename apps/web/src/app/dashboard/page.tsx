@@ -1,6 +1,7 @@
 "use client";
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 import { ArenaHubCards, ArenaHubTicker } from '@/components/fc/arena-hub-strip';
+import { EventCupPopup } from '@/components/event-cup/event-cup-popup';
 import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from '@/lib/daily-rewards';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
@@ -1144,6 +1145,9 @@ export default function DashboardPage() {
             </section>
           ) : null}
         </div>
+
+        {/* Official FC ARENA Owner Event Spotlight (renders nothing when no campaign is active) */}
+        <EventCupPopup showHomeBanner />
 
         {/* 3. Feature Split: Active Competition + Champagne Silk Arena Fantasy */}
         {(showTournament && activeTournament) || user.features?.arenaFantasy === true ? (

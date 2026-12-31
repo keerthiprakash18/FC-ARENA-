@@ -132,6 +132,7 @@ export default function MorePage() {
       { href: "/experience", icon: "↗", title: "Player Journey", description: "Levels, weekly missions and your player card", tone: "emerald" as const },
       { href: "/store", icon: "✦", title: "Arena Store", description: "Spend Arena Coins on original card themes, badges and view Trophy Prestige", tone: "cyan" as const },
       { href: "/events", icon: "◉", title: "FC Mobile Hub", description: "Live events, upcoming promos, leaks and active redeem codes", tone: "emerald" as const },
+      { href: "/event-cup", icon: "🏆", title: "Monthly Event Cup", description: "Free community solo cup, 4-player groups, prizes & 4:5 share pass", tone: "amber" as const },
       { href: "/awards", icon: "🏆", title: "Awards & DUO/TEAM Honours", description: "Live Golden Boot races, official team trophies and Ballon d’Or", tone: "amber" as const },
       { href: "/clubs", icon: "★", title: "FC ARENA Clubs", description: "Permanent teams, members and verified history", tone: "cyan" as const },
       { href: "/career/season-recaps", icon: "▥", title: "Season Recaps", description: "Verified results by official Ballon season", tone: "cyan" as const },
@@ -165,7 +166,7 @@ export default function MorePage() {
     ] },
     ...(isAdmin ? [{ title: "Admin", items: [
       { href: "/admin/analytics", icon: "↗", title: "Admin Analytics", description: "Operational metrics, competition load and audit activity", tone: "cyan" as const },
-      ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/system", icon: "◉", title: "System Monitoring", description: "API, database, push delivery and backup health", tone: "emerald" as const }, { href: "/admin/android", icon: "⚙", title: "Android Releases", description: "Play versionCodes, release channels and update policy", tone: "slate" as const }] : []),
+      ...(user.role === "SUPER_ADMIN" ? [{ href: "/admin/system", icon: "◉", title: "System Monitoring", description: "API, database, push delivery and backup health", tone: "emerald" as const }, { href: "/admin/event-cup", icon: "🏆", title: "Event Cup Control", description: "Owner-only Monthly Event Cup, popup, walkovers & prize proof", tone: "amber" as const }, { href: "/admin/android", icon: "⚙", title: "Android Releases", description: "Play versionCodes, release channels and update policy", tone: "slate" as const }] : []),
       { href: "/admin/leagues", icon: "⚙", title: "League Management", description: "Members, applications and League controls", tone: "cyan" as const },
       { href: "/admin/tournaments", icon: "◇", title: "Tournament Management", description: "Competition setup and administration", tone: "cyan" as const },
       { href: "/admin/teams", icon: "◎", title: "Team Management", description: "Tournament team administration", tone: "slate" as const },

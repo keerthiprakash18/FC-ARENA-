@@ -390,5 +390,43 @@ describe(
         );
       },
     );
+
+    it(
+      'locks Event Cup tournaments strictly to SUPER_ADMIN even for league owners and officials',
+      async () => {
+        prisma.tournament.findUnique.mockResolvedValue({
+          id: 'event-tour-1',
+          leagueId: 'league-1',
+          createdByUserId: 'league-owner',
+        });
+        prisma.match.findUnique.mockResolvedValue({
+          tournamentId: 'event-tour-1',
+          tournament: { leagueId: 'league-1' },
+        });
+        prisma.eventCampaign = {
+          findUnique: vi.fn().mockResolvedValue({ id: 'camp-1' }),
+          findMany: vi.fn().mockResolvedValue([{ tournamentId: 'event-tour-1' }]),
+        };
+
+        prisma.user.findUnique.mockResolvedValue({ role: 'USER' });
+        await expect(service.canManageTournament('league-owner', 'event-tour-1')).resolves.toBe(false);
+        await expect(service.canManageFixtures('league-owner', 'event-tour-1')).resolves.toBe(false);
+        await expect(service.canManageStandings('league-owner', 'event-tour-1')).resolves.toBe(false);
+        await expect(service.canVerifyResult('league-owner', 'event-match-1')).resolves.toBe(false);
+        await expect(service.canManageTournamentAdmins('league-owner', 'event-tour-1')).resolves.toBe(false);
+        await expect(service.hasTournamentPermission('league-owner', 'event-tour-1', 'MANAGE_PARTICIPANTS')).resolves.toBe(false);
+
+        prisma.user.findUnique.mockResolvedValue({ role: 'SUPER_ADMIN' });
+        await expect(service.canManageTournament('super-owner', 'event-tour-1')).resolves.toBe(true);
+        await expect(service.canManageFixtures('super-owner', 'event-tour-1')).resolves.toBe(true);
+        await expect(service.canManageStandings('super-owner', 'event-tour-1')).resolves.toBe(true);
+        await expect(service.canVerifyResult('super-owner', 'event-match-1')).resolves.toBe(true);
+
+        // Pre-migration rollback safety: P2021 missing event_campaigns table degrades cleanly without crashing.
+        prisma.user.findUnique.mockResolvedValue({ role: 'USER' });
+        prisma.eventCampaign.findUnique.mockRejectedValueOnce({ code: 'P2021' });
+        await expect(service.canManageTournament('league-owner', 'event-tour-1')).resolves.toBe(true);
+      },
+    );
   },
 );

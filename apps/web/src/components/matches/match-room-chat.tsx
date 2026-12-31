@@ -25,9 +25,10 @@ interface ChatPayload {
 }
 
 const QUICK_REPLIES = [
-  'Ready now?',
-  '10 min late',
+  'Online now',
   'Invite sent',
+  'Need 15 min',
+  'Lobby full',
   'Score sent',
   'GGWP!',
 ] as const;

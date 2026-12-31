@@ -1,0 +1,2174 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { ResultsService } from '../results/results.service.js';
+import type {
+  AdminRemoveEventEntryDto,
+  BroadcastEventAlertDto,
+  CreateEventCampaignDto,
+  DecideWalkoverClaimDto,
+  PublishEventProofDto,
+  RegisterEventCupDto,
+  ReviewReferralDto,
+  SubmitExtensionRequestDto,
+  SubmitWalkoverClaimDto,
+  UpdateEventCampaignDto,
+} from './event-cup.dto.js';
+import {
+  DEFAULT_DISCLAIMER,
+  DEFAULT_EVENT_TIMELINE,
+  DEFAULT_SAFETY_NOTICE,
+  buildEventTimeline,
+  computeCurrentWindowBoundsIst,
+  isSafeHttpsUrl,
+  maskGameUid,
+  normalizeGameUid,
+  resolveCompetitionShape,
+  slugifyCampaign,
+} from './event-cup.helpers.js';
+
+interface LockedCampaignRow {
+  id: string;
+  tournamentId: string;
+  slug: string;
+  status: string;
+  slotCap: number;
+  registrationDeadlineAt: Date | null;
+}
+
+@Injectable()
+export class EventCupService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly resultsService?: ResultsService,
+  ) {}
+
+  private async assertSuperAdmin(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, status: true },
+    });
+    if (!user || user.status !== 'ACTIVE' || user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'SUPER_ADMIN_ONLY',
+          message: 'Only FC ARENA owners (Super Admin) can control Event Cup tournaments.',
+        },
+      });
+    }
+    return user;
+  }
+
+  private async getCampaignBySlug(slug: string, includeDraft = false) {
+    const campaign = await this.prisma.eventCampaign.findUnique({
+      where: { slug: slug.trim().toLowerCase() },
+      include: {
+        tournament: {
+          include: {
+            groups: {
+              orderBy: { position: 'asc' },
+              include: {
+                registrations: {
+                  where: { status: 'APPROVED' },
+                  include: {
+                    standing: true,
+                    members: {
+                      include: {
+                        user: {
+                          select: {
+                            id: true,
+                            fullName: true,
+                            player: {
+                              select: {
+                                playerCode: true,
+                                identity: { select: { inGameName: true, isVerified: true } },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!campaign || (!includeDraft && campaign.status === 'DRAFT')) {
+      throw new NotFoundException({
+        success: false,
+        data: null,
+        error: {
+          code: 'EVENT_CAMPAIGN_NOT_FOUND',
+          message: 'Event Cup campaign not found.',
+        },
+      });
+    }
+    return campaign;
+  }
+
+  private serializeCampaignSummary(
+    campaign: {
+      id: string;
+      slug: string;
+      editionLabel: string;
+      theme: string;
+      status: string;
+      slotCap: number;
+      registrationDeadlineAt: Date | null;
+      windowStartHourIst: number;
+      matchWindowHours: number;
+      graceMinutes: number;
+      walkoverScore: number;
+      maxExtensionsPerPlayer: number;
+      firstPrize: string;
+      secondPrize: string;
+      topReferrerPrize: string;
+      semiFinalistPerk: string | null;
+      safetyNotice: string;
+      disclaimerText: string;
+      sponsorEnabled: boolean;
+      sponsorName: string | null;
+      sponsorUrl: string | null;
+      timelineJson: unknown;
+      popupEnabled: boolean;
+      popupVersion: number;
+      bannerImageUrl: string | null;
+      winnerName: string | null;
+      winnerPlayerCode: string | null;
+      finalScoreLabel: string | null;
+      prizeRefId: string | null;
+      prizeDeliveredAt: Date | null;
+      proofVerifiedAt: Date | null;
+      proofNote: string | null;
+      tournament: {
+        id: string;
+        name: string;
+        code: string;
+        status: string;
+        mode: string;
+        competitionFormat: string;
+      };
+    },
+    counts: { confirmed: number; waitlisted: number; optedIn?: number },
+  ) {
+    const windowBounds = computeCurrentWindowBoundsIst(
+      campaign.windowStartHourIst,
+      campaign.matchWindowHours,
+    );
+    const shape = resolveCompetitionShape(campaign.tournament.competitionFormat);
+    return {
+      id: campaign.id,
+      slug: campaign.slug,
+      name: campaign.tournament.name,
+      tournamentId: campaign.tournament.id,
+      tournamentCode: campaign.tournament.code,
+      tournamentStatus: campaign.tournament.status,
+      competitionFormat: campaign.tournament.competitionFormat,
+      formatLabel: shape.formatLabel,
+      editionLabel: campaign.editionLabel,
+      theme: campaign.theme,
+      status: campaign.status,
+      slotCap: campaign.slotCap,
+      slotsFilled: counts.confirmed,
+      slotsLeft: Math.max(0, campaign.slotCap - counts.confirmed),
+      waitlistCount: counts.waitlisted,
+      isFull: counts.confirmed >= campaign.slotCap,
+      registrationDeadlineAt: campaign.registrationDeadlineAt?.toISOString() ?? null,
+      windowStartHourIst: campaign.windowStartHourIst,
+      matchWindowHours: campaign.matchWindowHours,
+      graceMinutes: campaign.graceMinutes,
+      walkoverScore: campaign.walkoverScore,
+      maxExtensionsPerPlayer: campaign.maxExtensionsPerPlayer,
+      currentWindow: {
+        startsAt: windowBounds.windowStart.toISOString(),
+        endsAt: windowBounds.windowEnd.toISOString(),
+        msRemaining: windowBounds.msRemaining,
+      },
+      prizes: {
+        first: campaign.firstPrize,
+        second: campaign.secondPrize,
+        topReferrer: campaign.topReferrerPrize,
+        semiFinalistPerk: campaign.semiFinalistPerk,
+      },
+      safetyNotice: campaign.safetyNotice,
+      disclaimerText: campaign.disclaimerText,
+      sponsor: campaign.sponsorEnabled && campaign.sponsorName
+        ? {
+            enabled: true,
+            name: campaign.sponsorName,
+            url: isSafeHttpsUrl(campaign.sponsorUrl),
+          }
+        : { enabled: false, name: null, url: null },
+      timeline: Array.isArray(campaign.timelineJson)
+        ? campaign.timelineJson
+        : DEFAULT_EVENT_TIMELINE,
+      popup: {
+        enabled: campaign.popupEnabled,
+        version: campaign.popupVersion,
+      },
+      bannerImageUrl: isSafeHttpsUrl(campaign.bannerImageUrl),
+      watchUrl: `/watch/${encodeURIComponent(campaign.tournament.code)}`,
+      proof: campaign.proofVerifiedAt
+        ? {
+            winnerName: campaign.winnerName,
+            winnerPlayerCode: campaign.winnerPlayerCode,
+            finalScoreLabel: campaign.finalScoreLabel,
+            prizeRefId: campaign.prizeRefId,
+            prizeDeliveredAt: campaign.prizeDeliveredAt?.toISOString() ?? null,
+            proofVerifiedAt: campaign.proofVerifiedAt.toISOString(),
+            proofNote: campaign.proofNote,
+          }
+        : null,
+      ...(counts.optedIn !== undefined ? { alertOptInCount: counts.optedIn } : {}),
+    };
+  }
+
+  private async entryCounts(campaignId: string) {
+    const grouped = await this.prisma.eventCampaignEntry.groupBy({
+      by: ['status'],
+      where: { campaignId },
+      _count: { _all: true },
+    });
+    let confirmed = 0;
+    let waitlisted = 0;
+    for (const row of grouped) {
+      if (row.status === 'CONFIRMED') confirmed = row._count._all;
+      if (row.status === 'WAITLISTED') waitlisted = row._count._all;
+    }
+    return { confirmed, waitlisted };
+  }
+
+  async getActiveCampaign(viewerUserId?: string) {
+    const campaign = await this.prisma.eventCampaign.findFirst({
+      where: {
+        status: { in: ['OPEN', 'LIVE', 'COMPLETED'] },
+      },
+      orderBy: [{ popupEnabled: 'desc' }, { updatedAt: 'desc' }],
+      include: {
+        tournament: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            status: true,
+            mode: true,
+            competitionFormat: true,
+          },
+        },
+      },
+    });
+    if (!campaign) {
+      return { success: true, data: { campaign: null, myEntry: null }, error: null };
+    }
+    const [counts, myEntry] = await Promise.all([
+      this.entryCounts(campaign.id),
+      viewerUserId
+        ? this.prisma.eventCampaignEntry.findUnique({
+            where: { campaignId_userId: { campaignId: campaign.id, userId: viewerUserId } },
+            select: {
+              status: true,
+              slotNumber: true,
+              waitlistOrder: true,
+              maskedGameUid: true,
+              noShowCount: true,
+              extensionsUsed: true,
+            },
+          })
+        : null,
+    ]);
+    return {
+      success: true,
+      data: {
+        campaign: this.serializeCampaignSummary(campaign, counts),
+        myEntry,
+      },
+      error: null,
+    };
+  }
+
+  async listPublicCampaigns() {
+    const rows = await this.prisma.eventCampaign.findMany({
+      where: { status: { in: ['OPEN', 'LIVE', 'COMPLETED'] } },
+      orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+      take: 20,
+      include: {
+        tournament: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            status: true,
+            mode: true,
+            competitionFormat: true,
+          },
+        },
+      },
+    });
+    const campaigns = await Promise.all(
+      rows.map(async (row) => {
+        const counts = await this.entryCounts(row.id);
+        return this.serializeCampaignSummary(row, counts);
+      }),
+    );
+    return { success: true, data: { campaigns }, error: null };
+  }
+
+  async getCampaignHub(slug: string, viewerUserId?: string) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    const [counts, myEntry, optIn, myMatches, pendingMatchesCount, verifiedMatchesCount, confirmedEntries] =
+      await Promise.all([
+        this.entryCounts(campaign.id),
+        viewerUserId
+          ? this.prisma.eventCampaignEntry.findUnique({
+              where: { campaignId_userId: { campaignId: campaign.id, userId: viewerUserId } },
+              include: {
+                registration: {
+                  select: {
+                    id: true,
+                    status: true,
+                    group: { select: { id: true, name: true } },
+                  },
+                },
+              },
+            })
+          : null,
+        viewerUserId
+          ? this.prisma.eventCampaignAlertOptIn.findUnique({
+              where: { topic_userId: { topic: 'NEXT_EVENT_CUP', userId: viewerUserId } },
+              select: { id: true },
+            })
+          : null,
+        viewerUserId
+          ? this.prisma.match.findMany({
+              where: {
+                tournamentId: campaign.tournamentId,
+                fixture: {
+                  OR: [
+                    { homeRegistration: { members: { some: { userId: viewerUserId } } } },
+                    { awayRegistration: { members: { some: { userId: viewerUserId } } } },
+                  ],
+                },
+              },
+              orderBy: { fixture: { sequence: 'asc' } },
+              take: 12,
+              include: {
+                fixture: {
+                  include: {
+                    homeRegistration: {
+                      include: {
+                        members: {
+                          include: {
+                            user: {
+                              select: {
+                                id: true,
+                                fullName: true,
+                                player: { select: { playerCode: true, identity: { select: { inGameName: true } } } },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    awayRegistration: {
+                      include: {
+                        members: {
+                          include: {
+                            user: {
+                              select: {
+                                id: true,
+                                fullName: true,
+                                player: { select: { playerCode: true, identity: { select: { inGameName: true } } } },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                confirmedResult: { select: { homeScore: true, awayScore: true } },
+              },
+            })
+          : [],
+        this.prisma.match.count({
+          where: { tournamentId: campaign.tournamentId, status: { in: ['UNSCHEDULED', 'SCHEDULED', 'LIVE'] } },
+        }),
+        this.prisma.match.count({
+          where: { tournamentId: campaign.tournamentId, status: 'COMPLETED' },
+        }),
+        // Strictly privacy-safe public roster: slot #, display name, playerCode, group, verified flag (NO PII / NO UID).
+        this.prisma.eventCampaignEntry.findMany({
+          where: { campaignId: campaign.id, status: 'CONFIRMED' },
+          orderBy: [{ slotNumber: 'asc' }, { joinedAt: 'asc' }],
+          take: 1024,
+          select: {
+            slotNumber: true,
+            registration: {
+              select: {
+                entryName: true,
+                group: { select: { name: true } },
+              },
+            },
+            user: {
+              select: {
+                fullName: true,
+                player: {
+                  select: {
+                    playerCode: true,
+                    identity: { select: { inGameName: true, isVerified: true } },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ]);
+
+    const viewerProfile = viewerUserId
+      ? await this.prisma.player.findUnique({
+          where: { userId: viewerUserId },
+          select: {
+            playerCode: true,
+            identity: { select: { inGameName: true, gameUid: true, isVerified: true } },
+          },
+        })
+      : null;
+
+    const groups = campaign.tournament.groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      rows: group.registrations
+        .map((reg) => {
+          const member = reg.members[0]?.user;
+          return {
+            registrationId: reg.id,
+            playerName:
+              reg.entryName ||
+              member?.player?.identity?.inGameName ||
+              member?.fullName ||
+              'Player',
+            playerCode: member?.player?.playerCode ?? null,
+            played: reg.standing?.played ?? 0,
+            wins: reg.standing?.wins ?? 0,
+            draws: reg.standing?.draws ?? 0,
+            losses: reg.standing?.losses ?? 0,
+            goalDifference: reg.standing?.goalDifference ?? 0,
+            points: reg.standing?.points ?? 0,
+          };
+        })
+        .sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference),
+    }));
+
+    const mappedMyMatches = myMatches.map((m) => {
+      const homeUser = m.fixture.homeRegistration?.members[0]?.user;
+      const awayUser = m.fixture.awayRegistration?.members[0]?.user;
+      const isHome = homeUser?.id === viewerUserId;
+      const opponent = isHome ? awayUser : homeUser;
+      return {
+        matchId: m.id,
+        roundName: m.fixture.roundName,
+        status: m.status,
+        scheduledAt: m.fixture.scheduledAt?.toISOString() ?? null,
+        opponentName: opponent?.player?.identity?.inGameName || opponent?.fullName || 'TBD',
+        opponentPlayerCode: opponent?.player?.playerCode ?? null,
+        homeName: homeUser?.player?.identity?.inGameName || homeUser?.fullName || 'TBD',
+        awayName: awayUser?.player?.identity?.inGameName || awayUser?.fullName || 'TBD',
+        myReady: isHome ? Boolean(m.homeReadyAt) : Boolean(m.awayReadyAt),
+        opponentReady: isHome ? Boolean(m.awayReadyAt) : Boolean(m.homeReadyAt),
+        score: m.confirmedResult
+          ? { home: m.confirmedResult.homeScore, away: m.confirmedResult.awayScore }
+          : null,
+      };
+    });
+
+    const participants = confirmedEntries.map((entry, idx) => ({
+      slotNumber: entry.slotNumber ?? idx + 1,
+      displayName:
+        entry.registration.entryName ||
+        entry.user.player?.identity?.inGameName ||
+        entry.user.fullName,
+      playerCode: entry.user.player?.playerCode ?? null,
+      groupName: entry.registration.group?.name ?? null,
+      isVerified: entry.user.player?.identity?.isVerified ?? false,
+    }));
+
+    return {
+      success: true,
+      data: {
+        campaign: this.serializeCampaignSummary(campaign, counts),
+        registrationClosed: campaign.status === 'OPEN' && campaign.tournament.status !== 'REGISTRATION_OPEN',
+        progress: {
+          matchesVerified: verifiedMatchesCount,
+          matchesPending: pendingMatchesCount,
+          totalGroups: campaign.tournament.groups.length,
+        },
+        myEntry: myEntry
+          ? {
+              status: myEntry.status,
+              slotNumber: myEntry.slotNumber,
+              waitlistOrder: myEntry.waitlistOrder,
+              groupName: myEntry.registration.group?.name ?? null,
+              maskedGameUid: myEntry.maskedGameUid,
+              noShowCount: myEntry.noShowCount,
+              extensionsUsed: myEntry.extensionsUsed,
+              joinedAt: myEntry.joinedAt.toISOString(),
+            }
+          : null,
+        myProfile: viewerProfile
+          ? {
+              playerCode: viewerProfile.playerCode,
+              inGameName: viewerProfile.identity?.inGameName ?? null,
+              maskedGameUid: maskGameUid(viewerProfile.identity?.gameUid),
+              hasGameUid: Boolean(normalizeGameUid(viewerProfile.identity?.gameUid)),
+              isVerified: viewerProfile.identity?.isVerified ?? false,
+            }
+          : null,
+        alertOptedIn: Boolean(optIn),
+        myMatches: mappedMyMatches,
+        participants,
+        groups,
+      },
+      error: null,
+    };
+  }
+
+  async register(slug: string, userId: string, dto: RegisterEventCupDto) {
+    const cleanedSlug = slug.trim().toLowerCase();
+    const idempotencyKey = dto.idempotencyKey?.trim().slice(0, 100) || null;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        fullName: true,
+        status: true,
+        player: {
+          select: {
+            id: true,
+            playerCode: true,
+            identity: { select: { inGameName: true, gameUid: true } },
+          },
+        },
+      },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: { code: 'ACCOUNT_INACTIVE', message: 'An active player account is required to join.' },
+      });
+    }
+
+    const suppliedUid = normalizeGameUid(dto.gameUid);
+    const savedUid = normalizeGameUid(user.player?.identity?.gameUid);
+    const normalizedGameUid = suppliedUid ?? savedUid;
+    if (!normalizedGameUid) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'GAME_UID_REQUIRED',
+          message: 'Enter your FC Mobile Game UID (4+ characters) to register and prevent duplicate accounts.',
+        },
+      });
+    }
+    const maskedGameUid = maskGameUid(normalizedGameUid);
+    const entryDisplayName = user.player?.identity?.inGameName || user.fullName;
+
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const lockedRows = await tx.$queryRaw<LockedCampaignRow[]>(Prisma.sql`
+          SELECT id, "tournamentId", slug, status, "slotCap", "registrationDeadlineAt"
+          FROM "event_campaigns"
+          WHERE slug = ${cleanedSlug}
+          FOR UPDATE
+        `);
+        const campaign = lockedRows[0];
+        if (!campaign || campaign.status === 'DRAFT' || campaign.status === 'ARCHIVED') {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: { code: 'EVENT_CAMPAIGN_NOT_FOUND', message: 'Event Cup campaign not found.' },
+          });
+        }
+        if (campaign.status !== 'OPEN') {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: { code: 'EVENT_REG_CLOSED', message: 'Registrations are closed for this Event Cup.' },
+          });
+        }
+        const linkedTournament = await tx.tournament.findUnique({
+          where: { id: campaign.tournamentId },
+          select: { status: true },
+        });
+        if (!linkedTournament || linkedTournament.status !== 'REGISTRATION_OPEN') {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'EVENT_REG_CLOSED',
+              message: 'Registrations are closed while groups and fixtures are being prepared.',
+            },
+          });
+        }
+        if (campaign.registrationDeadlineAt && campaign.registrationDeadlineAt.getTime() < Date.now()) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: { code: 'EVENT_DEADLINE_PASSED', message: 'The registration deadline has passed.' },
+          });
+        }
+
+        // Idempotent submit key check
+        if (idempotencyKey) {
+          const sameKey = await tx.eventCampaignEntry.findUnique({
+            where: { campaignId_idempotencyKey: { campaignId: campaign.id, idempotencyKey } },
+          });
+          if (sameKey) {
+            return { entry: sameKey, idempotent: true, tournamentId: campaign.tournamentId };
+          }
+        }
+
+        // Existing user entry check
+        const existingEntry = await tx.eventCampaignEntry.findUnique({
+          where: { campaignId_userId: { campaignId: campaign.id, userId } },
+        });
+        if (existingEntry) {
+          if (existingEntry.status === 'DISQUALIFIED') {
+            throw new ForbiddenException({
+              success: false,
+              data: null,
+              error: { code: 'EVENT_DISQUALIFIED', message: 'This account is ineligible for this Event Cup due to prior no-shows.' },
+            });
+          }
+          if (existingEntry.status === 'CONFIRMED' || existingEntry.status === 'WAITLISTED') {
+            return { entry: existingEntry, idempotent: true, tournamentId: campaign.tournamentId };
+          }
+        }
+
+        // Normalized Game UID duplicate prevention across accounts in this campaign
+        const duplicateUid = await tx.eventCampaignEntry.findFirst({
+          where: {
+            campaignId: campaign.id,
+            normalizedGameUid,
+            status: { in: ['CONFIRMED', 'WAITLISTED'] },
+            userId: { not: userId },
+          },
+          select: { id: true },
+        });
+        if (duplicateUid) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'DUPLICATE_GAME_UID',
+              message: 'This FC Mobile Game UID is already registered in this Event Cup.',
+            },
+          });
+        }
+
+        // Save Game UID on player identity if missing (without overwriting a locked/verified UID)
+        if (user.player?.identity && !user.player.identity.gameUid && suppliedUid) {
+          const uidTaken = await tx.playerIdentity.findFirst({
+            where: { gameUid: suppliedUid, playerId: { not: user.player.id } },
+            select: { id: true },
+          });
+          if (!uidTaken) {
+            await tx.playerIdentity.updateMany({
+              where: { playerId: user.player.id, gameUid: null },
+              data: { gameUid: suppliedUid },
+            });
+          }
+        }
+
+        const confirmedCount = await tx.eventCampaignEntry.count({
+          where: { campaignId: campaign.id, status: 'CONFIRMED' },
+        });
+
+        let assignedStatus: 'CONFIRMED' | 'WAITLISTED' = 'CONFIRMED';
+        let slotNumber: number | null = null;
+        let waitlistOrder: number | null = null;
+        if (confirmedCount < campaign.slotCap) {
+          assignedStatus = 'CONFIRMED';
+          const usedSlots = await tx.eventCampaignEntry.findMany({
+            where: { campaignId: campaign.id, status: 'CONFIRMED', slotNumber: { not: null } },
+            select: { slotNumber: true },
+          });
+          const taken = new Set(usedSlots.map((r) => r.slotNumber!));
+          slotNumber = 1;
+          while (taken.has(slotNumber)) slotNumber += 1;
+        } else {
+          assignedStatus = 'WAITLISTED';
+          const maxWait = await tx.eventCampaignEntry.aggregate({
+            where: { campaignId: campaign.id, status: 'WAITLISTED' },
+            _max: { waitlistOrder: true },
+          });
+          waitlistOrder = (maxWait._max.waitlistOrder ?? 0) + 1;
+        }
+
+        const regStatus = assignedStatus === 'CONFIRMED' ? 'APPROVED' : 'PENDING';
+        let registrationId: string;
+
+        if (existingEntry) {
+          await tx.tournamentRegistration.update({
+            where: { id: existingEntry.registrationId },
+            data: { status: regStatus, entryName: entryDisplayName },
+          });
+          registrationId = existingEntry.registrationId;
+        } else {
+          const existingReg = await tx.tournamentRegistration.findFirst({
+            where: { tournamentId: campaign.tournamentId, registeredByUserId: userId },
+            select: { id: true },
+          });
+          if (existingReg) {
+            await tx.tournamentRegistration.update({
+              where: { id: existingReg.id },
+              data: { status: regStatus, entryName: entryDisplayName },
+            });
+            registrationId = existingReg.id;
+          } else {
+            const reg = await tx.tournamentRegistration.create({
+              data: {
+                id: randomUUID(),
+                tournamentId: campaign.tournamentId,
+                registeredByUserId: userId,
+                entryName: entryDisplayName,
+                sortOrder: slotNumber ?? 9999,
+                status: regStatus,
+              },
+            });
+            registrationId = reg.id;
+            await tx.tournamentRegistrationMember.create({
+              data: {
+                id: randomUUID(),
+                tournamentId: campaign.tournamentId,
+                registrationId: reg.id,
+                userId,
+              },
+            });
+          }
+        }
+
+        const entry = existingEntry
+          ? await tx.eventCampaignEntry.update({
+              where: { id: existingEntry.id },
+              data: {
+                status: assignedStatus,
+                slotNumber,
+                waitlistOrder,
+                normalizedGameUid,
+                maskedGameUid,
+                idempotencyKey,
+                withdrawnAt: null,
+                joinedAt: new Date(),
+              },
+            })
+          : await tx.eventCampaignEntry.create({
+              data: {
+                id: randomUUID(),
+                campaignId: campaign.id,
+                registrationId,
+                userId,
+                status: assignedStatus,
+                slotNumber,
+                waitlistOrder,
+                normalizedGameUid,
+                maskedGameUid,
+                idempotencyKey,
+              },
+            });
+
+        const regDedupeKey = `event-cup:reg:${campaign.id}:${userId}:${entry.status}:${entry.slotNumber ?? entry.waitlistOrder}`;
+        await tx.notification.upsert({
+          where: { dedupeKey: regDedupeKey },
+          create: {
+            id: randomUUID(),
+            userId,
+            type: assignedStatus === 'CONFIRMED' ? 'TOURNAMENT_APPLICATION_APPROVED' : 'TOURNAMENT_APPLICATION_SUBMITTED',
+            title: assignedStatus === 'CONFIRMED' ? `Slot #${slotNumber} Confirmed` : `Waitlist #${waitlistOrder}`,
+            message:
+              assignedStatus === 'CONFIRMED'
+                ? 'Your free Event Cup slot is confirmed. Save your Entry Pass PNG!'
+                : 'Event Cup is full right now. You are in the FIFO waitlist and will auto-promote if a slot opens.',
+            href: '/event-cup',
+            entityType: 'EventCampaign',
+            entityId: campaign.id,
+            dedupeKey: regDedupeKey,
+            eventAt: new Date(),
+          },
+          update: {},
+        });
+
+        return { entry, idempotent: false, tournamentId: campaign.tournamentId };
+      });
+
+      const counts = await this.entryCounts(result.entry.campaignId);
+      return {
+        success: true,
+        data: {
+          idempotent: result.idempotent,
+          entry: {
+            status: result.entry.status,
+            slotNumber: result.entry.slotNumber,
+            waitlistOrder: result.entry.waitlistOrder,
+            maskedGameUid: result.entry.maskedGameUid,
+          },
+          counts,
+        },
+        error: null,
+      };
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'DUPLICATE_REGISTRATION',
+            message: 'Duplicate registration or FC Mobile Game UID detected for this Event Cup.',
+          },
+        });
+      }
+      throw error;
+    }
+  }
+
+  async withdraw(slug: string, userId: string) {
+    const cleanedSlug = slug.trim().toLowerCase();
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<LockedCampaignRow[]>(Prisma.sql`
+        SELECT id, "tournamentId", slug, status, "slotCap", "registrationDeadlineAt"
+        FROM "event_campaigns"
+        WHERE slug = ${cleanedSlug}
+        FOR UPDATE
+      `);
+      const campaign = lockedRows[0];
+      if (!campaign) {
+        throw new NotFoundException('Event Cup campaign not found.');
+      }
+      if (campaign.status !== 'OPEN') {
+        throw new BadRequestException('Cannot withdraw after registration closes or matches start.');
+      }
+      const linkedTournament = await tx.tournament.findUnique({
+        where: { id: campaign.tournamentId },
+        select: { status: true },
+      });
+      if (!linkedTournament || linkedTournament.status !== 'REGISTRATION_OPEN') {
+        throw new BadRequestException('Cannot withdraw after registration closes for the draw.');
+      }
+
+      const entry = await tx.eventCampaignEntry.findUnique({
+        where: { campaignId_userId: { campaignId: campaign.id, userId } },
+      });
+      if (!entry || !['CONFIRMED', 'WAITLISTED'].includes(entry.status)) {
+        throw new NotFoundException('No active registration found to withdraw.');
+      }
+
+      const freedSlot = entry.status === 'CONFIRMED' ? entry.slotNumber : null;
+      await tx.eventCampaignEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'WITHDRAWN',
+          slotNumber: null,
+          waitlistOrder: null,
+          withdrawnAt: new Date(),
+        },
+      });
+      await tx.tournamentRegistration.update({
+        where: { id: entry.registrationId },
+        data: { status: 'WITHDRAWN' },
+      });
+
+      let promotedUserId: string | null = null;
+      if (freedSlot !== null) {
+        const nextWaitlisted = await tx.eventCampaignEntry.findFirst({
+          where: { campaignId: campaign.id, status: 'WAITLISTED' },
+          orderBy: [{ waitlistOrder: 'asc' }, { joinedAt: 'asc' }],
+        });
+        if (nextWaitlisted) {
+          await tx.eventCampaignEntry.update({
+            where: { id: nextWaitlisted.id },
+            data: {
+              status: 'CONFIRMED',
+              slotNumber: freedSlot,
+              waitlistOrder: null,
+              promotedAt: new Date(),
+            },
+          });
+          await tx.tournamentRegistration.update({
+            where: { id: nextWaitlisted.registrationId },
+            data: { status: 'APPROVED', sortOrder: freedSlot },
+          });
+          promotedUserId = nextWaitlisted.userId;
+
+          const promotedDedupeKey = `event-cup:promoted:${campaign.id}:${nextWaitlisted.userId}:${nextWaitlisted.id}`;
+          await tx.notification.upsert({
+            where: { dedupeKey: promotedDedupeKey },
+            create: {
+              id: randomUUID(),
+              userId: nextWaitlisted.userId,
+              type: 'TOURNAMENT_APPLICATION_APPROVED',
+              title: `You got Slot #${freedSlot}!`,
+              message: 'A slot opened up and you were auto-promoted from the waitlist.',
+              href: '/event-cup',
+              entityType: 'EventCampaign',
+              entityId: campaign.id,
+              dedupeKey: promotedDedupeKey,
+              eventAt: new Date(),
+            },
+            update: {},
+          });
+        }
+      }
+
+      // Compact remaining waitlist order cleanly (1, 2, 3...)
+      const remaining = await tx.eventCampaignEntry.findMany({
+        where: { campaignId: campaign.id, status: 'WAITLISTED' },
+        orderBy: [{ waitlistOrder: 'asc' }, { joinedAt: 'asc' }],
+        select: { id: true },
+      });
+      for (let i = 0; i < remaining.length; i += 1) {
+        await tx.eventCampaignEntry.update({
+          where: { id: remaining[i].id },
+          data: { waitlistOrder: i + 1 },
+        });
+      }
+
+      return { withdrawn: true, promotedUserId, freedSlot, campaignId: campaign.id };
+    });
+
+    const counts = await this.entryCounts(outcome.campaignId);
+    return { success: true, data: { ...outcome, counts }, error: null };
+  }
+
+  async optInNextEventAlert(slug: string, userId: string) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    await this.prisma.eventCampaignAlertOptIn.upsert({
+      where: { topic_userId: { topic: 'NEXT_EVENT_CUP', userId } },
+      create: {
+        id: randomUUID(),
+        campaignId: campaign.id,
+        userId,
+        topic: 'NEXT_EVENT_CUP',
+      },
+      update: { campaignId: campaign.id },
+    });
+    return { success: true, data: { optedIn: true }, error: null };
+  }
+
+  async getShareCardData(slug: string, kindRaw: string | undefined, userId?: string) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    const kind = (kindRaw ?? 'ENTRY_PASS').toUpperCase();
+    const counts = await this.entryCounts(campaign.id);
+
+    if (kind === 'CHAMPION') {
+      return {
+        success: true,
+        data: {
+          kind: 'CHAMPION',
+          theme: campaign.theme,
+          editionLabel: campaign.editionLabel,
+          tournamentName: campaign.tournament.name,
+          displayName: campaign.winnerName || 'Champion TBD',
+          playerCode: campaign.winnerPlayerCode || campaign.tournament.code,
+          finalScoreLabel: campaign.finalScoreLabel || null,
+          prizeLabel: campaign.firstPrize,
+          prizeRefId: campaign.prizeRefId || null,
+          prizeDeliveredAt: campaign.prizeDeliveredAt?.toISOString() ?? null,
+          proofVerified: Boolean(campaign.proofVerifiedAt),
+          disclaimerText: campaign.disclaimerText,
+          shareUrl: `https://fcarena.in/event-cup?slug=${encodeURIComponent(campaign.slug)}`,
+        },
+        error: null,
+      };
+    }
+
+    if (!userId) {
+      throw new ForbiddenException('Sign in to generate your personal Event Cup card.');
+    }
+
+    const [entry, player] = await Promise.all([
+      this.prisma.eventCampaignEntry.findUnique({
+        where: { campaignId_userId: { campaignId: campaign.id, userId } },
+        include: {
+          registration: {
+            select: {
+              entryName: true,
+              group: { select: { name: true } },
+              standing: { select: { wins: true, draws: true, losses: true, played: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.player.findUnique({
+        where: { userId },
+        select: {
+          playerCode: true,
+          user: { select: { fullName: true } },
+          identity: { select: { inGameName: true, gameUid: true, isVerified: true } },
+        },
+      }),
+    ]);
+
+    if (!player) {
+      throw new NotFoundException('Player profile not found.');
+    }
+
+    // Strictly ZERO PII: never include email, phone, DOB, or full gameUid!
+    const displayName =
+      entry?.registration.entryName || player.identity?.inGameName || player.user.fullName;
+    const maskedUid = entry?.maskedGameUid || maskGameUid(player.identity?.gameUid) || '••••';
+
+    return {
+      success: true,
+      data: {
+        kind: kind === 'SEMI_FINAL' ? 'SEMI_FINAL' : 'ENTRY_PASS',
+        theme: campaign.theme,
+        editionLabel: campaign.editionLabel,
+        tournamentName: campaign.tournament.name,
+        displayName,
+        playerCode: player.playerCode,
+        isVerified: player.identity?.isVerified ?? false,
+        slotNumber: entry?.slotNumber ?? null,
+        waitlistOrder: entry?.waitlistOrder ?? null,
+        slotCap: campaign.slotCap,
+        slotsFilled: counts.confirmed,
+        groupName: entry?.registration.group?.name ?? null,
+        maskedGameUid: maskedUid,
+        record: {
+          played: entry?.registration.standing?.played ?? 0,
+          wins: entry?.registration.standing?.wins ?? 0,
+          draws: entry?.registration.standing?.draws ?? 0,
+          losses: entry?.registration.standing?.losses ?? 0,
+        },
+        watchUrl: `https://fcarena.in/watch/${encodeURIComponent(campaign.tournament.code)}`,
+        disclaimerText: campaign.disclaimerText,
+        shareUrl: `https://fcarena.in/register?ref=${encodeURIComponent(player.playerCode)}&utm_source=event_card&utm_campaign=${encodeURIComponent(campaign.slug)}`,
+      },
+      error: null,
+    };
+  }
+
+  async getReferralLeaderboard(slug: string, viewerUserId?: string) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    const [referralLogs, signupLogs, manualFlags, walkoverMatches, entries] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: { action: 'GROWTH_REFERRAL_LINKED', targetType: 'PLAYER_REFERRAL' },
+        select: { actorUserId: true, targetId: true, metadata: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      }),
+      this.prisma.auditLog.findMany({
+        where: { action: 'GROWTH_SIGNUP_ATTRIBUTION', targetType: 'USER' },
+        select: { actorUserId: true, metadata: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      }),
+      this.prisma.eventCampaignReferralFlag.findMany({
+        where: { campaignId: campaign.id },
+      }),
+      this.prisma.eventCampaignWalkoverClaim.findMany({
+        where: {
+          campaignId: campaign.id,
+          status: { in: ['AWARDED_WALKOVER', 'DOUBLE_FORFEIT'] },
+        },
+        select: { matchId: true },
+      }),
+      this.prisma.eventCampaignEntry.findMany({
+        where: { campaignId: campaign.id },
+        select: { userId: true, normalizedGameUid: true, status: true },
+      }),
+    ]);
+
+    const walkoverMatchIds = new Set(walkoverMatches.map((w) => w.matchId));
+    const flagByReferred = new Map(manualFlags.map((f) => [f.referredUserId, f]));
+    const entryByUser = new Map(entries.map((e) => [e.userId, e]));
+
+    // Count duplicate normalized Game UIDs across entries for fraud detection
+    const uidOwners = new Map<string, Set<string>>();
+    for (const entry of entries) {
+      if (!entry.normalizedGameUid) continue;
+      const set = uidOwners.get(entry.normalizedGameUid) ?? new Set<string>();
+      set.add(entry.userId);
+      uidOwners.set(entry.normalizedGameUid, set);
+    }
+
+    const referredIds = [...new Set(referralLogs.map((r) => r.actorUserId).filter((v): v is string => Boolean(v)))];
+    const completedRealMatches = referredIds.length
+      ? await this.prisma.match.findMany({
+          where: {
+            status: 'COMPLETED',
+            ...(walkoverMatchIds.size ? { id: { notIn: [...walkoverMatchIds] } } : {}),
+            fixture: {
+              OR: [
+                { homeRegistration: { members: { some: { userId: { in: referredIds } } } } },
+                { awayRegistration: { members: { some: { userId: { in: referredIds } } } } },
+              ],
+            },
+          },
+          select: {
+            fixture: {
+              select: {
+                homeRegistration: { select: { members: { select: { userId: true } } } },
+                awayRegistration: { select: { members: { select: { userId: true } } } },
+              },
+            },
+          },
+        })
+      : [];
+
+    const activePlayers = new Set<string>();
+    for (const m of completedRealMatches) {
+      for (const mem of m.fixture.homeRegistration?.members ?? []) activePlayers.add(mem.userId);
+      for (const mem of m.fixture.awayRegistration?.members ?? []) activePlayers.add(mem.userId);
+    }
+
+    let eventSignups = 0;
+    let verifiedActive = 0;
+    let pendingOneMatch = 0;
+    let blockedFraud = 0;
+
+    const referrerStats = new Map<
+      string,
+      { referrerUserId: string; code: string; verified: number; pending: number; flagged: number; blocked: number }
+    >();
+
+    for (const log of referralLogs) {
+      const referredId = log.actorUserId;
+      const referrerId = log.targetId;
+      if (!referredId) continue;
+      eventSignups += 1;
+      const meta = (log.metadata && typeof log.metadata === 'object' ? log.metadata : {}) as Record<string, unknown>;
+      const refCode = typeof meta.referralCode === 'string' ? meta.referralCode : 'PLAYER';
+      const bucket = referrerStats.get(referrerId) ?? {
+        referrerUserId: referrerId,
+        code: refCode,
+        verified: 0,
+        pending: 0,
+        flagged: 0,
+        blocked: 0,
+      };
+
+      const manual = flagByReferred.get(referredId);
+      const refEntry = entryByUser.get(referredId);
+      const referrerEntry = entryByUser.get(referrerId);
+      const duplicateUid =
+        Boolean(refEntry?.normalizedGameUid && (uidOwners.get(refEntry.normalizedGameUid)?.size ?? 0) > 1) ||
+        Boolean(
+          refEntry?.normalizedGameUid &&
+            referrerEntry?.normalizedGameUid &&
+            refEntry.normalizedGameUid === referrerEntry.normalizedGameUid,
+        );
+
+      let computedStatus: 'VERIFIED' | 'PENDING' | 'FLAGGED' | 'BLOCKED' = 'PENDING';
+      if (referredId === referrerId || manual?.status === 'BLOCKED') {
+        computedStatus = 'BLOCKED';
+      } else if (manual?.status === 'VERIFIED') {
+        computedStatus = 'VERIFIED';
+      } else if (duplicateUid || manual?.status === 'FLAGGED') {
+        computedStatus = 'FLAGGED';
+      } else if (activePlayers.has(referredId)) {
+        computedStatus = 'VERIFIED';
+      }
+
+      if (computedStatus === 'VERIFIED') {
+        verifiedActive += 1;
+        bucket.verified += 1;
+      } else if (computedStatus === 'PENDING') {
+        pendingOneMatch += 1;
+        bucket.pending += 1;
+      } else if (computedStatus === 'FLAGGED') {
+        blockedFraud += 1;
+        bucket.flagged += 1;
+      } else {
+        blockedFraud += 1;
+        bucket.blocked += 1;
+      }
+      referrerStats.set(referrerId, bucket);
+    }
+
+    const referrerUserIds = [...referrerStats.keys()];
+    const referrerUsers = referrerUserIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: referrerUserIds } },
+          select: {
+            id: true,
+            fullName: true,
+            player: { select: { playerCode: true, identity: { select: { inGameName: true } } } },
+          },
+        })
+      : [];
+    const nameMap = new Map(
+      referrerUsers.map((u) => [u.id, { name: u.player?.identity?.inGameName || u.fullName, code: u.player?.playerCode ?? '' }]),
+    );
+
+    const playersLeaderboard = [...referrerStats.values()]
+      .sort((a, b) => b.verified - a.verified || b.pending - a.pending)
+      .slice(0, 25)
+      .map((row, idx) => ({
+        rank: idx + 1,
+        displayName: nameMap.get(row.referrerUserId)?.name || row.code,
+        playerCode: nameMap.get(row.referrerUserId)?.code || row.code,
+        verified: row.verified,
+        pending: row.pending,
+        flagged: row.flagged + row.blocked,
+      }));
+
+    // Creators (UTM) tab
+    const utmMap = new Map<string, { source: string; campaign: string; signups: number; verified: number; pending: number }>();
+    for (const log of signupLogs) {
+      const meta = (log.metadata && typeof log.metadata === 'object' ? log.metadata : {}) as Record<string, unknown>;
+      const source = typeof meta.source === 'string' ? meta.source.toLowerCase() : 'direct';
+      const camp = typeof meta.campaign === 'string' ? meta.campaign : 'general';
+      const key = `${source}::${camp}`;
+      const bucket = utmMap.get(key) ?? { source, campaign: camp, signups: 0, verified: 0, pending: 0 };
+      bucket.signups += 1;
+      if (log.actorUserId && activePlayers.has(log.actorUserId)) bucket.verified += 1;
+      else bucket.pending += 1;
+      utmMap.set(key, bucket);
+    }
+
+    const creators = [...utmMap.values()]
+      .sort((a, b) => b.verified - a.verified || b.signups - a.signups)
+      .slice(0, 20)
+      .map((row, idx) => ({ rank: idx + 1, ...row }));
+
+    const viewerPlayer = viewerUserId
+      ? await this.prisma.player.findUnique({ where: { userId: viewerUserId }, select: { playerCode: true } })
+      : null;
+
+    return {
+      success: true,
+      data: {
+        kpis: { eventSignups, verifiedActive, pendingOneMatch, blockedFraud },
+        players: playersLeaderboard,
+        creators,
+        myReferralCode: viewerPlayer?.playerCode ?? null,
+      },
+      error: null,
+    };
+  }
+
+  async submitWalkoverClaim(slug: string, matchId: string, userId: string, dto: SubmitWalkoverClaimDto) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        fixture: {
+          include: {
+            homeRegistration: { include: { members: true } },
+            awayRegistration: { include: { members: true } },
+          },
+        },
+        chatMessages: {
+          where: { senderUserId: userId, deletedAt: null },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+        timeProposals: {
+          where: { OR: [{ proposedByUserId: userId }, { confirmedByUserId: userId }] },
+          orderBy: { createdAt: 'asc' },
+          take: 5,
+          select: { status: true, createdAt: true, confirmedAt: true },
+        },
+      },
+    });
+    if (!match || match.tournamentId !== campaign.tournamentId) {
+      throw new NotFoundException('Match not found in this Event Cup.');
+    }
+    if (['COMPLETED', 'CANCELLED'].includes(match.status)) {
+      throw new BadRequestException('This match is already completed or cancelled.');
+    }
+
+    const homeIds = match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
+    const awayIds = match.fixture.awayRegistration?.members.map((m) => m.userId) ?? [];
+    const isHome = homeIds.includes(userId);
+    const isAway = awayIds.includes(userId);
+    if (!isHome && !isAway) {
+      throw new ForbiddenException('Only match participants can submit a walkover claim.');
+    }
+    const opponentUserId = isHome ? awayIds[0] : homeIds[0];
+    if (!opponentUserId) {
+      throw new BadRequestException('Opponent has not been assigned yet.');
+    }
+
+    // Anti-abuse proof gate: claimant must have actually tried contacting/waiting before claiming
+    const readyAt = isHome ? match.homeReadyAt : match.awayReadyAt;
+    const chatAt = match.chatMessages[0]?.createdAt ?? null;
+    const proposalAt = match.timeProposals[0]?.createdAt ?? null;
+    const acceptedProposal = match.timeProposals.some((p) => p.status === 'ACCEPTED');
+    const candidates = [readyAt, chatAt, proposalAt].filter((d): d is Date => Boolean(d));
+    if (candidates.length === 0) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'WALKOVER_PROOF_REQUIRED',
+          message: 'Ping your opponent in Match Chat, propose a time, or tap I’m Ready before requesting a walkover.',
+        },
+      });
+    }
+    const earliestAttempt = Math.min(...candidates.map((d) => d.getTime()));
+    const graceMs = Math.max(campaign.graceMinutes, 5) * 60_000;
+    if (!acceptedProposal && Date.now() - earliestAttempt < graceMs) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'GRACE_PERIOD_ACTIVE',
+          message: `Please wait at least ${campaign.graceMinutes} minutes after contacting your opponent before requesting a walkover.`,
+        },
+      });
+    }
+
+    const existingPending = await this.prisma.eventCampaignWalkoverClaim.findFirst({
+      where: { campaignId: campaign.id, matchId, claimantUserId: userId, status: 'PENDING' },
+      select: { id: true },
+    });
+    if (existingPending) {
+      throw new ConflictException('You already have a pending claim for this match.');
+    }
+
+    const safeShot = dto.screenshotUrl ? isSafeHttpsUrl(dto.screenshotUrl) : null;
+    if (dto.screenshotUrl && !safeShot) {
+      throw new BadRequestException('Screenshot proof URL must use HTTPS.');
+    }
+
+    const claim = await this.prisma.eventCampaignWalkoverClaim.create({
+      data: {
+        id: randomUUID(),
+        campaignId: campaign.id,
+        matchId,
+        claimantUserId: userId,
+        opponentUserId,
+        kind: 'WALKOVER',
+        reason: dto.reason.trim(),
+        screenshotUrl: safeShot,
+        status: 'PENDING',
+      },
+    });
+    return { success: true, data: { claim }, error: null };
+  }
+
+  async submitExtensionRequest(slug: string, matchId: string, userId: string, dto: SubmitExtensionRequestDto) {
+    const campaign = await this.getCampaignBySlug(slug, false);
+    const entry = await this.prisma.eventCampaignEntry.findUnique({
+      where: { campaignId_userId: { campaignId: campaign.id, userId } },
+    });
+    if (!entry) {
+      throw new ForbiddenException('Join the Event Cup before requesting an extension.');
+    }
+    if (entry.extensionsUsed >= campaign.maxExtensionsPerPlayer) {
+      throw new BadRequestException(
+        `You have already used your ${campaign.maxExtensionsPerPlayer} allowed extension(s) for this Event Cup.`,
+      );
+    }
+
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        fixture: {
+          include: {
+            homeRegistration: { include: { members: true } },
+            awayRegistration: { include: { members: true } },
+          },
+        },
+      },
+    });
+    if (!match || match.tournamentId !== campaign.tournamentId) {
+      throw new NotFoundException('Match not found in this Event Cup.');
+    }
+    const homeIds = match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
+    const awayIds = match.fixture.awayRegistration?.members.map((m) => m.userId) ?? [];
+    const isHome = homeIds.includes(userId);
+    const isAway = awayIds.includes(userId);
+    if (!isHome && !isAway) {
+      throw new ForbiddenException('Only match participants can request an extension.');
+    }
+    const opponentUserId = isHome ? awayIds[0] : homeIds[0];
+    if (!opponentUserId) throw new BadRequestException('Opponent not assigned yet.');
+
+    const claim = await this.prisma.eventCampaignWalkoverClaim.create({
+      data: {
+        id: randomUUID(),
+        campaignId: campaign.id,
+        matchId,
+        claimantUserId: userId,
+        opponentUserId,
+        kind: 'EXTENSION',
+        reason: dto.reason.trim(),
+        status: 'PENDING',
+      },
+    });
+    return { success: true, data: { claim }, error: null };
+  }
+
+  // ==================== SUPER_ADMIN ONLY CONTROLS ====================
+
+  async adminList(adminUserId: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const rows = await this.prisma.eventCampaign.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        tournament: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            status: true,
+            mode: true,
+            competitionFormat: true,
+          },
+        },
+        _count: {
+          select: {
+            alertOptIns: true,
+            walkoverClaims: { where: { status: 'PENDING' } },
+          },
+        },
+      },
+    });
+    const campaigns = await Promise.all(
+      rows.map(async (row) => {
+        const counts = await this.entryCounts(row.id);
+        return {
+          ...this.serializeCampaignSummary(row, { ...counts, optedIn: row._count.alertOptIns }),
+          pendingClaimsCount: row._count.walkoverClaims,
+        };
+      }),
+    );
+    return { success: true, data: { campaigns }, error: null };
+  }
+
+  async adminCreate(adminUserId: string, dto: CreateEventCampaignDto) {
+    await this.assertSuperAdmin(adminUserId);
+
+    const targetLeague = dto.leagueId
+      ? await this.prisma.league.findUnique({ where: { id: dto.leagueId }, select: { id: true } })
+      : await this.prisma.league.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+
+    if (!targetLeague) {
+      throw new BadRequestException('Create an official FC ARENA community league first before creating an Event Cup.');
+    }
+
+    const baseSlug = (dto.slug?.trim().toLowerCase() || slugifyCampaign(dto.name));
+    const slugTaken = await this.prisma.eventCampaign.findUnique({ where: { slug: baseSlug }, select: { id: true } });
+    const slug = slugTaken ? `${baseSlug}-${Date.now().toString(36).slice(-4)}` : baseSlug;
+    const tCode = `EC-${slug.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10)}-${Math.floor(100 + Math.random() * 899)}`;
+
+    const slotCap = dto.slotCap ?? 32;
+    const windowHours = dto.matchWindowHours ?? 24;
+    const shape = resolveCompetitionShape(
+      dto.competitionFormat,
+      dto.legType,
+      dto.qualifiersPerGroup,
+    );
+    const campaignStatus = dto.status ?? 'DRAFT';
+    const tourneyStatus =
+      campaignStatus === 'OPEN'
+        ? 'REGISTRATION_OPEN'
+        : campaignStatus === 'LIVE'
+          ? 'ACTIVE'
+          : campaignStatus === 'COMPLETED'
+            ? 'COMPLETED'
+            : 'DRAFT';
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const tournament = await tx.tournament.create({
+        data: {
+          id: randomUUID(),
+          leagueId: targetLeague.id,
+          createdByUserId: adminUserId,
+          name: dto.name.trim(),
+          code: tCode,
+          description: dto.editionLabel ?? 'Official Free-to-Play Monthly Event Cup',
+          mode: 'SOLO',
+          format: shape.format,
+          competitionFormat: shape.competitionFormat,
+          groupMode: shape.groupMode,
+          legType: shape.legType,
+          visibility: 'PUBLIC',
+          registrationMode: 'ADMIN_ONLY',
+          teamSize: 1,
+          maxEntries: slotCap,
+          qualifiersPerGroup: shape.qualifiersPerGroup,
+          status: tourneyStatus,
+          resultDeadlineHours: windowHours,
+          registrationOpenedAt: campaignStatus === 'OPEN' ? new Date() : null,
+        },
+        select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+      });
+
+      const campaign = await tx.eventCampaign.create({
+        data: {
+          id: randomUUID(),
+          tournamentId: tournament.id,
+          createdByUserId: adminUserId,
+          slug,
+          editionLabel: dto.editionLabel?.trim() || 'Season 1 · Solo',
+          theme: dto.theme ?? 'TOTS',
+          status: campaignStatus,
+          slotCap,
+          registrationDeadlineAt: dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null,
+          windowStartHourIst: dto.windowStartHourIst ?? 7,
+          matchWindowHours: windowHours,
+          graceMinutes: dto.graceMinutes ?? 15,
+          walkoverScore: dto.walkoverScore ?? 3,
+          maxExtensionsPerPlayer: dto.maxExtensionsPerPlayer ?? 1,
+          firstPrize: dto.firstPrize?.trim() || 'Star Pass',
+          secondPrize: dto.secondPrize?.trim() || 'Google Play Redeem Code',
+          topReferrerPrize: dto.topReferrerPrize?.trim() || 'Mini Code + Exclusive Legend Frame',
+          semiFinalistPerk: dto.semiFinalistPerk?.trim() || null,
+          safetyNotice: dto.safetyNotice?.trim() || DEFAULT_SAFETY_NOTICE,
+          disclaimerText: dto.disclaimerText?.trim() || DEFAULT_DISCLAIMER,
+          sponsorEnabled: dto.sponsorEnabled ?? false,
+          sponsorName: dto.sponsorName?.trim() || null,
+          sponsorUrl: dto.sponsorUrl ? isSafeHttpsUrl(dto.sponsorUrl) : null,
+          timelineJson: buildEventTimeline(shape.formatLabel, shape.competitionFormat) as unknown as Prisma.InputJsonValue,
+          popupEnabled: dto.popupEnabled ?? false,
+          bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null,
+        },
+      });
+      return { ...campaign, tournament };
+    });
+
+    return {
+      success: true,
+      data: { campaign: this.serializeCampaignSummary(created, { confirmed: 0, waitlisted: 0, optedIn: 0 }) },
+      error: null,
+    };
+  }
+
+  async adminUpdate(adminUserId: string, id: string, dto: UpdateEventCampaignDto) {
+    await this.assertSuperAdmin(adminUserId);
+    const existing = await this.prisma.eventCampaign.findUnique({
+      where: { id },
+      include: { tournament: true },
+    });
+    if (!existing) throw new NotFoundException('Event Cup campaign not found.');
+
+    const nextShape =
+      dto.competitionFormat !== undefined || dto.legType !== undefined || dto.qualifiersPerGroup !== undefined
+        ? resolveCompetitionShape(
+            dto.competitionFormat ?? existing.tournament.competitionFormat,
+            dto.legType ?? existing.tournament.legType,
+            dto.qualifiersPerGroup ?? existing.tournament.qualifiersPerGroup,
+          )
+        : null;
+
+    if (nextShape && nextShape.competitionFormat !== existing.tournament.competitionFormat) {
+      const fixtureCount = await this.prisma.fixture.count({ where: { tournamentId: existing.tournamentId } });
+      if (fixtureCount > 0) {
+        throw new ConflictException('Cannot change competition format after fixtures are generated.');
+      }
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.name || dto.slotCap !== undefined || dto.status || dto.matchWindowHours !== undefined || nextShape) {
+        const nextStatus = dto.status
+          ? dto.status === 'OPEN'
+            ? 'REGISTRATION_OPEN'
+            : dto.status === 'LIVE'
+              ? 'ACTIVE'
+              : dto.status === 'COMPLETED'
+                ? 'COMPLETED'
+                : dto.status === 'ARCHIVED'
+                  ? 'CANCELLED'
+                  : 'DRAFT'
+          : undefined;
+        await tx.tournament.update({
+          where: { id: existing.tournamentId },
+          data: {
+            ...(dto.name ? { name: dto.name.trim() } : {}),
+            ...(dto.slotCap !== undefined ? { maxEntries: dto.slotCap } : {}),
+            ...(dto.matchWindowHours !== undefined ? { resultDeadlineHours: dto.matchWindowHours } : {}),
+            ...(nextStatus ? { status: nextStatus } : {}),
+            ...(nextShape
+              ? {
+                  format: nextShape.format,
+                  competitionFormat: nextShape.competitionFormat,
+                  groupMode: nextShape.groupMode,
+                  legType: nextShape.legType,
+                  qualifiersPerGroup: nextShape.qualifiersPerGroup,
+                }
+              : {}),
+          },
+        });
+      }
+
+      return tx.eventCampaign.update({
+        where: { id },
+        data: {
+          ...(nextShape
+            ? { timelineJson: buildEventTimeline(nextShape.formatLabel, nextShape.competitionFormat) as unknown as Prisma.InputJsonValue }
+            : {}),
+          ...(dto.editionLabel !== undefined ? { editionLabel: dto.editionLabel.trim() } : {}),
+          ...(dto.theme !== undefined ? { theme: dto.theme } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.slotCap !== undefined ? { slotCap: dto.slotCap } : {}),
+          ...(dto.registrationDeadlineAt !== undefined
+            ? { registrationDeadlineAt: dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null }
+            : {}),
+          ...(dto.windowStartHourIst !== undefined ? { windowStartHourIst: dto.windowStartHourIst } : {}),
+          ...(dto.matchWindowHours !== undefined ? { matchWindowHours: dto.matchWindowHours } : {}),
+          ...(dto.graceMinutes !== undefined ? { graceMinutes: dto.graceMinutes } : {}),
+          ...(dto.walkoverScore !== undefined ? { walkoverScore: dto.walkoverScore } : {}),
+          ...(dto.maxExtensionsPerPlayer !== undefined ? { maxExtensionsPerPlayer: dto.maxExtensionsPerPlayer } : {}),
+          ...(dto.firstPrize !== undefined ? { firstPrize: dto.firstPrize.trim() } : {}),
+          ...(dto.secondPrize !== undefined ? { secondPrize: dto.secondPrize.trim() } : {}),
+          ...(dto.topReferrerPrize !== undefined ? { topReferrerPrize: dto.topReferrerPrize.trim() } : {}),
+          ...(dto.semiFinalistPerk !== undefined ? { semiFinalistPerk: dto.semiFinalistPerk?.trim() || null } : {}),
+          ...(dto.safetyNotice !== undefined ? { safetyNotice: dto.safetyNotice.trim() } : {}),
+          ...(dto.disclaimerText !== undefined ? { disclaimerText: dto.disclaimerText.trim() } : {}),
+          ...(dto.sponsorEnabled !== undefined ? { sponsorEnabled: dto.sponsorEnabled } : {}),
+          ...(dto.sponsorName !== undefined ? { sponsorName: dto.sponsorName?.trim() || null } : {}),
+          ...(dto.sponsorUrl !== undefined ? { sponsorUrl: dto.sponsorUrl ? isSafeHttpsUrl(dto.sponsorUrl) : null } : {}),
+          ...(dto.popupEnabled !== undefined ? { popupEnabled: dto.popupEnabled } : {}),
+          ...(dto.bumpPopupVersion ? { popupVersion: { increment: 1 } } : {}),
+          ...(dto.bannerImageUrl !== undefined
+            ? { bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null }
+            : {}),
+        },
+        include: {
+          tournament: {
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+          },
+        },
+      });
+    });
+
+    const counts = await this.entryCounts(id);
+    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+  }
+
+  async adminCloseRegistration(adminUserId: string, id: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const existing = await this.prisma.eventCampaign.findUnique({
+      where: { id },
+      include: { tournament: { select: { id: true, status: true } } },
+    });
+    if (!existing) throw new NotFoundException('Event Cup campaign not found.');
+    if (existing.status !== 'OPEN') {
+      throw new BadRequestException('Only an OPEN Event Cup can close registration for the draw.');
+    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.tournament.update({
+        where: { id: existing.tournamentId },
+        data: { status: 'REGISTRATION_CLOSED' },
+      });
+      return tx.eventCampaign.findUniqueOrThrow({
+        where: { id },
+        include: {
+          tournament: {
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+          },
+        },
+      });
+    });
+    const counts = await this.entryCounts(id);
+    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+  }
+
+  async adminListEntries(adminUserId: string, id: string, status?: string, q?: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const campaign = await this.prisma.eventCampaign.findUnique({
+      where: { id },
+      select: { id: true, slotCap: true },
+    });
+    if (!campaign) throw new NotFoundException('Event Cup campaign not found.');
+
+    const allowedStatuses = new Set(['CONFIRMED', 'WAITLISTED', 'WITHDRAWN', 'DISQUALIFIED']);
+    const normalizedStatus = status?.trim().toUpperCase();
+    const filterStatus =
+      normalizedStatus && normalizedStatus !== 'ALL' && allowedStatuses.has(normalizedStatus)
+        ? normalizedStatus
+        : undefined;
+
+    const rows = await this.prisma.eventCampaignEntry.findMany({
+      where: {
+        campaignId: id,
+        ...(filterStatus ? { status: filterStatus } : {}),
+      },
+      orderBy: [
+        { slotNumber: 'asc' },
+        { waitlistOrder: 'asc' },
+        { joinedAt: 'asc' },
+      ],
+      take: 1024,
+      include: {
+        registration: {
+          select: {
+            entryName: true,
+            status: true,
+            group: { select: { id: true, name: true } },
+          },
+        },
+        user: {
+          select: {
+            fullName: true,
+            player: {
+              select: {
+                playerCode: true,
+                identity: { select: { inGameName: true, isVerified: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const query = q?.trim().toLowerCase() || '';
+    const entries = rows
+      .map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        status: row.status,
+        registrationStatus: row.registration.status,
+        slotNumber: row.slotNumber,
+        waitlistOrder: row.waitlistOrder,
+        displayName:
+          row.registration.entryName ||
+          row.user.player?.identity?.inGameName ||
+          row.user.fullName,
+        playerCode: row.user.player?.playerCode ?? null,
+        maskedGameUid: row.maskedGameUid,
+        groupName: row.registration.group?.name ?? null,
+        isVerified: row.user.player?.identity?.isVerified ?? false,
+        noShowCount: row.noShowCount,
+        extensionsUsed: row.extensionsUsed,
+        joinedAt: row.joinedAt.toISOString(),
+        promotedAt: row.promotedAt?.toISOString() ?? null,
+        withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
+      }))
+      .filter((row) => {
+        if (!query) return true;
+        return (
+          row.displayName.toLowerCase().includes(query) ||
+          (row.playerCode?.toLowerCase().includes(query) ?? false) ||
+          (row.groupName?.toLowerCase().includes(query) ?? false) ||
+          (row.maskedGameUid?.toLowerCase().includes(query) ?? false) ||
+          String(row.slotNumber ?? '').includes(query)
+        );
+      });
+
+    const counts = await this.entryCounts(id);
+    return {
+      success: true,
+      data: { entries, counts, slotCap: campaign.slotCap },
+      error: null,
+    };
+  }
+
+  async adminRemoveEntry(
+    adminUserId: string,
+    campaignId: string,
+    entryId: string,
+    dto: AdminRemoveEventEntryDto,
+  ) {
+    await this.assertSuperAdmin(adminUserId);
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<LockedCampaignRow[]>(Prisma.sql`
+        SELECT id, "tournamentId", slug, status, "slotCap", "registrationDeadlineAt"
+        FROM "event_campaigns"
+        WHERE id = ${campaignId}::uuid
+        FOR UPDATE
+      `);
+      const campaign = lockedRows[0];
+      if (!campaign) throw new NotFoundException('Event Cup campaign not found.');
+
+      const entry = await tx.eventCampaignEntry.findFirst({
+        where: { id: entryId, campaignId },
+      });
+      if (!entry) throw new NotFoundException('Entry not found in this Event Cup.');
+      if (!['CONFIRMED', 'WAITLISTED'].includes(entry.status)) {
+        throw new BadRequestException('This entry is already inactive.');
+      }
+
+      const freedSlot = entry.status === 'CONFIRMED' ? entry.slotNumber : null;
+      await tx.eventCampaignEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: dto.status,
+          slotNumber: null,
+          waitlistOrder: null,
+          withdrawnAt: new Date(),
+        },
+      });
+      await tx.tournamentRegistration.update({
+        where: { id: entry.registrationId },
+        data: { status: 'WITHDRAWN' },
+      });
+
+      let promotedUserId: string | null = null;
+      if (freedSlot !== null && campaign.status === 'OPEN') {
+        const nextWaitlisted = await tx.eventCampaignEntry.findFirst({
+          where: { campaignId, status: 'WAITLISTED' },
+          orderBy: [{ waitlistOrder: 'asc' }, { joinedAt: 'asc' }],
+        });
+        if (nextWaitlisted) {
+          await tx.eventCampaignEntry.update({
+            where: { id: nextWaitlisted.id },
+            data: {
+              status: 'CONFIRMED',
+              slotNumber: freedSlot,
+              waitlistOrder: null,
+              promotedAt: new Date(),
+            },
+          });
+          await tx.tournamentRegistration.update({
+            where: { id: nextWaitlisted.registrationId },
+            data: { status: 'APPROVED', sortOrder: freedSlot },
+          });
+          promotedUserId = nextWaitlisted.userId;
+
+          const promotedDedupeKey = `event-cup:promoted:${campaignId}:${nextWaitlisted.userId}:${nextWaitlisted.id}`;
+          await tx.notification.upsert({
+            where: { dedupeKey: promotedDedupeKey },
+            create: {
+              id: randomUUID(),
+              userId: nextWaitlisted.userId,
+              type: 'TOURNAMENT_APPLICATION_APPROVED',
+              title: `You got Slot #${freedSlot}!`,
+              message: 'A slot opened up and you were auto-promoted from the waitlist.',
+              href: '/event-cup',
+              entityType: 'EventCampaign',
+              entityId: campaignId,
+              dedupeKey: promotedDedupeKey,
+              eventAt: new Date(),
+            },
+            update: {},
+          });
+        }
+      }
+
+      const remaining = await tx.eventCampaignEntry.findMany({
+        where: { campaignId, status: 'WAITLISTED' },
+        orderBy: [{ waitlistOrder: 'asc' }, { joinedAt: 'asc' }],
+        select: { id: true },
+      });
+      for (let i = 0; i < remaining.length; i += 1) {
+        await tx.eventCampaignEntry.update({
+          where: { id: remaining[i].id },
+          data: { waitlistOrder: i + 1 },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: `EVENT_CUP_ENTRY_${dto.status}`,
+          targetType: 'EVENT_CAMPAIGN_ENTRY',
+          targetId: entry.id,
+          metadata: {
+            campaignId,
+            userId: entry.userId,
+            freedSlot,
+            promotedUserId,
+            reason: dto.reason?.trim() || null,
+          },
+        },
+      });
+
+      return { removedEntryId: entry.id, status: dto.status, freedSlot, promotedUserId };
+    });
+
+    const counts = await this.entryCounts(campaignId);
+    return { success: true, data: { ...outcome, counts }, error: null };
+  }
+
+  async adminPublishProof(adminUserId: string, id: string, dto: PublishEventProofDto) {
+    await this.assertSuperAdmin(adminUserId);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.eventCampaign.findUnique({ where: { id }, select: { tournamentId: true } });
+      if (!existing) throw new NotFoundException('Event Cup campaign not found.');
+      await tx.tournament.update({
+        where: { id: existing.tournamentId },
+        data: { status: 'COMPLETED' },
+      });
+      return tx.eventCampaign.update({
+        where: { id },
+        data: {
+          status: 'COMPLETED',
+          winnerName: dto.winnerName.trim(),
+          winnerPlayerCode: dto.winnerPlayerCode?.trim().toUpperCase() || null,
+          finalScoreLabel: dto.finalScoreLabel?.trim() || null,
+          prizeRefId: dto.prizeRefId.trim(),
+          prizeDeliveredAt: dto.prizeDeliveredAt ? new Date(dto.prizeDeliveredAt) : new Date(),
+          proofVerifiedAt: new Date(),
+          proofNote: dto.proofNote?.trim() || null,
+        },
+        include: {
+          tournament: {
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+          },
+        },
+      });
+    });
+    const counts = await this.entryCounts(id);
+    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+  }
+
+  async adminBroadcastAlert(adminUserId: string, id: string, dto: BroadcastEventAlertDto) {
+    await this.assertSuperAdmin(adminUserId);
+    const campaign = await this.prisma.eventCampaign.findUnique({ where: { id } });
+    if (!campaign) throw new NotFoundException('Event Cup campaign not found.');
+
+    const audience = dto.audience ?? 'ALL_OPT_IN';
+    let targetIds: string[] = [];
+    if (audience === 'ALL_OPT_IN') {
+      const optIns = await this.prisma.eventCampaignAlertOptIn.findMany({
+        where: { topic: 'NEXT_EVENT_CUP' },
+        select: { userId: true },
+      });
+      targetIds = optIns.map((o) => o.userId);
+    } else if (audience === 'REGISTERED_ONLY') {
+      const regs = await this.prisma.eventCampaignEntry.findMany({
+        where: { campaignId: id, status: { in: ['CONFIRMED', 'WAITLISTED'] } },
+        select: { userId: true },
+      });
+      targetIds = regs.map((r) => r.userId);
+    } else {
+      const users = await this.prisma.user.findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true },
+      });
+      targetIds = users.map((u) => u.id);
+    }
+
+    const uniqueIds = [...new Set(targetIds)];
+    const batchKey = Date.now();
+    if (uniqueIds.length) {
+      await this.prisma.notification.createMany({
+        data: uniqueIds.map((uid) => ({
+          id: randomUUID(),
+          userId: uid,
+          type: 'ANNOUNCEMENT_PUBLISHED',
+          title: dto.title.trim(),
+          message: dto.message.trim(),
+          href: `/event-cup?slug=${encodeURIComponent(campaign.slug)}`,
+          entityType: 'EventCampaign',
+          entityId: campaign.id,
+          dedupeKey: `event-cup:alert:${id}:${uid}:${batchKey}`,
+          eventAt: new Date(),
+        })),
+        skipDuplicates: true,
+      });
+    }
+    return { success: true, data: { notifiedCount: uniqueIds.length }, error: null };
+  }
+
+  async adminListWalkoverClaims(adminUserId: string, id: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const claims = await this.prisma.eventCampaignWalkoverClaim.findMany({
+      where: { campaignId: id },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      take: 100,
+      include: {
+        claimant: { select: { id: true, fullName: true, player: { select: { playerCode: true, identity: { select: { inGameName: true } } } } } },
+        opponent: { select: { id: true, fullName: true, player: { select: { playerCode: true, identity: { select: { inGameName: true } } } } } },
+        match: {
+          include: {
+            fixture: {
+              select: {
+                roundName: true,
+                scheduledAt: true,
+                homeRegistration: { include: { members: { select: { userId: true } } } },
+              },
+            },
+            chatMessages: {
+              where: { deletedAt: null },
+              select: { senderUserId: true, createdAt: true },
+            },
+            timeProposals: {
+              select: { proposedByUserId: true, status: true, startsAt: true },
+            },
+          },
+        },
+      },
+    });
+    return {
+      success: true,
+      data: {
+        claims: claims.map((c) => {
+          const claimantChats = c.match.chatMessages.filter((m) => m.senderUserId === c.claimantUserId).length;
+          const opponentChats = c.match.chatMessages.filter((m) => m.senderUserId === c.opponentUserId).length;
+          const isHomeClaimant =
+            c.match.fixture.homeRegistration?.members.some((m) => m.userId === c.claimantUserId) ?? false;
+          return {
+            id: c.id,
+            matchId: c.matchId,
+            kind: c.kind,
+            status: c.status,
+            reason: c.reason,
+            screenshotUrl: c.screenshotUrl,
+            roundName: c.match.fixture.roundName,
+            scheduledAt: c.match.fixture.scheduledAt?.toISOString() ?? null,
+            claimantName: c.claimant.player?.identity?.inGameName || c.claimant.fullName,
+            claimantCode: c.claimant.player?.playerCode ?? null,
+            claimantReadyAt: (isHomeClaimant ? c.match.homeReadyAt : c.match.awayReadyAt)?.toISOString() ?? null,
+            claimantChats,
+            opponentName: c.opponent.player?.identity?.inGameName || c.opponent.fullName,
+            opponentCode: c.opponent.player?.playerCode ?? null,
+            opponentReadyAt: (isHomeClaimant ? c.match.awayReadyAt : c.match.homeReadyAt)?.toISOString() ?? null,
+            opponentChats,
+            proposalsCount: c.match.timeProposals.length,
+            createdAt: c.createdAt.toISOString(),
+            decidedAt: c.decidedAt?.toISOString() ?? null,
+            decisionNote: c.decisionNote,
+          };
+        }),
+      },
+      error: null,
+    };
+  }
+
+  async adminDecideWalkoverClaim(
+    adminUserId: string,
+    campaignId: string,
+    claimId: string,
+    dto: DecideWalkoverClaimDto,
+  ) {
+    await this.assertSuperAdmin(adminUserId);
+    const campaign = await this.prisma.eventCampaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException('Event Cup campaign not found.');
+    const claim = await this.prisma.eventCampaignWalkoverClaim.findFirst({
+      where: { id: claimId, campaignId },
+      include: {
+        match: {
+          include: {
+            fixture: {
+              include: {
+                homeRegistration: { include: { members: true } },
+                awayRegistration: { include: { members: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!claim) throw new NotFoundException('Claim not found.');
+    if (claim.status !== 'PENDING') throw new ConflictException('This claim has already been decided.');
+
+    if (dto.decision === 'AWARD_WALKOVER' || dto.decision === 'DOUBLE_FORFEIT') {
+      const homeIds = claim.match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
+      const claimantIsHome = homeIds.includes(claim.claimantUserId);
+      const homeScore =
+        dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? campaign.walkoverScore : 0;
+      const awayScore =
+        dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? 0 : campaign.walkoverScore;
+
+      if (this.resultsService && claim.match.status !== 'COMPLETED') {
+        const submitted = await this.resultsService.submitResult(adminUserId, claim.matchId, {
+          homeScore,
+          awayScore,
+        });
+        const subId = submitted.data.submission.id;
+        await this.resultsService.confirmResult(adminUserId, subId);
+      }
+
+      if (dto.decision === 'AWARD_WALKOVER') {
+        const oppEntry = await this.prisma.eventCampaignEntry.findUnique({
+          where: { campaignId_userId: { campaignId, userId: claim.opponentUserId } },
+        });
+        if (oppEntry) {
+          const nextNoShow = oppEntry.noShowCount + 1;
+          await this.prisma.eventCampaignEntry.update({
+            where: { id: oppEntry.id },
+            data: {
+              noShowCount: nextNoShow,
+              ...(nextNoShow >= 2 ? { status: 'DISQUALIFIED' } : {}),
+            },
+          });
+        }
+      }
+    } else if (dto.decision === 'EXTEND') {
+      const hours = dto.extensionHours ?? 6;
+      const baseTime = claim.match.fixture.scheduledAt?.getTime() ?? Date.now();
+      await this.prisma.fixture.update({
+        where: { id: claim.match.fixtureId },
+        data: { scheduledAt: new Date(Math.max(baseTime, Date.now()) + hours * 3_600_000) },
+      });
+      await this.prisma.eventCampaignEntry.updateMany({
+        where: { campaignId, userId: claim.claimantUserId },
+        data: { extensionsUsed: { increment: 1 } },
+      });
+    }
+
+    const nextStatus =
+      dto.decision === 'AWARD_WALKOVER'
+        ? 'AWARDED_WALKOVER'
+        : dto.decision === 'DOUBLE_FORFEIT'
+          ? 'DOUBLE_FORFEIT'
+          : dto.decision === 'EXTEND'
+            ? 'EXTENDED'
+            : 'REJECTED';
+
+    const updated = await this.prisma.eventCampaignWalkoverClaim.update({
+      where: { id: claim.id },
+      data: {
+        status: nextStatus,
+        decidedByUserId: adminUserId,
+        decisionNote: dto.decisionNote?.trim() || null,
+        decidedAt: new Date(),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: adminUserId,
+        action: `EVENT_CUP_${nextStatus}`,
+        targetType: 'EVENT_CAMPAIGN_CLAIM',
+        targetId: claim.id,
+        metadata: {
+          campaignId,
+          matchId: claim.matchId,
+          claimantUserId: claim.claimantUserId,
+          opponentUserId: claim.opponentUserId,
+          decisionNote: dto.decisionNote ?? null,
+        },
+      },
+    });
+    return { success: true, data: { claim: updated }, error: null };
+  }
+
+  async adminReviewReferral(
+    adminUserId: string,
+    campaignId: string,
+    referredUserId: string,
+    dto: ReviewReferralDto,
+  ) {
+    await this.assertSuperAdmin(adminUserId);
+    const flag = await this.prisma.eventCampaignReferralFlag.upsert({
+      where: { campaignId_referredUserId: { campaignId, referredUserId } },
+      create: {
+        id: randomUUID(),
+        campaignId,
+        referredUserId,
+        status: dto.status,
+        reason: dto.reason?.trim() || null,
+        reviewedByUserId: adminUserId,
+        reviewedAt: new Date(),
+      },
+      update: {
+        status: dto.status,
+        reason: dto.reason?.trim() || null,
+        reviewedByUserId: adminUserId,
+        reviewedAt: new Date(),
+      },
+    });
+    return { success: true, data: { flag }, error: null };
+  }
+}

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { prepareCardDownload } from '@/lib/card-download';
+import { CardDownloadReady } from '@/components/experience/card-download-ready';
+import { prepareCardDownload, type CardDownload } from '@/lib/card-download';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
 import {
   renderShareCardBlob,
@@ -22,6 +23,7 @@ export function ShareCardModal({
   const [previewUrl, setPreviewUrl] = useState('');
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(true);
+  const [downloadTicket, setDownloadTicket] = useState<CardDownload | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
 
   const specKey = useMemo(() => JSON.stringify(spec), [spec]);
@@ -31,6 +33,7 @@ export function ShareCardModal({
     let objectUrl = '';
     setBusy(true);
     setStatusMessage('');
+    setDownloadTicket(null);
 
     void renderShareCardBlob(JSON.parse(specKey) as ShareCardSpec, aspect)
       .then((nextBlob) => {
@@ -60,14 +63,13 @@ export function ShareCardModal({
     if (isAndroidApp) {
       try {
         const prepared = await prepareCardDownload(blob, fullName);
-        if (prepared.url) {
-          window.location.assign(prepared.url);
-          trackGrowthEvent('SHARE_CARD_DOWNLOAD');
-          setStatusMessage('Preparing Android download…');
-          return;
-        }
+        setDownloadTicket(prepared);
+        trackGrowthEvent('SHARE_CARD_DOWNLOAD');
+        setStatusMessage('PNG ready! Tap Save PNG ↓ below to download cleanly on Android.');
+        return;
       } catch {
-        // Fall through to standard anchor download if ticket endpoint is unavailable.
+        setStatusMessage('Sign in inside the app to download PNG directly on Android, or use Copy Link.');
+        return;
       }
     }
     const link = document.createElement('a');
@@ -91,12 +93,8 @@ export function ShareCardModal({
         trackGrowthEvent('SHARE_CARD_SHARE');
         return;
       }
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        await navigator.share({ title: 'FC ARENA', url: spec.shareUrl });
-        trackGrowthEvent('SHARE_CARD_SHARE');
-        return;
-      }
-      download();
+      // Never fall back to sharing a website URL when the user tapped Share Image.
+      await download();
     } catch {
       // User dismissed native share sheet.
     }
@@ -192,6 +190,12 @@ export function ShareCardModal({
             Copy Link
           </button>
         </div>
+
+        {downloadTicket ? (
+          <div className="mt-3">
+            <CardDownloadReady card={downloadTicket} previewUrl={previewUrl} hidePreview />
+          </div>
+        ) : null}
 
         {statusMessage ? (
           <p className="mt-3 text-center text-xs font-medium text-[#7dd3fc]" role="status">

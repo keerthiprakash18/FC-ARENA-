@@ -432,5 +432,50 @@ describe(
         }
       },
     );
+
+    it('drops the zoomed square icon-192-v3.png banner and groups Android notifications by entity tag', async () => {
+      send.mockClear();
+      const notification = {
+        id: 'notif-match-1',
+        userId: 'user-1',
+        type: 'MATCH_REMINDER',
+        title: 'Matchday 1 · Due 7 AM IST',
+        message: 'Arun vs Bala — Tap to pick a match time.',
+        href: '/matches/match-1',
+        entityType: 'Match',
+        entityId: 'match-1',
+        createdAt: new Date(),
+      };
+      const device = { id: 'dev-1', userId: 'user-1', sessionId: 'sess-1', token: 'fcm-token-12345678901234567890', enabledAt: new Date(Date.now() - 60_000) };
+      const prisma: any = {
+        pushDevice: {
+          findMany: vi.fn().mockResolvedValue([device]),
+          findFirst: vi.fn().mockResolvedValue(device),
+          update: vi.fn().mockResolvedValue({}),
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        user: {
+          findUnique: vi.fn().mockResolvedValue({ notificationPreferences: {} }),
+          findMany: vi.fn().mockResolvedValue([{ id: 'user-1', notificationPreferences: {} }]),
+        },
+        notification: {
+          findMany: vi.fn().mockResolvedValue([notification]),
+        },
+        pushDelivery: {
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+      const service = new PushService(prisma, { syncForUser: vi.fn() } as any);
+      (service as any).app = {};
+      await service.tick();
+
+      expect(send).toHaveBeenCalledTimes(1);
+      const payload = send.mock.calls[0][0];
+      expect(payload.android.notification.imageUrl).toBeUndefined();
+      expect(payload.android.notification.tag).toBe('Match:match-1');
+      expect(payload.android.notification.color).toBe('#D9B977');
+      expect(payload.android.notification.visibility).toBe('public');
+    });
   },
 );

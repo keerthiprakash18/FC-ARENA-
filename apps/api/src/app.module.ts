@@ -24,6 +24,7 @@ import { OcrModule } from './ocr/ocr.module.js';
 import { PlayerCareerModule } from './player-career/player-career.module.js';
 import { PublicModule } from './public/public.module.js';
 import { ExperienceModule } from './experience/experience.module.js';
+import { EventCupModule } from './event-cup/event-cup.module.js';
 import { FcMobileModule } from './fc-mobile/fc-mobile.module.js';
 import { ArenaModule } from './arena/arena.module.js';
 import { MessagesModule } from './messages/messages.module.js';
@@ -61,6 +62,7 @@ import { TournamentsModule } from './tournaments/tournaments.module.js';
     FantasyModule,
     PublicModule,
     ExperienceModule,
+    EventCupModule,
     FcMobileModule,
     ArenaModule,
     MessagesModule,

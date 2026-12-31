@@ -566,6 +566,12 @@ export default function FcMobileEventsPage() {
           action={
             <div className={styles.headerActions}>
               <Link
+                href="/event-cup"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#0C1722] px-3 text-sm font-bold text-[#D9B977] border border-[#D9B977]/45"
+              >
+                Event Cup →
+              </Link>
+              <Link
                 href="/arena-talk"
                 className="theme-secondary-button inline-flex min-h-11 items-center border px-3 text-sm font-semibold"
               >

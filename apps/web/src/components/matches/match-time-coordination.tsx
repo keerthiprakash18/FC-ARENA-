@@ -119,10 +119,44 @@ export function MatchTimeCoordination({
       {message ? <p role="status" className="theme-success mt-3 text-sm">{message}</p> : null}
 
       {isParticipant ? (
-        <form
-          className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={event => { event.preventDefault(); void mutate('create'); }}
-        >
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick IST time slots">
+            {[
+              { label: 'Today 7 PM', hour: 19, minute: 0 },
+              { label: '8 PM', hour: 20, minute: 0 },
+              { label: '9 PM', hour: 21, minute: 0 },
+              { label: '9:30 PM', hour: 21, minute: 30 },
+              { label: '10 PM', hour: 22, minute: 0 },
+            ].map((slot) => (
+              <button
+                key={slot.label}
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const now = new Date();
+                  const istNow = new Date(now.getTime() + 5.5 * 3_600_000);
+                  const targetIst = new Date(
+                    Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate(), slot.hour, slot.minute, 0, 0),
+                  );
+                  if (targetIst.getTime() <= istNow.getTime() + 10 * 60_000) {
+                    targetIst.setUTCDate(targetIst.getUTCDate() + 1);
+                  }
+                  const local = new Date(targetIst.getTime() - 5.5 * 3_600_000);
+                  const pad = (n: number) => String(n).padStart(2, '0');
+                  setProposedLocal(
+                    `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:${pad(local.getMinutes())}`,
+                  );
+                }}
+                className="min-h-10 rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 text-xs font-bold text-[var(--theme-text)] transition hover:border-[var(--theme-primary)]"
+              >
+                {slot.label} IST
+              </button>
+            ))}
+          </div>
+          <form
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            onSubmit={event => { event.preventDefault(); void mutate('create'); }}
+          >
           <label className="grid gap-1 text-sm">
             <span className="theme-text font-semibold">Your device-local time</span>
             <input
@@ -148,7 +182,8 @@ export function MatchTimeCoordination({
           <button type="submit" disabled={busy || !proposedLocal} className="theme-primary-button min-h-11 self-end rounded-lg px-4 text-sm font-semibold disabled:opacity-50">
             Propose time
           </button>
-        </form>
+          </form>
+        </div>
       ) : null}
 
       {data?.proposals.length ? (

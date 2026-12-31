@@ -394,6 +394,19 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                   ? item.href
                   : '/notifications';
 
+              const safeTag = item.entityType && item.entityId
+                ? `${item.entityType}:${item.entityId}`.slice(0, 64)
+                : item.type.toLowerCase();
+              const isPublicEvent =
+                item.entityType === 'EventCampaign' || item.type === 'ANNOUNCEMENT_PUBLISHED';
+              const customBanner =
+                item.entityType === 'EventCampaign' &&
+                /^https:\/\/fcarena\.in\/[^\s"'<>]+\.(?:png|jpe?g|webp)$/i.test(
+                  (item as { imageUrl?: string | null }).imageUrl ?? '',
+                )
+                  ? (item as { imageUrl?: string | null }).imageUrl!
+                  : undefined;
+
               await getMessaging(this.app).send({
                 token: device.token,
                 notification: {
@@ -412,8 +425,11 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                       : 300_000,
                   notification: {
                     channelId: item.type === 'ANNOUNCEMENT_PUBLISHED' ? 'announcements' : 'competition',
-                    tag: item.id, icon: 'ic_notification', color: '#D4AF37', visibility: 'private',
-                    imageUrl: 'https://fcarena.in/icons/icon-192-v3.png',
+                    tag: safeTag,
+                    icon: 'ic_notification',
+                    color: '#D9B977',
+                    visibility: isPublicEvent || urgent ? 'public' : 'private',
+                    ...(customBanner ? { imageUrl: customBanner } : {}),
                   },
                 },
               });

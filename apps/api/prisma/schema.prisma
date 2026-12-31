@@ -652,6 +652,15 @@ model User {
   receivedDirectMessages DirectMessage[]      @relation("DirectMessageRecipient")
   deletedDirectMessages  DirectMessage[]      @relation("DirectMessageDeleter")
   reportedDirectMessages DirectMessage[]      @relation("DirectMessageReporter")
+  eventCampaignsCreated  EventCampaign[]      @relation("EventCampaignCreator")
+  eventCampaignEntries   EventCampaignEntry[]
+  eventAlertOptIns       EventCampaignAlertOptIn[]
+  eventRefFlagsReferred  EventCampaignReferralFlag[] @relation("EventRefReferred")
+  eventRefFlagsReferrer  EventCampaignReferralFlag[] @relation("EventRefReferrer")
+  eventRefFlagsReviewed  EventCampaignReferralFlag[] @relation("EventRefReviewer")
+  eventWalkoverClaims    EventCampaignWalkoverClaim[] @relation("EventWalkoverClaimant")
+  eventWalkoverOpponents EventCampaignWalkoverClaim[] @relation("EventWalkoverOpponent")
+  eventWalkoverDecisions EventCampaignWalkoverClaim[] @relation("EventWalkoverDecider")
 
   @@index([status])
   @@map("users")
@@ -932,6 +941,7 @@ model Tournament {
   groups              TournamentGroup[]
   deadlineCases       FixtureDeadlineCase[]
   fantasyContest      FantasyContest?
+  eventCampaign       EventCampaign?
 
   @@index([leagueId, status])
   @@index([leagueId, status, createdAt])
@@ -1035,6 +1045,7 @@ model TournamentRegistration {
   standingAdjustments TournamentStandingAdjustment[]
   arenaClubEntry ArenaClubEntry?
   fantasyAssets FantasyAsset[]
+  eventCampaignEntry EventCampaignEntry?
 
   @@index([tournamentId, status])
   @@index([registeredByUserId])
@@ -1157,6 +1168,7 @@ model Match {
   disputes          MatchDispute[]
   standingAdjustments TournamentStandingAdjustment[]
   arenaPost         ArenaPost?
+  eventWalkoverClaims EventCampaignWalkoverClaim[]
 
   @@index([tournamentId, status])
   @@index([tournamentId, status, updatedAt])
@@ -2271,4 +2283,148 @@ model DirectMessage {
   @@index([recipientUserId, readAt, deletedAt])
   @@index([recipientUserId, senderUserId, createdAt])
   @@map("direct_messages")
+}
+
+// Additive Monthly Event Cup layer linked 1:1 to Tournament/TournamentRegistration.
+// Normal league/private tournaments, fixtures, standings, OCR, and Fair Play remain authoritative.
+model EventCampaign {
+  id                     String    @id @default(uuid()) @db.Uuid
+  tournamentId           String    @unique @db.Uuid
+  createdByUserId        String    @db.Uuid
+  slug                   String    @unique @db.VarChar(80)
+  editionLabel           String    @db.VarChar(40)
+  theme                  String    @default("TOTS") @db.VarChar(16)
+  status                 String    @default("DRAFT") @db.VarChar(20)
+  slotCap                Int       @default(64)
+  registrationDeadlineAt DateTime?
+  windowStartHourIst     Int       @default(7)
+  matchWindowHours       Int       @default(24)
+  graceMinutes           Int       @default(15)
+  walkoverScore          Int       @default(3)
+  maxExtensionsPerPlayer Int       @default(1)
+  firstPrize             String    @default("Star Pass") @db.VarChar(120)
+  secondPrize            String    @default("Google Play Redeem Code") @db.VarChar(120)
+  topReferrerPrize       String    @default("Mini Code + Exclusive Legend Frame") @db.VarChar(120)
+  semiFinalistPerk       String?   @db.VarChar(120)
+  safetyNotice           String    @default("Delivered via official redeem code/gift after verification. We never ask for your game password.") @db.VarChar(300)
+  disclaimerText         String    @default("Unofficial free-to-play community tournament. Not affiliated with or endorsed by EA Sports.") @db.VarChar(300)
+  sponsorEnabled         Boolean   @default(false)
+  sponsorName            String?   @db.VarChar(80)
+  sponsorUrl             String?   @db.VarChar(300)
+  timelineJson           Json
+  popupEnabled           Boolean   @default(false)
+  popupVersion           Int       @default(1)
+  bannerImageUrl         String?   @db.VarChar(300)
+  winnerName             String?   @db.VarChar(120)
+  winnerPlayerCode       String?   @db.VarChar(20)
+  finalScoreLabel        String?   @db.VarChar(40)
+  prizeRefId             String?   @db.VarChar(80)
+  prizeDeliveredAt       DateTime?
+  proofVerifiedAt        DateTime?
+  proofNote              String?   @db.VarChar(300)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  tournament     Tournament                   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  createdBy      User                         @relation("EventCampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  entries        EventCampaignEntry[]
+  alertOptIns    EventCampaignAlertOptIn[]
+  referralFlags  EventCampaignReferralFlag[]
+  walkoverClaims EventCampaignWalkoverClaim[]
+
+  @@index([status, createdAt])
+  @@index([popupEnabled, status])
+  @@map("event_campaigns")
+}
+
+model EventCampaignEntry {
+  id                String    @id @default(uuid()) @db.Uuid
+  campaignId        String    @db.Uuid
+  registrationId    String    @unique @db.Uuid
+  userId            String    @db.Uuid
+  status            String    @default("CONFIRMED") @db.VarChar(20)
+  slotNumber        Int?
+  waitlistOrder     Int?
+  normalizedGameUid String?   @db.VarChar(100)
+  maskedGameUid     String?   @db.VarChar(24)
+  idempotencyKey    String?   @db.VarChar(100)
+  noShowCount       Int       @default(0)
+  extensionsUsed    Int       @default(0)
+  joinedAt          DateTime  @default(now())
+  promotedAt        DateTime?
+  withdrawnAt       DateTime?
+
+  campaign     EventCampaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  registration TournamentRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@unique([campaignId, idempotencyKey])
+  @@index([campaignId, status, waitlistOrder])
+  @@index([campaignId, normalizedGameUid])
+  @@map("event_campaign_entries")
+}
+
+model EventCampaignAlertOptIn {
+  id         String   @id @default(uuid()) @db.Uuid
+  campaignId String?  @db.Uuid
+  userId     String   @db.Uuid
+  topic      String   @default("NEXT_EVENT_CUP") @db.VarChar(40)
+  createdAt  DateTime @default(now())
+
+  campaign EventCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([topic, userId])
+  @@index([campaignId])
+  @@map("event_campaign_alert_opt_ins")
+}
+
+model EventCampaignReferralFlag {
+  id               String    @id @default(uuid()) @db.Uuid
+  campaignId       String    @db.Uuid
+  referredUserId   String    @db.Uuid
+  referrerUserId   String?   @db.Uuid
+  status           String    @default("PENDING") @db.VarChar(16)
+  reason           String?   @db.VarChar(120)
+  reviewedByUserId String?   @db.Uuid
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  campaign   EventCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  referred   User          @relation("EventRefReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  referrer   User?         @relation("EventRefReferrer", fields: [referrerUserId], references: [id], onDelete: SetNull)
+  reviewedBy User?         @relation("EventRefReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, referredUserId])
+  @@index([campaignId, status])
+  @@map("event_campaign_referral_flags")
+}
+
+model EventCampaignWalkoverClaim {
+  id              String    @id @default(uuid()) @db.Uuid
+  campaignId      String    @db.Uuid
+  matchId         String    @db.Uuid
+  claimantUserId  String    @db.Uuid
+  opponentUserId  String    @db.Uuid
+  kind            String    @default("WALKOVER") @db.VarChar(20)
+  reason          String    @db.VarChar(300)
+  screenshotUrl   String?   @db.VarChar(400)
+  status          String    @default("PENDING") @db.VarChar(24)
+  decidedByUserId String?   @db.Uuid
+  decisionNote    String?   @db.VarChar(300)
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  campaign  EventCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  match     Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  claimant  User          @relation("EventWalkoverClaimant", fields: [claimantUserId], references: [id], onDelete: Cascade)
+  opponent  User          @relation("EventWalkoverOpponent", fields: [opponentUserId], references: [id], onDelete: Cascade)
+  decidedBy User?         @relation("EventWalkoverDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, status, createdAt])
+  @@index([matchId, claimantUserId])
+  @@map("event_campaign_walkover_claims")
 }

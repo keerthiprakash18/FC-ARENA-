@@ -290,7 +290,15 @@ function TournamentsPageContent() {
           <div className={styles.heroBody}>
             <h1>Cup Center</h1>
             <p>Follow your league’s tournaments, draws and champions.</p>
-            {canCreate && <Link className={styles.goldButton} href={studioHref}><FcIcon name="plus" /> Create tournament</Link>}
+            <div className="flex flex-wrap gap-2">
+              {canCreate && <Link className={styles.goldButton} href={studioHref}><FcIcon name="plus" /> Create tournament</Link>}
+              <Link
+                href="/event-cup"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[#D9B977]/50 bg-[#0C1722] px-4 text-sm font-bold text-[#D9B977] transition hover:bg-[#142436]"
+              >
+                Monthly Event Cup →
+              </Link>
+            </div>
           </div>
           <div className={styles.heroTrophy} aria-hidden="true"><FcIcon name="trophy" /></div>
         </header>

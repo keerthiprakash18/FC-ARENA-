@@ -1,6 +1,7 @@
 "use client";
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 import { ArenaHubCards, ArenaHubTicker } from '@/components/fc/arena-hub-strip';
+import { EventCupPopup } from '@/components/event-cup/event-cup-popup';
 import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from '@/lib/daily-rewards';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
@@ -1363,6 +1364,7 @@ export default function DashboardPage() {
         ) : null}
 
         <PlayerOnboarding userId={user.id} profile={hasProfile} league={!!primaryMembership} registered={career.tournamentHistory.length > 0} primaryActionHref={heroAction.href} />
+        <EventCupPopup />
 
         {emptyUpdates.length ? <section aria-label="Competition updates">
           <FcPanel className="home-empty-overview">

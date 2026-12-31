@@ -737,11 +737,11 @@ export default function AdminEventCupPage() {
                   className="min-h-11 flex-1 rounded-xl border border-white/20 px-3 font-mono text-xs"
                   style={{ backgroundColor: '#132334', color: '#F8FAFC' }}
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => copyShare(getEventCupShareUrl(selected), 'Invite link copied! Paste in WhatsApp / Telegram.')}
-                    className="min-h-11 rounded-xl px-4 text-xs font-extrabold"
+                    className="min-h-11 rounded-xl px-2 text-xs font-extrabold"
                     style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
                   >
                     {copiedLink ? 'Copied ✓' : 'Copy Link'}
@@ -750,7 +750,7 @@ export default function AdminEventCupPage() {
                     href={`https://wa.me/?text=${encodeURIComponent(buildEventShareMessage(selected))}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center rounded-xl border border-emerald-400/45 px-4 text-xs font-extrabold"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-400/45 px-2 text-xs font-extrabold"
                     style={{ backgroundColor: 'rgba(16,185,129,0.18)', color: '#A7F3D0' }}
                   >
                     WhatsApp
@@ -768,10 +768,10 @@ export default function AdminEventCupPage() {
                         copyShare(msg, 'Full invite message + dates copied!');
                       }
                     }}
-                    className="min-h-11 rounded-xl border border-white/25 px-3.5 text-xs font-bold"
+                    className="min-h-11 rounded-xl border border-white/25 px-2 text-xs font-bold"
                     style={{ color: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.08)' }}
                   >
-                    Share Message
+                    Share
                   </button>
                 </div>
               </div>
@@ -810,48 +810,52 @@ export default function AdminEventCupPage() {
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void patchCampaign(
-                      { popupEnabled: !selected.popup.enabled, ...(!selected.popup.enabled ? { bumpPopupVersion: true } : {}) },
-                      selected.popup.enabled ? 'App-open popup turned OFF.' : 'App-open popup turned ON for all users!',
-                    )
-                  }
-                  className="min-h-10 rounded-full px-4 text-xs font-extrabold"
-                  style={
-                    selected.popup.enabled
-                      ? { backgroundColor: '#34D399', color: '#052E16' }
-                      : { border: '1px solid rgba(217,185,119,0.55)', color: '#D9B977' }
-                  }
-                >
-                  {selected.popup.enabled ? 'Hide Popup' : 'Show Popup'}
-                </button>
-                {selected.status === 'OPEN' && selected.tournamentStatus === 'REGISTRATION_OPEN' ? (
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void closeRegistrationForDraw()}
-                    className="min-h-10 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
-                    style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                    onClick={() =>
+                      void patchCampaign(
+                        { popupEnabled: !selected.popup.enabled, ...(!selected.popup.enabled ? { bumpPopupVersion: true } : {}) },
+                        selected.popup.enabled ? 'App-open popup turned OFF.' : 'App-open popup turned ON for all users!',
+                      )
+                    }
+                    className="min-h-10 flex-1 rounded-full px-4 text-xs font-extrabold"
+                    style={
+                      selected.popup.enabled
+                        ? { backgroundColor: '#34D399', color: '#052E16' }
+                        : { border: '1px solid rgba(217,185,119,0.55)', color: '#D9B977' }
+                    }
                   >
-                    Close Reg for Draw
+                    {selected.popup.enabled ? 'Hide Popup' : 'Show Popup'}
                   </button>
-                ) : null}
-                {(['OPEN', 'LIVE', 'COMPLETED', 'ARCHIVED'] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    disabled={busy || (selected.status === st && selected.tournamentStatus !== 'REGISTRATION_CLOSED')}
-                    onClick={() => void patchCampaign({ status: st }, `Status changed to ${st}.`)}
-                    className="min-h-10 rounded-full border border-white/20 px-3 text-[11px] font-bold disabled:border-[#D9B977] disabled:text-[#D9B977]"
-                    style={{ color: '#FFFFFF' }}
-                  >
-                    {st}
-                  </button>
-                ))}
+                  {selected.status === 'OPEN' && selected.tournamentStatus === 'REGISTRATION_OPEN' ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void closeRegistrationForDraw()}
+                      className="min-h-10 flex-1 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                    >
+                      Close Reg for Draw
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {(['OPEN', 'LIVE', 'COMPLETED', 'ARCHIVED'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={busy || (selected.status === st && selected.tournamentStatus !== 'REGISTRATION_CLOSED')}
+                      onClick={() => void patchCampaign({ status: st }, `Status changed to ${st}.`)}
+                      className="min-h-10 rounded-full border border-white/20 px-2 text-[11px] font-bold disabled:border-[#D9B977] disabled:text-[#D9B977]"
+                      style={{ color: '#FFFFFF' }}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
               </div>
               <p className="mt-2.5 text-[10px]" style={{ color: '#94A3B8' }}>
                 Order: 1) Set Dates &amp; Share Link → 2) OPEN → 3) Close Reg → 4) Groups &amp; Fixtures → 5) LIVE → 6) Publish Proof.

@@ -663,7 +663,8 @@ export default function BallonRankingsPage() {
                   href={
                     `/awards/ballon/${seasonId}/players/${row.userId}`
                   }
-                  className="grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-[var(--theme-primary-soft)] sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
+                  className="ballon-row-reveal grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-[#D9B977]/10 sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
+                  style={{ animationDelay: `${Math.min(index, 10) * 55}ms` }}
                 >
                   <span className={
                     row.eligible && row.position <=

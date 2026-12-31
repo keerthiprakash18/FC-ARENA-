@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { H2hOpponentPicker } from '@/components/share/h2h-opponent-picker';
 import { ShareCardModal } from '@/components/share/share-card-modal';
 import { apiRequest } from '@/lib/api';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
@@ -49,7 +50,6 @@ export default function PublicPlayerProfilePage() {
   const [data, setData] = useState<PublicPlayerPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [opponentCode, setOpponentCode] = useState('');
   const [showShare, setShowShare] = useState(false);
 
   useEffect(() => {
@@ -76,11 +76,9 @@ export default function PublicPlayerProfilePage() {
     return () => controller.abort();
   }, [code]);
 
-  function compareH2h(e: FormEvent) {
-    e.preventDefault();
-    const cleaned = opponentCode.trim().toUpperCase();
-    if (!cleaned || !data) return;
-    router.push(`/public/h2h/${encodeURIComponent(data.player.playerCode)}/${encodeURIComponent(cleaned)}`);
+  function goToH2h(targetCode: string) {
+    if (!data) return;
+    router.push(`/public/h2h/${encodeURIComponent(data.player.playerCode)}/${encodeURIComponent(targetCode)}`);
   }
 
   const shareUrl = data
@@ -148,20 +146,12 @@ export default function PublicPlayerProfilePage() {
                     ))}
                   </div>
                 </div>
-                <form onSubmit={compareH2h} className="flex flex-wrap items-center gap-2">
-                  <input
-                    value={opponentCode}
-                    onChange={(e) => setOpponentCode(e.target.value)}
-                    placeholder="Opponent ID (e.g. FCA-0002)"
-                    className="min-h-10 rounded-xl border border-white/15 bg-[#050c14] px-3 text-xs text-white placeholder:text-[#7f93a8]"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-10 rounded-xl border border-[#7dd3fc]/50 px-3 text-xs font-bold text-[#bae6fd] hover:bg-[#7dd3fc]/10"
-                  >
-                    Compare H2H
-                  </button>
-                </form>
+                <a
+                  href="#compare-h2h"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.08em] text-[#bae6fd] transition hover:bg-[#38bdf8]/22"
+                >
+                  Compare H2H ↓
+                </a>
               </div>
 
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -179,6 +169,14 @@ export default function PublicPlayerProfilePage() {
                   </div>
                 ))}
               </div>
+            </section>
+
+            <section id="compare-h2h" className="mt-6 scroll-mt-6">
+              <H2hOpponentPicker
+                playerCode={data.player.playerCode}
+                title={`Compare ${data.player.displayName} Head-to-Head`}
+                onSelect={goToH2h}
+              />
             </section>
 
             <section className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">

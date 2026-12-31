@@ -176,7 +176,7 @@ export function PhonePushSettings() {
                 ? "shrink-0 whitespace-nowrap rounded-lg border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text)] transition hover:border-sky-400/50 disabled:opacity-50"
                 : "shrink-0 whitespace-nowrap rounded-lg border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-md shadow-blue-950/30 disabled:opacity-50"
             }
-            style={{ minHeight: 34 }}
+            style={{ minHeight: 40 }}
             onClick={() => {
               if (active) void disable();
               else window.location.href = "/native/push-enable";

@@ -1042,11 +1042,11 @@ export default function LeagueSettingsPage() {
                   Danger Zone
                 </p>
 
-                <h2 className="mt-2 text-lg font-semibold text-[#F8FAFC]">
+                <h2 className="mt-2 text-lg font-semibold text-[var(--theme-text)]">
                   Delete League
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#A7B0BE]">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Permanently deletes this League and all League-owned tournaments, fixtures, standings, applications and memberships. This action cannot be undone.
                 </p>
               </div>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { prepareCardDownload } from '@/lib/card-download';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
 import {
   renderShareCardBlob,
@@ -23,13 +24,15 @@ export function ShareCardModal({
   const [busy, setBusy] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
 
+  const specKey = useMemo(() => JSON.stringify(spec), [spec]);
+
   useEffect(() => {
     let active = true;
     let objectUrl = '';
     setBusy(true);
     setStatusMessage('');
 
-    void renderShareCardBlob(spec, aspect)
+    void renderShareCardBlob(JSON.parse(specKey) as ShareCardSpec, aspect)
       .then((nextBlob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(nextBlob);
@@ -47,13 +50,29 @@ export function ShareCardModal({
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [spec, aspect]);
+  }, [specKey, aspect]);
 
-  function download() {
-    if (!previewUrl) return;
+  async function download() {
+    if (!previewUrl || !blob) return;
+    const isAndroidApp =
+      typeof navigator !== 'undefined' && /FC-Arena-Android\//i.test(navigator.userAgent);
+    const fullName = `${filename}-${aspect.toLowerCase()}.png`;
+    if (isAndroidApp) {
+      try {
+        const prepared = await prepareCardDownload(blob, fullName);
+        if (prepared.url) {
+          window.location.assign(prepared.url);
+          trackGrowthEvent('SHARE_CARD_DOWNLOAD');
+          setStatusMessage('Preparing Android download…');
+          return;
+        }
+      } catch {
+        // Fall through to standard anchor download if ticket endpoint is unavailable.
+      }
+    }
     const link = document.createElement('a');
     link.href = previewUrl;
-    link.download = `${filename}-${aspect.toLowerCase()}.png`;
+    link.download = fullName;
     link.click();
     trackGrowthEvent('SHARE_CARD_DOWNLOAD');
     setStatusMessage('Poster downloaded.');
@@ -95,12 +114,12 @@ export function ShareCardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Share card preview"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#7dd3fc]/30 bg-[#081320] p-5 text-white shadow-2xl">
+      <div className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#7dd3fc]/30 bg-[#081320] p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
@@ -160,7 +179,7 @@ export function ShareCardModal({
           <button
             type="button"
             disabled={!previewUrl}
-            onClick={download}
+            onClick={() => void download()}
             className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:border-[#7dd3fc]/50 disabled:opacity-50"
           >
             Download PNG

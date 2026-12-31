@@ -278,6 +278,9 @@ export class DiscoverService {
         }),
 
         this.prisma.league.findMany({
+          where: {
+            discoverable: true,
+          },
           select: {
             id: true,
             name: true,
@@ -1089,6 +1092,9 @@ export class DiscoverService {
                 not:
                   'TOURNAMENT_PARTICIPATION',
               },
+              tournament: {
+                visibility: 'PUBLIC',
+              },
             },
 
             select: {
@@ -1436,6 +1442,7 @@ export class DiscoverService {
     const rows =
       await this.prisma.league.findMany({
         where: {
+          discoverable: true,
           OR: [
             {
               name: {

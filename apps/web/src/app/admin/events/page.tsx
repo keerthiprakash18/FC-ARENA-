@@ -97,7 +97,8 @@ export default function AdminFcMobileEventsPage() {
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true);
     setError("");
     setMessage("");
@@ -115,7 +116,7 @@ export default function AdminFcMobileEventsPage() {
           notifyAll,
         }),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       const alerted = res.data?.notifiedCount ?? 0;
       setMessage(alerted > 0 ? `Published & alerted ${alerted} active players.` : "Published to FC Mobile Hub.");
       await load();

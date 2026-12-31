@@ -718,7 +718,7 @@ export default function DashboardPage() {
       .then((res) => {
         if (controller.signal.aborted) return;
         const races = res.data?.races ?? [];
-        const matched = races.find((entry) => entry.tournament.id === tournamentId) ?? races[0];
+        const matched = races.find((entry) => entry.tournament.id === tournamentId);
         if (!matched) {
           setAwardRanks({ tournamentId, tournamentName: tournamentName ?? "", boot: null, glove: null });
           return;

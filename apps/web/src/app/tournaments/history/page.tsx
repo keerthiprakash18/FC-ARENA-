@@ -20,6 +20,7 @@ import {
 import {
   FcCrest,
   FcEmptyState,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatusBadge,
@@ -199,6 +200,14 @@ export default function TournamentHistoryPage() {
   }, [
     router,
   ]);
+
+  if (error && (!user || loading)) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
 
   if (
     !user ||

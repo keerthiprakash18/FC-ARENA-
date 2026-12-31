@@ -499,7 +499,7 @@ export default function FixtureGeneratorSetupPage() {
         <FcPanel className="p-5 sm:p-6">
           <div className="grid gap-5 md:grid-cols-2">
             <label className="grid gap-2 md:col-span-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Fixture List Name
               </span>
 
@@ -522,14 +522,14 @@ export default function FixtureGeneratorSetupPage() {
                     })
                 }
                 placeholder="FC Arena Premier League Season 1"
-                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC] outline-none focus:border-[#38BDF8]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)] outline-none focus:border-[#38BDF8]"
               />
               {error.startsWith('Fixture List Name') ? <span id="fixture-name-error" role="alert" className="theme-tone-danger rounded-lg p-2 text-sm">{error}</span> : null}
             </label>
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 League
               </span>
 
@@ -556,7 +556,7 @@ export default function FixtureGeneratorSetupPage() {
                         [],
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
               >
                 {memberships.map(
                   (
@@ -587,7 +587,7 @@ export default function FixtureGeneratorSetupPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Tournament <span className="theme-muted text-xs">Required</span>
               </span>
 
@@ -635,7 +635,7 @@ export default function FixtureGeneratorSetupPage() {
                     });
                   }
                 }
-                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
               >
                 <option value="">
                   Select Draft Tournament
@@ -664,7 +664,7 @@ export default function FixtureGeneratorSetupPage() {
 
               {tournaments.length ===
               0 ? (
-                <span className="text-xs text-[#6F7B8A]">
+                <span className="text-xs text-[var(--theme-text-muted)]">
                   Only Draft Tournaments can be edited by the fixture generator.
                 </span>
               ) : null}
@@ -672,7 +672,7 @@ export default function FixtureGeneratorSetupPage() {
 
 
             <div className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Participant Type
               </span>
 
@@ -699,8 +699,8 @@ export default function FixtureGeneratorSetupPage() {
                       className={`min-h-11 rounded-[10px] border px-4 text-sm font-medium ${
                         draft.participantType ===
                         value
-                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
+                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'
                       }`}
                     >
                       {value ===
@@ -715,7 +715,7 @@ export default function FixtureGeneratorSetupPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Number of Participants
               </span>
 
@@ -742,14 +742,14 @@ export default function FixtureGeneratorSetupPage() {
                         ),
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
               />
               {error.startsWith('Participant count') ? <span id="fixture-count-error" role="alert" className="theme-tone-danger rounded-lg p-2 text-sm">{error}</span> : null}
             </label>
 
 
             <div className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Meetings
               </span>
 
@@ -783,8 +783,8 @@ export default function FixtureGeneratorSetupPage() {
                       className={`min-h-11 rounded-[10px] border px-3 text-sm font-medium ${
                         draft.meetings ===
                         value
-                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[#A7B0BE]'
+                          ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'
                       }`}
                     >
                       {
@@ -798,7 +798,7 @@ export default function FixtureGeneratorSetupPage() {
 
 
             <label className="grid gap-2">
-              <span className="text-sm font-medium text-[#A7B0BE]">
+              <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                 Fixture Type
               </span>
 
@@ -817,7 +817,7 @@ export default function FixtureGeneratorSetupPage() {
                           .value as FixtureGeneratorDraft['method'],
                     })
                 }
-                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
               >
                 <option value="ROUND_ROBIN">
                   Round Robin
@@ -839,7 +839,7 @@ export default function FixtureGeneratorSetupPage() {
               'MULTIPLE_GROUPS' ? (
               <>
                 <label className="grid gap-2">
-                  <span className="text-sm font-medium text-[#A7B0BE]">
+                  <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                     Generation Scope
                   </span>
 
@@ -864,7 +864,7 @@ export default function FixtureGeneratorSetupPage() {
                             [],
                         })
                     }
-                    className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                    className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
                   >
                     <option value="TOURNAMENT">
                       Whole Tournament
@@ -880,7 +880,7 @@ export default function FixtureGeneratorSetupPage() {
                 {draft.scope ===
                 'GROUP' ? (
                   <label className="grid gap-2">
-                    <span className="text-sm font-medium text-[#A7B0BE]">
+                    <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
                       Group
                     </span>
 
@@ -905,7 +905,7 @@ export default function FixtureGeneratorSetupPage() {
                               [],
                           })
                       }
-                      className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[#F8FAFC]"
+                      className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-[var(--theme-text)]"
                     >
                       <option value="">
                         Select Group
@@ -938,8 +938,8 @@ export default function FixtureGeneratorSetupPage() {
 
 
           {selectedTournament ? (
-            <div className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm text-[#A7B0BE]">
-              <span className="font-semibold text-[#F8FAFC]">
+            <div className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm text-[var(--theme-text-secondary)]">
+              <span className="font-semibold text-[var(--theme-text)]">
                 {
                   selectedTournament.name
                 }

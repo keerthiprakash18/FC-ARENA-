@@ -103,20 +103,28 @@ export function ArenaHubTicker() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   async function copyTickerCode(code: string) {
+    let copied = false;
     try {
       await navigator.clipboard.writeText(code);
+      copied = true;
     } catch {
-      const area = document.createElement("textarea");
-      area.value = code;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      document.body.removeChild(area);
+      try {
+        const area = document.createElement("textarea");
+        area.value = code;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(area);
+      } catch {
+        copied = false;
+      }
     }
-    setCopiedCode(code);
-    window.setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    if (copied) {
+      setCopiedCode(code);
+      window.setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    }
   }
 
   const headlines = useMemo(() => {
@@ -293,7 +301,7 @@ export function ArenaHubCards() {
         </div>
         <h2 className={styles.title}>Packs &amp; Styles</h2>
         <p className={styles.sub}>
-          Card foils, badges, titles, story cards, chat flair &amp; Freeze ({rewards ? `${rewards.streakFreezes}/${rewards.maxStreakFreezes}` : "0/3"}).
+          Card foils, badges, titles, story cards, chat flair &amp; Freeze ({rewards ? `${rewards.streakFreezes}/${rewards.maxStreakFreezes}` : "—"}).
         </p>
         <span className={styles.ctaPlatinum}>Open Store →</span>
       </Link>

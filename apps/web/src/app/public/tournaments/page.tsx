@@ -61,7 +61,7 @@ export default function PublicTournamentsDirectoryPage() {
       <div className="mx-auto max-w-6xl">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div>
-            <Link href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-[#e5c77f]">
+            <Link href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-[#7dd3fc]">
               ← FC ARENA
             </Link>
             <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
@@ -83,7 +83,7 @@ export default function PublicTournamentsDirectoryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search tournament, code, or league…"
-            className="min-h-11 min-w-[240px] flex-1 rounded-xl border border-white/12 bg-[#081320] px-4 text-sm text-white placeholder:text-[#7f93a8] focus:border-[#e5c77f]/60 focus:outline-none"
+            className="min-h-11 min-w-[240px] flex-1 rounded-xl border border-white/12 bg-[#081320] px-4 text-sm text-white placeholder:text-[#7f93a8] focus:border-[#38bdf8]/65 focus:outline-none"
           />
           <div className="flex flex-wrap gap-2">
             {STATUS_FILTERS.map((filter) => (
@@ -93,7 +93,7 @@ export default function PublicTournamentsDirectoryPage() {
                 onClick={() => setStatus(filter)}
                 className={`min-h-10 rounded-xl border px-3 text-xs font-bold uppercase tracking-[0.1em] transition ${
                   status === filter
-                    ? 'border-[#e5c77f] bg-[#e5c77f]/15 text-[#f5d77a]'
+                    ? 'border-[#38bdf8] bg-[#38bdf8]/15 text-[#bae6fd]'
                     : 'border-white/12 text-[#9fb1c2] hover:border-white/30'
                 }`}
               >
@@ -125,17 +125,17 @@ export default function PublicTournamentsDirectoryPage() {
               <Link
                 key={item.code}
                 href={`/public/tournaments/${encodeURIComponent(item.code)}`}
-                className="group rounded-2xl border border-white/10 bg-[#091523]/90 p-5 transition hover:border-[#e5c77f]/55 hover:bg-[#0f2134]"
+                className="group rounded-2xl border border-[#38bdf8]/18 bg-[#081320]/85 p-5 shadow-[0_12px_30px_rgba(0,0,0,0.22)] transition hover:border-[#38bdf8]/55 hover:bg-[#0d2036]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full border border-[#e5c77f]/40 bg-[#e5c77f]/12 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#f5d77a]">
+                  <span className="rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/12 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#bae6fd]">
                     {item.status.replaceAll('_', ' ')}
                   </span>
                   <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9fb1c2]">
                     {item.mode} · {item.format.replaceAll('_', ' ')}
                   </span>
                 </div>
-                <h2 className="mt-4 text-lg font-bold text-white group-hover:text-[#f5d77a]">
+                <h2 className="mt-4 text-lg font-bold text-white group-hover:text-[#bae6fd]">
                   {item.name}
                 </h2>
                 <p className="mt-1 text-xs text-[#9fb1c2]">
@@ -144,7 +144,7 @@ export default function PublicTournamentsDirectoryPage() {
                 </p>
                 <div className="mt-4 flex items-center justify-between border-t border-white/8 pt-3 text-xs text-[#cbd5e1]">
                   <span>{item.approvedEntries}/{item.maxEntries} entries</span>
-                  <span className="font-bold text-[#e5c77f]">View →</span>
+                  <span className="font-bold text-[#7dd3fc]">View →</span>
                 </div>
               </Link>
             ))}

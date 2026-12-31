@@ -28,6 +28,40 @@ interface PlayerMatchRow {
 
 const PUBLIC_LIST_STATUSES = ['ACTIVE', 'REGISTRATION_OPEN', 'COMPLETED'] as const;
 
+function stripMojibakeTitle(raw: string): string {
+  const cleaned = raw
+    .replace(
+      /^(?:\s*(?:\u00f0\u0178[^\sA-Za-z0-9]{1,3}|\u00e2[^\sA-Za-z0-9]{1,3}|[\uFFFD]+|[\p{Extended_Pictographic}\uFE0F\u200D]+))+/gu,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || raw.trim();
+}
+
+function publicAchievementTitle(
+  rawTitle: string,
+  type: string,
+  tournamentVisibility?: string | null,
+  tournamentName?: string | null,
+): string {
+  const clean = stripMojibakeTitle(rawTitle);
+  if (tournamentVisibility === 'PUBLIC') return clean;
+  if (tournamentName && clean.toLowerCase().includes(tournamentName.trim().toLowerCase())) {
+    const labelByType: Record<string, string> = {
+      TOURNAMENT_CHAMPION: 'League Champion',
+      TOURNAMENT_RUNNER_UP: 'League Runner-Up',
+      TOURNAMENT_PARTICIPATION: 'Tournament Participation',
+      GOLDEN_BOOT: 'Golden Boot',
+      GOLDEN_GLOVE: 'Golden Glove',
+      BEST_PLAYER: 'Player of the Tournament',
+      WINNING_STREAK: 'Winning Streak',
+    };
+    return labelByType[type] ?? 'FC ARENA League Honour';
+  }
+  return clean;
+}
+
 @Injectable()
 export class PublicGrowthService {
   constructor(private readonly prisma: PrismaService) {}
@@ -237,6 +271,12 @@ export class PublicGrowthService {
           title: true,
           type: true,
           awardedAt: true,
+          tournament: {
+            select: {
+              visibility: true,
+              name: true,
+            },
+          },
         },
       }),
       this.prisma.tournamentRegistrationMember.count({
@@ -293,6 +333,7 @@ export class PublicGrowthService {
         ) dg ON true
         LEFT JOIN players opp_player ON opp_player."userId"::text = CASE
           WHEN dg.game_count = 1 AND dg.opponent_user_id IS NOT NULL THEN dg.opponent_user_id
+          WHEN dg.game_count > 1 THEN NULL
           WHEN side.is_home THEN current_event.payload #>> '{away,userIds,0}'
           ELSE current_event.payload #>> '{home,userIds,0}'
         END
@@ -351,7 +392,12 @@ export class PublicGrowthService {
         },
         achievements: achievements.map((item) => ({
           id: item.id,
-          title: item.title,
+          title: publicAchievementTitle(
+            item.title,
+            item.type,
+            item.tournament?.visibility,
+            item.tournament?.name,
+          ),
           type: item.type,
           awardedAt: item.awardedAt.toISOString(),
         })),

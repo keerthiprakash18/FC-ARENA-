@@ -17,7 +17,7 @@ export default function OpenGraphImage() {
           justifyContent: 'space-between',
           padding: '64px 72px',
           background:
-            'radial-gradient(circle at 82% 18%, rgba(212, 175, 55, 0.24), transparent 44%), radial-gradient(circle at 14% 88%, rgba(34, 211, 238, 0.18), transparent 46%), linear-gradient(145deg, #060D14 0%, #0C1722 52%, #102030 100%)',
+            'radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.28), transparent 44%), radial-gradient(circle at 14% 88%, rgba(14, 165, 233, 0.22), transparent 46%), linear-gradient(145deg, #050C14 0%, #081320 52%, #0E2338 100%)',
           color: '#F8FAFC',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         }}
@@ -37,12 +37,12 @@ export default function OpenGraphImage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg, #D4AF37 0%, #F5D77A 50%, #9E7C1F 100%)',
-              color: '#060D14',
+              background: 'linear-gradient(135deg, #0EA5E9 0%, #7DD3FC 55%, #0284C7 100%)',
+              color: '#050C14',
               fontSize: '30px',
               fontWeight: 900,
               letterSpacing: '-0.04em',
-              boxShadow: '0 12px 32px rgba(212, 175, 55, 0.28)',
+              boxShadow: '0 12px 32px rgba(56, 189, 248, 0.3)',
             }}
           >
             FC
@@ -53,7 +53,7 @@ export default function OpenGraphImage() {
                 fontSize: '26px',
                 fontWeight: 800,
                 letterSpacing: '0.16em',
-                color: '#F5D77A',
+                color: '#7DD3FC',
               }}
             >
               FC ARENA
@@ -77,9 +77,9 @@ export default function OpenGraphImage() {
               alignSelf: 'flex-start',
               padding: '8px 18px',
               borderRadius: '999px',
-              border: '1px solid rgba(212, 175, 55, 0.45)',
-              background: 'rgba(212, 175, 55, 0.12)',
-              color: '#F5D77A',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(56, 189, 248, 0.12)',
+              color: '#BAE6FD',
               fontSize: '16px',
               fontWeight: 700,
               letterSpacing: '0.14em',

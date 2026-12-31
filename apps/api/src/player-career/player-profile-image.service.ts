@@ -574,7 +574,7 @@ export class PlayerProfileImageService {
           code:
             'IMAGE_STORAGE_NOT_CONFIGURED',
           message:
-            'Player image storage is not configured. Add CLOUDINARY_URL to the Railway API service.',
+            'Player image storage is not configured. Configure CLOUDINARY_URL on the API service.',
         },
       });
     }

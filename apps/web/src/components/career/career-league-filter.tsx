@@ -36,7 +36,7 @@ export function CareerLeagueFilter({ data }: { data: CareerScopeData }) {
     </div>
     <div className={styles.scopeCaption}>
       <p>{selected ? `Verified performance in ${selected.name}.` : 'Combined career statistics across your leagues.'}</p>
-      {selected?.isMember ? <Link className="font-bold underline underline-offset-4" href={`/leagues/${selected.id}/rankings`}>
+      {selected?.isMember ? <Link className="font-bold underline underline-offset-4" href={`/leaderboards?league=${encodeURIComponent(selected.id)}`}>
         {rank?.leagueId === selected.id && rank.position !== null ? `League rank #${rank.position} · Leaderboard →` : 'Open league leaderboard →'}
       </Link> : null}
     </div>

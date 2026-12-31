@@ -8,10 +8,10 @@
   justify-content: space-between;
   min-width: 0;
   border-radius: 16px;
-  background: radial-gradient(ellipse at 92% 12%, rgba(217, 185, 119, 0.22), transparent 52%),
-    linear-gradient(125deg, #162637, #0c1722 72%);
-  border: 1px solid rgba(217, 185, 119, 0.42);
-  color: #f6f2e9;
+  background: radial-gradient(ellipse at 92% 12%, rgba(56, 189, 248, 0.24), transparent 52%),
+    linear-gradient(125deg, #0c1f35, #081320 72%);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #f1f5f9;
   padding: .9rem 1.05rem;
   margin-block: .5rem;
   box-shadow: 0 12px 28px rgba(12, 23, 34, 0.22);
@@ -43,7 +43,7 @@
 .copy { min-width: 0; }
 .kicker {
   display: block;
-  color: #d9b977;
+  color: #7dd3fc;
   font-size: .68rem;
   font-weight: 760;
   letter-spacing: .12em;
@@ -70,16 +70,16 @@
   min-height: 38px;
   padding: .4rem .85rem;
   border-radius: 999px;
-  border: 1px solid rgba(217, 185, 119, 0.45);
-  background: rgba(217, 185, 119, 0.12);
-  color: #f3ce7f;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
   font-size: .75rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 140ms ease;
 }
-.replayBtn:hover { background: rgba(217, 185, 119, 0.22); }
-.replayBtn:focus-visible { outline: 2px solid #f3ce7f; outline-offset: 2px; }
+.replayBtn:hover { background: rgba(56, 189, 248, 0.24); }
+.replayBtn:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .ceremony[data-variant=ballon] {
   background: radial-gradient(ellipse at 85% 15%, rgba(217, 185, 119, 0.25), transparent 55%),
     linear-gradient(125deg, #271f33, #0c1722 72%);

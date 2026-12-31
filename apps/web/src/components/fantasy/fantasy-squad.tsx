@@ -182,7 +182,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
   const formationKey = formation ? `${targetCounts.GK}-${targetCounts.DEF}-${targetCounts.MID}-${targetCounts.FWD}` : '';
   const positionValid = !formation || POSITIONS.every(pos => roleCounts[pos] >= formation[pos].min && roleCounts[pos] <= formation[pos].max);
   const lockedUnavailableIds = new Set(
-    (previous?.picks ?? [])
+    (previous?.picks ?? current?.picks ?? [])
       .filter(p => {
         const m = detail.market.find(a => a.id === p.assetId);
         return !m || !m.selectable;

@@ -1172,10 +1172,13 @@ export class FantasyService {
     const userIds = contest.assets.flatMap(asset => asset.registration.members.map(member => member.userId));
     if (!userIds.length) return new Map<string, HistoryGame[]>();
     const playersMode = resolveFantasyRules(contest.rules).selectionMode === 'PLAYERS';
-    // In PLAYERS mode, evaluate each player's career across SOLO, DUO, and TEAM tournaments.
+    // In PLAYERS mode, evaluate each player's career across SOLO, DUO, and TEAM tournaments
+    // strictly within the contest's league or PUBLIC tournaments (no private-league leaks).
     const fixtures = await tx.fixture.findMany({ where: {
-      ...(playersMode ? {} : { tournament: { mode: contest.tournament.mode,
-        OR: [{ leagueId: contest.tournament.leagueId }, { visibility: 'PUBLIC' }] } }),
+      tournament: {
+        ...(playersMode ? {} : { mode: contest.tournament.mode }),
+        OR: [{ leagueId: contest.tournament.leagueId }, { visibility: 'PUBLIC' }],
+      },
       match: { status: 'COMPLETED', confirmedResultSubmissionId: { not: null } },
       OR: [{ homeRegistration: { members: { some: { userId: { in: userIds } } } } }, { awayRegistration: { members: { some: { userId: { in: userIds } } } } },
         // Historical memberships may have been replaced in place; use the same

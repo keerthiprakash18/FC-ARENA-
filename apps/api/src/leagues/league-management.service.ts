@@ -152,12 +152,16 @@ export class LeagueManagementService {
                       mode: 'insensitive',
                     },
                   },
-                  {
-                    email: {
-                      contains: normalizedSearch,
-                      mode: 'insensitive',
-                    },
-                  },
+                  ...(canViewPrivateIdentity
+                    ? [
+                        {
+                          email: {
+                            contains: normalizedSearch,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     player: {
                       is: {
@@ -308,10 +312,35 @@ export class LeagueManagementService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      const leagueTournaments = await tx.tournament.findMany({
+        where: { leagueId },
+        select: { id: true },
+      });
+      const tournamentIds = leagueTournaments.map((item) => item.id);
+
       await tx.leagueAdmin.deleteMany({
         where: {
           leagueId,
           userId: memberUserId,
+        },
+      });
+      if (tournamentIds.length > 0) {
+        await tx.tournamentAdmin.deleteMany({
+          where: {
+            tournamentId: { in: tournamentIds },
+            userId: memberUserId,
+          },
+        });
+      }
+      await tx.roleAssignment.deleteMany({
+        where: {
+          userId: memberUserId,
+          OR: [
+            { scopeType: 'LEAGUE', scopeId: leagueId },
+            ...(tournamentIds.length > 0
+              ? [{ scopeType: 'TOURNAMENT' as const, scopeId: { in: tournamentIds } }]
+              : []),
+          ],
         },
       });
 

@@ -81,32 +81,47 @@ function MessagesPageInner() {
   const activePeerIdRef = useRef<string | null>(activePeerId);
   activePeerIdRef.current = activePeerId;
 
-  const loadThreads = useCallback(async () => {
+  const loadThreads = useCallback(async (signal?: AbortSignal) => {
     try {
-      const [me, tRes, pRes] = await Promise.all([
+      const [me, tRes] = await Promise.all([
         getCurrentUser(),
-        authenticatedRequest<{ success: true; data: { threads: ThreadSummary[]; unreadCount: number } }>('/messages/threads', { cache: 'no-store' }),
-        authenticatedRequest<{ success: true; data: { players: PlayerOption[] } }>(`/messages/players${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`, { cache: 'no-store' }),
+        authenticatedRequest<{ success: true; data: { threads: ThreadSummary[]; unreadCount: number } }>('/messages/threads', { cache: 'no-store', signal }),
       ]);
+      if (signal?.aborted) return;
       setUser(me);
       setThreads(tRes.data.threads);
-      setPlayers(pRes.data.players);
       setError('');
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : 'Unable to load messages.');
     }
-  }, [search]);
+  }, []);
 
-  const loadConvo = useCallback(async (peerId: string) => {
+  const loadPlayers = useCallback(async (query: string, signal?: AbortSignal) => {
+    try {
+      const pRes = await authenticatedRequest<{ success: true; data: { players: PlayerOption[] } }>(
+        `/messages/players${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`,
+        { cache: 'no-store', signal },
+      );
+      if (signal?.aborted) return;
+      setPlayers(pRes.data.players);
+    } catch {
+      // Keep existing player list on transient search errors.
+    }
+  }, []);
+
+  const loadConvo = useCallback(async (peerId: string, signal?: AbortSignal) => {
     try {
       const res = await authenticatedRequest<{ success: true; data: ConversationPayload }>(
         `/messages/${encodeURIComponent(peerId)}`,
-        { cache: 'no-store' },
+        { cache: 'no-store', signal },
       );
+      if (signal?.aborted || activePeerIdRef.current !== peerId) return;
       setConvo(res.data);
       window.dispatchEvent(new Event('fc-arena:messages-changed'));
       setError('');
     } catch (err) {
+      if (signal?.aborted || activePeerIdRef.current !== peerId) return;
       setError(err instanceof Error ? err.message : 'Unable to open conversation.');
     }
   }, []);
@@ -117,8 +132,21 @@ function MessagesPageInner() {
   loadConvoRef.current = loadConvo;
 
   useEffect(() => {
-    void loadThreads();
+    const controller = new AbortController();
+    void loadThreads(controller.signal);
+    return () => controller.abort();
   }, [loadThreads]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void loadPlayers(search, controller.signal);
+    }, search.trim() ? 220 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, loadPlayers]);
 
   const userId = user?.id ?? null;
 
@@ -173,11 +201,16 @@ function MessagesPageInner() {
   }, [userId]);
 
   useEffect(() => {
+    setDraft('');
+    setError('');
+    setNotice('');
     if (!activePeerId) {
       setConvo(null);
       return;
     }
-    void loadConvo(activePeerId);
+    const controller = new AbortController();
+    void loadConvo(activePeerId, controller.signal);
+    return () => controller.abort();
   }, [activePeerId, loadConvo]);
 
   useEffect(() => {
@@ -239,6 +272,7 @@ function MessagesPageInner() {
 
   async function deleteMsg(messageId: string) {
     if (!activePeerId || busy || messageId.startsWith('temp-')) return;
+    if (typeof window !== 'undefined' && !window.confirm('Delete this message?')) return;
     setBusy(true);
     setConvo((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== messageId) } : prev));
     try {
@@ -283,7 +317,7 @@ function MessagesPageInner() {
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
                   realtimeState === 'connected'
-                    ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                    ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                     : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
                 }`}
               >
@@ -297,8 +331,8 @@ function MessagesPageInner() {
             </div>
           }
         />
-        {notice ? <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200" role="status">{notice}</p> : null}
-        {error ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200" role="alert">{error}</p> : null}
+        {notice ? <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-200" role="status">{notice}</p> : null}
+        {error ? <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200" role="alert">{error}</p> : null}
 
         {activePeerId && convo ? (
           <section className="theme-card overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
@@ -330,23 +364,23 @@ function MessagesPageInner() {
                       ) : null}
                     </div>
                     <div
-                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed sm:max-w-[70%] ${
+                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[70%] ${
                         mine
-                          ? 'border-sky-400/40 bg-sky-500/20 text-white'
-                          : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-100'
+                          ? 'border-sky-500/40 bg-sky-600 text-white dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-[#e0f2fe]'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-background)] text-[var(--theme-text)]'
                       } ${msg.pending ? 'opacity-75' : ''}`}
                     >
                       {msg.body}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 px-1 text-[10px]">
-                      {msg.canDelete ? <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted hover:text-rose-300">Delete</button> : null}
-                      {msg.canReport && !msg.reported ? <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted hover:text-[var(--theme-primary)]">Report</button> : msg.reported ? <span className="text-[var(--theme-primary)]/80">Reported</span> : null}
+                    <div className="mt-1 flex items-center gap-3 px-1 text-[11px]">
+                      {msg.canDelete ? <button type="button" disabled={busy} onClick={() => void deleteMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-rose-500 disabled:opacity-50">Delete</button> : null}
+                      {msg.canReport && !msg.reported ? <button type="button" disabled={busy} onClick={() => void reportMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-[var(--theme-primary)] disabled:opacity-50">Report</button> : msg.reported ? <span className="text-[var(--theme-primary)]">Reported</span> : null}
                     </div>
                   </article>
                 );
               })}
             </div>
-            <form onSubmit={onSend} className="flex items-center gap-2 border-t border-[var(--theme-border)] bg-[var(--theme-bg)] p-3">
+            <form onSubmit={onSend} className="flex items-center gap-2 border-t border-[var(--theme-border)] bg-[var(--theme-background)] p-3">
               <input
                 type="text"
                 disabled={convo.blocked}
@@ -413,13 +447,13 @@ function MessagesPageInner() {
                     key={p.id}
                     type="button"
                     onClick={() => router.push(`/messages?peer=${encodeURIComponent(p.id)}`)}
-                    className="flex items-center justify-between rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-3 py-2.5 text-left transition hover:border-sky-400/40"
+                    className="flex items-center justify-between rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2.5 text-left transition hover:border-sky-400/40"
                   >
                     <div className="min-w-0">
                       <p className="theme-text truncate text-xs font-black">{p.name}</p>
                       {p.playerCode ? <p className="theme-muted text-[10px]">{p.playerCode}</p> : null}
                     </div>
-                    <span className="text-[11px] font-bold text-sky-300">Chat →</span>
+                    <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300">Chat →</span>
                   </button>
                 ))}
               </div>

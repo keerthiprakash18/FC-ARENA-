@@ -631,7 +631,7 @@ function PublicTournamentView() {
           </section>
         ) : null}
 
-        {data.fixtures.some(fixture => fixture.result) ? <div id="results"><PremiumSection label="Verified competition results" title="Results"><div className="premium-ledger">{data.fixtures.filter(fixture => fixture.result).map(fixture => <article key={fixture.id} className="premium-ledger-row"><div><p>{fixture.home} <span className="theme-muted">vs</span> {fixture.away}</p><small>{fixture.roundName} · {formatCompetition(fixture.status)}</small></div><div className="flex items-center gap-2"><span className="premium-ledger-score">{fixture.result!.homeScore} : {fixture.result!.awayScore}</span><button type="button" onClick={() => setShareCard({ filename: `fc-arena-${fixture.fixtureCode.toLowerCase()}`, spec: { kind: 'MATCH_RESULT', title: tournament.name, subtitle: `${fixture.roundName} · ${tournament.league.name}`, homeName: fixture.home, awayName: fixture.away, homeScore: fixture.result!.homeScore, awayScore: fixture.result!.awayScore, badge: 'VERIFIED RESULT', shareUrl: `https://fcarena.in/public/tournaments/${encodeURIComponent(tournament.code)}` } })} className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-bold text-[#e5c77f] hover:border-[#e5c77f]/60">Share</button></div></article>)}</div></PremiumSection></div> : null}
+        {data.fixtures.some(fixture => fixture.result) ? <div id="results"><PremiumSection label="Verified competition results" title="Results"><div className="premium-ledger">{data.fixtures.filter(fixture => fixture.result).map(fixture => <article key={fixture.id} className="premium-ledger-row"><div><p>{fixture.home} <span className="theme-muted">vs</span> {fixture.away}</p><small>{fixture.roundName} · {formatCompetition(fixture.status)}</small></div><div className="flex items-center gap-2"><span className="premium-ledger-score">{fixture.result!.homeScore} : {fixture.result!.awayScore}</span><button type="button" onClick={() => setShareCard({ filename: `fc-arena-${fixture.fixtureCode.toLowerCase()}`, spec: { kind: 'MATCH_RESULT', title: tournament.name, subtitle: `${fixture.roundName} · ${tournament.league.name}`, homeName: fixture.home, awayName: fixture.away, homeScore: fixture.result!.homeScore, awayScore: fixture.result!.awayScore, badge: 'VERIFIED RESULT', shareUrl: `https://fcarena.in/public/tournaments/${encodeURIComponent(tournament.code)}` } })} className="rounded-lg border border-[#38bdf8]/35 bg-[#38bdf8]/10 px-2.5 py-1 text-[11px] font-bold text-[#bae6fd] hover:border-[#7dd3fc]/65">Share</button></div></article>)}</div></PremiumSection></div> : null}
 
         {data.standings.length > 0 ? (
           <div className="flex justify-end">
@@ -656,7 +656,7 @@ function PublicTournamentView() {
                   },
                 });
               }}
-              className="min-h-10 rounded-xl border border-[#e5c77f]/45 bg-[#e5c77f]/10 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#f5d77a] hover:bg-[#e5c77f]/20"
+              className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#bae6fd] hover:bg-[#38bdf8]/20"
             >
               Share Standings Card
             </button>

@@ -87,14 +87,44 @@ export class DirectMessagesService {
 
   async searchPlayers(userId: string, q?: string) {
     const query = (q ?? '').trim();
-    const myLeagues = await this.prisma.leagueMember.findMany({
-      where: { userId },
-      select: { leagueId: true },
-    });
+    const [myLeagues, blockLogs, mutes] = await Promise.all([
+      this.prisma.leagueMember.findMany({
+        where: { userId },
+        select: { leagueId: true },
+      }),
+      this.prisma.auditLog.findMany({
+        where: {
+          targetType: 'USER',
+          action: { in: ['USER_BLOCKED', 'USER_UNBLOCKED'] },
+          OR: [{ actorUserId: userId }, { targetId: userId }],
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { actorUserId: true, targetId: true, action: true },
+        take: 200,
+      }),
+      this.prisma.arenaPlayerMute.findMany({
+        where: { userId },
+        select: { mutedUserId: true },
+      }),
+    ]);
+    const excludedIds = new Set<string>([userId]);
+    const seenPairs = new Set<string>();
+    for (const log of blockLogs) {
+      if (!log.actorUserId || !log.targetId) continue;
+      const key = `${log.actorUserId}:${log.targetId}`;
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      if (log.action === 'USER_BLOCKED') {
+        excludedIds.add(log.actorUserId === userId ? log.targetId : log.actorUserId);
+      }
+    }
+    for (const m of mutes) {
+      excludedIds.add(m.mutedUserId);
+    }
     const leagueIds = myLeagues.map((l) => l.leagueId);
     const peers = await this.prisma.user.findMany({
       where: {
-        id: { not: userId },
+        id: { notIn: [...excludedIds] },
         status: 'ACTIVE',
         ...(query
           ? {
@@ -223,7 +253,9 @@ export class DirectMessagesService {
       });
     }
 
-    const totalUnread = [...threadsMap.values()].reduce((acc, t) => acc + t.unreadCount, 0);
+    const totalUnread = await this.prisma.directMessage.count({
+      where: { recipientUserId: userId, deletedAt: null, readAt: null },
+    });
     return {
       success: true,
       data: {

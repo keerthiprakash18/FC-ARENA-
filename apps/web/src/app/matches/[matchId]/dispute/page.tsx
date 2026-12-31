@@ -273,6 +273,14 @@ export default function MatchDisputePage() {
     }
   }
 
+  if (error && (loading || !user || !match)) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
+
   if (
     loading ||
     !user ||
@@ -280,10 +288,7 @@ export default function MatchDisputePage() {
   ) {
     return (
       <FcLoadingScreen
-        label={
-          error ||
-          'Loading Dispute Center...'
-        }
+        label="Loading Dispute Center..."
       />
     );
   }

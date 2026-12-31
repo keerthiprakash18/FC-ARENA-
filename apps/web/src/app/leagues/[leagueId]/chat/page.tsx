@@ -201,15 +201,15 @@ export default function LeagueGroupChatPage() {
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
               realtimeState === 'connected'
-                ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                 : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
             }`}
           >
             {realtimeState === 'connected' ? '● LIVE' : '● SYNCING'}
           </span>
         </div>
-        {notice ? <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200" role="status">{notice}</p> : null}
-        {error ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200" role="alert">{error}</p> : null}
+        {notice ? <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-200" role="status">{notice}</p> : null}
+        {error ? <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200" role="alert">{error}</p> : null}
 
         <section className="theme-card overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
           <div ref={listRef} className="max-h-[420px] min-h-[220px] space-y-2.5 overflow-y-auto p-3.5 sm:p-4">
@@ -224,33 +224,33 @@ export default function LeagueGroupChatPage() {
                   className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                 >
                   <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold">
-                    <span className={mine ? 'text-sky-300' : 'text-slate-300'}>{mine ? 'You' : msg.senderName}</span>
+                    <span className={mine ? 'text-sky-700 dark:text-sky-300' : 'text-[var(--theme-text-secondary)]'}>{mine ? 'You' : msg.senderName}</span>
                     <span className="theme-muted">{msg.pending ? 'Sending…' : formatTime(msg.createdAt)}</span>
                   </div>
                   <div
-                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed sm:max-w-[70%] ${
+                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[70%] ${
                       mine
-                        ? 'border-sky-400/40 bg-sky-500/20 text-white'
-                        : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-slate-100'
+                        ? 'border-sky-500/40 bg-sky-600 text-white dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-[#e0f2fe]'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-background)] text-[var(--theme-text)]'
                     } ${msg.pending ? 'opacity-75' : ''}`}
                   >
                     {msg.body}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 px-1 text-[10px]">
+                  <div className="mt-1 flex items-center gap-3 px-1 text-[11px]">
                     {msg.canDelete ? (
-                      <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted hover:text-rose-300">Delete</button>
+                      <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-rose-500">Delete</button>
                     ) : null}
                     {msg.canReport && !msg.reported ? (
-                      <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted hover:text-[var(--theme-primary)]">Report</button>
+                      <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-[var(--theme-primary)]">Report</button>
                     ) : msg.reported ? (
-                      <span className="text-[var(--theme-primary)]/80">Reported</span>
+                      <span className="text-[var(--theme-primary)]">Reported</span>
                     ) : null}
                   </div>
                 </article>
               );
             })}
           </div>
-          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[var(--theme-border)] bg-[var(--theme-bg)] p-3">
+          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-[var(--theme-border)] bg-[var(--theme-background)] p-3">
             <input
               type="text"
               maxLength={400}

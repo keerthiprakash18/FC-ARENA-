@@ -39,9 +39,12 @@ export default function RegisterPage() {
   const [referralCode, setReferralCode] = useState('');
   const [utm, setUtm] = useState<{ utmSource?: string; utmMedium?: string; utmCampaign?: string }>({});
 
+  const [inviteSuffix, setInviteSuffix] = useState('');
+
   useEffect(() => {
     const captured = captureGrowthAttributionFromSearch(window.location.search);
     if (captured.referralCode) setReferralCode(captured.referralCode);
+    setInviteSuffix(leagueInviteQuery(window.location.search));
     setUtm({
       utmSource: captured.utmSource,
       utmMedium: captured.utmMedium,
@@ -235,7 +238,7 @@ export default function RegisterPage() {
               <p>{error}</p>
               {EXISTING_ACCOUNT_CONFLICT_CODES.has(errorCode) ? (
                 <div className="flex flex-wrap gap-3 text-xs font-semibold">
-                  <Link className="underline underline-offset-2" href="/login">
+                  <Link className="underline underline-offset-2" href={`/login${inviteSuffix}`}>
                     Sign in to existing account
                   </Link>
                   <Link className="underline underline-offset-2" href="/forgot-password">
@@ -261,7 +264,7 @@ export default function RegisterPage() {
 
       <div className="link-row">
         Already registered?{' '}
-        <Link className="text-link" href="/login">
+        <Link className="text-link" href={`/login${inviteSuffix}`}>
           Sign in
         </Link>
       </div>

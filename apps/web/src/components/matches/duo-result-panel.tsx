@@ -113,12 +113,24 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
   const ready = progress.complete && rows.length === activeContext.gameCount && rows.every(row => row.clean);
   const locked = disabled || !canSave || Boolean(busy);
 
-  async function reloadSaved() {
+  async function reloadSaved(savedKey?: string) {
     const result = await authenticatedRequest<{ data: { duoContext?: DuoProgressContext | null } }>(`/matches/${matchId}/results`, { cache: 'no-store' });
     if (result.data.duoContext) {
       setReloadedContext(result.data.duoContext);
       setResponseProgress(result.data.duoContext.progress);
-      setSlotPicks({});
+      setSlotPicks(current => {
+        if (!savedKey) return current;
+        const next: Record<number, { homeId?: string; awayId?: string }> = {};
+        for (const [idxStr, pick] of Object.entries(current)) {
+          const idx = Number(idxStr);
+          const pair = pairings[idx];
+          if (!pair) continue;
+          const hId = pick.homeId ?? pair.player.id;
+          const aId = pick.awayId ?? pair.opponent.id;
+          if (keyOf({ homePlayerId: hId, awayPlayerId: aId }) !== savedKey) next[idx] = pick;
+        }
+        return next;
+      });
     }
   }
   function update(key: string, current: Edit, field: 'home' | 'away', value: string) {
@@ -140,7 +152,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
       setResponseProgress(result.data.progress);
       setEdits(current => { const next = { ...current }; delete next[row.key]; return next; });
       if (hasAliasFallback || row.canPickHome || row.canPickAway) {
-        await reloadSaved().catch(() => {});
+        await reloadSaved(row.key).catch(() => {});
       }
       setNotice(`Game saved. ${result.data.progress.completedGames} of ${activeContext.gameCount} games saved.`);
     } catch (err) {
@@ -236,7 +248,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
                         >
                           {homeCandidates.map(member => {
                             const roleText = member.roleLabel ?? (member.isHistorical ? 'Former player' : squadSlotLabel(member.slotIndex ?? 0, 'TEAM'));
-                            const usedElsewhere = Object.entries(slotPicks).some(([rowIdx, val]) => Number(rowIdx) !== index && val.homeId === member.id);
+                            const usedElsewhere = rows.some((other, otherIdx) => otherIdx !== index && other.player.id === member.id);
                             return (
                               <option key={member.id} value={member.id} disabled={usedElsewhere}>
                                 {roleText} · {name(member)}{usedElsewhere ? ' (selected)' : ''}
@@ -258,7 +270,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
                         >
                           {awayCandidates.map(member => {
                             const roleText = member.roleLabel ?? (member.isHistorical ? 'Former player' : squadSlotLabel(member.slotIndex ?? 0, 'TEAM'));
-                            const usedElsewhere = Object.entries(slotPicks).some(([rowIdx, val]) => Number(rowIdx) !== index && val.awayId === member.id);
+                            const usedElsewhere = rows.some((other, otherIdx) => otherIdx !== index && other.opponent.id === member.id);
                             return (
                               <option key={member.id} value={member.id} disabled={usedElsewhere}>
                                 {roleText} · {name(member)}{usedElsewhere ? ' (selected)' : ''}
@@ -346,7 +358,7 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
               <span key={idx} className={`${styles.dot} ${idx < progress.completedGames ? styles.dotDone : ''}`} />
             ))}
           </span>
-          <span className={styles.progressText}>{progress.completedGames} of {context.gameCount} games saved</span>
+          <span className={styles.progressText}>{progress.completedGames} of {activeContext.gameCount} games saved</span>
         </div>
         <strong className={styles.totalScore}>Saved total: {progress.homeScore} – {progress.awayScore}</strong>
       </div>

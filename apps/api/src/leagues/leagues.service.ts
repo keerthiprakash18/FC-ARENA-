@@ -585,8 +585,8 @@ export class LeaguesService {
   }
 
   async requestToJoinById(userId: string, leagueId: string) {
-    const league = await this.prisma.league.findUnique({
-      where: { id: leagueId },
+    const league = await this.prisma.league.findFirst({
+      where: { id: leagueId, discoverable: true },
       select: { code: true },
     });
 
@@ -1022,6 +1022,38 @@ export class LeaguesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      const leagueTournaments = await tx.tournament.findMany({
+        where: { leagueId },
+        select: { id: true },
+      });
+      const tournamentIds = leagueTournaments.map((item) => item.id);
+
+      await tx.leagueAdmin.deleteMany({
+        where: {
+          leagueId,
+          userId,
+        },
+      });
+      if (tournamentIds.length > 0) {
+        await tx.tournamentAdmin.deleteMany({
+          where: {
+            tournamentId: { in: tournamentIds },
+            userId,
+          },
+        });
+      }
+      await tx.roleAssignment.deleteMany({
+        where: {
+          userId,
+          OR: [
+            { scopeType: 'LEAGUE', scopeId: leagueId },
+            ...(tournamentIds.length > 0
+              ? [{ scopeType: 'TOURNAMENT' as const, scopeId: { in: tournamentIds } }]
+              : []),
+          ],
+        },
+      });
+
       await tx.leagueMember.delete({
         where: {
           id: membership.id,

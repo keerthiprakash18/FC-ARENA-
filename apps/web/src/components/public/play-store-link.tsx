@@ -20,9 +20,9 @@ export function PlayStoreLink({
       onClick={() => trackGrowthEvent('PLAY_STORE_CLICK', '/')}
       className={className}
       style={{
-        backgroundColor: 'rgba(229, 199, 127, 0.16)',
-        borderColor: 'rgba(229, 199, 127, 0.72)',
-        color: '#f5d77a',
+        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+        borderColor: 'rgba(125, 211, 252, 0.65)',
+        color: '#bae6fd',
       }}
     >
       {children}

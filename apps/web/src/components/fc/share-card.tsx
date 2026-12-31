@@ -716,7 +716,7 @@ function ShareCardContent({
                   setAspect(mode);
                   if (preparedFile) void prepare(mode);
                 }}
-                className={`relative z-10 min-h-8 rounded-lg px-2.5 transition-colors ${
+                className={`relative z-10 min-h-10 rounded-lg px-2.5 transition-colors ${
                   active ? "text-[var(--theme-text)]" : "theme-muted hover:text-[var(--theme-text)]"
                 }`}
               >

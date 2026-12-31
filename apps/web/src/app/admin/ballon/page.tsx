@@ -858,7 +858,7 @@ export default function AdminBallonPage() {
               <button key={mode} type="button" aria-pressed={scopeMode === mode}
                 onClick={() => setScopeMode(mode)}
                 className={scopeMode === mode
-                  ? 'rounded-xl bg-sky-300 px-4 py-2 text-xs font-black text-[#151006]'
+                  ? 'rounded-xl bg-[#38bdf8] px-4 py-2 text-xs font-black text-[#050c14]'
                   : 'rounded-xl border border-white/10 px-4 py-2 text-xs font-black text-slate-300'}>
                 {mode === 'LEAGUE' ? 'All league tournaments' : 'Selected tournaments only'}
               </button>
@@ -905,7 +905,7 @@ export default function AdminBallonPage() {
           onClick={() =>
             void createSeason()
           }
-          className="mt-5 rounded-xl bg-sky-300 px-5 py-3 text-sm font-black text-[#151006] disabled:opacity-40"
+          className="mt-5 rounded-xl bg-[#38bdf8] px-5 py-3 text-sm font-black text-[#050c14] disabled:opacity-40"
         >
           {
             busy ===
@@ -1050,7 +1050,7 @@ export default function AdminBallonPage() {
                           'lock',
                         )
                       }
-                      className="rounded-xl bg-sky-300 px-4 py-2.5 text-xs font-black text-[#151006]"
+                      className="rounded-xl bg-[#38bdf8] px-4 py-2.5 text-xs font-black text-[#050c14]"
                     >
                       Lock Final Ranking
                     </button>

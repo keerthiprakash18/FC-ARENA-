@@ -381,36 +381,43 @@ export default function FcMobileEventsPage() {
     }
   };
 
-  const load = useCallback(async (activeTab: EventsTab) => {
+  const load = useCallback(async (activeTab: EventsTab, signal?: AbortSignal) => {
     if (activeTab === "PLAYERS") {
       setPlayersError("");
       try {
         const [u, res] = await Promise.all([
           getCurrentUser(),
-          authenticatedRequest<ApiData<PlayersPayload>>("/fc-mobile/players"),
+          authenticatedRequest<ApiData<PlayersPayload>>("/fc-mobile/players", { signal }),
         ]);
+        if (signal?.aborted) return;
         setUser(u);
         setPlayersData(res.data);
       } catch (err) {
+        if (signal?.aborted) return;
         setPlayersError(errorMessage(err));
       }
       return;
     }
     setError("");
+    setData(null);
     try {
       const [u, res] = await Promise.all([
         getCurrentUser(),
-        authenticatedRequest<ApiData<EventsPayload>>(`/fc-mobile/items?tab=${activeTab}`),
+        authenticatedRequest<ApiData<EventsPayload>>(`/fc-mobile/items?tab=${activeTab}`, { signal }),
       ]);
+      if (signal?.aborted) return;
       setUser(u);
       setData(res.data);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(errorMessage(err));
     }
   }, []);
 
   useEffect(() => {
-    void load(tab);
+    const controller = new AbortController();
+    void load(tab, controller.signal);
+    return () => controller.abort();
   }, [load, tab]);
 
   const filteredPlayers = useMemo(() => {
@@ -704,7 +711,7 @@ export default function FcMobileEventsPage() {
                         <button
                           type="button"
                           onClick={() => setCompareIds([])}
-                          className="rounded-lg border border-slate-500/40 bg-[var(--theme-surface)] px-2.5 py-1 text-[11px] font-bold text-slate-200"
+                          className="min-h-9 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-surface)] px-3 py-1 text-[11px] font-bold text-[var(--theme-text)]"
                         >
                           Clear
                         </button>
@@ -714,21 +721,21 @@ export default function FcMobileEventsPage() {
                           const p = selected[slot];
                           if (!p) {
                             return (
-                              <div key={slot} className="grid min-h-[78px] place-items-center rounded-xl border border-dashed border-sky-400/30 bg-[var(--theme-elevated)] p-2 text-center text-[11px] text-[var(--theme-text-secondary)]">
+                              <div key={slot} className="grid min-h-[78px] place-items-center rounded-xl border border-dashed border-sky-500/35 bg-[var(--theme-elevated)] p-2 text-center text-[11px] text-[var(--theme-text-secondary)]">
                                 Pick player {slot + 1}
                               </div>
                             );
                           }
                           const lead = selected.length === 2 && (slot === 0 ? ovrDiff > 0 : ovrDiff < 0);
                           return (
-                            <div key={`${p.id}:${p.programSlug}`} className="rounded-xl border border-sky-400/25 bg-[var(--theme-elevated)] p-2.5">
+                            <div key={`${p.id}:${p.programSlug}`} className="rounded-xl border border-sky-500/30 bg-[var(--theme-elevated)] p-2.5">
                               <div className="flex items-baseline justify-between gap-1">
-                                <span className={`text-lg font-black ${lead ? "text-emerald-300" : "text-white"}`}>{p.rating}</span>
-                                <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">{p.position}</span>
+                                <span className={`text-lg font-black ${lead ? "text-emerald-600 dark:text-emerald-300" : "text-[var(--theme-text)]"}`}>{p.rating}</span>
+                                <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-200">{p.position}</span>
                               </div>
-                              <p className="mt-1 truncate text-xs font-bold text-white">{p.name}</p>
+                              <p className="mt-1 truncate text-xs font-bold text-[var(--theme-text)]">{p.name}</p>
                               <p className="truncate text-[10px] text-[var(--theme-text-secondary)]">{p.program}</p>
-                              {lead && <span className="mt-1 inline-block text-[10px] font-extrabold text-emerald-300">+{Math.abs(ovrDiff)} OVR</span>}
+                              {lead && <span className="mt-1 inline-block text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">+{Math.abs(ovrDiff)} OVR</span>}
                             </div>
                           );
                         })}
@@ -774,8 +781,8 @@ export default function FcMobileEventsPage() {
                           onClick={() => toggleCompare(cardKey)}
                           className={
                             isPicked
-                              ? "min-h-8 rounded-lg border border-emerald-400/60 bg-emerald-500/20 px-2 text-[11px] font-extrabold text-emerald-200"
-                              : "min-h-8 rounded-lg border border-sky-400/30 bg-[#0d1a30] px-2 text-[11px] font-bold text-slate-200"
+                              ? "min-h-10 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-200"
+                              : "min-h-10 rounded-lg border border-sky-500/35 bg-[var(--theme-elevated)] px-2 text-[11px] font-bold text-[var(--theme-text)]"
                           }
                         >
                           {isPicked ? "✓ Selected" : "+ Compare"}

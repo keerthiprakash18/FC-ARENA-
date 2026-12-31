@@ -69,7 +69,7 @@ export default function Home() {
             </span>
             <span className="min-w-0">
               <span className="fc-display block whitespace-nowrap text-lg font-bold tracking-[-0.03em] text-white">
-                FC <span className="text-[#e5c77f]">ARENA</span>
+                FC <span className="text-[#7dd3fc]">ARENA</span>
               </span>
               <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-[0.16em] text-[#9fb1c2] sm:block">
                 EA FC MOBILE ESPORTS
@@ -93,7 +93,7 @@ export default function Home() {
             <p className="premium-eyebrow">GLOBAL EA FC MOBILE PLATFORM</p>
             <h1 className="mt-4 max-w-4xl text-[clamp(38px,6.8vw,74px)] font-semibold leading-[0.98] tracking-[-0.055em] text-white">
               Your football world,
-              <span className="block text-[#e5c77f]">built to compete.</span>
+              <span className="block text-[#7dd3fc]">built to compete.</span>
             </h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-[#c4d0dd] sm:text-lg">
               Organize leagues and tournaments, verify match results with screenshot OCR, automate standings and playoff brackets, and build a permanent player career across communities worldwide.
@@ -139,7 +139,7 @@ export default function Home() {
                     <p className="truncate text-sm font-bold text-white">Madrid XI</p>
                     <p className="text-[11px] text-[#9fb1c2]">1st Seed</p>
                   </div>
-                  <div className="whitespace-nowrap rounded-xl border border-[#e5c77f]/35 bg-[#e5c77f]/10 px-4 py-1.5 font-mono text-2xl font-black tracking-tight text-[#f5d77a]">
+                  <div className="whitespace-nowrap rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/12 px-4 py-1.5 font-mono text-2xl font-black tracking-tight text-[#bae6fd] shadow-[0_0_24px_rgba(56,189,248,0.18)]">
                     3 – 1
                   </div>
                   <div className="min-w-0">

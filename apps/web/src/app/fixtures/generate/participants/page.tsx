@@ -1276,8 +1276,8 @@ export default function FixtureParticipantsPage() {
               className={`min-h-11 rounded-[10px] border px-4 text-sm font-medium ${
                 inputMode ===
                 'MANUAL'
-                  ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                  : 'border-[var(--theme-border)] text-[#A7B0BE]'
+                  ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                  : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)]'
               }`}
             >
               Manual Entry
@@ -1293,8 +1293,8 @@ export default function FixtureParticipantsPage() {
               className={`min-h-11 rounded-[10px] border px-4 text-sm font-medium ${
                 inputMode ===
                 'IMPORT'
-                  ? 'border-sky-400/30 bg-sky-400/[0.10] text-[#F8FAFC]'
-                  : 'border-[var(--theme-border)] text-[#A7B0BE]'
+                  ? 'border-sky-400/30 bg-sky-400/[0.10] text-[var(--theme-text)]'
+                  : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)]'
               }`}
             >
               Import Existing
@@ -1310,7 +1310,7 @@ export default function FixtureParticipantsPage() {
               Existing Tournament Participants
             </h2>
 
-            <p className="mt-1 text-sm text-[#6F7B8A]">
+            <p className="mt-1 text-sm text-[var(--theme-text-muted)]">
               Add approved entries into empty participant slots.
             </p>
 
@@ -1370,7 +1370,7 @@ export default function FixtureParticipantsPage() {
                   League Teams
                 </h3>
 
-                <p className="mt-1 text-sm text-[#6F7B8A]">
+                <p className="mt-1 text-sm text-[var(--theme-text-muted)]">
                   Existing team names from other Tournaments in this League can be copied into the current fixture setup.
                 </p>
 
@@ -1425,7 +1425,7 @@ export default function FixtureParticipantsPage() {
                   League Players
                 </h3>
 
-                <p className="mt-1 text-sm text-[#6F7B8A]">
+                <p className="mt-1 text-sm text-[var(--theme-text-muted)]">
                   Imported League players are added as admin-managed Tournament participants when you continue.
                 </p>
 
@@ -1451,7 +1451,7 @@ export default function FixtureParticipantsPage() {
                             member.user.fullName}
                         </p>
 
-                        <p className="mt-1 text-xs text-[#6F7B8A]">
+                        <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
                           {member.user.playerCode ||
                             member.user.fullName}
                         </p>
@@ -1512,7 +1512,7 @@ export default function FixtureParticipantsPage() {
                           -1,
                         )
                       }
-                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[#A7B0BE]"
+                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[var(--theme-text-secondary)]"
                     >
                       ↑
                     </button>
@@ -1525,7 +1525,7 @@ export default function FixtureParticipantsPage() {
                           1,
                         )
                       }
-                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[#A7B0BE]"
+                      className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--theme-border)] text-[var(--theme-text-secondary)]"
                     >
                       ↓
                     </button>
@@ -1547,7 +1547,7 @@ export default function FixtureParticipantsPage() {
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <label className="grid gap-2">
-                    <span className="text-xs font-medium text-[#A7B0BE]">
+                    <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                       {draft.participantType ===
                       'TEAM'
                         ? 'Team Name'
@@ -1579,7 +1579,7 @@ export default function FixtureParticipantsPage() {
 
 
                   <label className="grid gap-2">
-                    <span className="text-xs font-medium text-[#A7B0BE]">
+                    <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                       Short Name
                     </span>
 
@@ -1614,7 +1614,7 @@ export default function FixtureParticipantsPage() {
                   'TEAM' ? (
                     <>
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Crest URL
                         </span>
 
@@ -1646,7 +1646,7 @@ export default function FixtureParticipantsPage() {
                       </label>
 
                       <label className="grid gap-2">
-                        <span className="text-xs font-medium text-[#A7B0BE]">
+                        <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                           Upload Crest
                         </span>
 
@@ -1664,7 +1664,7 @@ export default function FixtureParticipantsPage() {
                                   .files?.[0],
                               )
                           }
-                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-xs text-[#A7B0BE]"
+                          className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-xs text-[var(--theme-text-secondary)]"
                         />
                       </label>
                     </>
@@ -1676,7 +1676,7 @@ export default function FixtureParticipantsPage() {
                   draft.scope ===
                     'TOURNAMENT' ? (
                     <label className="grid gap-2">
-                      <span className="text-xs font-medium text-[#A7B0BE]">
+                      <span className="text-xs font-medium text-[var(--theme-text-secondary)]">
                         Group
                       </span>
 
@@ -1761,7 +1761,7 @@ export default function FixtureParticipantsPage() {
             onClick={
               addParticipant
             }
-            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-sm font-medium text-[#F8FAFC]"
+            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 text-sm font-medium text-[var(--theme-text)]"
           >
             + Add Participant
           </button>
@@ -1771,7 +1771,7 @@ export default function FixtureParticipantsPage() {
             onClick={
               clearParticipants
             }
-            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[#A7B0BE]"
+            className="min-h-11 rounded-[10px] border border-[var(--theme-border)] px-4 text-sm font-medium text-[var(--theme-text-secondary)]"
           >
             Clear
           </button>
@@ -1786,7 +1786,7 @@ export default function FixtureParticipantsPage() {
                 '/fixtures/generate',
               )
             }
-            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[#A7B0BE] hover:bg-[var(--theme-elevated)]"
+            className="min-h-11 rounded-[10px] px-4 text-sm font-medium text-[var(--theme-text-secondary)] hover:bg-[var(--theme-elevated)]"
           >
             ← Back
           </button>

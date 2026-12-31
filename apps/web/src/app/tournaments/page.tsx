@@ -290,18 +290,26 @@ function TournamentsPageContent() {
           <div className={styles.heroBody}>
             <h1>Cup Center</h1>
             <p>Follow your league’s tournaments, draws and champions.</p>
-            <div className="flex flex-wrap gap-2">
-              {canCreate && <Link className={styles.goldButton} href={studioHref}><FcIcon name="plus" /> Create tournament</Link>}
-              <Link
-                href="/event-cup"
-                className="inline-flex min-h-11 items-center rounded-xl border border-[#D9B977]/50 bg-[#0C1722] px-4 text-sm font-bold text-[#D9B977] transition hover:bg-[#142436]"
-              >
-                Monthly Event Cup →
-              </Link>
-            </div>
+            {canCreate && <Link className={styles.goldButton} href={studioHref}><FcIcon name="plus" /> Create tournament</Link>}
           </div>
           <div className={styles.heroTrophy} aria-hidden="true"><FcIcon name="trophy" /></div>
         </header>
+
+        <Link
+          href="/event-cup"
+          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#D9B977]/45 bg-[#0C1722] px-4 py-3 text-sm transition hover:border-[#D9B977]/80"
+          style={{ color: '#F3F6F5' }}
+        >
+          <span className="min-w-0">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#D9B977' }}>
+              Official FC ARENA Event · Separate from League Cups
+            </span>
+            <span className="block font-bold" style={{ color: '#FFFFFF' }}>
+              Monthly Event Cup — Register Free &amp; Play
+            </span>
+          </span>
+          <span className="shrink-0 text-xs font-extrabold" style={{ color: '#D9B977' }}>Open →</span>
+        </Link>
 
         <FcNotice>{message}</FcNotice>
         <FcNotice tone="error">{error}</FcNotice>

@@ -569,7 +569,7 @@ export default function FcMobileEventsPage() {
                 href="/event-cup"
                 className="inline-flex min-h-11 items-center rounded-xl bg-[#0C1722] px-3 text-sm font-bold text-[#D9B977] border border-[#D9B977]/45"
               >
-                Event Cup →
+                Official Event Cup →
               </Link>
               <Link
                 href="/arena-talk"

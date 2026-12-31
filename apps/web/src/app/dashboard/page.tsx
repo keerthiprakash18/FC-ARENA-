@@ -1146,6 +1146,9 @@ export default function DashboardPage() {
           ) : null}
         </div>
 
+        {/* Official FC ARENA Owner Event Spotlight (renders nothing when no campaign is active) */}
+        <EventCupPopup showHomeBanner />
+
         {/* 3. Feature Split: Active Competition + Champagne Silk Arena Fantasy */}
         {(showTournament && activeTournament) || user.features?.arenaFantasy === true ? (
           <section className={v4Styles.bentoPair} aria-label="Competitions and Fantasy">
@@ -1364,7 +1367,6 @@ export default function DashboardPage() {
         ) : null}
 
         <PlayerOnboarding userId={user.id} profile={hasProfile} league={!!primaryMembership} registered={career.tournamentHistory.length > 0} primaryActionHref={heroAction.href} />
-        <EventCupPopup />
 
         {emptyUpdates.length ? <section aria-label="Competition updates">
           <FcPanel className="home-empty-overview">

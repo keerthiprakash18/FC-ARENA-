@@ -111,7 +111,7 @@ export class FcMobileController {
   @Post('suggest')
   @UseGuards(JwtAuthGuard)
   suggest(@Req() req: AuthRequest, @Body() body: SuggestItemDto) {
-    return this.service.suggest(req.user.sub, body);
+    return this.service.suggest(req.user.sub, body, req.user.role);
   }
 
   @Get('admin/items')

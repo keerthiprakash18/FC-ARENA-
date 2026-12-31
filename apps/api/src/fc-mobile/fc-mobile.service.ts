@@ -345,6 +345,7 @@ export class FcMobileService {
       data: {
         tab,
         counts: cached.counts,
+        syncIntervalMinutes: 15,
         officialRedeemUrl: OFFICIAL_REDEEM_PORTAL_URL,
         disclaimer: FC_MOBILE_DISCLAIMER,
         lastSync: cached.lastSync,
@@ -476,50 +477,98 @@ export class FcMobileService {
       redeemCode?: string | null;
       sourceUrl?: string | null;
     },
+    role?: string,
   ) {
-    const title = sanitizeSummary(input.title).slice(0, 180);
-    const summary = sanitizeSummary(input.summary).slice(0, 280);
-    if (!title || !summary) {
+    const rawTitle = sanitizeSummary(input.title).slice(0, 180);
+    const rawSummary = sanitizeSummary(input.summary).slice(0, 280);
+    if (!rawTitle || !rawSummary) {
       throw new BadRequestException('Title and short description are required.');
     }
     const redeemCode = input.redeemCode?.trim() ? normalizeRedeemCode(input.redeemCode) : null;
     if (input.redeemCode?.trim() && !redeemCode) {
       throw new BadRequestException('Redeem code must be 5–24 letters or numbers.');
     }
+    const effectiveType: FcMobileItemType =
+      redeemCode && input.type !== 'REDEEM_CODE' ? 'REDEEM_CODE' : input.type;
+    const isCode = effectiveType === 'REDEEM_CODE' && Boolean(redeemCode);
+    const title = isCode && redeemCode ? redeemCode : rawTitle;
+    const summary =
+      isCode &&
+      redeemCode &&
+      rawTitle.toUpperCase() !== redeemCode &&
+      !rawSummary.toLowerCase().includes(rawTitle.toLowerCase())
+        ? `${rawTitle} — ${rawSummary}`.slice(0, 280)
+        : rawSummary;
     const safeUrl = input.sourceUrl?.trim()
       ? validateHttpsSourceUrl(input.sourceUrl)
-      : 'https://fcarena.in/events';
+      : isCode
+        ? OFFICIAL_REDEEM_PORTAL_URL
+        : 'https://fcarena.in/events';
     if (!safeUrl) {
       throw new BadRequestException('Source link must be a valid public https:// URL.');
     }
+    const isAdmin = role === 'SUPER_ADMIN';
+    const now = new Date();
     const sourceHash = computeSourceHash(safeUrl, `${title}:${userId.slice(0, 8)}`, redeemCode);
     const existing = await this.prisma.fcMobileItem.findUnique({
       where: { sourceHash },
-      select: { id: true, status: true },
+      select: { id: true, status: true, title: true, type: true, redeemCode: true, startsAt: true, sourceLabel: true },
     });
     if (existing) {
+      if (isAdmin && existing.status === 'DRAFT') {
+        const promoted = await this.prisma.fcMobileItem.update({
+          where: { id: existing.id },
+          data: {
+            title,
+            type: effectiveType,
+            confidence: 'CONFIRMED',
+            status: 'PUBLISHED',
+            summary,
+            redeemCode,
+            startsAt: existing.startsAt ?? now,
+            sourceLabel: safeUrl.includes('ea.com') ? 'Official EA' : 'FC ARENA Admin',
+            sourceUrl: safeUrl,
+          },
+          select: { id: true, status: true, title: true, type: true, redeemCode: true },
+        });
+        this.invalidatePublicCache();
+        const notifiedCount =
+          promoted.type === 'REDEEM_CODE' && promoted.redeemCode
+            ? await this.broadcastItemAlert(promoted)
+            : 0;
+        return {
+          success: true,
+          data: { ...promoted, duplicate: false, promoted: true, notifiedCount },
+          error: null,
+        };
+      }
       return {
         success: true,
-        data: { id: existing.id, status: existing.status, duplicate: true },
+        data: { id: existing.id, status: existing.status, duplicate: true, notifiedCount: 0 },
         error: null,
       };
     }
-    let created: { id: string; status: string };
+    let created: { id: string; status: string; title: string; type: string; redeemCode: string | null };
     try {
       created = await this.prisma.fcMobileItem.create({
         data: {
           sourceHash,
           title,
-          type: input.type,
-          confidence: 'RUMOR',
-          status: 'DRAFT',
+          type: effectiveType,
+          confidence: isAdmin ? 'CONFIRMED' : 'RUMOR',
+          status: isAdmin ? 'PUBLISHED' : 'DRAFT',
           summary,
           keyRewards: [],
           redeemCode,
-          sourceLabel: 'Community Tip',
+          ...(isAdmin ? { startsAt: now } : {}),
+          sourceLabel: isAdmin
+            ? safeUrl.includes('ea.com')
+              ? 'Official EA'
+              : 'FC ARENA Admin'
+            : 'Community Tip',
           sourceUrl: safeUrl,
         },
-        select: { id: true, status: true },
+        select: { id: true, status: true, title: true, type: true, redeemCode: true },
       });
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002') {
@@ -527,15 +576,31 @@ export class FcMobileService {
       }
       throw error;
     }
-    return { success: true, data: { ...created, duplicate: false }, error: null };
+    let notifiedCount = 0;
+    if (isAdmin) {
+      this.invalidatePublicCache();
+      if (created.type === 'REDEEM_CODE' && created.redeemCode) {
+        notifiedCount = await this.broadcastItemAlert(created);
+      }
+    }
+    return { success: true, data: { ...created, duplicate: false, notifiedCount }, error: null };
   }
 
   async adminList() {
-    const [items, runs] = await Promise.all([
-      this.prisma.fcMobileItem.findMany({ orderBy: { createdAt: 'desc' }, take: 80 }),
+    const [drafts, rest, runs] = await Promise.all([
+      this.prisma.fcMobileItem.findMany({
+        where: { status: 'DRAFT' },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+      }),
+      this.prisma.fcMobileItem.findMany({
+        where: { status: { not: 'DRAFT' } },
+        orderBy: { createdAt: 'desc' },
+        take: 80,
+      }),
       this.prisma.fcMobileSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 }),
     ]);
-    return { success: true, data: { items, runs }, error: null };
+    return { success: true, data: { items: [...drafts, ...rest], pendingCount: drafts.length, runs }, error: null };
   }
 
   async adminCreate(input: {
@@ -557,37 +622,72 @@ export class FcMobileService {
     if (input.redeemCode && !redeemCode) {
       throw new BadRequestException('Redeem code must be 5–24 alphanumeric characters.');
     }
-    const title = sanitizeSummary(input.title).slice(0, 180);
-    const summary = sanitizeSummary(input.summary).slice(0, 280);
-    if (!title || !summary) throw new BadRequestException('Title and short summary are required.');
+    const rawTitle = sanitizeSummary(input.title).slice(0, 180);
+    const rawSummary = sanitizeSummary(input.summary).slice(0, 280);
+    if (!rawTitle || !rawSummary) throw new BadRequestException('Title and short summary are required.');
+    const isCode = input.type === 'REDEEM_CODE' && Boolean(redeemCode);
+    const title = isCode && redeemCode ? redeemCode : rawTitle;
+    const summary =
+      isCode &&
+      redeemCode &&
+      rawTitle.toUpperCase() !== redeemCode &&
+      !rawSummary.toLowerCase().includes(rawTitle.toLowerCase())
+        ? `${rawTitle} — ${rawSummary}`.slice(0, 280)
+        : rawSummary;
     const parseDate = (raw?: string | null) => {
       if (!raw) return null;
       const d = new Date(raw);
       return Number.isNaN(d.getTime()) ? null : d;
     };
+    const sourceHash = computeSourceHash(safeUrl, title, redeemCode);
+    const keyRewards = (input.keyRewards ?? []).map((r) => sanitizeSummary(r).slice(0, 60)).filter(Boolean).slice(0, 5);
+    const now = new Date();
+    const existing = await this.prisma.fcMobileItem.findUnique({
+      where: { sourceHash },
+      select: { id: true, status: true, startsAt: true },
+    });
     let item;
-    try {
-      item = await this.prisma.fcMobileItem.create({
+    if (existing && existing.status === 'DRAFT') {
+      item = await this.prisma.fcMobileItem.update({
+        where: { id: existing.id },
         data: {
-          sourceHash: computeSourceHash(safeUrl, title, redeemCode),
           title,
           type: input.type,
           confidence: input.confidence,
           status: 'PUBLISHED',
           summary,
-          keyRewards: (input.keyRewards ?? []).map((r) => sanitizeSummary(r).slice(0, 60)).filter(Boolean).slice(0, 5),
+          keyRewards,
           redeemCode,
-          startsAt: parseDate(input.startsAt),
+          startsAt: parseDate(input.startsAt) ?? existing.startsAt ?? now,
           endsAt: parseDate(input.endsAt),
           sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
           sourceUrl: safeUrl,
         },
       });
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002') {
-        throw new ConflictException('An FC Mobile item with this source URL, title, or code already exists.');
+    } else {
+      try {
+        item = await this.prisma.fcMobileItem.create({
+          data: {
+            sourceHash,
+            title,
+            type: input.type,
+            confidence: input.confidence,
+            status: 'PUBLISHED',
+            summary,
+            keyRewards,
+            redeemCode,
+            startsAt: parseDate(input.startsAt) ?? now,
+            endsAt: parseDate(input.endsAt),
+            sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
+            sourceUrl: safeUrl,
+          },
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code === 'P2002') {
+          throw new ConflictException('An FC Mobile item with this source URL, title, or code already exists.');
+        }
+        throw error;
       }
-      throw error;
     }
     this.invalidatePublicCache();
     let notifiedCount = 0;
@@ -650,15 +750,31 @@ export class FcMobileService {
   }
 
   async adminUpdateStatus(id: string, status: FcMobileStatus) {
-    const item = await this.prisma.fcMobileItem.findUnique({ where: { id }, select: { id: true } });
+    const item = await this.prisma.fcMobileItem.findUnique({
+      where: { id },
+      select: { id: true, status: true, type: true, title: true, redeemCode: true, startsAt: true },
+    });
     if (!item) throw new NotFoundException('Item not found.');
-    const updated = await this.prisma.fcMobileItem.update({ where: { id }, data: { status } });
+    const wasDraftOrHidden = item.status !== 'PUBLISHED';
+    const publishing = status === 'PUBLISHED' && wasDraftOrHidden;
+    const updated = await this.prisma.fcMobileItem.update({
+      where: { id },
+      data: {
+        status,
+        ...(publishing && !item.startsAt ? { startsAt: new Date() } : {}),
+        ...(publishing && item.type === 'REDEEM_CODE' && item.redeemCode ? { title: item.redeemCode } : {}),
+      },
+    });
     this.invalidatePublicCache();
-    return { success: true, data: updated, error: null };
+    let notifiedCount = 0;
+    if (publishing && updated.type === 'REDEEM_CODE' && updated.redeemCode) {
+      notifiedCount = await this.broadcastItemAlert(updated);
+    }
+    return { success: true, data: { ...updated, notifiedCount }, error: null };
   }
 
   async adminTriggerSync() {
-    const result = await this.sync.runSync('MANUAL');
+    const result = await this.sync.runSync('MANUAL', 'FULL');
     this.invalidatePublicCache();
     return { success: true, data: result, error: null };
   }

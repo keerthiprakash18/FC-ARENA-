@@ -74,6 +74,21 @@ function formatShortDate(iso: string | null) {
   }
 }
 
+function formatSyncStamp(iso: string | null) {
+  if (!iso) return null;
+  try {
+    const dt = new Date(iso);
+    const sameDay =
+      dt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) ===
+      new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+    return sameDay
+      ? dt.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })
+      : dt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+  } catch {
+    return null;
+  }
+}
+
 function getEventProgress(startsAt: string | null, endsAt: string | null) {
   if (!startsAt || !endsAt) return null;
   const start = new Date(startsAt).getTime();
@@ -362,18 +377,34 @@ export default function FcMobileEventsPage() {
     setTipErr("");
     setTipMsg("");
     try {
-      await authenticatedRequest("/fc-mobile/suggest", {
-        method: "POST",
-        body: JSON.stringify({
-          title: String(form.get("title") ?? "").trim(),
-          type: String(form.get("type") ?? "RUMOR"),
-          summary: String(form.get("summary") ?? "").trim(),
-          redeemCode: String(form.get("redeemCode") ?? "").trim() || undefined,
-          sourceUrl: String(form.get("sourceUrl") ?? "").trim() || undefined,
-        }),
-      });
+      const res = await authenticatedRequest<ApiData<{ status?: string; promoted?: boolean; duplicate?: boolean; notifiedCount?: number }>>(
+        "/fc-mobile/suggest",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: String(form.get("title") ?? "").trim(),
+            type: String(form.get("type") ?? "RUMOR"),
+            summary: String(form.get("summary") ?? "").trim(),
+            redeemCode: String(form.get("redeemCode") ?? "").trim() || undefined,
+            sourceUrl: String(form.get("sourceUrl") ?? "").trim() || undefined,
+          }),
+        },
+      );
       formEl.reset();
-      setTipMsg("Thanks! Your tip is queued for admin review before publishing.");
+      if (res.data?.status === "PUBLISHED") {
+        const alerted = res.data?.notifiedCount ?? 0;
+        setTipMsg(
+          alerted > 0
+            ? `Published live & alerted ${alerted} active players!`
+            : "Published live to FC Mobile Hub!",
+        );
+        invalidateSwrCachePrefix("/fc-mobile/items");
+        void load(tab);
+      } else if (res.data?.duplicate) {
+        setTipMsg("This tip is already queued for admin review.");
+      } else {
+        setTipMsg("Thanks! Your tip is queued for admin review before publishing.");
+      }
     } catch (err) {
       setTipErr(errorMessage(err));
     } finally {
@@ -563,11 +594,11 @@ export default function FcMobileEventsPage() {
                 ? `${data.counts.codes} Active Codes · ${data.counts.live} Live Drops`
                 : playersData
                   ? `${playersData.total} Launched Player Cards`
-                  : "Updated Every 6 Hours"}
+                  : "Auto-Checked Every 15 Min"}
             </h2>
             <p className={styles.heroSub}>
-              Synced from Official EA News, RenderZ Calendar &amp; Programs.
-              {data?.lastSync ? ` Last sync: ${formatShortDate(data.lastSync.finishedAt ?? data.lastSync.startedAt) ?? "Today"}.` : ""}
+              Auto-synced every 15 min from RenderZ &amp; EA News.
+              {data?.lastSync ? ` Last check: ${formatSyncStamp(data.lastSync.finishedAt ?? data.lastSync.startedAt) ?? "Just now"} IST.` : ""}
             </p>
           </div>
           <a
@@ -1022,10 +1053,14 @@ export default function FcMobileEventsPage() {
 
         <section id="suggest-tip" className={styles.tipPanel} aria-label="Player suggestions and tips">
           <div className={styles.tipHead}>
-            <span className={styles.tipBadge}>Community Tips</span>
-            <h3>Spot a New Code or Drop?</h3>
+            <span className={styles.tipBadge}>
+              {user?.role === "SUPER_ADMIN" ? "Admin Direct Publish" : "Community Tips"}
+            </span>
+            <h3>{user?.role === "SUPER_ADMIN" ? "Publish a Code or Drop Live" : "Spot a New Code or Drop?"}</h3>
             <p className={styles.summary}>
-              Send a working redeem code, weekly drop, or leak — admins verify before it appears live.
+              {user?.role === "SUPER_ADMIN"
+                ? "Signed in as Admin — entries publish live immediately and alert players for redeem codes."
+                : "Send a working redeem code, weekly drop, or leak — admins verify before it appears live."}
             </p>
           </div>
           {tipErr && <div role="alert" className={styles.errorBanner}>{tipErr}</div>}
@@ -1047,7 +1082,13 @@ export default function FcMobileEventsPage() {
             <textarea name="summary" required maxLength={280} rows={2} placeholder="Reward or short note…" className="theme-input rounded-xl border p-3" />
             <div className={styles.actions}>
               <button type="submit" disabled={tipBusy} className={`${styles.btn} ${styles.btnPrimary}`}>
-                {tipBusy ? "Sending…" : "Submit Tip"}
+                {tipBusy
+                  ? user?.role === "SUPER_ADMIN"
+                    ? "Publishing…"
+                    : "Sending…"
+                  : user?.role === "SUPER_ADMIN"
+                    ? "Publish Live Now"
+                    : "Submit Tip"}
               </button>
               <Link href="/help" className={styles.btn}>
                 App Feedback →

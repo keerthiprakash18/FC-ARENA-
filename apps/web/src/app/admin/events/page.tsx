@@ -14,6 +14,7 @@ interface AdminItem {
   type: string;
   confidence: string;
   status: string;
+  summary?: string;
   redeemCode: string | null;
   sourceLabel: string;
   votesWorked: number;
@@ -66,11 +67,19 @@ export default function AdminFcMobileEventsPage() {
     setMessage("");
     setError("");
     try {
-      const res = await authenticatedRequest<ApiData<{ fetchedCount?: number; publishedCount?: number }>>(
+      const res = await authenticatedRequest<
+        ApiData<{ skipped?: boolean; reason?: string; status?: string; fetchedCount?: number; publishedCount?: number }>
+      >(
         "/fc-mobile/admin/sync",
         { method: "POST" },
       );
-      setMessage(`Sync done — fetched ${res.data.fetchedCount ?? 0}, added ${res.data.publishedCount ?? 0}.`);
+      if (res.data.skipped) {
+        setMessage(res.data.reason || "Sync is already running — try again in a moment.");
+      } else {
+        setMessage(
+          `Sync ${res.data.status ?? "done"} — fetched ${res.data.fetchedCount ?? 0}, added/promoted ${res.data.publishedCount ?? 0}.`,
+        );
+      }
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -82,11 +91,27 @@ export default function AdminFcMobileEventsPage() {
   async function setStatus(id: string, status: string) {
     setBusy(true);
     setError("");
+    setMessage("");
     try {
-      await authenticatedRequest(`/fc-mobile/admin/items/${encodeURIComponent(id)}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      });
+      const res = await authenticatedRequest<ApiData<{ notifiedCount?: number }>>(
+        `/fc-mobile/admin/items/${encodeURIComponent(id)}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        },
+      );
+      const alerted = res.data?.notifiedCount ?? 0;
+      if (status === "PUBLISHED") {
+        setMessage(
+          alerted > 0
+            ? `Approved & published live! Alerted ${alerted} active players.`
+            : "Approved & published live!",
+        );
+      } else if (status === "EXPIRED") {
+        setMessage("Marked expired.");
+      } else {
+        setMessage("Hidden from public hub.");
+      }
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -127,13 +152,16 @@ export default function AdminFcMobileEventsPage() {
     }
   }
 
+  const pendingDrafts = items.filter((item) => item.status === "DRAFT");
+  const otherItems = items.filter((item) => item.status !== "DRAFT");
+
   return (
     <AppShell currentUser={user || undefined}>
       <div className={styles.page}>
         <FcPageHeader
           title="Manage FC Mobile Hub"
           icon="settings"
-          subtitle="Trigger manual sync, review auto-imported entries, or hide expired/inaccurate codes."
+          subtitle="Auto-syncs active redeem codes every 15 min & full hub every 6 hrs. Approve drafts, publish instantly, or hide expired codes."
           action={
             <div style={{ display: "flex", gap: 8 }}>
               <Link href="/events" className="theme-secondary-button inline-flex min-h-11 items-center border px-3 text-sm font-semibold">
@@ -230,8 +258,39 @@ export default function AdminFcMobileEventsPage() {
           </div>
         )}
 
+        {pendingDrafts.length > 0 && (
+          <section className={styles.card} aria-label="Pending approval">
+            <h3>Pending Approval ({pendingDrafts.length})</h3>
+            <p className={styles.summary}>
+              Submitted tips waiting for review. Approving a redeem code publishes it live immediately and alerts players.
+            </p>
+            <div className={styles.grid}>
+              {pendingDrafts.map((item) => (
+                <article key={item.id} className={styles.card}>
+                  <div className={styles.badgeRow}>
+                    <span className={styles.badge}>DRAFT</span>
+                    <span className={styles.badge}>{item.type}</span>
+                    <span className={styles.badge}>{item.sourceLabel}</span>
+                  </div>
+                  <h3>{item.title}</h3>
+                  {item.redeemCode && <p className={styles.summary}>Code: <strong>{item.redeemCode}</strong></p>}
+                  {item.summary && <p className={styles.summary}>{item.summary}</p>}
+                  <div className={styles.actions}>
+                    <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy} onClick={() => void setStatus(item.id, "PUBLISHED")}>
+                      Approve &amp; Publish Live
+                    </button>
+                    <button type="button" className={styles.btn} disabled={busy} onClick={() => void setStatus(item.id, "HIDDEN")}>
+                      Reject / Hide
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className={styles.grid}>
-          {items.map((item) => (
+          {otherItems.map((item) => (
             <article key={item.id} className={styles.card}>
               <div className={styles.badgeRow}>
                 <span className={styles.badge}>{item.status}</span>

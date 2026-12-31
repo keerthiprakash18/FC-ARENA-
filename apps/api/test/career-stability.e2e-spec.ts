@@ -195,6 +195,7 @@ describe('Two-league career, owner registration access and notifications', () =>
               code: `CS${run}${i}`,
               mode: 'SOLO',
               format: 'ROUND_ROBIN',
+              ...(i < 2 ? { competitionFormat: 'CUSTOM_MANUAL' } : {}),
               teamSize: 1,
               maxEntries: 24,
               registrationMode: 'APPROVAL',
@@ -556,10 +557,6 @@ describe('Two-league career, owner registration access and notifications', () =>
     );
   });
   it('filters league history before its row limit instead of filtering the newest overall rows', async () => {
-    await db.tournament.update({
-      where: { id: cups[0] },
-      data: { competitionFormat: 'CUSTOM_MANUAL' },
-    });
     for (let i = 0; i < 101; i++)
       await played(cups[0], registrations[0][0], registrations[0][1], 1, 0);
     await db.playerTournamentStatistic.updateMany({

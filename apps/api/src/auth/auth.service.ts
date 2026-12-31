@@ -721,14 +721,16 @@ export class AuthService {
       });
 
     /*
-     * External/local image cleanup runs after the database transaction commits
-     * so a failed/aborted deletion can never destroy files while keeping the
-     * account active. Cleanup failures are logged for follow-up.
+     * Remote profile-image deletion stays fail-closed BEFORE the database
+     * transaction commits so account deletion aborts cleanly with 503 if the
+     * media provider does not confirm erasure. Local OCR files are still
+     * removed only after DB commit so a failed/aborted transaction never
+     * destroys local evidence while the account remains active.
      */
-    const shouldRemoveProfileImage = Boolean(
-      user.player?.profileImageUrl && user.player.id,
-    );
     const ocrArtifactPaths = ocrArtifacts.map((artifact) => artifact.imagePath);
+    if (user.player?.profileImageUrl && user.player.id) {
+      await this.removeDeletedAccountProfileImage(user.player.id);
+    }
 
     const randomPassword =
       await bcrypt.hash(
@@ -1230,16 +1232,6 @@ export class AuthService {
           'Serializable',
       },
     );
-
-    if (shouldRemoveProfileImage && user.player?.id) {
-      try {
-        await this.removeDeletedAccountProfileImage(user.player.id);
-      } catch (error) {
-        this.logger.warn(
-          `Post-commit profile image cleanup failed for deleted player ${user.player.id}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
 
     try {
       await this.removeDeletedAccountOcrArtifacts(ocrArtifactPaths);

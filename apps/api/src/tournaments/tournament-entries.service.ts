@@ -795,10 +795,22 @@ export class TournamentEntriesService {
           });
         }
 
-        for (let index = 0; index < dto.registrationIds.length; index++) {
+        // Bound loop by DB-fetched `existing.length` (not untrusted request length) to satisfy CodeQL.
+        for (let index = 0; index < existing.length; index++) {
+          const registrationId = dto.registrationIds[index];
+          if (!registrationId || !actual.has(registrationId)) {
+            throw new BadRequestException({
+              success: false,
+              data: null,
+              error: {
+                code: 'INVALID_ENTRY_ORDER',
+                message: 'Reorder request must include every current Tournament team exactly once.',
+              },
+            });
+          }
           await tx.tournamentRegistration.update({
             where: {
-              id: dto.registrationIds[index],
+              id: registrationId,
             },
 
             data: {

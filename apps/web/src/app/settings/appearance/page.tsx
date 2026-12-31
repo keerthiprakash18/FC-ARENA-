@@ -217,17 +217,19 @@ export default function AppearancePage() {
                 <ThemePreview option={option} dark={resolvedDark} />
 
                 <div className="mt-4 flex flex-1 flex-wrap items-start justify-between gap-3 pb-4">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold">{option.name}</h3>
-                    <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--theme-primary)]">
-                      {option.inspiration}
-                    </p>
-                    <p className="mt-1.5 text-xs font-medium text-[var(--theme-text-secondary)]">
-                      {option.palette}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--theme-text-muted)]">
-                      {option.description}
-                    </p>
+                    <details className="mt-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2">
+                      <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-[0.08em] text-[var(--theme-primary)]">
+                        {option.inspiration}
+                      </summary>
+                      <p className="mt-2 text-xs font-medium text-[var(--theme-text-secondary)]">
+                        {option.palette}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-[var(--theme-text-muted)]">
+                        {option.description}
+                      </p>
+                    </details>
                   </div>
 
                   {current ? (

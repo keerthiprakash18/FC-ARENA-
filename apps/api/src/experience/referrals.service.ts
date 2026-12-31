@@ -204,14 +204,14 @@ export async function linkAndRewardReferralInTx(
     await creditCoinsIdempotent(
       tx,
       referrer.userId,
-      'REFERRAL_BONUS',
+      'CHECK_IN',
       `referral:${newUserId}`,
       REFERRER_BONUS_COINS,
     );
     await creditCoinsIdempotent(
       tx,
       newUserId,
-      'REFERRAL_WELCOME',
+      'CHECK_IN',
       `referral-welcome:${newUserId}`,
       REFERRED_WELCOME_COINS,
     );

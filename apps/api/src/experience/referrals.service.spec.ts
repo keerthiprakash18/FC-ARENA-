@@ -53,7 +53,7 @@ describe('linkAndRewardReferralInTx', () => {
     expect(tx.arenaCoinEntry.create).toHaveBeenNthCalledWith(1, {
       data: expect.objectContaining({
         userId: 'ref-1',
-        kind: 'REFERRAL_BONUS',
+        kind: 'CHECK_IN',
         reference: 'referral:new-2',
         delta: REFERRER_BONUS_COINS,
       }),
@@ -61,7 +61,7 @@ describe('linkAndRewardReferralInTx', () => {
     expect(tx.arenaCoinEntry.create).toHaveBeenNthCalledWith(2, {
       data: expect.objectContaining({
         userId: 'new-2',
-        kind: 'REFERRAL_WELCOME',
+        kind: 'CHECK_IN',
         reference: 'referral-welcome:new-2',
         delta: REFERRED_WELCOME_COINS,
       }),

@@ -105,10 +105,10 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
+      select: { createdByUserId: true, leagueId: true },
     });
-    if (tournament?.eventCampaign) return false;
-    return Boolean(tournament && (tournament.createdByUserId === userId || await this.isLeagueOwner(userId, tournament.leagueId)));
+    if (!tournament || await this.isEventCupTournament(tournamentId)) return false;
+    return tournament.createdByUserId === userId || await this.isLeagueOwner(userId, tournament.leagueId);
   }
 
   async hasLeaguePermission(userId: string, leagueId: string, permission: LeagueAdminPermissionName) {
@@ -131,10 +131,10 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
+      select: { createdByUserId: true, leagueId: true },
     });
-    if (tournament?.eventCampaign) return false;
-    if (tournament?.createdByUserId === userId) return true;
+    if (!tournament || await this.isEventCupTournament(tournamentId)) return false;
+    if (tournament.createdByUserId === userId) return true;
     if (tournament && await this.isLeagueOwner(userId, tournament.leagueId)) return true;
     // League tournament managers review entries across that league. Other
     // tournament operations still require their own explicit permission.
@@ -211,7 +211,6 @@ export class AuthorizationService {
           id: true,
           leagueId: true,
           createdByUserId: true,
-          eventCampaign: { select: { id: true } },
         },
       });
 
@@ -219,7 +218,7 @@ export class AuthorizationService {
       throw this.tournamentNotFound();
     }
 
-    if (tournament.eventCampaign) {
+    if (await this.isEventCupTournament(tournamentId)) {
       return this.isSuperAdmin(userId);
     }
 
@@ -277,7 +276,6 @@ export class AuthorizationService {
 
         select: {
           leagueId: true,
-          eventCampaign: { select: { id: true } },
         },
       });
 
@@ -285,7 +283,7 @@ export class AuthorizationService {
       throw this.tournamentNotFound();
     }
 
-    if (tournament.eventCampaign) {
+    if (await this.isEventCupTournament(tournamentId)) {
       return this.isSuperAdmin(userId);
     }
 
@@ -326,7 +324,6 @@ export class AuthorizationService {
           tournament: {
             select: {
               leagueId: true,
-              eventCampaign: { select: { id: true } },
             },
           },
         },
@@ -347,7 +344,7 @@ export class AuthorizationService {
       });
     }
 
-    if (match.tournament.eventCampaign) {
+    if (await this.isEventCupTournament(match.tournamentId)) {
       return this.isSuperAdmin(userId);
     }
 
@@ -427,9 +424,9 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
+      select: { createdByUserId: true, leagueId: true },
     });
-    if (!tournament || tournament.eventCampaign) return false;
+    if (!tournament || await this.isEventCupTournament(tournamentId)) return false;
     if (tournament.createdByUserId === userId) return true;
     if (await this.isLeagueOwner(userId, tournament.leagueId)) return true;
     if (await this.hasLeaguePermission(userId, tournament.leagueId, 'MANAGE_STANDINGS')) return true;
@@ -465,13 +462,22 @@ export class AuthorizationService {
   }
 
   async tournamentListScopes(userId: string) {
-    const access = await this.getEffectiveAccess(userId);
-    return { review: this.permissionScope(access, userId, 'MANAGE_PARTICIPANTS'),
-      settings: this.permissionScope(access, userId, 'MANAGE_SETTINGS') };
+    const [access, excludedEventTournamentIds] = await Promise.all([
+      this.getEffectiveAccess(userId),
+      this.eventCampaignTournamentIds(),
+    ]);
+    return {
+      review: this.permissionScope(access, userId, 'MANAGE_PARTICIPANTS', excludedEventTournamentIds),
+      settings: this.permissionScope(access, userId, 'MANAGE_SETTINGS', excludedEventTournamentIds),
+    };
   }
 
-  private permissionScope(access: Awaited<ReturnType<AuthorizationService['getEffectiveAccess']>>, userId: string,
-    permission: TournamentAdminPermissionName): Prisma.TournamentWhereInput {
+  private permissionScope(
+    access: Awaited<ReturnType<AuthorizationService['getEffectiveAccess']>>,
+    userId: string,
+    permission: TournamentAdminPermissionName,
+    excludedEventTournamentIds: string[] = [],
+  ): Prisma.TournamentWhereInput {
     if (access.globalRole === 'SUPER_ADMIN') return {};
     const leagueIds = access.leagueRoles.filter(admin => admin.role === 'OWNER' ||
       (permission === 'MANAGE_PARTICIPANTS' && admin.permissions.includes('MANAGE_TOURNAMENTS'))).map(admin => admin.leagueId);
@@ -482,17 +488,20 @@ export class AuthorizationService {
       if (role.scopeType === 'LEAGUE') leagueIds.push(role.scopeId);
       if (role.scopeType === 'TOURNAMENT') tournamentIds.push(role.scopeId);
     }
-    return {
-      AND: [
-        { eventCampaign: { is: null } },
-        { OR: [{ createdByUserId: userId }, { leagueId: { in: leagueIds } }, { id: { in: tournamentIds } }] },
-      ],
+    const baseScope: Prisma.TournamentWhereInput = {
+      OR: [{ createdByUserId: userId }, { leagueId: { in: leagueIds } }, { id: { in: tournamentIds } }],
     };
+    return excludedEventTournamentIds.length
+      ? { AND: [{ id: { notIn: excludedEventTournamentIds } }, baseScope] }
+      : baseScope;
   }
 
   /** The same scopes accepted by canVerifyResult, applied before queue pagination. */
   async resultVerificationScope(userId: string): Promise<Prisma.TournamentWhereInput> {
-    const access = await this.getEffectiveAccess(userId);
+    const [access, excludedEventTournamentIds] = await Promise.all([
+      this.getEffectiveAccess(userId),
+      this.eventCampaignTournamentIds(),
+    ]);
     if (access.globalRole === 'SUPER_ADMIN') return {};
     const tournamentIds = access.tournamentRoles.filter(admin =>
       admin.role === 'OWNER' || admin.permissions.includes('VERIFY_SCORES')).map(admin => admin.tournamentId);
@@ -502,12 +511,12 @@ export class AuthorizationService {
       if (role.scopeType === 'TOURNAMENT') tournamentIds.push(role.scopeId);
       if (role.scopeType === 'LEAGUE') leagueIds.push(role.scopeId);
     }
-    return {
-      AND: [
-        { eventCampaign: { is: null } },
-        { OR: [{ createdByUserId: userId }, { id: { in: tournamentIds } }, { leagueId: { in: leagueIds } }] },
-      ],
+    const baseScope: Prisma.TournamentWhereInput = {
+      OR: [{ createdByUserId: userId }, { id: { in: tournamentIds } }, { leagueId: { in: leagueIds } }],
     };
+    return excludedEventTournamentIds.length
+      ? { AND: [{ id: { notIn: excludedEventTournamentIds } }, baseScope] }
+      : baseScope;
   }
 
   async getEffectiveAccess(
@@ -584,6 +593,40 @@ export class AuthorizationService {
       scopedRoles:
         user.roleAssignments,
     };
+  }
+
+  private isMissingEventCampaignTable(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const record = error as { code?: unknown; meta?: { code?: unknown } };
+    return record.code === 'P2021' || record.meta?.code === '42P01';
+  }
+
+  private async isEventCupTournament(tournamentId: string): Promise<boolean> {
+    if (typeof this.prisma.eventCampaign?.findUnique !== 'function') return false;
+    try {
+      const campaign = await this.prisma.eventCampaign.findUnique({
+        where: { tournamentId },
+        select: { id: true },
+      });
+      return Boolean(campaign);
+    } catch (error) {
+      // Pre-migration rollback safety: if event_campaigns table is not applied yet, treat as non-Event-Cup.
+      if (this.isMissingEventCampaignTable(error)) return false;
+      throw error;
+    }
+  }
+
+  private async eventCampaignTournamentIds(): Promise<string[]> {
+    if (typeof this.prisma.eventCampaign?.findMany !== 'function') return [];
+    try {
+      const campaigns = await this.prisma.eventCampaign.findMany({
+        select: { tournamentId: true },
+      });
+      return campaigns.map((campaign) => campaign.tournamentId);
+    } catch (error) {
+      if (this.isMissingEventCampaignTable(error)) return [];
+      throw error;
+    }
   }
 
   private tournamentNotFound() {

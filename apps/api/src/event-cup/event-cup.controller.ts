@@ -137,6 +137,11 @@ export class EventCupAdminController {
     return this.eventCup.adminList(req.user.sub);
   }
 
+  @Get('host-leagues')
+  listHostLeagues(@Req() req: AuthRequest) {
+    return this.eventCup.adminListHostLeagues(req.user.sub);
+  }
+
   @Post()
   create(@Req() req: AuthRequest, @Body() dto: CreateEventCampaignDto) {
     return this.eventCup.adminCreate(req.user.sub, dto);

@@ -763,17 +763,41 @@ export default function AdminBallonPage() {
           </p>
         )}
 
-        <div className="mt-5 rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
-          <p className="text-sm font-black text-[var(--theme-primary)]">
-            Tournament eligibility mix
-          </p>
-          <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
-            A player must complete this many tournaments of each mode, in addition to the match requirement. Set any value to 0 to disable that mode requirement.
-          </p>
+        <div className="mt-5 rounded-xl border border-[#D9B977]/40 bg-[var(--theme-elevated)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-black text-[#8A631F] dark:text-[#D9B977]">
+                Event Cup &amp; Tournament Eligibility Rules
+              </p>
+              <p className="mt-1 text-xs leading-5 text-[var(--theme-text-secondary)]">
+                Decide how many tournaments (e.g. Monthly Event Cups in <strong>FC ARENA GLOBAL</strong>) and matches a player must complete before entering the ranked Ballon d&apos;Or podium. Set any mode to 0 to disable it.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[
+              { label: '1 Event Cup · 3+ M', min: '3', max: '40', SOLO: 1, DUO: 0, TEAM: 0 },
+              { label: '2 Event Cups · 6+ M', min: '6', max: '60', SOLO: 2, DUO: 0, TEAM: 0 },
+              { label: '3 Event Cups · 10+ M', min: '10', max: '80', SOLO: 3, DUO: 0, TEAM: 0 },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setMinimumMatches(preset.min);
+                  setMaximumMatches(preset.max);
+                  setTournamentRequirements({ SOLO: preset.SOLO, DUO: preset.DUO, TEAM: preset.TEAM });
+                }}
+                className="min-h-9 rounded-full border border-[#D9B977]/50 px-3 text-[11px] font-bold text-[#8A631F] transition hover:bg-[#D9B977]/15 dark:text-[#D9B977]"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {(['SOLO', 'DUO', 'TEAM'] as const).map((mode) => (
               <label key={mode} className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
-                {mode} tournaments
+                {mode === 'SOLO' ? 'SOLO / Event Cups' : `${mode} tournaments`}
                 <input
                   type="number"
                   min={0}
@@ -785,7 +809,7 @@ export default function AdminBallonPage() {
                       [mode]: Math.max(0, Number(event.target.value) || 0),
                     }))
                   }
-                  className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm outline-none"
+                  className="theme-input mt-2 w-full rounded-xl border px-3 py-2.5 text-sm outline-none"
                 />
               </label>
             ))}
@@ -793,12 +817,18 @@ export default function AdminBallonPage() {
         </div>
 
         <div className="mt-5">
-          <p className="text-sm font-bold text-slate-300">
+          <p className="text-sm font-bold text-[var(--theme-text)]">
             Eligible Leagues
           </p>
 
           <div className="mt-2 flex flex-wrap gap-2">
-            {leagues.map(
+            {[...leagues]
+              .sort((a, b) => {
+                const ag = a.league.name.toUpperCase().includes('GLOBAL') ? 1 : 0;
+                const bg = b.league.name.toUpperCase().includes('GLOBAL') ? 1 : 0;
+                return bg - ag || a.league.name.localeCompare(b.league.name);
+              })
+              .map(
               (
                 item,
               ) => {
@@ -807,6 +837,7 @@ export default function AdminBallonPage() {
                     item
                       .league.id,
                   );
+                const isGlobal = item.league.name.toUpperCase().includes('GLOBAL');
 
                 return (
                   <button
@@ -823,15 +854,16 @@ export default function AdminBallonPage() {
                     }
                     className={
                       selected
-                        ? 'rounded-xl border border-sky-300/30 bg-sky-300/10 px-4 py-2.5 text-sm font-black text-[var(--theme-primary)]'
-                        : 'rounded-xl border border-white/10 bg-white/[0.025] px-4 py-2.5 text-sm font-black text-[var(--theme-text-secondary)]'
+                        ? 'inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D9B977] bg-[#0C1722] px-4 py-2 text-sm font-black text-[#D9B977]'
+                        : 'inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 py-2 text-sm font-bold text-[var(--theme-text)]'
                     }
                   >
-                    {
-                      item
-                        .league
-                        .name
-                    }
+                    <span>{item.league.name}</span>
+                    {isGlobal ? (
+                      <span className="rounded-full bg-[#D9B977]/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#8A631F] dark:text-[#F0D38F]">
+                        Global
+                      </span>
+                    ) : null}
                   </button>
                 );
               },

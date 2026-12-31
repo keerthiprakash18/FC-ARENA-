@@ -6,6 +6,7 @@ import { AwardEmblem, PremiumHero, PremiumPodium } from '@/components/fc/premium
 import { FcIcon } from '@/components/fc/fc-icons';
 import {
   useParams,
+  useSearchParams,
 } from 'next/navigation';
 import {
   Fragment,
@@ -198,8 +199,9 @@ export default function BallonRankingsPage() {
       [],
     );
 
+  const searchParams = useSearchParams();
   const [tournaments, setTournaments] = useState<TournamentOption[]>([]);
-  const [tournamentId, setTournamentId] = useState('');
+  const [tournamentId, setTournamentId] = useState(() => searchParams.get('tournament') ?? '');
 
   const [
     limit,
@@ -414,19 +416,23 @@ export default function BallonRankingsPage() {
           <button
             type="button"
             onClick={() => setShowRaceCard(true)}
-            className="min-h-10 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 px-4 text-xs font-bold uppercase tracking-[0.1em] text-[#0369a1] transition hover:bg-[#38bdf8]/20 dark:text-[#bae6fd]"
+            className="min-h-10 rounded-xl px-4 text-xs font-extrabold uppercase tracking-[0.08em] shadow-sm transition hover:brightness-105"
+            style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
           >
             Share Top 5 Race Card
           </button>
         ) : null}
 
-        <span className={
-          live
-            ? 'rounded-full border border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-success)]'
-            : 'rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
-        }>
+        <span
+          className={
+            live
+              ? 'inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300'
+              : 'rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
+          }
+        >
+          {live ? <span className="ballon-live-dot" aria-hidden="true" /> : null}
           {live
-            ? '● LIVE · refresh 10s'
+            ? 'LIVE · refresh 10s'
             : season?.status ?? 'Loading'}
           {lastUpdated
             ? ` · ${lastUpdated.toLocaleTimeString([], {
@@ -459,10 +465,14 @@ export default function BallonRankingsPage() {
                   )
                 }
                 className={
-                  limit ===
-                  value
-                    ? 'rounded-lg bg-[#38bdf8] px-4 py-2 text-xs font-black text-[#050c14]'
+                  limit === value
+                    ? 'rounded-lg px-4 py-2 text-xs font-black shadow-sm'
                     : 'rounded-lg px-4 py-2 text-xs font-black text-[var(--theme-text-secondary)]'
+                }
+                style={
+                  limit === value
+                    ? { background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }
+                    : undefined
                 }
               >
                 {value ===
@@ -653,7 +663,8 @@ export default function BallonRankingsPage() {
                   href={
                     `/awards/ballon/${seasonId}/players/${row.userId}`
                   }
-                  className="grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-[var(--theme-primary-soft)] sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
+                  className="ballon-row-reveal grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-[#D9B977]/10 sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
+                  style={{ animationDelay: `${Math.min(index, 10) * 55}ms` }}
                 >
                   <span className={
                     row.eligible && row.position <=
@@ -711,13 +722,20 @@ export default function BallonRankingsPage() {
                   </span>
 
                   <span className="text-right">
-                    <span className="block text-xl font-black text-[var(--theme-primary)]">
+                    <span className="block text-xl font-black tabular-nums text-[#8A631F] dark:text-[#D9B977]">
                       {
                         row.rating
                       }
                     </span>
 
-                    <span className={`text-[10px] font-bold ${change.className}`}>
+                    <div className="ballon-gold-bar-track ml-auto mt-1 max-w-[72px]">
+                      <div
+                        className="ballon-gold-bar-fill"
+                        style={{ width: `${Math.max(0, Math.min(100, Math.round(row.rating)))}%` }}
+                      />
+                    </div>
+
+                    <span className={`mt-1 block text-[10px] font-bold ${change.className}`}>
                       {row.eligible ? change.text : 'Provisional'}
                     </span>
                   </span>

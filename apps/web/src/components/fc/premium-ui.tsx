@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { FcCrest } from './fc-ui';
 import { FcIcon, type FcIconName } from './fc-icons';
 
@@ -355,6 +355,68 @@ export function AwardEmblem({
   );
 }
 
+function podiumInitials(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return 'FC';
+  const SegmenterCtor = (
+    Intl as unknown as {
+      Segmenter?: new (
+        locales?: string | string[],
+        options?: { granularity: 'grapheme' },
+      ) => { segment: (input: string) => Iterable<{ segment: string }> };
+    }
+  ).Segmenter;
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  const firstG = (w: string) => {
+    if (SegmenterCtor) {
+      for (const part of new SegmenterCtor(undefined, { granularity: 'grapheme' }).segment(w)) return part.segment;
+    }
+    return [...w][0] ?? '';
+  };
+  if (words.length === 1) {
+    if (SegmenterCtor) {
+      return [...new SegmenterCtor(undefined, { granularity: 'grapheme' }).segment(words[0])]
+        .slice(0, 2)
+        .map((p) => p.segment)
+        .join('')
+        .toUpperCase();
+    }
+    return [...words[0]].slice(0, 2).join('').toUpperCase();
+  }
+  return `${firstG(words[0])}${firstG(words[1])}`.toUpperCase();
+}
+
+function AnimatedRating({ value, delayMs = 0 }: { value: number; delayMs?: number }) {
+  const [display, setDisplay] = useState<string>(() => String(value));
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(String(value));
+      return;
+    }
+    const decimals = Number.isInteger(value) ? 0 : (String(value).split('.')[1]?.length ?? 1);
+    let frame = 0;
+    const duration = 820;
+    let startedAt = 0;
+    const timer = window.setTimeout(() => {
+      const tick = (now: number) => {
+        if (!startedAt) startedAt = now;
+        const progress = Math.min(1, (now - startedAt) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = value * eased;
+        setDisplay(progress >= 1 ? String(value) : current.toFixed(Math.min(decimals, 1)));
+        if (progress < 1) frame = window.requestAnimationFrame(tick);
+      };
+      frame = window.requestAnimationFrame(tick);
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [value, delayMs]);
+  return <>{display}</>;
+}
+
 export function PremiumPodium({ rows, seasonId }: { rows: readonly {
   position: number; userId: string; fullName: string; inGameName: string | null;
   profileImageUrl: string | null; rating: number; eligible: boolean;
@@ -362,13 +424,84 @@ export function PremiumPodium({ rows, seasonId }: { rows: readonly {
   const podium = rows.filter(row => row.eligible && row.position <= 3);
   if (!podium.length) return null;
   const displayRows = podium.length === 3 ? podium.toSorted((a, b) => [2, 1, 3].indexOf(a.position) - [2, 1, 3].indexOf(b.position)) : podium;
-  return <section className="premium-podium" aria-label="Season podium" style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}>
-    {displayRows.map(row => <Link key={row.userId} data-rank={row.position} className="premium-podium-player fc-podium-step" href={`/awards/ballon/${seasonId}/players/${row.userId}`}>
-      <span className="premium-podium-rank">{row.position === 1 ? '1st · Leader' : row.position === 2 ? '2nd · Silver' : '3rd · Bronze'}</span>
-      <FcCrest name={row.inGameName || row.fullName} imageUrl={row.profileImageUrl} size="lg" />
-      <strong>{row.inGameName || row.fullName}</strong>
-      <span className="premium-rating">{row.rating}</span><small>Ballon rating / 100</small>
-      <span className="fc-podium-plinth" aria-hidden="true">#{row.position}</span>
-    </Link>)}
-  </section>;
+  return (
+    <section className="ballon-ceremony-stage" aria-label="Season podium">
+      <div className="ballon-stage-halo" aria-hidden="true" />
+      <div
+        className="ballon-gold-podium"
+        style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}
+      >
+        {displayRows.map((row) => {
+          const displayName = row.inGameName || row.fullName;
+          const pct = Math.max(0, Math.min(100, Math.round(row.rating)));
+          const delayMs = row.position === 1 ? 320 : row.position === 2 ? 180 : 60;
+          return (
+            <Link
+              key={row.userId}
+              data-rank={row.position}
+              className="ballon-gold-step"
+              href={`/awards/ballon/${seasonId}/players/${row.userId}`}
+            >
+              {row.position === 1 ? (
+                <>
+                  <span className="ballon-spark ballon-spark--a" aria-hidden="true" />
+                  <span className="ballon-spark ballon-spark--b" aria-hidden="true" />
+                  <span className="ballon-spark ballon-spark--c" aria-hidden="true" />
+                </>
+              ) : null}
+              <span
+                className="mb-2.5 block text-[10px] font-extrabold uppercase tracking-[0.12em]"
+                style={{ color: row.position === 1 ? '#FFF1BA' : row.position === 2 ? '#E2E8F0' : '#E0A06D' }}
+              >
+                {row.position === 1 ? (
+                  <>
+                    <span className="ballon-crown-badge" aria-hidden="true">♛</span> Leader
+                  </>
+                ) : row.position === 2 ? '2nd · Silver' : '3rd · Bronze'}
+              </span>
+              <div className="ballon-orbit-wrap">
+                <span className="ballon-orbit-ring" aria-hidden="true" />
+                <span className="ballon-orbit-avatar">
+                  {row.profileImageUrl ? (
+                    <img
+                      src={row.profileImageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    podiumInitials(displayName)
+                  )}
+                </span>
+              </div>
+              <strong
+                className="mt-2.5 block text-[12px] font-black leading-snug [overflow-wrap:anywhere] sm:text-[15px]"
+                style={{ color: '#FFFFFF' }}
+              >
+                {displayName}
+              </strong>
+              <span
+                className="premium-rating mt-1.5 block font-black tabular-nums leading-none"
+                style={{
+                  fontSize: row.position === 1 ? '32px' : '24px',
+                  color: row.position === 1 ? '#FFF1BA' : '#F8FAFC',
+                }}
+              >
+                <AnimatedRating value={row.rating} delayMs={delayMs} />
+              </span>
+              <small className="mt-0.5 block text-[10px] font-semibold" style={{ color: '#94A3B8' }}>
+                Rating / 100
+              </small>
+              <div className="ballon-gold-bar-track mx-auto mt-2 max-w-[92px]">
+                <div
+                  className="ballon-gold-bar-fill"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <span className="ballon-gold-plinth" aria-hidden="true">#{row.position}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
 }

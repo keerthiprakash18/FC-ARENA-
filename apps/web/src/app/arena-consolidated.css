@@ -5868,3 +5868,245 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   box-shadow: 0 0 0 3px #7dd3fc;
 }
 /* ---- END OVERRIDE obsidian-sapphire-unified ---- */
+
+/* ---- BALLON D'OR CHAMPIONSHIP GOLD CEREMONY ---- */
+@keyframes ballonStagePop {
+  0% { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.91); }
+  65% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.015); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ballonShimmer {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  20% { opacity: 1; }
+  60%, 100% { transform: translateX(260%) skewX(-20deg); opacity: 0; }
+}
+@keyframes ballonOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes ballonCrownFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -4px, 0) scale(1.08); }
+}
+@keyframes ballonHaloBreathe {
+  0%, 100% { opacity: 0.48; transform: scale(0.96); }
+  50% { opacity: 0.88; transform: scale(1.08); }
+}
+@keyframes ballonSpark {
+  0%, 100% { opacity: 0; transform: scale(0.4) translate3d(0, 4px, 0); }
+  50% { opacity: 1; transform: scale(1.1) translate3d(0, -6px, 0); }
+}
+@keyframes ballonRowIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ballonBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes ballonLivePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.4; }
+}
+.ballon-ceremony-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(217, 185, 119, 0.32);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(240, 211, 143, 0.22) 0%, rgba(12, 23, 34, 0.94) 48%, #060B11 100%);
+  padding: 20px 10px 16px;
+  box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.85);
+}
+.ballon-stage-halo {
+  position: absolute;
+  left: 50%;
+  top: -36px;
+  width: 240px;
+  height: 180px;
+  margin-left: -120px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(240, 211, 143, 0.38) 0%, rgba(201, 159, 82, 0.08) 55%, transparent 75%);
+  pointer-events: none;
+  animation: ballonHaloBreathe 3.8s ease-in-out infinite;
+}
+.ballon-gold-podium {
+  position: relative;
+  display: grid;
+  align-items: end;
+  gap: 8px;
+}
+.ballon-gold-step {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(20, 34, 50, 0.92) 0%, rgba(7, 12, 18, 0.98) 100%);
+  color: #F8FAFC;
+  padding: 16px 8px 14px;
+  text-align: center;
+  min-width: 0;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease;
+  animation: ballonStagePop 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ballon-gold-step:hover,
+.ballon-gold-step:focus-visible {
+  transform: translate3d(0, -4px, 0);
+  border-color: rgba(240, 211, 143, 0.72);
+  box-shadow: 0 14px 28px -16px rgba(217, 185, 119, 0.55);
+}
+.ballon-gold-step[data-rank="3"] { animation-delay: 80ms; border-color: rgba(205, 127, 50, 0.42); }
+.ballon-gold-step[data-rank="2"] { animation-delay: 200ms; padding-top: 20px; border-color: rgba(203, 213, 225, 0.44); }
+.ballon-gold-step[data-rank="1"] {
+  animation-delay: 340ms;
+  padding-top: 26px;
+  padding-bottom: 18px;
+  border-color: rgba(240, 211, 143, 0.85);
+  background: linear-gradient(180deg, rgba(240, 211, 143, 0.25) 0%, rgba(16, 29, 44, 0.95) 48%, #070C12 100%);
+  box-shadow: 0 22px 46px -18px rgba(217, 185, 119, 0.62), inset 0 1px 0 rgba(255, 244, 204, 0.45);
+}
+.ballon-gold-step[data-rank="1"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 238, 184, 0.28), transparent);
+  animation: ballonShimmer 3.8s ease-in-out 0.9s infinite;
+}
+.ballon-crown-badge {
+  display: inline-block;
+  margin-right: 3px;
+  animation: ballonCrownFloat 2.6s ease-in-out infinite;
+}
+.ballon-orbit-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-inline: auto;
+  border-radius: 999px;
+}
+.ballon-gold-step[data-rank="1"] .ballon-orbit-wrap {
+  width: 74px;
+  height: 74px;
+}
+.ballon-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  padding: 2.5px;
+  background: conic-gradient(from 0deg, #64748B, #E2E8F0, #64748B, #CBD5E1, #64748B);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.ballon-gold-step[data-rank="3"] .ballon-orbit-ring {
+  background: conic-gradient(from 0deg, #7C4A21, #E0A06D, #7C4A21, #C9864E, #7C4A21);
+}
+.ballon-gold-step[data-rank="1"] .ballon-orbit-ring {
+  padding: 3px;
+  background: conic-gradient(from 0deg, #9C7228, #FFF1BA, #C99F52, #F8E09B, #9C7228);
+  animation: ballonOrbit 5.5s linear infinite;
+}
+.ballon-orbit-avatar {
+  position: relative;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  background: linear-gradient(145deg, #16283B 0%, #0A141F 100%);
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ballon-gold-step[data-rank="1"] .ballon-orbit-avatar {
+  font-size: 22px;
+  color: #FFF3C4;
+  border-color: rgba(240, 211, 143, 0.45);
+}
+.ballon-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #FFF1BA;
+  box-shadow: 0 0 8px 2px rgba(240, 211, 143, 0.85);
+  pointer-events: none;
+  animation: ballonSpark 2.8s ease-in-out infinite;
+}
+.ballon-spark--a { top: 14px; left: 16%; animation-delay: 0.2s; }
+.ballon-spark--b { top: 28px; right: 14%; animation-delay: 1.1s; }
+.ballon-spark--c { bottom: 52px; left: 12%; animation-delay: 1.9s; }
+.ballon-gold-plinth {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 9px;
+  min-width: 42px;
+  height: 22px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.1);
+  color: #E2E8F0;
+}
+.ballon-gold-step[data-rank="1"] .ballon-gold-plinth {
+  background: linear-gradient(135deg, #FFF1BA 0%, #D9B977 52%, #B58732 100%);
+  color: #0B141E;
+}
+.ballon-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #34D399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+  animation: ballonLivePulse 1.8s ease-in-out infinite;
+}
+.ballon-row-reveal {
+  animation: ballonRowIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ballon-gold-bar-track {
+  height: 5px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-border) 72%, transparent);
+}
+.ballon-gold-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #B58732 0%, #D9B977 55%, #FFF1BA 100%);
+  animation: ballonBarGrow 780ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+@media (min-width: 640px) {
+  .ballon-ceremony-stage { padding: 28px 20px 22px; }
+  .ballon-gold-podium { gap: 16px; }
+  .ballon-gold-step { padding: 22px 16px 18px; }
+  .ballon-gold-step[data-rank="1"] { padding-top: 34px; padding-bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ballon-stage-halo,
+  .ballon-gold-step,
+  .ballon-gold-step[data-rank="1"]::after,
+  .ballon-crown-badge,
+  .ballon-orbit-ring,
+  .ballon-spark,
+  .ballon-live-dot,
+  .ballon-row-reveal,
+  .ballon-gold-bar-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* ---- END BALLON D'OR CHAMPIONSHIP GOLD CEREMONY ---- */

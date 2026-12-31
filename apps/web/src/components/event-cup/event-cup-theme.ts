@@ -66,6 +66,14 @@ export interface EventCampaignSummary {
   tournamentId: string;
   tournamentCode: string;
   tournamentStatus: string;
+  leagueId?: string | null;
+  leagueName?: string | null;
+  ballonSeason?: {
+    id: string;
+    name: string;
+    status: string;
+    minimumMatches: number;
+  } | null;
   competitionFormat?: string;
   formatLabel?: string;
   editionLabel: string;

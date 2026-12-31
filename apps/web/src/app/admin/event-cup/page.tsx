@@ -74,6 +74,10 @@ export default function AdminEventCupPage() {
   const [studioTab, setStudioTab] = useState<StudioTab>('ROSTER');
   const [claims, setClaims] = useState<WalkoverClaimRow[]>([]);
   const [roster, setRoster] = useState<EventRosterRow[]>([]);
+  const [hostLeagues, setHostLeagues] = useState<
+    Array<{ id: string; name: string; code: string; maxMembers: number; memberCount: number; isGlobal: boolean }>
+  >([]);
+  const [selectedLeagueId, setSelectedLeagueId] = useState('');
   const [rosterFilter, setRosterFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITLISTED' | 'DISQUALIFIED' | 'WITHDRAWN'>('ALL');
   const [rosterSearch, setRosterSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -148,9 +152,19 @@ export default function AdminEventCupPage() {
         setError('Only FC ARENA owners (Super Admin) can access Event Cup Studio.');
         return;
       }
-      const res = await authenticatedRequest<{ data: { campaigns: EventCampaignSummary[] } }>(
-        '/admin/event-cup',
-      );
+      const [res, leaguesRes] = await Promise.all([
+        authenticatedRequest<{ data: { campaigns: EventCampaignSummary[] } }>('/admin/event-cup'),
+        authenticatedRequest<{
+          data: {
+            leagues: Array<{ id: string; name: string; code: string; maxMembers: number; memberCount: number; isGlobal: boolean }>;
+          };
+        }>('/admin/event-cup/host-leagues').catch(() => ({ data: { leagues: [] } })),
+      ]);
+      const leagueList = leaguesRes.data.leagues ?? [];
+      setHostLeagues(leagueList);
+      if (leagueList.length > 0) {
+        setSelectedLeagueId((prev) => prev || leagueList[0].id);
+      }
       const list = res.data.campaigns ?? [];
       setCampaigns(list);
       if (list.length === 0) {
@@ -220,6 +234,7 @@ export default function AdminEventCupPage() {
           ...(regCloseIso ? { registrationDeadlineAt: regCloseIso } : {}),
           ...(startIso ? { startAt: startIso } : {}),
           ...(endIso ? { endAt: endIso } : {}),
+          ...(selectedLeagueId ? { leagueId: selectedLeagueId } : {}),
           firstPrize: firstPrize.trim(),
           secondPrize: secondPrize.trim(),
           topReferrerPrize: topReferrerPrize.trim(),
@@ -493,15 +508,24 @@ export default function AdminEventCupPage() {
                 Only your Super Admin account can launch, control popup, draw groups, decide walkovers, and verify prizes.
               </p>
             </div>
-            {selected ? (
+            <div className="flex flex-wrap gap-2">
               <Link
-                href={`/tournaments/${encodeURIComponent(selected.tournamentId)}`}
-                className="inline-flex min-h-10 items-center rounded-full px-4 text-xs font-extrabold shadow-md"
-                style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                href="/admin/ballon"
+                className="inline-flex min-h-10 items-center rounded-full border border-[#D9B977]/55 px-3.5 text-xs font-bold"
+                style={{ backgroundColor: 'rgba(12,23,34,0.82)', color: '#F0D38F' }}
               >
-                Groups &amp; Fixtures →
+                Ballon d&apos;Or Studio →
               </Link>
-            ) : null}
+              {selected ? (
+                <Link
+                  href={`/tournaments/${encodeURIComponent(selected.tournamentId)}`}
+                  className="inline-flex min-h-10 items-center rounded-full px-4 text-xs font-extrabold shadow-md"
+                  style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                >
+                  Groups &amp; Fixtures →
+                </Link>
+              ) : null}
+            </div>
           </div>
         </section>
 
@@ -578,7 +602,7 @@ export default function AdminEventCupPage() {
             <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A631F] dark:text-[#D9B977]">Step 1 of 4</p>
               <h2 className="mt-0.5 text-base font-black text-[var(--theme-text)]">Event Name &amp; Theme</h2>
-              <div className="mt-3 grid gap-3.5 sm:grid-cols-3">
+              <div className="mt-3 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Event Cup Name *">
                   <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Jan Star Pass Cup" className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
                 </Field>
@@ -591,6 +615,23 @@ export default function AdminEventCupPage() {
                     <option value="TOTY">TOTY · Royal Gold</option>
                     <option value="UCL">UCL · Starlight Cyan</option>
                     <option value="CLASSIC">Obsidian · Champagne Gold</option>
+                  </select>
+                </Field>
+                <Field label="Host League (Ballon d'Or)" hint="Auto-selects FC ARENA GLOBAL">
+                  <select
+                    value={selectedLeagueId}
+                    onChange={(e) => setSelectedLeagueId(e.target.value)}
+                    className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm"
+                  >
+                    {hostLeagues.length > 0 ? (
+                      hostLeagues.map((lg) => (
+                        <option key={lg.id} value={lg.id}>
+                          {lg.name} ({lg.memberCount}/{lg.maxMembers})
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">FC ARENA GLOBAL (auto)</option>
+                    )}
                   </select>
                 </Field>
               </div>
@@ -724,6 +765,10 @@ export default function AdminEventCupPage() {
                   <h2 className="mt-0.5 text-base font-black" style={{ color: '#FFFFFF' }}>
                     Invite Players to {selected.name}
                   </h2>
+                  <p className="mt-0.5 text-[11px]" style={{ color: '#CBD5E1' }}>
+                    Hosted in <strong style={{ color: '#F0D38F' }}>{selected.leagueName || 'FC ARENA GLOBAL'}</strong>
+                    {selected.ballonSeason ? ` · Ballon d'Or: ${selected.ballonSeason.name}` : ' · No active Ballon season linked yet'}
+                  </p>
                 </div>
                 <span className="rounded-full border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold" style={{ color: '#A7F3D0', backgroundColor: 'rgba(16,185,129,0.12)' }}>
                   Starts: {formatIstShort(selected.startAt)}

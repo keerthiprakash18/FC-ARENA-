@@ -20,6 +20,15 @@ import { fetchWithTimeout } from '../security/external-request.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { FcMobileSyncService } from './fc-mobile-sync.service.js';
 
+function isOfficialEaUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'ea.com' || host.endsWith('.ea.com');
+  } catch {
+    return false;
+  }
+}
+
 export type EventsTab = 'ALL' | 'LIVE' | 'UPCOMING' | 'LEAKS' | 'CODES';
 
 const PUBLIC_CACHE_TTL_MS = 60_000;
@@ -526,7 +535,7 @@ export class FcMobileService {
             summary,
             redeemCode,
             startsAt: existing.startsAt ?? now,
-            sourceLabel: safeUrl.includes('ea.com') ? 'Official EA' : 'FC ARENA Admin',
+            sourceLabel: isOfficialEaUrl(safeUrl) ? 'Official EA' : 'FC ARENA Admin',
             sourceUrl: safeUrl,
           },
           select: { id: true, status: true, title: true, type: true, redeemCode: true },
@@ -562,7 +571,7 @@ export class FcMobileService {
           redeemCode,
           ...(isAdmin ? { startsAt: now } : {}),
           sourceLabel: isAdmin
-            ? safeUrl.includes('ea.com')
+            ? isOfficialEaUrl(safeUrl)
               ? 'Official EA'
               : 'FC ARENA Admin'
             : 'Community Tip',

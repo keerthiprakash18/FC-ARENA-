@@ -26,10 +26,12 @@ import {
   DEFAULT_DISCLAIMER,
   DEFAULT_EVENT_TIMELINE,
   DEFAULT_SAFETY_NOTICE,
+  buildEventTimeline,
   computeCurrentWindowBoundsIst,
   isSafeHttpsUrl,
   maskGameUid,
   normalizeGameUid,
+  resolveCompetitionShape,
   slugifyCampaign,
 } from './event-cup.helpers.js';
 
@@ -166,6 +168,7 @@ export class EventCupService {
       campaign.windowStartHourIst,
       campaign.matchWindowHours,
     );
+    const shape = resolveCompetitionShape(campaign.tournament.competitionFormat);
     return {
       id: campaign.id,
       slug: campaign.slug,
@@ -173,6 +176,8 @@ export class EventCupService {
       tournamentId: campaign.tournament.id,
       tournamentCode: campaign.tournament.code,
       tournamentStatus: campaign.tournament.status,
+      competitionFormat: campaign.tournament.competitionFormat,
+      formatLabel: shape.formatLabel,
       editionLabel: campaign.editionLabel,
       theme: campaign.theme,
       status: campaign.status,
@@ -1465,8 +1470,13 @@ export class EventCupService {
     const slug = slugTaken ? `${baseSlug}-${Date.now().toString(36).slice(-4)}` : baseSlug;
     const tCode = `EC-${slug.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10)}-${Math.floor(100 + Math.random() * 899)}`;
 
-    const slotCap = dto.slotCap ?? 64;
+    const slotCap = dto.slotCap ?? 32;
     const windowHours = dto.matchWindowHours ?? 24;
+    const shape = resolveCompetitionShape(
+      dto.competitionFormat,
+      dto.legType,
+      dto.qualifiersPerGroup,
+    );
     const campaignStatus = dto.status ?? 'DRAFT';
     const tourneyStatus =
       campaignStatus === 'OPEN'
@@ -1487,14 +1497,15 @@ export class EventCupService {
           code: tCode,
           description: dto.editionLabel ?? 'Official Free-to-Play Monthly Event Cup',
           mode: 'SOLO',
-          format: 'ROUND_ROBIN',
-          competitionFormat: 'GROUP_STAGE_KNOCKOUT',
-          groupMode: 'MULTIPLE_GROUPS',
+          format: shape.format,
+          competitionFormat: shape.competitionFormat,
+          groupMode: shape.groupMode,
+          legType: shape.legType,
           visibility: 'PUBLIC',
           registrationMode: 'ADMIN_ONLY',
           teamSize: 1,
           maxEntries: slotCap,
-          qualifiersPerGroup: 2,
+          qualifiersPerGroup: shape.qualifiersPerGroup,
           status: tourneyStatus,
           resultDeadlineHours: windowHours,
           registrationOpenedAt: campaignStatus === 'OPEN' ? new Date() : null,
@@ -1527,7 +1538,7 @@ export class EventCupService {
           sponsorEnabled: dto.sponsorEnabled ?? false,
           sponsorName: dto.sponsorName?.trim() || null,
           sponsorUrl: dto.sponsorUrl ? isSafeHttpsUrl(dto.sponsorUrl) : null,
-          timelineJson: DEFAULT_EVENT_TIMELINE as unknown as Prisma.InputJsonValue,
+          timelineJson: buildEventTimeline(shape.formatLabel, shape.competitionFormat) as unknown as Prisma.InputJsonValue,
           popupEnabled: dto.popupEnabled ?? false,
           bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null,
         },
@@ -1550,8 +1561,24 @@ export class EventCupService {
     });
     if (!existing) throw new NotFoundException('Event Cup campaign not found.');
 
+    const nextShape =
+      dto.competitionFormat !== undefined || dto.legType !== undefined || dto.qualifiersPerGroup !== undefined
+        ? resolveCompetitionShape(
+            dto.competitionFormat ?? existing.tournament.competitionFormat,
+            dto.legType ?? existing.tournament.legType,
+            dto.qualifiersPerGroup ?? existing.tournament.qualifiersPerGroup,
+          )
+        : null;
+
+    if (nextShape && nextShape.competitionFormat !== existing.tournament.competitionFormat) {
+      const fixtureCount = await this.prisma.fixture.count({ where: { tournamentId: existing.tournamentId } });
+      if (fixtureCount > 0) {
+        throw new ConflictException('Cannot change competition format after fixtures are generated.');
+      }
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (dto.name || dto.slotCap !== undefined || dto.status || dto.matchWindowHours !== undefined) {
+      if (dto.name || dto.slotCap !== undefined || dto.status || dto.matchWindowHours !== undefined || nextShape) {
         const nextStatus = dto.status
           ? dto.status === 'OPEN'
             ? 'REGISTRATION_OPEN'
@@ -1570,6 +1597,15 @@ export class EventCupService {
             ...(dto.slotCap !== undefined ? { maxEntries: dto.slotCap } : {}),
             ...(dto.matchWindowHours !== undefined ? { resultDeadlineHours: dto.matchWindowHours } : {}),
             ...(nextStatus ? { status: nextStatus } : {}),
+            ...(nextShape
+              ? {
+                  format: nextShape.format,
+                  competitionFormat: nextShape.competitionFormat,
+                  groupMode: nextShape.groupMode,
+                  legType: nextShape.legType,
+                  qualifiersPerGroup: nextShape.qualifiersPerGroup,
+                }
+              : {}),
           },
         });
       }
@@ -1577,6 +1613,9 @@ export class EventCupService {
       return tx.eventCampaign.update({
         where: { id },
         data: {
+          ...(nextShape
+            ? { timelineJson: buildEventTimeline(nextShape.formatLabel, nextShape.competitionFormat) as unknown as Prisma.InputJsonValue }
+            : {}),
           ...(dto.editionLabel !== undefined ? { editionLabel: dto.editionLabel.trim() } : {}),
           ...(dto.theme !== undefined ? { theme: dto.theme } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),

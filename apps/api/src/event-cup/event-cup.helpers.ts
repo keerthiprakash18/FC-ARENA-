@@ -100,6 +100,94 @@ export function computeCurrentWindowBoundsIst(
   };
 }
 
+export function resolveCompetitionShape(
+  rawFormat: string | null | undefined,
+  rawLegType?: string | null,
+  rawQualifiers?: number | null,
+): {
+  competitionFormat: 'GROUP_STAGE_KNOCKOUT' | 'LEAGUE_ROUND_ROBIN' | 'DOUBLE_ROUND_ROBIN' | 'SINGLE_ELIMINATION' | 'UCL_CUP';
+  format: 'ROUND_ROBIN' | 'KNOCKOUT';
+  groupMode: 'SINGLE_GROUP' | 'MULTIPLE_GROUPS';
+  legType: 'SINGLE_LEG' | 'HOME_AWAY';
+  qualifiersPerGroup: number | null;
+  formatLabel: string;
+} {
+  const fmt = (rawFormat || 'GROUP_STAGE_KNOCKOUT').toUpperCase();
+  if (fmt === 'LEAGUE_ROUND_ROBIN') {
+    return {
+      competitionFormat: 'LEAGUE_ROUND_ROBIN',
+      format: 'ROUND_ROBIN',
+      groupMode: 'SINGLE_GROUP',
+      legType: rawLegType === 'HOME_AWAY' ? 'HOME_AWAY' : 'SINGLE_LEG',
+      qualifiersPerGroup: null,
+      formatLabel: rawLegType === 'HOME_AWAY' ? 'League (2 Legs)' : 'League Format',
+    };
+  }
+  if (fmt === 'DOUBLE_ROUND_ROBIN') {
+    return {
+      competitionFormat: 'DOUBLE_ROUND_ROBIN',
+      format: 'ROUND_ROBIN',
+      groupMode: 'SINGLE_GROUP',
+      legType: 'HOME_AWAY',
+      qualifiersPerGroup: null,
+      formatLabel: 'League (Home & Away)',
+    };
+  }
+  if (fmt === 'SINGLE_ELIMINATION') {
+    return {
+      competitionFormat: 'SINGLE_ELIMINATION',
+      format: 'KNOCKOUT',
+      groupMode: 'SINGLE_GROUP',
+      legType: rawLegType === 'HOME_AWAY' ? 'HOME_AWAY' : 'SINGLE_LEG',
+      qualifiersPerGroup: null,
+      formatLabel: rawLegType === 'HOME_AWAY' ? 'Knockout (2 Legs)' : 'Knockout Cup',
+    };
+  }
+  if (fmt === 'UCL_CUP') {
+    return {
+      competitionFormat: 'UCL_CUP',
+      format: 'ROUND_ROBIN',
+      groupMode: 'MULTIPLE_GROUPS',
+      legType: rawLegType === 'HOME_AWAY' ? 'HOME_AWAY' : 'SINGLE_LEG',
+      qualifiersPerGroup: rawQualifiers ?? 2,
+      formatLabel: 'Champions Cup',
+    };
+  }
+  return {
+    competitionFormat: 'GROUP_STAGE_KNOCKOUT',
+    format: 'ROUND_ROBIN',
+    groupMode: 'MULTIPLE_GROUPS',
+    legType: rawLegType === 'HOME_AWAY' ? 'HOME_AWAY' : 'SINGLE_LEG',
+    qualifiersPerGroup: rawQualifiers ?? 2,
+    formatLabel: 'Groups + Knockout',
+  };
+}
+
+export function buildEventTimeline(formatLabel: string, competitionFormat: string): EventTimelineStage[] {
+  if (competitionFormat === 'SINGLE_ELIMINATION') {
+    return [
+      { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+      { key: 'GROUPS', label: '2. Early Rounds', window: 'Knockout', detail: 'Win-or-out bracket on a 24h match window.' },
+      { key: 'KO', label: '3. Semi-Finals', window: 'Top 4', detail: 'Live bracket updates on /watch/[code].' },
+      { key: 'FINAL', label: '4. Grand Final', window: 'Final', detail: 'Final match + verified prize delivery proof.' },
+    ];
+  }
+  if (competitionFormat === 'LEAGUE_ROUND_ROBIN' || competitionFormat === 'DOUBLE_ROUND_ROBIN') {
+    return [
+      { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+      { key: 'GROUPS', label: '2. League Table', window: 'Matchdays', detail: 'Every player competes on the shared standings table.' },
+      { key: 'KO', label: '3. Title Race', window: 'Final Weeks', detail: 'Points & GD decide the champion on /watch/[code].' },
+      { key: 'FINAL', label: '4. Prize Proof', window: 'Finish', detail: 'Verified delivery proof & next event alert.' },
+    ];
+  }
+  return [
+    { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+    { key: 'GROUPS', label: `2. ${formatLabel}`, window: 'Stage 1', detail: '24h daily window (7 AM – 7 AM IST) with verified OCR.' },
+    { key: 'KO', label: '3. Knockouts', window: 'Stage 2', detail: 'Top qualifiers advance. Live table on /watch/[code].' },
+    { key: 'FINAL', label: '4. Grand Final', window: 'Final', detail: 'Final match + verified prize delivery proof.' },
+  ];
+}
+
 export function isWalkoverMarker(note: string | null | undefined): boolean {
   if (!note) return false;
   return /\[EVENT_CUP_WALKOVER\]|\[DOUBLE_FORFEIT\]/i.test(note);

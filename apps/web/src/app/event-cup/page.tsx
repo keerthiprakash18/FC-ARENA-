@@ -360,12 +360,28 @@ function EventCupHubInner() {
   const isLive = campaign.status === 'LIVE';
   const isDone = campaign.status === 'COMPLETED';
   const activeStageIndex = isOpen || isDrawing ? 0 : isLive ? 1 : 3;
-  const stages = [
-    { key: 'REG', short: 'Reg', sub: 'Days 1–3' },
-    { key: 'GROUPS', short: 'Groups', sub: 'Days 4–6' },
-    { key: 'KO', short: 'KO', sub: 'Days 8–12' },
-    { key: 'FINAL', short: 'Final', sub: 'Days 13–14' },
-  ];
+  const stages =
+    campaign.competitionFormat === 'SINGLE_ELIMINATION'
+      ? [
+          { key: 'REG', short: 'Reg', sub: 'Open' },
+          { key: 'GROUPS', short: 'R1/R2', sub: 'Knockout' },
+          { key: 'KO', short: 'Semis', sub: 'Top 4' },
+          { key: 'FINAL', short: 'Final', sub: 'Champion' },
+        ]
+      : campaign.competitionFormat === 'LEAGUE_ROUND_ROBIN' ||
+          campaign.competitionFormat === 'DOUBLE_ROUND_ROBIN'
+        ? [
+            { key: 'REG', short: 'Reg', sub: 'Open' },
+            { key: 'GROUPS', short: 'League', sub: 'Table' },
+            { key: 'KO', short: 'Race', sub: 'Pts / GD' },
+            { key: 'FINAL', short: 'Proof', sub: 'Prize' },
+          ]
+        : [
+            { key: 'REG', short: 'Reg', sub: 'Open' },
+            { key: 'GROUPS', short: 'Groups', sub: 'Stage 1' },
+            { key: 'KO', short: 'KO', sub: 'Stage 2' },
+            { key: 'FINAL', short: 'Final', sub: 'Champion' },
+          ];
 
   const tabs: Array<{ key: HubTab; label: string; count?: number }> = [
     { key: 'OVERVIEW', label: 'Overview' },
@@ -469,7 +485,7 @@ function EventCupHubInner() {
                 {campaign.name}
               </h1>
               <p className="mt-1.5 text-xs font-medium" style={{ color: '#CBD5E1' }}>
-                {campaign.slotCap} Solo · 4-Player Groups · {campaign.windowStartHourIst}:00 AM IST Daily
+                {campaign.slotCap} Slots · {campaign.formatLabel || 'Custom Format'} · {campaign.windowStartHourIst}:00 AM IST Daily
               </p>
             </div>
           </div>

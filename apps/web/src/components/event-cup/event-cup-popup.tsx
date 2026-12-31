@@ -263,7 +263,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
                 {campaign.name}
               </h2>
               <p className="mt-0.5 text-[11px] font-medium" style={{ color: '#CBD5E1' }}>
-                {campaign.editionLabel} · {campaign.slotCap} Solo · 4-Player Groups
+                {campaign.editionLabel} · {campaign.slotCap} Slots · {campaign.formatLabel || 'Custom Format'}
               </p>
             </div>
           </div>

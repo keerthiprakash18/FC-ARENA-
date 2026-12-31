@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildEventTimeline,
   computeCurrentWindowBoundsIst,
   isSafeHttpsUrl,
   maskGameUid,
   normalizeGameUid,
+  resolveCompetitionShape,
 } from './event-cup.helpers.js';
 import { EventCupService } from './event-cup.service.js';
 
@@ -33,6 +35,34 @@ describe('EventCup helpers', () => {
     expect(isSafeHttpsUrl('https://fcarena.in/banner.png')).toBe('https://fcarena.in/banner.png');
     expect(isSafeHttpsUrl('javascript:alert(1)')).toBeNull();
     expect(isSafeHttpsUrl('http://insecure.example/x.png')).toBeNull();
+  });
+
+  it('maps owner-selected formats (League, Knockout, Groups+KO, UCL) accurately', () => {
+    expect(resolveCompetitionShape('LEAGUE_ROUND_ROBIN')).toMatchObject({
+      competitionFormat: 'LEAGUE_ROUND_ROBIN',
+      format: 'ROUND_ROBIN',
+      groupMode: 'SINGLE_GROUP',
+      legType: 'SINGLE_LEG',
+      qualifiersPerGroup: null,
+    });
+    expect(resolveCompetitionShape('DOUBLE_ROUND_ROBIN')).toMatchObject({
+      competitionFormat: 'DOUBLE_ROUND_ROBIN',
+      legType: 'HOME_AWAY',
+      groupMode: 'SINGLE_GROUP',
+    });
+    expect(resolveCompetitionShape('SINGLE_ELIMINATION')).toMatchObject({
+      competitionFormat: 'SINGLE_ELIMINATION',
+      format: 'KNOCKOUT',
+      groupMode: 'SINGLE_GROUP',
+      qualifiersPerGroup: null,
+    });
+    expect(resolveCompetitionShape('UCL_CUP', 'HOME_AWAY', 4)).toMatchObject({
+      competitionFormat: 'UCL_CUP',
+      groupMode: 'MULTIPLE_GROUPS',
+      legType: 'HOME_AWAY',
+      qualifiersPerGroup: 4,
+    });
+    expect(buildEventTimeline('Knockout Cup', 'SINGLE_ELIMINATION')[1].label).toContain('Early Rounds');
   });
 });
 

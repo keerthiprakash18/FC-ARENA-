@@ -18,6 +18,18 @@ export type EventCupTheme = (typeof EVENT_CUP_THEMES)[number];
 export const EVENT_CUP_STATUSES = ['DRAFT', 'OPEN', 'LIVE', 'COMPLETED', 'ARCHIVED'] as const;
 export type EventCupStatus = (typeof EVENT_CUP_STATUSES)[number];
 
+export const EVENT_CUP_FORMATS = [
+  'GROUP_STAGE_KNOCKOUT',
+  'LEAGUE_ROUND_ROBIN',
+  'DOUBLE_ROUND_ROBIN',
+  'SINGLE_ELIMINATION',
+  'UCL_CUP',
+] as const;
+export type EventCupFormat = (typeof EVENT_CUP_FORMATS)[number];
+
+export const EVENT_CUP_LEG_TYPES = ['SINGLE_LEG', 'HOME_AWAY'] as const;
+export type EventCupLegType = (typeof EVENT_CUP_LEG_TYPES)[number];
+
 export const WALKOVER_DECISIONS = ['AWARD_WALKOVER', 'DOUBLE_FORFEIT', 'EXTEND', 'REJECT'] as const;
 export type WalkoverDecision = (typeof WALKOVER_DECISIONS)[number];
 
@@ -54,6 +66,20 @@ export class CreateEventCampaignDto {
   @Min(4)
   @Max(1024)
   slotCap?: number;
+
+  @IsOptional()
+  @IsIn(EVENT_CUP_FORMATS)
+  competitionFormat?: EventCupFormat;
+
+  @IsOptional()
+  @IsIn(EVENT_CUP_LEG_TYPES)
+  legType?: EventCupLegType;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  qualifiersPerGroup?: number;
 
   @IsOptional()
   @IsISO8601({ strict: true })
@@ -172,6 +198,20 @@ export class UpdateEventCampaignDto {
   @Min(4)
   @Max(1024)
   slotCap?: number;
+
+  @IsOptional()
+  @IsIn(EVENT_CUP_FORMATS)
+  competitionFormat?: EventCupFormat;
+
+  @IsOptional()
+  @IsIn(EVENT_CUP_LEG_TYPES)
+  legType?: EventCupLegType;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  qualifiersPerGroup?: number;
 
   @IsOptional()
   @IsISO8601({ strict: true })

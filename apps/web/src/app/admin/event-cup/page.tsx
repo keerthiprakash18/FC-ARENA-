@@ -73,15 +73,19 @@ export default function AdminEventCupPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // Create form
-  const [name, setName] = useState('Community TOTS Cup');
+  // Create form (owner picks format + ANY slot count 4..1024 — zero forced 64!)
+  const [name, setName] = useState('');
   const [editionLabel, setEditionLabel] = useState('Season 1 · Solo');
   const [theme, setTheme] = useState<EventCupThemeKey>('TOTS');
-  const [slotCap, setSlotCap] = useState(64);
+  const [competitionFormat, setCompetitionFormat] = useState<'GROUP_STAGE_KNOCKOUT' | 'LEAGUE_ROUND_ROBIN' | 'DOUBLE_ROUND_ROBIN' | 'SINGLE_ELIMINATION' | 'UCL_CUP'>('GROUP_STAGE_KNOCKOUT');
+  const [legType, setLegType] = useState<'SINGLE_LEG' | 'HOME_AWAY'>('SINGLE_LEG');
+  const [slotCap, setSlotCap] = useState<string>('32');
   const [firstPrize, setFirstPrize] = useState('Star Pass');
   const [secondPrize, setSecondPrize] = useState('Google Play Code');
   const [topReferrerPrize, setTopReferrerPrize] = useState('Mini Code + Frame');
   const [windowStartHourIst, setWindowStartHourIst] = useState(7);
+  const [editSlotCap, setEditSlotCap] = useState<string>('');
+  const [editFormat, setEditFormat] = useState<string>('GROUP_STAGE_KNOCKOUT');
 
   // Proof form
   const [winnerName, setWinnerName] = useState('');
@@ -138,6 +142,11 @@ export default function AdminEventCupPage() {
         const firstId = selectedId || list[0]?.id || '';
         if (firstId) {
           setSelectedId(firstId);
+          const cur = list.find((c) => c.id === firstId) ?? list[0];
+          if (cur) {
+            setEditSlotCap(String(cur.slotCap));
+            setEditFormat(cur.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
+          }
           await Promise.all([loadClaims(firstId), loadRoster(firstId, rosterFilter)]);
         }
       }
@@ -159,6 +168,12 @@ export default function AdminEventCupPage() {
     setBusy(true);
     setError('');
     setNotice('');
+    const parsedCap = Number(slotCap);
+    if (!Number.isInteger(parsedCap) || parsedCap < 4 || parsedCap > 1024) {
+      setError('Enter any valid Slot Cap between 4 and 1024.');
+      setBusy(false);
+      return;
+    }
     try {
       await authenticatedRequest('/admin/event-cup', {
         method: 'POST',
@@ -166,8 +181,10 @@ export default function AdminEventCupPage() {
           name: name.trim(),
           editionLabel: editionLabel.trim(),
           theme,
+          competitionFormat,
+          legType: competitionFormat === 'DOUBLE_ROUND_ROBIN' ? 'HOME_AWAY' : legType,
           status: 'OPEN',
-          slotCap: Number(slotCap),
+          slotCap: parsedCap,
           windowStartHourIst: Number(windowStartHourIst),
           firstPrize: firstPrize.trim(),
           secondPrize: secondPrize.trim(),
@@ -175,7 +192,8 @@ export default function AdminEventCupPage() {
           popupEnabled: false,
         }),
       });
-      setNotice('Event Cup created! Toggle Popup ON whenever ready to launch to all users.');
+      setName('');
+      setNotice('Event Cup created! Toggle Show Popup whenever ready to launch to all users.');
       setStudioTab('ROSTER');
       await loadAll();
     } catch (err) {
@@ -406,6 +424,8 @@ export default function AdminEventCupPage() {
                 type="button"
                 onClick={() => {
                   setSelectedId(c.id);
+                  setEditSlotCap(String(c.slotCap));
+                  setEditFormat(c.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
                   void Promise.all([loadClaims(c.id), loadRoster(c.id, rosterFilter)]);
                 }}
                 className={`min-h-10 rounded-full border px-4 text-xs font-bold transition ${
@@ -457,10 +477,30 @@ export default function AdminEventCupPage() {
             <h2 className="text-base font-black text-[var(--theme-text)]">Launch New Monthly Event Cup</h2>
             <form onSubmit={(e) => void createCampaign(e)} className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Event Cup Name">
-                <input value={name} onChange={(e) => setName(e.target.value)} required className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Jan Star Pass Cup" className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
               </Field>
               <Field label="Edition Label">
                 <input value={editionLabel} onChange={(e) => setEditionLabel(e.target.value)} required className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+              </Field>
+              <Field label="Format" hint="League, Knockout, or Groups + KO">
+                <select value={competitionFormat} onChange={(e) => setCompetitionFormat(e.target.value as typeof competitionFormat)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
+                  <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
+                  <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
+                  <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
+                  <option value="SINGLE_ELIMINATION">Pure Knockout</option>
+                  <option value="UCL_CUP">Champions Cup (Groups + KO)</option>
+                </select>
+              </Field>
+              <Field label="Match Legs">
+                <select
+                  value={competitionFormat === 'DOUBLE_ROUND_ROBIN' ? 'HOME_AWAY' : legType}
+                  disabled={competitionFormat === 'DOUBLE_ROUND_ROBIN'}
+                  onChange={(e) => setLegType(e.target.value as typeof legType)}
+                  className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm disabled:opacity-60"
+                >
+                  <option value="SINGLE_LEG">Single Leg</option>
+                  <option value="HOME_AWAY">Home &amp; Away (2 Legs)</option>
+                </select>
               </Field>
               <Field label="Theme Skin">
                 <select value={theme} onChange={(e) => setTheme(e.target.value as EventCupThemeKey)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
@@ -470,8 +510,22 @@ export default function AdminEventCupPage() {
                   <option value="CLASSIC">Obsidian · Champagne Gold</option>
                 </select>
               </Field>
-              <Field label="Player Slot Cap" hint="Supports 64, 100, 128, 256, 300+">
-                <input type="number" min={4} max={1024} value={slotCap} onChange={(e) => setSlotCap(Number(e.target.value))} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
+              <Field label="Custom Slot Cap (4–1024)" hint="Any count you want — no fixed 64">
+                <input type="number" min={4} max={1024} required value={slotCap} onChange={(e) => setSlotCap(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {['16', '32', '64', '100', '128', '256'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSlotCap(preset)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        slotCap === preset ? 'border-[#D9B977] bg-[#0C1722] text-[#D9B977]' : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </Field>
               <Field label="Daily Start Hour (IST)" hint="7 = 7:00 AM → 7:00 AM IST">
                 <input type="number" min={0} max={23} value={windowStartHourIst} onChange={(e) => setWindowStartHourIst(Number(e.target.value))} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
@@ -576,6 +630,53 @@ export default function AdminEventCupPage() {
               <p className="mt-2.5 text-[10px]" style={{ color: '#94A3B8' }}>
                 Order: 1) OPEN → 2) Close Reg → 3) Groups &amp; Fixtures → 4) LIVE → 5) Publish Proof.
               </p>
+
+              {/* Inline Customize Slot Cap & Format */}
+              <div className="mt-3 grid gap-2 border-t border-white/10 pt-3 sm:grid-cols-3">
+                <select
+                  aria-label="Edit format"
+                  value={editFormat}
+                  onChange={(e) => setEditFormat(e.target.value)}
+                  className="min-h-10 rounded-xl border border-white/20 px-3 text-xs"
+                  style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                >
+                  <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
+                  <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
+                  <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
+                  <option value="SINGLE_ELIMINATION">Pure Knockout</option>
+                  <option value="UCL_CUP">Champions Cup</option>
+                </select>
+                <input
+                  type="number"
+                  min={4}
+                  max={1024}
+                  aria-label="Edit slot cap"
+                  value={editSlotCap}
+                  onChange={(e) => setEditSlotCap(e.target.value)}
+                  placeholder="Slot cap (4–1024)"
+                  className="min-h-10 rounded-xl border border-white/20 px-3 text-xs tabular-nums"
+                  style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const cap = Number(editSlotCap);
+                    if (!Number.isInteger(cap) || cap < 4 || cap > 1024) {
+                      setError('Slot cap must be between 4 and 1024.');
+                      return;
+                    }
+                    void patchCampaign(
+                      { slotCap: cap, competitionFormat: editFormat },
+                      `Updated to ${cap} slots · ${editFormat.replaceAll('_', ' ')}.`,
+                    );
+                  }}
+                  className="min-h-10 rounded-xl border border-[#D9B977]/60 px-3 text-xs font-extrabold disabled:opacity-50"
+                  style={{ color: '#D9B977' }}
+                >
+                  Save Format / Slots
+                </button>
+              </div>
             </div>
 
             <div className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">

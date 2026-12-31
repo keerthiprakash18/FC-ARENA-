@@ -66,6 +66,8 @@ export interface EventCampaignSummary {
   tournamentId: string;
   tournamentCode: string;
   tournamentStatus: string;
+  competitionFormat?: string;
+  formatLabel?: string;
   editionLabel: string;
   theme: EventCupThemeKey;
   status: 'DRAFT' | 'OPEN' | 'LIVE' | 'COMPLETED' | 'ARCHIVED';

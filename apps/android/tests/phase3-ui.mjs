@@ -80,6 +80,7 @@ async function prepare(page) {
         case '/api/auth/refresh': data = { accessToken: 'phase3-only', expiresIn: 3600 }; break;
         case '/api/auth/me': data = { user }; break;
         case '/api/notifications': data = { notifications: [], unreadCount: 0 }; break;
+        case '/api/event-cup/active/me': data = { campaign: null, myEntry: null }; break;
         case '/api/players/me/career': data = career; break;
         case '/api/players/me/dashboard': data = dashboard; break;
         case '/api/public/tournaments/PHASE3': data = publicTournament; break;

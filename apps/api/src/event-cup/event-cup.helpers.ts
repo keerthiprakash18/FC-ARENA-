@@ -55,11 +55,11 @@ export function maskGameUid(raw: string | null | undefined): string | null {
 }
 
 export function slugifyCampaign(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 62);
+  let base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  while (base.startsWith('-')) base = base.slice(1);
+  while (base.endsWith('-')) base = base.slice(0, -1);
+  base = base.slice(0, 62);
+  while (base.endsWith('-')) base = base.slice(0, -1);
   return base || `event-cup-${Date.now().toString(36)}`;
 }
 

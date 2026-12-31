@@ -297,18 +297,28 @@ function TournamentsPageContent() {
 
         <Link
           href="/event-cup"
-          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#D9B977]/45 bg-[#0C1722] px-4 py-3 text-sm transition hover:border-[#D9B977]/80"
-          style={{ color: '#F3F6F5' }}
+          className="relative flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl border border-[#D9B977]/45 px-3.5 py-2.5 text-sm shadow-md transition hover:border-[#D9B977]/80"
+          style={{ backgroundColor: '#070C12', color: '#F3F6F5' }}
         >
-          <span className="min-w-0">
+          <img
+            src="/brand/event-cup-crest-v1.webp"
+            alt=""
+            className="h-11 w-11 shrink-0 rounded-xl border border-[#D9B977]/45 object-cover"
+          />
+          <span className="min-w-0 flex-1">
             <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#D9B977' }}>
-              Official FC ARENA Event · Separate from League Cups
+              Official Event · Free Entry
             </span>
-            <span className="block font-bold" style={{ color: '#FFFFFF' }}>
-              Monthly Event Cup — Register Free &amp; Play
+            <span className="block truncate font-black" style={{ color: '#FFFFFF' }}>
+              Monthly Event Cup
             </span>
           </span>
-          <span className="shrink-0 text-xs font-extrabold" style={{ color: '#D9B977' }}>Open →</span>
+          <span
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-[11px] font-extrabold"
+            style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+          >
+            Open →
+          </span>
         </Link>
 
         <FcNotice>{message}</FcNotice>

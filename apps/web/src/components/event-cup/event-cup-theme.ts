@@ -77,6 +77,13 @@ export interface EventCampaignSummary {
   waitlistCount: number;
   isFull: boolean;
   registrationDeadlineAt: string | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  shareUrl?: string;
+  fixtureCount?: number;
+  completedMatchesCount?: number;
+  canDelete?: boolean;
+  deleteBlockReason?: string | null;
   windowStartHourIst: number;
   matchWindowHours: number;
   graceMinutes: number;
@@ -156,7 +163,7 @@ export function formatRemaining(ms: number): string {
   return hours > 0 ? `${hours}h ${mins}m left` : `${mins}m left`;
 }
 
-export function formatIstShort(iso: string | null): string {
+export function formatIstShort(iso: string | null | undefined): string {
   if (!iso) return 'TBA';
   try {
     return `${new Date(iso).toLocaleString('en-IN', {
@@ -169,4 +176,38 @@ export function formatIstShort(iso: string | null): string {
   } catch {
     return 'TBA';
   }
+}
+
+/** Formats an ISO timestamp as `YYYY-MM-DDTHH:mm` in Asia/Kolkata (+05:30) for `<input type="datetime-local">`. */
+export function toIstDateTimeLocal(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const istMs = date.getTime() + 5.5 * 3_600_000;
+  return new Date(istMs).toISOString().slice(0, 16);
+}
+
+/** Interprets a `<input type="datetime-local">` value as Asia/Kolkata (+05:30) and returns ISO UTC. */
+export function fromIstDateTimeLocal(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(`${trimmed}:00+05:30`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
+
+export function getEventCupShareUrl(campaign: Pick<EventCampaignSummary, 'slug' | 'shareUrl'>): string {
+  return campaign.shareUrl || `https://fcarena.in/event-cup?slug=${encodeURIComponent(campaign.slug)}`;
+}
+
+export function buildEventShareMessage(campaign: EventCampaignSummary): string {
+  const lines = [
+    `🏆 ${campaign.name} (Free Entry)`,
+    campaign.startAt ? `📅 Starts: ${formatIstShort(campaign.startAt)}` : null,
+    campaign.registrationDeadlineAt ? `⏳ Reg Closes: ${formatIstShort(campaign.registrationDeadlineAt)}` : null,
+    `🎮 ${campaign.formatLabel || 'Event Cup'} · ${campaign.slotCap} Slots`,
+    `🎁 1st Prize: ${campaign.prizes.first}`,
+    `👉 Join Free: ${getEventCupShareUrl(campaign)}`,
+  ].filter((l): l is string => Boolean(l));
+  return lines.join('\n');
 }

@@ -599,7 +599,13 @@ export default function AwardCategoryPage() {
       backHref="/awards"
       backLabel="Awards"
       action={
-        <span className="rounded-full border border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-success)]">
+        <span
+          className={`rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-[0.04em] ${
+            error
+              ? 'border-[var(--theme-warning)]/35 bg-[var(--theme-warning-soft)] text-[var(--theme-warning)]'
+              : 'border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] text-[var(--theme-success)]'
+          }`}
+        >
           {error ? 'Refresh needed' : loading ? 'Loading' : '● Live · 60s'}
           {lastUpdated
             ? ` · ${lastUpdated.toLocaleTimeString([], {

@@ -213,7 +213,7 @@ export default function CareerAchievementsPage() {
                   }
                 </p>
 
-                <p className="text-2xl font-black text-[var(--theme-primary)] dark:text-[var(--theme-primary)] tabular-nums">
+                <p className="text-2xl font-black text-[var(--theme-primary)] tabular-nums">
                   {
                     awards
                       .trophyCabinet[
@@ -259,10 +259,10 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-400/45">
+                        <FcPanel className="h-full border-[var(--theme-border)] p-5 transition group-hover:border-[var(--theme-primary)]/45">
                           <AwardEmblem kind={awardEmblemKind(award.type)} className="!h-16 !w-[54px]" />
 
-                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)] dark:text-[var(--theme-primary)]">
+                          <p className="mt-4 text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                             {publicName(
                               award.type,
                             )}
@@ -315,10 +315,10 @@ export default function CareerAchievementsPage() {
                         }
                         className="group"
                       >
-                        <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-400/45">
+                        <FcPanel className="h-full border-[var(--theme-border)] p-5 transition group-hover:border-[var(--theme-primary)]/45">
                           <AwardEmblem kind={awardEmblemKind(achievement.type)} className="!h-16 !w-[54px]" />
 
-                          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
+                          <p className="mt-4 text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-text-secondary)]">
                             {publicName(
                               achievement.type,
                             )}
@@ -361,7 +361,7 @@ export default function CareerAchievementsPage() {
 
         <Link
           href="/awards"
-          className="inline-flex min-h-11 items-center rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30"
+          className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-5 py-3 text-sm font-extrabold"
         >
           Open Hall of Honours →
         </Link>

@@ -247,7 +247,7 @@ export default function FixtureSettingsPage() {
       >
 
         {error ? (
-            <div role="alert" className="mb-6 rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-red-300">
+            <div role="alert" className="mb-6 rounded-2xl border border-red-500/35 bg-red-500/[0.08] p-4 text-red-700 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300">
             {error}
           </div>
         ) : null}
@@ -284,8 +284,8 @@ export default function FixtureSettingsPage() {
                     className={`rounded-2xl border p-5 text-left font-black ${
                       fixtureMode ===
                       value
-                        ? 'border-sky-400/40 bg-sky-400/10 text-sky-300'
-                        : 'border-white/10'
+                        ? 'border-sky-500/50 bg-sky-500/12 text-sky-800 dark:border-[#38bdf8]/45 dark:bg-[#38bdf8]/12 dark:text-[#bae6fd]'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text)] hover:border-sky-500/40'
                     }`}
                   >
                     {
@@ -337,8 +337,8 @@ export default function FixtureSettingsPage() {
                     className={`rounded-2xl border p-5 text-left font-black ${
                       legType ===
                       value
-                        ? 'border-sky-400/40 bg-sky-400/10 text-sky-300'
-                        : 'border-white/10'
+                        ? 'border-sky-500/50 bg-sky-500/12 text-sky-800 dark:border-[#38bdf8]/45 dark:bg-[#38bdf8]/12 dark:text-[#bae6fd]'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text)] hover:border-sky-500/40'
                     }`}
                   >
                     {
@@ -378,7 +378,7 @@ export default function FixtureSettingsPage() {
                       ),
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="theme-input w-full rounded-xl border px-4 py-3"
               />
             </label>
 
@@ -407,7 +407,7 @@ export default function FixtureSettingsPage() {
                       ),
                     )
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#080e15] px-4 py-3"
+                className="theme-input w-full rounded-xl border px-4 py-3"
               />
             </label>
 
@@ -421,7 +421,7 @@ export default function FixtureSettingsPage() {
               onClick={() =>
                 router.back()
               }
-              className="rounded-xl border border-white/10 px-5 py-3 font-black text-[var(--theme-text-secondary)]"
+              className="theme-secondary-button min-h-11 rounded-xl border px-5 py-3 font-black"
             >
               ← Back
             </button>
@@ -434,7 +434,7 @@ export default function FixtureSettingsPage() {
               onClick={() =>
                 void next()
               }
-              className="rounded-xl bg-sky-400 px-6 py-3 font-black text-[#041019] disabled:opacity-40"
+              className="theme-primary-button min-h-11 rounded-xl px-6 py-3 font-black disabled:opacity-40"
             >
               {busy
                 ? 'Generating...'

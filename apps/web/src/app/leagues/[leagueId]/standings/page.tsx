@@ -201,11 +201,11 @@ export default function LeagueStandingsPage() {
                   href={
                     `/tournaments/${tournament.id}/standings`
                   }
-                  className="group rounded-[22px] border border-white/10 bg-[#08111b] p-5 transition hover:-translate-y-0.5 hover:border-sky-400/30"
+                  className="group theme-panel rounded-[22px] border border-[var(--theme-border)] p-5 transition hover:-translate-y-0.5 hover:border-sky-500/45 dark:bg-[#081320] dark:hover:border-[#38bdf8]/45"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="font-mono text-[10px] text-sky-400">
+                      <p className="font-mono text-[10px] font-bold text-sky-700 dark:text-[#7dd3fc]">
                         {
                           tournament.code
                         }
@@ -245,7 +245,7 @@ export default function LeagueStandingsPage() {
                     />
                   </div>
 
-                  <span className="mt-5 inline-flex text-sm font-black text-sky-300">
+                  <span className="mt-5 inline-flex text-sm font-black text-sky-700 dark:text-[#7dd3fc]">
                     Open Standings →
                   </span>
                 </Link>

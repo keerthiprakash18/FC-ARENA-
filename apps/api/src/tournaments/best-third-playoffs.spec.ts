@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { coversSingleRoundRobin, rankBestThirdGroups } from './best-third-playoffs.js';
+import { describe, expect, it, vi } from 'vitest';
+import { coversSingleRoundRobin, loadGroupFairPlay, rankBestThirdGroups } from './best-third-playoffs.js';
 import { buildUniversalPlayoffPlan } from './universal-playoff-engine.js';
 
 const entries = Array.from({ length: 42 }, (_, index) => ({
@@ -44,5 +44,21 @@ describe('seven-group Round of 16', () => {
     const fairPlay = new Map([['14', 2], ['20', 1]]);
     expect(rankBestThirdGroups('tournament', entries, stage, fairPlay).thirdPlace
       .slice(0, 2).map(entry => entry.id)).toEqual(['14', '20']);
+  });
+
+  it('excludes expired fair play events when loading group fair play totals', async () => {
+    const findMany = vi.fn().mockResolvedValue([{ userId: 'u1', pointsDelta: -2 }]);
+    const totals = await loadGroupFairPlay(
+      { fairPlayEvent: { findMany } } as never,
+      { leagueId: 'l1', createdAt: new Date('2026-01-01T00:00:00Z') },
+      [{ id: 'e1', members: [{ userId: 'u1' }] }],
+    );
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
+      }),
+    }));
+    expect(totals.get('e1')).toBe(-2);
   });
 });

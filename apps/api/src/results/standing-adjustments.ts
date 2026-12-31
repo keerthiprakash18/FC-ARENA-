@@ -129,8 +129,8 @@ export function summarizeStandingAdjustments(
   const totals = new Map<string, StandingAdjustmentTotals>();
   for (const adj of adjustments) {
     if (adj.revokedAt) continue;
-    // Match-linked goal adjustments belong strictly to that match's official scoreline, never table-level offsets.
-    const skipGoalOffset = Boolean(adj.matchId);
+    // Exclude match-linked goal deltas only when already applied via resolveOfficialMatchScore().
+    const skipGoalOffset = Boolean(adj.matchId && appliedMatchScoreIds?.has(adj.matchId));
     const gf = skipGoalOffset ? 0 : adj.goalsForDelta;
     const ga = skipGoalOffset ? 0 : adj.goalsAgainstDelta;
     const current = totals.get(adj.registrationId) ?? { ...EMPTY_STANDING_ADJUSTMENT };

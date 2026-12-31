@@ -37,7 +37,7 @@ function harness({ teams = 42, recordedResults = 3 }: { teams?: number; recorded
       entryName: `Team ${index + 1}`,
       entryLogoUrl: null,
       sortOrder: index,
-      members: [{ userId: `player-${index}` }],
+      members: [{ userId: `player-${index}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)) }],
     })),
     groups: Array.from({ length: 7 }, (_, index) => ({ id: `group-${index}` })),
     _count: { groups: 7, fixtures: recordedResults, registrations: teams },
@@ -103,7 +103,9 @@ describe('draw restart keeps old match history and copies approved teams', () =>
       counts.set(entry.groupId, (counts.get(entry.groupId) ?? 0) + 1);
     }
     expect([...counts.values()]).toEqual([6, 6, 6, 6, 6, 6, 6]);
-    expect(tx.tournamentRegistrationMember.createMany.mock.calls[0][0].data).toHaveLength(42);
+    const memberData = tx.tournamentRegistrationMember.createMany.mock.calls[0][0].data;
+    expect(memberData).toHaveLength(42);
+    expect(memberData[5].createdAt).toEqual(new Date(Date.UTC(2026, 0, 1, 0, 0, 5)));
     expect(tx.tournamentGroup.createMany.mock.calls[0][0].data).toHaveLength(7);
     expect(tx.fixture.deleteMany).not.toHaveBeenCalled();
     expect(tx.match.deleteMany).not.toHaveBeenCalled();

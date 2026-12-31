@@ -1,5 +1,7 @@
 import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 import { resultPlayerIds } from '../results/result-roster.js';
+import { normalizeWhatsAppNumber as normalizeAccountPhoneNumber } from '../auth/whatsapp-number.js';
+import { deduplicateFixtureRecords } from '../tournaments/fixture-deduplication.js';
 import {
   BadRequestException,
   ConflictException,
@@ -49,11 +51,15 @@ export class PlayerCareerService {
       2,
       120,
     );
-    const phoneNumber = this.normalizeNullable(
+    const rawPhoneNumber = this.normalizeNullable(
       dto.phoneNumber,
       'Phone number',
       30,
     );
+    const phoneNumber =
+      rawPhoneNumber === undefined || rawPhoneNumber === null
+        ? rawPhoneNumber
+        : normalizeAccountPhoneNumber(rawPhoneNumber);
     const whatsappNumber = normalizeWhatsAppNumber(dto.whatsappNumber);
     const whatsappShareEnabled = dto.whatsappShareEnabled;
     const inGameName = this.normalizeRequired(
@@ -598,6 +604,8 @@ export class PlayerCareerService {
               code: true,
               mode: true,
               format: true,
+              competitionFormat: true,
+              legType: true,
               duoAggregateEnabled: true,
 
               league: {
@@ -718,7 +726,9 @@ export class PlayerCareerService {
       : achievements.length;
 
     const totals =
-      statistics.reduce(
+      statistics
+        .filter((statistic) => statistic.tournament.status !== 'CANCELLED')
+        .reduce(
         (
           aggregate,
           statistic,
@@ -770,8 +780,44 @@ export class PlayerCareerService {
           )
         : 0;
 
+    const matchesByTournament = new Map<string, typeof matches>();
+    for (const match of matches) {
+      const list = matchesByTournament.get(match.tournament.id) ?? [];
+      list.push(match);
+      matchesByTournament.set(match.tournament.id, list);
+    }
+    const canonicalMatchIds = new Set<string>();
+    for (const tournamentMatches of matchesByTournament.values()) {
+      const sample = tournamentMatches[0];
+      const deduped = deduplicateFixtureRecords(
+        tournamentMatches.map((match) => ({
+          id: match.fixture.id,
+          groupId: match.fixture.groupId,
+          phase: match.fixture.phase,
+          sequence: match.fixture.sequence,
+          matchday: match.fixture.matchday,
+          roundNumber: match.fixture.roundNumber,
+          homeRegistrationId: match.fixture.homeRegistrationId,
+          awayRegistrationId: match.fixture.awayRegistrationId,
+          status: match.fixture.status,
+          match: {
+            status: match.status,
+            confirmedResultSubmissionId: match.confirmedResultSubmissionId,
+            confirmedResult: match.confirmedResult
+              ? { id: match.confirmedResult.id, status: 'CONFIRMED' }
+              : null,
+          },
+          matchId: match.id,
+        })),
+        sample?.tournament.competitionFormat,
+        sample?.tournament.legType,
+      );
+      for (const entry of deduped) canonicalMatchIds.add(entry.matchId);
+    }
+    const canonicalMatches = matches.filter((match) => canonicalMatchIds.has(match.id));
+
     const matchHistory =
-      matches
+      canonicalMatches
         .map((match) => {
           const result =
             match.confirmedResult;

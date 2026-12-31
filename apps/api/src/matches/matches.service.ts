@@ -60,6 +60,13 @@ export class MatchesService {
         ) =>
           fixture.nextSlot ===
           'HOME',
+      ) ??
+      match.fixture.previousLoserFixtures.find(
+        (
+          fixture,
+        ) =>
+          fixture.loserNextSlot ===
+          'HOME',
       );
 
     const awaySource =
@@ -68,6 +75,13 @@ export class MatchesService {
           fixture,
         ) =>
           fixture.nextSlot ===
+          'AWAY',
+      ) ??
+      match.fixture.previousLoserFixtures.find(
+        (
+          fixture,
+        ) =>
+          fixture.loserNextSlot ===
           'AWAY',
       );
 
@@ -761,6 +775,13 @@ export class MatchesService {
                 select: {
                   fixtureCode: true,
                   nextSlot: true,
+                },
+              },
+
+              previousLoserFixtures: {
+                select: {
+                  fixtureCode: true,
+                  loserNextSlot: true,
                 },
               },
             },

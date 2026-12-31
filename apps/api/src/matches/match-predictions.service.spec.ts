@@ -11,26 +11,53 @@ function buildMocks(overrides?: {
   pendingSubmissions?: number;
   homeMembers?: string[];
   awayMembers?: string[];
+  visibility?: 'PUBLIC' | 'LEAGUE';
+  homeEntryName?: string | null;
+  awayEntryName?: string | null;
+  leagueMemberIds?: string[];
 }) {
   const balances = new Map<string, number>();
   const coinEntries = new Set<string>();
+  const leagueMemberIds = new Set(overrides?.leagueMemberIds ?? ['home-1', 'away-1', 'fan-1', 'fan-2']);
   const preds = new Map<string, { id: string; matchId: string; userId: string; pick: string; status: string; rewardCoins: number; settledAt: Date | null }>();
+
+  const makeMember = (userId: string) => ({
+    userId,
+    user: {
+      fullName: `Full ${userId}`,
+      player: { identity: { inGameName: `IGN_${userId}` } },
+    },
+  });
 
   const match = {
     id: MATCH_ID,
     status: overrides?.status ?? 'SCHEDULED',
     confirmedResultSubmissionId: overrides?.confirmedResultSubmissionId ?? null,
-    tournament: { id: 't1', name: 'ULC' },
+    tournament: { id: 't1', name: 'ULC', leagueId: 'league-1', visibility: overrides?.visibility ?? 'LEAGUE' },
     fixture: {
       scheduledAt: new Date('2026-12-31T15:00:00Z'),
       roundName: 'Week 4',
-      homeRegistration: { entryName: 'Real', members: (overrides?.homeMembers ?? ['home-1']).map((userId) => ({ userId })) },
-      awayRegistration: { entryName: 'Barca', members: (overrides?.awayMembers ?? ['away-1']).map((userId) => ({ userId })) },
+      homeRegistration: {
+        entryName: overrides?.homeEntryName === undefined ? 'Real' : overrides.homeEntryName,
+        members: (overrides?.homeMembers ?? ['home-1']).map(makeMember),
+      },
+      awayRegistration: {
+        entryName: overrides?.awayEntryName === undefined ? 'Barca' : overrides.awayEntryName,
+        members: (overrides?.awayMembers ?? ['away-1']).map(makeMember),
+      },
     },
     _count: { resultSubmissions: overrides?.pendingSubmissions ?? 0 },
   };
 
   const prisma = {
+    leagueMember: {
+      findUnique: vi.fn(async ({ where: { leagueId_userId } }) =>
+        leagueMemberIds.has(leagueId_userId.userId) ? { id: `lm-${leagueId_userId.userId}` } : null,
+      ),
+      findMany: vi.fn(async ({ where: { userId } }) =>
+        leagueMemberIds.has(userId) ? [{ leagueId: 'league-1' }] : [],
+      ),
+    },
     match: {
       findUnique: vi.fn().mockResolvedValue(match),
       findMany: vi.fn().mockResolvedValue([]),
@@ -119,5 +146,22 @@ describe('MatchPredictionsService', () => {
     expect(balances.get('fan-2')).toBeUndefined();
     expect(preds.get(`${MATCH_ID}:fan-1`)?.status).toBe('WON');
     expect(preds.get(`${MATCH_ID}:fan-2`)?.status).toBe('LOST');
+  });
+
+  it('enforces league membership on private tournaments, allows PUBLIC, resolves SOLO names, and uses Serializable tx', async () => {
+    const { service: privateSvc } = buildMocks({ visibility: 'LEAGUE', leagueMemberIds: ['home-1', 'away-1'] });
+    await expect(privateSvc.getPrediction('outsider', MATCH_ID)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(privateSvc.submitPrediction('outsider', MATCH_ID, { pick: 'HOME' })).rejects.toBeInstanceOf(ForbiddenException);
+
+    const { service: publicSvc, prisma } = buildMocks({
+      visibility: 'PUBLIC',
+      leagueMemberIds: [],
+      homeEntryName: null,
+      awayEntryName: null,
+    });
+    const res = await publicSvc.submitPrediction('spectator', MATCH_ID, { pick: 'HOME' });
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+    expect(res.data.homeName).toBe('IGN_home-1');
+    expect(res.data.awayName).toBe('IGN_away-1');
   });
 });

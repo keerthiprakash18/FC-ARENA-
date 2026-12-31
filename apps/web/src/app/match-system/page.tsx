@@ -16,14 +16,14 @@ export default function MatchSystemPage() {
       <div className="grid gap-3 md:grid-cols-2">
         <FcMenuRow
           href="/fixtures"
-          icon="⚽"
+          icon="football"
           title="Fixtures"
           description="Player-facing League and Tournament match schedule"
         />
 
         <FcMenuRow
           href="/matches"
-          icon="✓"
+          icon="check"
           title="Results"
           description="Match details, result submission and verification"
           tone="emerald"
@@ -31,15 +31,15 @@ export default function MatchSystemPage() {
 
         <FcMenuRow
           href="/fixtures/manage"
-          icon="⚙"
+          icon="settings"
           title="Fixture Management"
           description="Admin schedule and Tournament fixture controls"
-          tone="amber"
+          tone="slate"
         />
 
         <FcMenuRow
           href="/fixtures/generator"
-          icon="＋"
+          icon="plus"
           title="Fixture Generator"
           description="Dedicated five-step fixture creation workflow"
           tone="cyan"

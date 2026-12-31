@@ -861,6 +861,9 @@ export class NotificationsService {
     const fixtures =
       await this.prisma.fixture.findMany({
         where: {
+          publishedAt: {
+            not: null,
+          },
           OR: [
             {
               homeRegistration: {

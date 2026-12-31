@@ -370,7 +370,7 @@ export class ArenaService {
         where: {
           postId: { in: ids },
           hiddenAt: null,
-          author: { status: 'ACTIVE', id: { notIn: access.blockedIds } },
+          author: { status: 'ACTIVE', id: { notIn: [...access.blockedIds, ...access.mutedIds] } },
         },
         _count: { _all: true },
       }),

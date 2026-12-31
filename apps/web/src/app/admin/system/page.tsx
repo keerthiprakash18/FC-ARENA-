@@ -417,21 +417,21 @@ export default function AdminSystemPage() {
                 />
               </div>
               {telemetry.enabled ? (
-                  <div className="fc-scroll-region mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Historical performance table">
+                  <div className="fc-scroll-region mt-4 overflow-x-auto rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]" tabIndex={0} role="region" aria-label="Historical performance table">
                   <table className="w-full min-w-[560px] border-collapse text-left text-sm">
                     <caption className="sr-only">Daily API timings, client LCP, HTTP 5xx</caption>
-                    <thead className="theme-secondary-text border-b border-[var(--theme-border)] text-xs">
+                    <thead className="theme-secondary-text bg-[var(--theme-secondary-background)] text-xs">
                       <tr>
-                        <th scope="col" className="p-3">UTC day</th>
-                        <th scope="col" className="p-3">API samples</th>
-                        <th scope="col" className="p-3">API p95 max</th>
-                        <th scope="col" className="p-3">LCP p75 max</th>
-                        <th scope="col" className="p-3">HTTP 5xx</th>
+                        <th scope="col" className="p-3 font-semibold">UTC day</th>
+                        <th scope="col" className="p-3 font-semibold">API samples</th>
+                        <th scope="col" className="p-3 font-semibold">API p95 max</th>
+                        <th scope="col" className="p-3 font-semibold">LCP p75 max</th>
+                        <th scope="col" className="p-3 font-semibold">HTTP 5xx</th>
                       </tr>
                     </thead>
                     <tbody>
                       {telemetry.days.map(row => (
-                        <tr key={row.day} className="border-b border-[var(--theme-border)]">
+                        <tr key={row.day} className="border-t border-[var(--theme-border)]/70 transition-colors even:bg-[var(--theme-surface)]/50 hover:bg-sky-500/[0.06]">
                           <th scope="row" className="theme-text p-3 font-semibold">{row.day}</th>
                           <td className="p-3 tabular-nums">{row.metrics.API_MS?.samples ?? 0}</td>
                           <td className="p-3 tabular-nums">{row.metrics.API_MS?.p95UpperBound == null ? '—' : `${row.metrics.API_MS.p95UpperBound} ms`}</td>
@@ -515,7 +515,7 @@ export default function AdminSystemPage() {
                       key={
                         item[0]
                       }
-                      className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
+                      className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3"
                     >
                       <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                         {
@@ -543,7 +543,7 @@ export default function AdminSystemPage() {
                 Notification Worker
               </h2>
 
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                 <span className="text-sm text-[var(--theme-text-secondary)]">
                   Firebase Admin
                 </span>
@@ -589,7 +589,7 @@ export default function AdminSystemPage() {
                       key={
                         item[0]
                       }
-                      className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
+                      className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3"
                     >
                       <p className="text-xl font-black">
                         {
@@ -608,7 +608,7 @@ export default function AdminSystemPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
                   <p className="text-xl font-black">
                     {
                       data
@@ -622,7 +622,7 @@ export default function AdminSystemPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
                   <p className="text-xl font-black">
                     {
                       data
@@ -691,7 +691,7 @@ export default function AdminSystemPage() {
             {data.backup
               .latestSuccess ? (
               <div className="mt-5 grid gap-3 md:grid-cols-4">
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                   <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Last Success
                   </p>
@@ -705,7 +705,7 @@ export default function AdminSystemPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                   <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Backup Age
                   </p>
@@ -723,7 +723,7 @@ export default function AdminSystemPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                   <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Size
                   </p>
@@ -739,7 +739,7 @@ export default function AdminSystemPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                   <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
                     Retention
                   </p>
@@ -763,7 +763,7 @@ export default function AdminSystemPage() {
             {data.backup
               .latestFailure ? (
               <details className="mt-4 rounded-xl border border-red-400/15 bg-red-400/[0.03] p-4">
-                <summary className="cursor-pointer text-sm font-black text-red-300">
+                <summary className="cursor-pointer text-sm font-black text-red-700 dark:text-red-300">
                   Latest backup failure
                 </summary>
 

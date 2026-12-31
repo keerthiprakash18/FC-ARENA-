@@ -23,6 +23,7 @@ import {
   FcCrest,
   FcEmptyState,
   FcLoadingScreen,
+  FcNotice,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
@@ -133,6 +134,11 @@ export default function LeagueFixturesPage() {
     );
 
   const [
+    partialWarning,
+    setPartialWarning,
+  ] = useState('');
+
+  const [
     filter,
     setFilter,
   ] =
@@ -181,6 +187,7 @@ export default function LeagueFixturesPage() {
             .data
             .tournaments;
 
+        const failedNames: string[] = [];
         const groups =
           await Promise.all(
             tournaments.map(
@@ -209,11 +216,18 @@ export default function LeagueFixturesPage() {
                     }),
                   );
                 } catch {
+                  failedNames.push(tournament.name);
                   return [];
                 }
               },
             ),
           );
+
+        setPartialWarning(
+          failedNames.length > 0
+            ? `Some tournament fixtures could not be loaded: ${failedNames.join(', ')}. Refresh to retry.`
+            : '',
+        );
 
         setFixtures(
           groups.flat(),
@@ -313,6 +327,10 @@ export default function LeagueFixturesPage() {
           }
         />
 
+        {partialWarning ? (
+          <FcNotice tone="error">{partialWarning}</FcNotice>
+        ) : null}
+
 
         <FcPanel className="p-3">
           <div className="grid grid-cols-3 gap-2">
@@ -388,11 +406,11 @@ export default function LeagueFixturesPage() {
                         ? `/matches/${fixture.match.id}`
                         : `/tournaments/${fixture.tournamentId}/fixtures`
                     }
-                    className="group rounded-[22px] border border-white/10 bg-[#08111b] p-5 transition hover:-translate-y-0.5 hover:border-sky-400/30"
+                    className="group theme-panel rounded-[22px] border border-[var(--theme-border)] p-5 transition hover:-translate-y-0.5 hover:border-sky-500/45 dark:bg-[#081320] dark:hover:border-[#38bdf8]/45"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">
+                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-700 dark:text-[#7dd3fc]">
                           {
                             fixture.tournamentName
                           }
@@ -440,7 +458,7 @@ export default function LeagueFixturesPage() {
                         />
                       </div>
 
-                      <span className="text-xs font-black text-sky-300">
+                      <span className="text-xs font-black text-sky-700 dark:text-[#7dd3fc]">
                         VS
                       </span>
 
@@ -460,7 +478,7 @@ export default function LeagueFixturesPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-4">
+                    <div className="mt-5 flex items-center justify-between border-t border-[var(--theme-border)] pt-4">
                       <p className="text-xs text-[var(--theme-text-secondary)]">
                         {fixture.scheduledAt
                           ? new Date(
@@ -469,7 +487,7 @@ export default function LeagueFixturesPage() {
                           : 'Schedule pending'}
                       </p>
 
-                      <span className="text-xs font-black text-sky-300">
+                      <span className="text-xs font-black text-sky-700 dark:text-[#7dd3fc]">
                         Open →
                       </span>
                     </div>

@@ -925,10 +925,10 @@ export default function TeamsWizardPage() {
         <div ref={noticeRef} className="scroll-mt-24"><FcNotice tone="error">{error}</FcNotice></div>
 
 
-        <section className="rounded-2xl border border-sky-400/20 bg-sky-400/[0.04] p-5 sm:p-6">
+        <section className="rounded-2xl border border-sky-500/30 bg-sky-500/[0.06] p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-sky-700 dark:text-[#7dd3fc]">
                 Recommended Flow
               </p>
 
@@ -954,7 +954,7 @@ export default function TeamsWizardPage() {
                   onClick={() =>
                     void openPlayerRegistration()
                   }
-                  className="rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#041019] disabled:opacity-40"
+                  className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black disabled:opacity-40"
                 >
                   {busy
                     ? 'Opening...'
@@ -971,7 +971,7 @@ export default function TeamsWizardPage() {
                       `/tournaments/${tournamentId}/registration`,
                     )
                   }
-                  className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-black text-[#03150f]"
+                  className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black"
                 >
                   Manage Registrations
                 </button>
@@ -987,7 +987,7 @@ export default function TeamsWizardPage() {
                       `/tournaments/${tournamentId}/registration`,
                     )
                   }
-                  className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-slate-300"
+                  className="theme-secondary-button min-h-11 rounded-xl border px-5 py-3 text-sm font-black"
                 >
                   Review Registrations
                 </button>
@@ -997,17 +997,17 @@ export default function TeamsWizardPage() {
 
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Approved
               </p>
 
-              <p className="mt-2 text-3xl font-black text-emerald-300">
+              <p className="mt-2 text-3xl font-black text-emerald-700 dark:text-emerald-300">
                 {approvedEntries.length}
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Pending
               </p>
@@ -1017,7 +1017,7 @@ export default function TeamsWizardPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.06] bg-black/10 p-4">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] font-black uppercase tracking-wider theme-muted">
                 Entry Limit
               </p>
@@ -1030,20 +1030,20 @@ export default function TeamsWizardPage() {
 
 
           {registrationOpen ? (
-            <div className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-4 text-sm leading-6 text-emerald-300">
+            <div className="mt-5 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.08] p-4 text-sm leading-6 text-emerald-800 dark:border-emerald-400/25 dark:text-emerald-300">
               Registration is live. League players can now open this Tournament and submit their entry. Approve or reject them from the Registration page, then close registration before generating fixtures.
             </div>
           ) : tournament.status ===
               'REGISTRATION_CLOSED' ? (
-            <div className="mt-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
+            <div className="mt-5 rounded-xl border border-sky-500/30 bg-sky-500/[0.08] p-4 text-sm leading-6 text-sky-800 dark:text-[#bae6fd]">
               Registration is closed. Resolve all pending applications, then continue with approved participants only.
             </div>
           ) : selfRegistrationEnabled ? (
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-black/10 p-4 text-sm leading-6 text-[var(--theme-text-secondary)]">
-              Click <span className="font-black text-slate-300">Open Player Registration</span>. Players will register themselves; this page will then use the approved list automatically.
+            <div className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm leading-6 text-[var(--theme-text-secondary)]">
+              Click <span className="theme-text font-black">Open Player Registration</span>. Players will register themselves; this page will then use the approved list automatically.
             </div>
           ) : (
-            <div className="mt-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
+            <div className="mt-5 rounded-xl border border-sky-500/30 bg-sky-500/[0.08] p-4 text-sm leading-6 text-sky-800 dark:text-[#bae6fd]">
               This Tournament is configured as Admin Only. Use the manual entry tools below or change Registration Mode in Setup.
             </div>
           )}
@@ -1115,7 +1115,7 @@ export default function TeamsWizardPage() {
                     key={
                       entry.id
                     }
-                    className="rounded-2xl border border-white/10 bg-black/10 p-4"
+                    className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4"
                   >
                     {editingId ===
                       entry.id &&
@@ -1164,7 +1164,7 @@ export default function TeamsWizardPage() {
                                 entry.id,
                               )
                             }
-                            className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-black text-black"
+                            className="theme-primary-button min-h-10 rounded-xl px-4 py-3 text-sm font-black"
                           >
                             Save
                           </button>
@@ -1176,7 +1176,7 @@ export default function TeamsWizardPage() {
                                 null,
                               )
                             }
-                            className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black"
+                            className="theme-secondary-button min-h-10 rounded-xl border px-4 py-3 text-sm font-black"
                           >
                             Cancel
                           </button>
@@ -1184,7 +1184,7 @@ export default function TeamsWizardPage() {
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-4">
-                        <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                        <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)]">
                           {entry.entryLogoUrl ? (
                             <img
                               src={
@@ -1218,8 +1218,8 @@ export default function TeamsWizardPage() {
                                 'rounded-lg border px-2 py-1 text-[10px] font-black ' +
                                 (entry.status ===
                                 'APPROVED'
-                                  ? 'border-emerald-400/20 text-emerald-300'
-                                  : 'border-sky-400/20 text-[var(--theme-primary)]')
+                                  ? 'border-emerald-500/35 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300'
+                                  : 'border-sky-500/35 text-sky-700 dark:border-sky-400/25 dark:text-[#7dd3fc]')
                               }
                             >
                               {entry.status}
@@ -1239,7 +1239,7 @@ export default function TeamsWizardPage() {
                         </div>
 
 
-                        {entryDetailsEditable ? <button type="button" onClick={() => beginEdit(entry)} className="rounded-xl border border-sky-400/20 px-4 py-2 text-sm font-black text-sky-300">Edit Details</button> : null}
+                        {entryDetailsEditable ? <button type="button" onClick={() => beginEdit(entry)} className="theme-secondary-button min-h-10 rounded-xl border px-4 py-2 text-sm font-black text-sky-700 dark:text-[#7dd3fc]">Edit Details</button> : null}
                         {participantManagementOpen ? (
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -1254,7 +1254,7 @@ export default function TeamsWizardPage() {
                                   -1,
                                 )
                               }
-                              className="rounded-xl border border-white/10 px-3 py-2 text-sm disabled:opacity-30"
+                              className="theme-secondary-button min-h-10 rounded-xl border px-3 py-2 text-sm disabled:opacity-30"
                             >
                               ↑
                             </button>
@@ -1272,7 +1272,7 @@ export default function TeamsWizardPage() {
                                   1,
                                 )
                               }
-                              className="rounded-xl border border-white/10 px-3 py-2 text-sm disabled:opacity-30"
+                              className="theme-secondary-button min-h-10 rounded-xl border px-3 py-2 text-sm disabled:opacity-30"
                             >
                               ↓
                             </button>
@@ -1284,7 +1284,7 @@ export default function TeamsWizardPage() {
                                   entry,
                                 )
                               }
-                              className="rounded-xl border border-red-400/20 px-4 py-2 text-sm font-black text-red-300"
+                              className="min-h-10 rounded-xl border border-red-500/35 px-4 py-2 text-sm font-black text-red-700 dark:border-red-400/25 dark:text-red-300"
                             >
                               Delete
                             </button>
@@ -1306,7 +1306,7 @@ export default function TeamsWizardPage() {
               tournament.registrationMode ===
               'ADMIN_ONLY'
             }
-            className="mt-7 rounded-2xl border border-white/10"
+            className="mt-7 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]"
           >
             <summary className="cursor-pointer list-none p-5">
               <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
@@ -1319,7 +1319,7 @@ export default function TeamsWizardPage() {
             </summary>
 
 
-            <div className="border-t border-white/10 p-5">
+            <div className="border-t border-[var(--theme-border)] p-5">
               <form
                 onSubmit={
                   addTeam
@@ -1348,14 +1348,14 @@ export default function TeamsWizardPage() {
                     entries.length >=
                       tournament.maxEntries
                   }
-                  className="self-end rounded-xl bg-sky-400 px-5 py-3 font-black text-[#041019] disabled:opacity-40"
+                  className="theme-primary-button min-h-11 self-end rounded-xl px-5 py-3 font-black disabled:opacity-40"
                 >
                   Add Team
                 </button>
               </form>
 
 
-              <div className="mt-6 rounded-2xl border border-white/10 p-5">
+              <div className="mt-6 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.18em] theme-muted">
@@ -1367,7 +1367,7 @@ export default function TeamsWizardPage() {
                     </p>
                   </div>
 
-                  <label className="cursor-pointer rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-300">
+                  <label className="theme-secondary-button cursor-pointer rounded-xl border px-4 py-3 text-sm font-black">
                     Import File
 
                     <input
@@ -1414,7 +1414,7 @@ Team Three`}
                   onClick={() =>
                     void bulkAdd()
                   }
-                  className="mt-3 rounded-xl border border-sky-400/30 px-5 py-3 text-sm font-black text-sky-300 disabled:opacity-40"
+                  className="theme-secondary-button mt-3 min-h-11 rounded-xl border px-5 py-3 text-sm font-black text-sky-700 disabled:opacity-40 dark:text-[#7dd3fc]"
                 >
                   Add All Teams
                 </button>
@@ -1432,7 +1432,7 @@ Team Three`}
                 `/tournaments/${tournamentId}/wizard/setup`,
               )
             }
-            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
+            className="theme-secondary-button min-h-11 rounded-xl border px-5 py-3 text-sm font-black"
           >
             ← Back
           </button>
@@ -1451,7 +1451,7 @@ Team Three`}
             onClick={() =>
               void continueWizard()
             }
-            className="rounded-xl bg-sky-400 px-6 py-3 text-sm font-black text-[#041019] disabled:opacity-40"
+            className="theme-primary-button min-h-11 rounded-xl px-6 py-3 text-sm font-black disabled:opacity-40"
           >
             Next →
           </button>

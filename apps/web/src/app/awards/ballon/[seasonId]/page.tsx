@@ -422,8 +422,8 @@ export default function BallonRankingsPage() {
 
         <span className={
           live
-            ? 'rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300'
-            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
+            ? 'rounded-full border border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-success)]'
+            : 'rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
         }>
           {live
             ? '● LIVE · refresh 10s'
@@ -436,7 +436,7 @@ export default function BallonRankingsPage() {
             : ''}
         </span>
 
-        <div className="flex flex-wrap rounded-xl border border-white/[0.08] bg-white/[0.025] p-1">
+        <div className="flex flex-wrap rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-1">
           {(
             [
               'all',
@@ -490,7 +490,7 @@ export default function BallonRankingsPage() {
           </div>
           <label className="min-w-[220px] text-xs font-bold text-[var(--theme-text-secondary)]">
             Choose competition
-            <select aria-label="Choose Ballon ranking scope" value={tournamentId} onChange={(event) => setTournamentId(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#121821] px-4 py-3 text-sm text-white">
+            <select aria-label="Choose Ballon ranking scope" value={tournamentId} onChange={(event) => setTournamentId(event.target.value)} className="theme-input mt-2 w-full rounded-xl border px-4 py-3 text-sm font-medium">
               <option value="">All eligible tournaments · Season award</option>
               {tournaments.map((tournament) => (
                 <option key={tournament.id} value={tournament.id}>
@@ -501,7 +501,7 @@ export default function BallonRankingsPage() {
           </label>
         </div>
         {tournamentView ? (
-          <p className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.06] p-3 text-xs leading-5 text-sky-300">
+          <p className="mt-4 rounded-xl border border-sky-400/25 bg-[var(--theme-primary-soft)] p-3 text-xs leading-5 text-[var(--theme-primary)]">
             {selectedTournament?.name ?? 'Selected tournament'} · Informational table only.
             {finalSeason ? ' The season award is a locked historical snapshot; this tournament drill-down is recalculated from currently verified results.' : ''}
           </p>
@@ -571,7 +571,7 @@ export default function BallonRankingsPage() {
             ].map((rule) => (
               <div
                 key={rule.label}
-                className="rounded-2xl border border-white/[0.07] bg-black/10 p-4"
+                className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4"
               >
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm font-black">
@@ -589,7 +589,7 @@ export default function BallonRankingsPage() {
           </div>
 
           <p className="mt-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
-             Canonical confirmed results inside the selected season date window count. The latest <strong className="text-slate-300">{season?.maximumMatches ?? '—'} matches</strong> per player are counted. {tournamentView ? <>A player needs <strong className="text-slate-300">3 matches in this tournament</strong> to enter its performance table. This view does not decide the Ballon.</> : <>The season award requires <strong className="text-slate-300">{minimumNeeded} matches</strong> and the configured mix: <strong className="text-slate-300">{season?.tournamentRequirements?.SOLO ?? 0} SOLO · {season?.tournamentRequirements?.DUO ?? 0} DUO · {season?.tournamentRequirements?.TEAM ?? 0} TEAM</strong>.</>} Ineligible players have no ranking position even if their form rating is high. Qualified ties are resolved by rating, wins, goal difference and goals scored.
+             Canonical confirmed results inside the selected season date window count. The latest <strong className="theme-text font-semibold">{season?.maximumMatches ?? '—'} matches</strong> per player are counted. {tournamentView ? <>A player needs <strong className="theme-text font-semibold">3 matches in this tournament</strong> to enter its performance table. This view does not decide the Ballon.</> : <>The season award requires <strong className="theme-text font-semibold">{minimumNeeded} matches</strong> and the configured mix: <strong className="theme-text font-semibold">{season?.tournamentRequirements?.SOLO ?? 0} SOLO · {season?.tournamentRequirements?.DUO ?? 0} DUO · {season?.tournamentRequirements?.TEAM ?? 0} TEAM</strong>.</>} Ineligible players have no ranking position even if their form rating is high. Qualified ties are resolved by rating, wins, goal difference and goals scored.
           </p>
         </div>
       </details>
@@ -653,7 +653,7 @@ export default function BallonRankingsPage() {
                   href={
                     `/awards/ballon/${seasonId}/players/${row.userId}`
                   }
-                  className="grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-white/[0.025] sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
+                  className="grid grid-cols-[42px_1fr_auto] gap-3 p-4 transition hover:bg-[var(--theme-primary-soft)] sm:grid-cols-[48px_1fr_70px_70px_70px_86px] sm:items-center sm:px-6"
                 >
                   <span className={
                     row.eligible && row.position <=
@@ -691,7 +691,7 @@ export default function BallonRankingsPage() {
                         )}
                       </span>
 
-                      <span className="mt-1 block truncate font-mono text-[9px] theme-muted">
+                      <span className="mt-1 block truncate font-mono text-[11px] theme-muted">
                         {
                           row.playerCode ||
                           'FC Arena Player'
@@ -699,12 +699,12 @@ export default function BallonRankingsPage() {
                       </span>
 
                        {!row.eligible ? (
-                         <span className="mt-1 block text-[9px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
+                         <span className="mt-1 block text-[11px] font-bold uppercase tracking-wider text-[var(--theme-primary)]">
                            Qualifying · {row.eligibilityReasons?.join(' · ') || metric(row, 'matches') + '/' + minimumNeeded + ' matches'}
                           </span>
                        ) : null}
 
-                       <span className="mt-1 block text-[9px] font-bold theme-muted">
+                       <span className="mt-1 block text-[11px] font-semibold theme-muted">
                          {row.soloTournamentsPlayed ?? row.statistics?.soloTournamentsPlayed ?? 0} SOLO · {row.duoTournamentsPlayed ?? row.statistics?.duoTournamentsPlayed ?? 0} DUO · {row.teamTournamentsPlayed ?? row.statistics?.teamTournamentsPlayed ?? 0} TEAM{scoring.fantasy > 0 ? ` · ${metric(row, 'fantasyPoints')} Fantasy pts` : ''}
                        </span>
                     </span>
@@ -732,7 +732,7 @@ export default function BallonRankingsPage() {
                     M
                   </span>
 
-                  <span className="hidden text-center text-xs font-bold text-emerald-400 sm:block">
+                  <span className="hidden text-center text-xs font-bold text-[var(--theme-success)] sm:block">
                     {
                       metric(
                         row,
@@ -742,7 +742,7 @@ export default function BallonRankingsPage() {
                     W
                   </span>
 
-                  <span className="hidden text-center text-xs font-bold text-slate-300 sm:block">
+                  <span className="hidden text-center text-xs font-bold text-[var(--theme-text-secondary)] sm:block">
                     {
                       metric(
                         row,
@@ -767,7 +767,7 @@ export default function BallonRankingsPage() {
       </section>
 
       {error ? (
-        <FcPanel className="p-5 text-sm text-red-300">
+        <FcPanel className="border-[var(--theme-danger)]/40 bg-[var(--theme-danger-soft)] p-5 text-sm font-medium text-[var(--theme-danger)]">
           {
             error
           }

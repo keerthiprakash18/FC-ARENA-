@@ -46,14 +46,14 @@ describe('PlayerCareerService profile updates', () => {
     const { service, tx } = setup();
     const result = await service.updateMyProfile('user-1', Object.assign({
       fullName: ' New Full Name ',
-      phoneNumber: ' 555-0100 ',
+      phoneNumber: ' +15550100123 ',
       inGameName: ' New Name ',
       gameUid: ' new-uid ',
     }, { email: 'must-not-change@example.com' }));
 
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { fullName: 'New Full Name', phoneNumber: '555-0100' },
+      data: { fullName: 'New Full Name', phoneNumber: '+15550100123' },
     });
     expect(tx.playerIdentity.updateMany).toHaveBeenCalledWith({
       where: { playerId: 'player-1', isVerified: false, lockedAt: null },
@@ -83,5 +83,18 @@ describe('PlayerCareerService profile updates', () => {
       },
     });
     expect(tx.playerIdentity.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('normalizes valid phone numbers and rejects invalid phone text', async () => {
+    const { service, tx } = setup();
+    await service.updateMyProfile('user-1', { phoneNumber: '98765 43210' });
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { phoneNumber: '+919876543210' },
+    });
+
+    await expect(service.updateMyProfile('user-1', { phoneNumber: 'not-a-phone' })).rejects.toMatchObject({
+      response: { error: { code: 'INVALID_WHATSAPP_NUMBER' } },
+    });
   });
 });

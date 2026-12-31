@@ -40,4 +40,28 @@ describe('DiscoverService', () => {
     expect(result.success).toBe(true);
     expect(cache.getOrSetJson).toHaveBeenCalledWith('discover:featured:v1:u1', 45, expect.any(Function));
   });
+
+  it('filters hallOfFame achievements to PUBLIC non-cancelled tournaments and blocks publicPlayer when interaction is blocked', async () => {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u1', status: 'ACTIVE' }), findFirst: vi.fn() },
+      ballonSeason: { findMany: vi.fn().mockResolvedValue([]) },
+      achievement: { findMany: vi.fn().mockResolvedValue([]) },
+      seasonalAward: { findMany: vi.fn().mockResolvedValue([]) },
+      ballonFinalRanking: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const safety = { isInteractionBlocked: vi.fn().mockResolvedValue(true) };
+    const service = new DiscoverService(prisma as never, undefined, safety as never);
+
+    await service.hallOfFame('u1');
+    expect(prisma.achievement.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        tournament: { visibility: 'PUBLIC', status: { not: 'CANCELLED' } },
+      }),
+    }));
+
+    await expect(service.publicPlayer('u1', 'u2')).rejects.toMatchObject({
+      response: { error: { code: 'DISCOVER_PLAYER_NOT_FOUND' } },
+    });
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+  });
 });

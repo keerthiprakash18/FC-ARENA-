@@ -76,8 +76,19 @@ export class ReferralsService {
       }),
     ]);
 
-    const rewardedRefs = new Set(coinEntries.map((entry) => entry.reference));
-    const coinsEarned = coinEntries.reduce((sum, entry) => sum + entry.delta, 0);
+    const rewardEntries = coinEntries.filter(
+      (entry) =>
+        entry.reference.startsWith('referral:') &&
+        !entry.reference.startsWith('referral-welcome:'),
+    );
+    const rewardedRefs = new Set(rewardEntries.map((entry) => entry.reference));
+    const coinsEarned = rewardEntries.reduce((sum, entry) => sum + entry.delta, 0);
+    const activeReferredIds = new Set(
+      logs.map((log) => log.actorUserId).filter((id): id is string => Boolean(id)),
+    );
+    let unmatchedDeletedRewards = rewardEntries.filter(
+      (entry) => !activeReferredIds.has(entry.reference.slice('referral:'.length)),
+    ).length;
 
     return {
       success: true,
@@ -86,13 +97,23 @@ export class ReferralsService {
         shareUrl: `https://fcarena.in/register?ref=${encodeURIComponent(player.playerCode)}`,
         publicProfileUrl: `https://fcarena.in/public/players/${encodeURIComponent(player.playerCode)}`,
         totalReferred: logs.length,
-        rewardedCount: coinEntries.length,
+        rewardedCount: rewardEntries.length,
         coinsEarned,
         bonusPerReferral: REFERRER_BONUS_COINS,
         welcomeBonus: REFERRED_WELCOME_COINS,
         referrals: logs.map((log) => {
-          const referredUserId = log.actorUserId ?? '';
-          const rewarded = rewardedRefs.has(`referral:${referredUserId}`);
+          if (!log.actorUserId) {
+            const rewarded = unmatchedDeletedRewards > 0;
+            if (rewarded) unmatchedDeletedRewards -= 1;
+            return {
+              displayName: 'Deleted player',
+              playerCode: null,
+              joinedAt: log.createdAt.toISOString(),
+              status: rewarded ? 'REWARDED' : 'DELETED',
+              coins: rewarded ? REFERRER_BONUS_COINS : 0,
+            };
+          }
+          const rewarded = rewardedRefs.has(`referral:${log.actorUserId}`);
           return {
             displayName:
               log.actor?.player?.identity?.inGameName ||

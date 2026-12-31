@@ -313,7 +313,7 @@ export function FixtureCard({
 
         <div className="flex items-center gap-2">
           {fixture.group ? (
-            <span className="rounded-full bg-sky-400/10 px-3 py-1 text-[10px] font-black text-sky-300">
+            <span className="rounded-full bg-sky-500/12 px-3 py-1 text-[10px] font-black text-sky-700 dark:text-[#7dd3fc]">
               {fixture.group.name}
             </span>
           ) : null}
@@ -327,7 +327,7 @@ export function FixtureCard({
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         <FixtureTeamButton entry={fixture.home} name={home} fixtureId={fixture.id} side="HOME" stacked />
 
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-black text-[var(--theme-text-secondary)]">
+        <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-xs font-black text-[var(--theme-text-secondary)]">
           VS
         </span>
 
@@ -391,7 +391,7 @@ export function FixtureCard({
           onSubmit={
             saveSchedule
           }
-          className="mt-5 grid gap-3 border-t border-white/10 pt-5"
+          className="mt-5 grid gap-3 border-t border-[var(--theme-border)] pt-5"
         >
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--theme-text-secondary)]">
             Admin Scheduling

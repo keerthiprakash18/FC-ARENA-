@@ -684,7 +684,17 @@ export class PlayoffsService {
           tx,
         ) => {
           const currentTournament = await tx.tournament.findUnique({ where: { id: tournamentId } });
-          if (!currentTournament || usesBestThirdPlayoffs(currentTournament)) {
+          if (
+            !currentTournament ||
+            usesBestThirdPlayoffs(currentTournament) ||
+            currentTournament.competitionFormat !== tournament.competitionFormat ||
+            currentTournament.legType !== tournament.legType ||
+            currentTournament.playoffFormat !== tournament.playoffFormat ||
+            currentTournament.playoffSource !== tournament.playoffSource ||
+            currentTournament.playoffSeedingBasis !== tournament.playoffSeedingBasis ||
+            currentTournament.playoffQualifiersTotal !== tournament.playoffQualifiersTotal ||
+            currentTournament.status !== tournament.status
+          ) {
             throw new ConflictException({ success: false, data: null, error: {
               code: 'PLAYOFF_FORMAT_CHANGED', message: 'Playoff settings changed. Reload before generating the bracket.',
             } });
@@ -731,8 +741,10 @@ export class PlayoffsService {
                   phase:
                     'STAGE',
                   status: {
-                    not:
+                    notIn: [
                       'COMPLETED',
+                      'CANCELLED',
+                    ],
                   },
                 },
               });
@@ -2219,8 +2231,10 @@ export class PlayoffsService {
             phase:
               'STAGE',
             status: {
-              not:
+              notIn: [
                 'COMPLETED',
+                'CANCELLED',
+              ],
             },
           },
         }),

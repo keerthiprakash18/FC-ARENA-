@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -51,8 +52,50 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 const OTP_HOURLY_LIMIT = 5;
 
+function redactJsonIdentifiers(
+  value: Prisma.JsonValue,
+  exactValueMap: ReadonlyMap<string, string>,
+  exactKeyMap: ReadonlyMap<string, string>,
+): { value: Prisma.JsonValue; changed: boolean } {
+  if (typeof value === 'string') {
+    const replacement = exactValueMap.get(value);
+    return replacement !== undefined
+      ? { value: replacement, changed: true }
+      : { value, changed: false };
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const next = value.map((item) => {
+      const res = redactJsonIdentifiers(item, exactValueMap, exactKeyMap);
+      if (res.changed) changed = true;
+      return res.value;
+    });
+    return changed ? { value: next, changed: true } : { value, changed: false };
+  }
+  if (value && typeof value === 'object') {
+    let changed = false;
+    const next: Record<string, Prisma.JsonValue> = {};
+    for (const [key, item] of Object.entries(value)) {
+      const mappedKey = exactKeyMap.get(key) ?? key;
+      if (mappedKey !== key) changed = true;
+      const res = redactJsonIdentifiers(item as Prisma.JsonValue, exactValueMap, exactKeyMap);
+      if (res.changed) changed = true;
+      next[mappedKey] = res.value;
+    }
+    return changed ? { value: next, changed: true } : { value, changed: false };
+  }
+  return { value, changed: false };
+}
+
+function replaceWholeToken(text: string, needle: string, replacement: string): string {
+  if (!needle) return text;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'g'), replacement);
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly accessSecret: string;
   private readonly refreshSecret: string;
 
@@ -678,28 +721,16 @@ export class AuthService {
       });
 
     /*
-     * External/local image cleanup runs before the database anonymization.
-     * If cleanup cannot be verified, do not claim successful deletion while
-     * a personal image may still remain outside PostgreSQL.
+     * Remote profile-image deletion stays fail-closed BEFORE the database
+     * transaction commits so account deletion aborts cleanly with 503 if the
+     * media provider does not confirm erasure. Local OCR files are still
+     * removed only after DB commit so a failed/aborted transaction never
+     * destroys local evidence while the account remains active.
      */
-    if (
-      user.player
-        ?.profileImageUrl &&
-      user.player.id
-    ) {
-      await this.removeDeletedAccountProfileImage(
-        user.player.id,
-      );
+    const ocrArtifactPaths = ocrArtifacts.map((artifact) => artifact.imagePath);
+    if (user.player?.profileImageUrl && user.player.id) {
+      await this.removeDeletedAccountProfileImage(user.player.id);
     }
-
-    await this.removeDeletedAccountOcrArtifacts(
-      ocrArtifacts.map(
-        (
-          artifact,
-        ) =>
-          artifact.imagePath,
-      ),
-    );
 
     const randomPassword =
       await bcrypt.hash(
@@ -1005,113 +1036,93 @@ export class AuthService {
         });
 
         /*
-         * Cached ranking snapshots are JSON documents rather than relations.
-         * Replace stable public identifiers so archived leaderboards cannot
-         * reconnect the anonymized account to its previous identity.
+         * Redact user-authored chat and support ticket content so private
+         * messages do not linger after account deletion.
          */
-        await tx.$executeRaw`
-          UPDATE "ballon_ranking_snapshots"
-          SET "rows" =
-            replace(
-              "rows"::text,
-              ${userId},
-              ${anonymousTargetId}
-            )::jsonb
-          WHERE "rows"::text LIKE
-            ${`%${userId}%`}
-        `;
+        const redactedAt = new Date();
+        await tx.directMessage.updateMany({
+          where: { senderUserId: userId },
+          data: { body: 'Removed account message.', deletedAt: redactedAt },
+        });
+        await tx.leagueChatMessage.updateMany({
+          where: { senderUserId: userId },
+          data: { body: 'Removed account message.', deletedAt: redactedAt },
+        });
+        await tx.matchChatMessage.updateMany({
+          where: { senderUserId: userId },
+          data: { body: 'Removed account message.', deletedAt: redactedAt },
+        });
+        await tx.supportTicket.updateMany({
+          where: { createdByUserId: userId },
+          data: { subject: 'Deleted account ticket' },
+        });
+        await tx.supportTicketMessage.updateMany({
+          where: { authorUserId: userId },
+          data: { body: 'Removed account message.' },
+        });
 
-        await tx.$executeRaw`
-          UPDATE "ranking_snapshots"
-          SET "positions" =
-            replace(
-              "positions"::text,
-              ${userId},
-              ${anonymousTargetId}
-            )::jsonb
-          WHERE "positions"::text LIKE
-            ${`%${userId}%`}
-        `;
-
-        if (
-          oldInGameName
-        ) {
-          await tx.$executeRaw`
-            UPDATE "ballon_ranking_snapshots"
-            SET "rows" =
-              replace(
-                "rows"::text,
-                ${oldInGameName},
-                ${anonymousInGameName}
-              )::jsonb
-            WHERE "rows"::text LIKE
-              ${`%${oldInGameName}%`}
-          `;
-
-          await tx.$executeRaw`
-            UPDATE "ranking_snapshots"
-            SET "positions" =
-              replace(
-                "positions"::text,
-                ${oldInGameName},
-                ${anonymousInGameName}
-              )::jsonb
-            WHERE "positions"::text LIKE
-              ${`%${oldInGameName}%`}
-          `;
-
-          await tx.$executeRaw`
-            UPDATE "notifications"
-            SET
-              "title" =
-                replace(
-                  "title",
-                  ${oldInGameName},
-                  ${anonymousInGameName}
-                ),
-              "message" =
-                replace(
-                  "message",
-                  ${oldInGameName},
-                  ${anonymousInGameName}
-                ),
-              "updatedAt" =
-                NOW()
-            WHERE
-              "title" LIKE
-                ${`%${oldInGameName}%`}
-              OR
-              "message" LIKE
-                ${`%${oldInGameName}%`}
-          `;
+        /*
+         * Cached ranking snapshots are JSON documents rather than relations.
+         * Replace exact identifier keys/values in application code so short
+         * in-game names cannot corrupt unrelated text and quotes/backslashes
+         * cannot break JSON serialization.
+         */
+        const exactKeyMap = new Map<string, string>([[userId, anonymousTargetId]]);
+        const exactValueMap = new Map<string, string>([[userId, anonymousTargetId]]);
+        if (oldPlayerCode) {
+          exactKeyMap.set(oldPlayerCode, anonymousPlayerCode);
+          exactValueMap.set(oldPlayerCode, anonymousPlayerCode);
+        }
+        if (oldInGameName) {
+          exactValueMap.set(oldInGameName, anonymousInGameName);
+        }
+        const searchTerms = [...new Set([userId, oldPlayerCode, oldInGameName].filter((s): s is string => Boolean(s)))];
+        const likeConditions = searchTerms.map((term) => Prisma.sql`strpos("rows"::text, ${term}) > 0`);
+        const ballonSnapshots = await tx.$queryRaw<Array<{ id: string; rows: Prisma.JsonValue }>>(
+          Prisma.sql`SELECT "id", "rows" FROM "ballon_ranking_snapshots" WHERE ${Prisma.join(likeConditions, ' OR ')}`,
+        );
+        for (const snapshot of ballonSnapshots) {
+          const redacted = redactJsonIdentifiers(snapshot.rows, exactValueMap, exactKeyMap);
+          if (redacted.changed) {
+            await tx.ballonRankingSnapshot.update({
+              where: { id: snapshot.id },
+              data: { rows: redacted.value as Prisma.InputJsonValue },
+            });
+          }
         }
 
-        if (
-          oldPlayerCode
-        ) {
-          await tx.$executeRaw`
-            UPDATE "ballon_ranking_snapshots"
-            SET "rows" =
-              replace(
-                "rows"::text,
-                ${oldPlayerCode},
-                ${anonymousPlayerCode}
-              )::jsonb
-            WHERE "rows"::text LIKE
-              ${`%${oldPlayerCode}%`}
-          `;
+        const rankingLikeConditions = searchTerms.map((term) => Prisma.sql`strpos("positions"::text, ${term}) > 0`);
+        const rankingSnapshots = await tx.$queryRaw<Array<{ id: string; positions: Prisma.JsonValue }>>(
+          Prisma.sql`SELECT "id", "positions" FROM "ranking_snapshots" WHERE ${Prisma.join(rankingLikeConditions, ' OR ')}`,
+        );
+        for (const snapshot of rankingSnapshots) {
+          const redacted = redactJsonIdentifiers(snapshot.positions, exactValueMap, exactKeyMap);
+          if (redacted.changed) {
+            await tx.rankingSnapshot.update({
+              where: { id: snapshot.id },
+              data: { positions: redacted.value as Prisma.InputJsonValue },
+            });
+          }
+        }
 
-          await tx.$executeRaw`
-            UPDATE "ranking_snapshots"
-            SET "positions" =
-              replace(
-                "positions"::text,
-                ${oldPlayerCode},
-                ${anonymousPlayerCode}
-              )::jsonb
-            WHERE "positions"::text LIKE
-              ${`%${oldPlayerCode}%`}
-          `;
+        if (oldInGameName) {
+          const candidateNotifications = await tx.$queryRaw<Array<{ id: string; title: string; message: string }>>(
+            Prisma.sql`
+              SELECT "id", "title", "message"
+              FROM "notifications"
+              WHERE strpos("title", ${oldInGameName}) > 0 OR strpos("message", ${oldInGameName}) > 0
+            `,
+          );
+          for (const notification of candidateNotifications) {
+            const nextTitle = replaceWholeToken(notification.title, oldInGameName, anonymousInGameName);
+            const nextMessage = replaceWholeToken(notification.message, oldInGameName, anonymousInGameName);
+            if (nextTitle !== notification.title || nextMessage !== notification.message) {
+              await tx.notification.update({
+                where: { id: notification.id },
+                data: { title: nextTitle, message: nextMessage },
+              });
+            }
+          }
         }
 
         if (
@@ -1221,6 +1232,14 @@ export class AuthService {
           'Serializable',
       },
     );
+
+    try {
+      await this.removeDeletedAccountOcrArtifacts(ocrArtifactPaths);
+    } catch (error) {
+      this.logger.warn(
+        `Post-commit OCR artifact cleanup failed for deleted account ${anonymousTargetId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
     return {
       success: true,

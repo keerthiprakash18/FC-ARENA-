@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import { FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 import { ShareCard } from '@/components/fc/share-card';
 import { authenticatedRequest, getCurrentUser } from '@/lib/auth-client';
 
@@ -49,7 +50,7 @@ export default function SeasonRecapsPage() {
             <ShareCard label={"Share season recap"} filename="fc-arena-season-recap"
               eyebrow="SEASON WRAPPED"
               aspect="story"
-              accent="gold"
+              accent="cyan"
               shareUrl="https://fcarena.in/career/season-recaps"
               title={playerName + ' · ' + recap.name} lines={[
                 recap.status === 'LOCKED' || recap.status === 'ARCHIVED' ? 'Official completed season' : 'Season progress to date',
@@ -67,7 +68,7 @@ export default function SeasonRecapsPage() {
                 <strong className="text-2xl">{value}</strong><p className="theme-secondary-text mt-1 text-xs">{label}</p>
               </div>)}
           </div>
-          {recap.officialRank ? <p className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-primary-soft)] p-3 font-bold">🏆 {"Official final ranking"}: #{recap.officialRank}</p> : null}
+          {recap.officialRank ? <p className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--theme-primary)]/30 bg-[var(--theme-primary-soft)] p-3 font-bold text-[var(--theme-primary)]"><FcIcon name="trophy" size={18} className="shrink-0" /><span>{"Official final ranking"}: #{recap.officialRank}</span></p> : null}
           <p className="theme-secondary-text mt-4 text-xs leading-5">
             {"Confirmed scores only. Team goals are not individual Golden Boot goals. Unfinished seasons have no official final placement."}
           </p>

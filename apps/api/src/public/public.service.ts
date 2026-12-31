@@ -92,6 +92,11 @@ export class PublicService {
           },
 
           fixtures: {
+            where: {
+              publishedAt: {
+                not: null,
+              },
+            },
             orderBy: {
               sequence:
                 'asc',
@@ -238,6 +243,11 @@ export class PublicService {
           },
 
           playerStatistics: {
+            where: {
+              matches: {
+                gt: 0,
+              },
+            },
             orderBy: [
               {
                 wins:
@@ -563,49 +573,51 @@ export class PublicService {
           ),
 
         topPlayers:
-          tournament.playerStatistics.map(
-            (
-              statistic,
-              index,
-            ) => ({
-              position:
-                index + 1,
+          tournament.mode === 'SOLO' || tournament.duoAggregateEnabled
+            ? tournament.playerStatistics.map(
+                (
+                  statistic,
+                  index,
+                ) => ({
+                  position:
+                    index + 1,
 
-              name:
-                statistic.user
-                  .player
-                  ?.identity
-                  ?.inGameName ||
-                statistic.user
-                  .player
-                  ?.playerCode ||
-                'FC ARENA Player',
+                  name:
+                    statistic.user
+                      .player
+                      ?.identity
+                      ?.inGameName ||
+                    statistic.user
+                      .player
+                      ?.playerCode ||
+                    'FC ARENA Player',
 
-              playerCode:
-                statistic.user
-                  .player
-                  ?.playerCode ??
-                null,
+                  playerCode:
+                    statistic.user
+                      .player
+                      ?.playerCode ??
+                    null,
 
-              profileImageUrl:
-                statistic.user
-                  .player
-                  ?.profileImageUrl ??
-                null,
+                  profileImageUrl:
+                    statistic.user
+                      .player
+                      ?.profileImageUrl ??
+                    null,
 
-              matches:
-                statistic.matches,
+                  matches:
+                    statistic.matches,
 
-              wins:
-                statistic.wins,
+                  wins:
+                    statistic.wins,
 
-              goalsFor:
-                statistic.goalsFor,
+                  goalsFor:
+                    statistic.goalsFor,
 
-              goalDifference:
-                statistic.goalDifference,
-            }),
-          ),
+                  goalDifference:
+                    statistic.goalDifference,
+                }),
+              )
+            : [],
       },
 
       error: null,

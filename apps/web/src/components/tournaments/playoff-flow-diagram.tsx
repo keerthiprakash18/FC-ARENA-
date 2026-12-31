@@ -12,13 +12,13 @@ function FlowNode({ eyebrow, title, detail, accent = 'sky' }: {
   eyebrow: string;
   title: string;
   detail: string;
-  accent?: 'sky' | 'amber' | 'emerald';
+  accent?: 'sky' | 'cyan' | 'amber' | 'emerald';
 }) {
-  const tone = accent === 'amber'
-    ? 'border-sky-400/40 bg-sky-400/10'
+  const tone = accent === 'cyan' || accent === 'amber'
+    ? 'border-sky-500/40 bg-sky-500/10'
     : accent === 'emerald'
-      ? 'border-emerald-400/40 bg-emerald-400/10'
-      : 'border-sky-400/30 bg-sky-400/[0.06]';
+      ? 'border-emerald-500/40 bg-emerald-500/10'
+      : 'border-sky-500/30 bg-sky-500/[0.06]';
   return (
     <li className={`flex w-44 shrink-0 flex-col justify-center rounded-2xl border p-4 text-center ${tone}`}>
       <span className="text-[10px] font-black uppercase tracking-widest text-[var(--theme-text-secondary)]">{eyebrow}</span>
@@ -43,7 +43,7 @@ function DoubleChanceFlow({ qualifierCount, rules }: { qualifierCount: number | 
     <ol className="flex w-max min-w-full items-stretch gap-1 py-2" aria-label="Double-Chance qualification route">
       <FlowNode eyebrow="Stage" title={rules.stageTitle} detail={rules.stageDetail} />
       <Arrow />
-      <FlowNode eyebrow="Qualify" title={rules.qualificationTitle} detail={rules.qualificationDetail} accent="amber" />
+      <FlowNode eyebrow="Qualify" title={rules.qualificationTitle} detail={rules.qualificationDetail} accent="cyan" />
       <Arrow label="split" />
       <li className="flex w-48 shrink-0 flex-col gap-2">
         <div className="flex flex-1 flex-col justify-center rounded-xl border border-violet-400/30 bg-violet-400/10 p-3 text-center">
@@ -67,7 +67,7 @@ function DoubleChanceFlow({ qualifierCount, rules }: { qualifierCount: number | 
         </div>
       </li>
       <Arrow label="winners" />
-      <FlowNode eyebrow="Knockout" title={eliteCount === 4 ? 'Semi-finals → Final' : 'Final'} detail="Second-chance losers are out" accent="amber" />
+      <FlowNode eyebrow="Knockout" title={eliteCount === 4 ? 'Semi-finals → Final' : 'Final'} detail="Second-chance losers are out" accent="cyan" />
       <Arrow />
       <FlowNode eyebrow="Official winner" title="🏆 Champion" detail="Winner of the verified final" accent="emerald" />
     </ol>
@@ -88,15 +88,15 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
   const isDirect = tournament.competitionFormat === 'SINGLE_ELIMINATION';
 
   return (
-    <figure aria-label="Visual playoff progression diagram" className="rounded-2xl border border-white/10 bg-black/10 p-3 sm:p-4">
+    <figure aria-label="Visual playoff progression diagram" className="theme-panel rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-black">🏟️ Road to the Trophy</h3>
-        <span className="rounded-full border border-sky-400/30 px-3 py-1 text-[11px] font-bold text-[var(--theme-primary)]">
+        <h3 className="theme-text text-sm font-black">🏟️ Road to the Trophy</h3>
+        <span className="rounded-full border border-sky-500/35 bg-sky-500/10 px-3 py-1 text-[11px] font-bold text-sky-700 dark:text-[#7dd3fc]">
           Format illustration · not live fixtures
         </span>
       </div>
       <div role="region" aria-label="Scroll to explore the playoff route" tabIndex={0}
-        className="overflow-x-auto rounded-xl bg-white/[0.02] p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
+        className="overflow-x-auto rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
         {isDoubleChance ? <DoubleChanceFlow qualifierCount={count} rules={rules} /> : (
           <ol className="flex w-max min-w-full items-stretch gap-1 py-2" aria-label="Qualification to champion">
             <FlowNode eyebrow={isDirect ? 'Entry list' : 'Stage'}
@@ -105,7 +105,7 @@ export function PlayoffFlowDiagram({ guide, tournament }: {
             <Arrow />
             <FlowNode eyebrow="Qualify"
               title={rules.qualificationTitle}
-              detail={rules.qualificationDetail} accent="amber" />
+              detail={rules.qualificationDetail} accent="cyan" />
             {guide.rounds.filter(round => round !== 'Champion').map((round, index) => (
               <Fragment key={round}>
                 <Arrow label={index === 0 ? 'advance' : undefined} />

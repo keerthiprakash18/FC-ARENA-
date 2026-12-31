@@ -786,7 +786,7 @@ export default function FixturePreviewPage() {
         </FcNotice>
 
         {linkedPlayoffTopology ? (
-          <div className="mb-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.05] p-4 text-sm leading-6 text-[var(--theme-primary)]">
+          <div className="mb-5 rounded-xl border border-sky-500/30 bg-sky-500/[0.08] p-4 text-sm leading-6 text-sky-800 dark:border-sky-400/25 dark:text-[#bae6fd]">
             Automatic playoff topology is protected because later rounds contain linked winner/loser paths. Use Regenerate or Reset to change the bracket safely.
           </div>
         ) : null}
@@ -832,7 +832,7 @@ export default function FixturePreviewPage() {
             onClick={() =>
               void reset()
             }
-            className="rounded-xl border border-red-400/20 px-4 py-3 font-black text-red-300 disabled:opacity-40"
+            className="rounded-xl border border-red-500/35 px-4 py-3 font-black text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300"
           >
             Reset
           </button>
@@ -972,7 +972,7 @@ export default function FixturePreviewPage() {
                                     fixture.id,
                                   )
                                 }
-                                className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-black text-red-300"
+                                className="rounded-lg border border-red-500/35 px-3 py-2 text-xs font-black text-red-700 dark:border-red-400/25 dark:text-red-300"
                               >
                                 Delete
                               </button>

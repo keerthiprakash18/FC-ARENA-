@@ -329,7 +329,7 @@ describe('Ballon live ranking calculation', () => {
     expect(home.ratingBreakdown.matchPerformance + home.ratingBreakdown.attack + home.ratingBreakdown.defence + home.ratingBreakdown.goalDifference + home.ratingBreakdown.bigMatches + home.ratingBreakdown.consistency).toBeLessThanOrEqual(70);
   });
 
-  it('includes already-created Fantasy rounds locked before season start if scored inside the Ballon window', async () => {
+  it('does not double-count Fantasy rounds locked before season start even if re-scored inside the Ballon window', async () => {
     const { season, matches, prisma, read } = setup();
     season.minimumMatches = 3;
     season.maximumMatches = 5;
@@ -340,17 +340,49 @@ describe('Ballon live ranking calculation', () => {
         points: 8000, // 80.00 Fantasy pts
         entry: { managerUserId: 'away-player' },
         round: {
-          lockedAt: new Date('2026-09-25T12:00:00Z'), // before season.startAt (2026-10-01)
-          lastScoredAt: new Date('2026-10-10T12:00:00Z'), // scored inside [2026-10-01, 2026-10-31]
+          lockedAt: new Date('2026-09-25T12:00:00Z'), // locked in prior season (before 2026-10-01)
+          lastScoredAt: new Date('2026-10-10T12:00:00Z'), // re-scored inside [2026-10-01, 2026-10-31]
           deadlineAt: new Date('2026-09-25T11:00:00Z'),
         },
       },
     ]);
 
     const response = await read();
-    const away = response.rows.find((row: any) => row.userId === 'away-player');
-    expect(away.fantasyPoints).toBe(80);
-    expect(away.ratingBreakdown.fantasy).toBe(30);
+    const away = response.rows.find((row: any) => row.userId === 'away-player') as any;
+    expect(away.fantasyPoints).toBe(0);
+    expect(away.ratingBreakdown.fantasy).toBe(0);
+  });
+
+  it('credits replaced players from frozen statEvents and preserves legacy non-aggregate duo matches', async () => {
+    const { season, matches, prisma, read } = setup();
+    season.minimumMatches = 1;
+    season.maximumMatches = 5;
+    prisma.tournament.findMany.mockResolvedValue([{
+      id: 'cup',
+      mode: 'DUO',
+      duoAggregateEnabled: true,
+      duoGamesPerFixture: 2,
+      competitionFormat: 'CUSTOM_MANUAL',
+      legType: 'SINGLE_LEG',
+    }]);
+    prisma.user.findMany.mockResolvedValue([
+      { id: 'replaced-home', fullName: 'Replaced Home', player: null },
+    ]);
+    const legacy = fixture(1, 3, 1);
+    Object.assign(legacy.confirmedResult, {
+      duoGames: null,
+      statEvents: [{
+        payload: {
+          home: { userIds: ['replaced-home', 'home-player'] },
+          away: { userIds: ['away-player'] },
+        },
+      }],
+    });
+    matches.splice(0, matches.length, legacy);
+
+    const response = await read();
+    const replaced = response.rows.find((row: any) => row.userId === 'replaced-home');
+    expect(replaced).toMatchObject({ matches: 1, wins: 1, goalsFor: 3, goalsAgainst: 1, fullName: 'Replaced Home' });
   });
 
 });

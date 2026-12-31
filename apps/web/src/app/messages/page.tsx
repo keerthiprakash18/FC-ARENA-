@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, Suspense, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app/app-shell';
-import { FcPageHeader } from '@/components/fc/fc-ui';
+import { FcCrest, FcPageHeader } from '@/components/fc/fc-ui';
 import {
   authenticatedRequest,
   getCurrentUser,
@@ -317,7 +317,7 @@ function MessagesPageInner() {
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
                   realtimeState === 'connected'
-                    ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'border-[var(--theme-success)]/35 bg-[var(--theme-success-soft)] text-[var(--theme-success)]'
                     : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
                 }`}
               >
@@ -331,21 +331,24 @@ function MessagesPageInner() {
             </div>
           }
         />
-        {notice ? <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-200" role="status">{notice}</p> : null}
-        {error ? <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200" role="alert">{error}</p> : null}
+        {notice ? <p className="rounded-xl border border-[var(--theme-success)]/35 bg-[var(--theme-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--theme-success)]" role="status">{notice}</p> : null}
+        {error ? <p className="rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--theme-danger)]" role="alert">{error}</p> : null}
 
         {activePeerId && convo ? (
           <section className="theme-card overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
-            <div className="flex items-center justify-between border-b border-[var(--theme-border)] px-4 py-3">
-              <div>
-                <h2 className="theme-text text-sm font-black">{convo.peer.name}</h2>
-                {convo.peer.playerCode ? <p className="theme-muted text-[11px]">{convo.peer.playerCode}</p> : null}
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--theme-border)] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <FcCrest name={convo.peer.name} imageUrl={convo.peer.avatarUrl} size="sm" />
+                <div className="min-w-0">
+                  <h2 className="theme-text truncate text-sm font-black">{convo.peer.name}</h2>
+                  {convo.peer.playerCode ? <p className="theme-muted text-[11px]">{convo.peer.playerCode}</p> : null}
+                </div>
               </div>
               {convo.blocked ? (
-                <span className="rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-200">Blocked</span>
+                <span className="rounded-full border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--theme-danger)]">Blocked</span>
               ) : null}
             </div>
-            <div ref={listRef} className="max-h-[400px] min-h-[220px] space-y-2.5 overflow-y-auto p-3.5 sm:p-4">
+            <div ref={listRef} className="max-h-[400px] min-h-[220px] space-y-2.5 overflow-y-auto bg-[var(--theme-surface)] p-3.5 sm:p-4">
               {convo.messages.length === 0 ? (
                 <p className="theme-muted py-12 text-center text-xs">No messages yet. Start the conversation!</p>
               ) : null}
@@ -353,11 +356,11 @@ function MessagesPageInner() {
                 const mine = msg.senderUserId === convo.myUserId;
                 return (
                   <article key={msg.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                    <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px]">
+                    <div className="mb-1 flex items-center gap-1.5 px-1 text-[11px]">
                       <span className="theme-muted">{msg.pending ? 'Sending…' : formatTime(msg.createdAt)}</span>
                       {mine && !msg.pending ? (
                         msg.readAt ? (
-                          <span className="font-bold text-sky-300" aria-label="Seen" title="Seen">✓✓</span>
+                          <span className="font-bold text-[var(--theme-primary)]" aria-label="Seen" title="Seen">✓✓</span>
                         ) : (
                           <span className="theme-muted font-bold" aria-label="Sent" title="Sent">✓</span>
                         )
@@ -366,15 +369,15 @@ function MessagesPageInner() {
                     <div
                       className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[70%] ${
                         mine
-                          ? 'border-sky-500/40 bg-sky-600 text-white dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-[#e0f2fe]'
+                          ? 'border-[var(--theme-primary)]/40 bg-[var(--theme-primary)] text-[var(--theme-on-primary)]'
                           : 'border-[var(--theme-border)] bg-[var(--theme-background)] text-[var(--theme-text)]'
                       } ${msg.pending ? 'opacity-75' : ''}`}
                     >
                       {msg.body}
                     </div>
-                    <div className="mt-1 flex items-center gap-3 px-1 text-[11px]">
-                      {msg.canDelete ? <button type="button" disabled={busy} onClick={() => void deleteMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-rose-500 disabled:opacity-50">Delete</button> : null}
-                      {msg.canReport && !msg.reported ? <button type="button" disabled={busy} onClick={() => void reportMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-[var(--theme-primary)] disabled:opacity-50">Report</button> : msg.reported ? <span className="text-[var(--theme-primary)]">Reported</span> : null}
+                    <div className="mt-1 flex items-center gap-2 px-1 text-xs">
+                      {msg.canDelete ? <button type="button" disabled={busy} onClick={() => void deleteMsg(msg.id)} className="theme-muted inline-flex min-h-9 items-center rounded-lg px-2 font-semibold transition hover:bg-[var(--theme-danger-soft)] hover:text-[var(--theme-danger)] disabled:opacity-50">Delete</button> : null}
+                      {msg.canReport && !msg.reported ? <button type="button" disabled={busy} onClick={() => void reportMsg(msg.id)} className="theme-muted inline-flex min-h-9 items-center rounded-lg px-2 font-semibold transition hover:bg-[var(--theme-primary-soft)] hover:text-[var(--theme-primary)] disabled:opacity-50">Report</button> : msg.reported ? <span className="inline-flex min-h-9 items-center px-2 font-semibold text-[var(--theme-primary)]">Reported</span> : null}
                     </div>
                   </article>
                 );
@@ -409,16 +412,21 @@ function MessagesPageInner() {
                       key={t.peerUserId}
                       type="button"
                       onClick={() => router.push(`/messages?peer=${encodeURIComponent(t.peerUserId)}`)}
-                      className="flex w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-white/[0.02]"
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-[var(--theme-primary-soft)] ${
+                        t.unreadCount > 0 ? 'border-l-2 border-l-[#38BDF8] pl-3' : ''
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="theme-text truncate text-sm font-black">{t.peerName}</p>
-                        <p className="theme-muted truncate text-xs">{t.lastFromMe ? 'You: ' : ''}{t.lastBody}</p>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <FcCrest name={t.peerName} imageUrl={t.avatarUrl} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="theme-text truncate text-sm font-black">{t.peerName}</p>
+                          <p className="theme-muted truncate text-xs">{t.lastFromMe ? 'You: ' : ''}{t.lastBody}</p>
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="theme-muted text-[10px]">{formatTime(t.lastAt)}</span>
+                        <span className="theme-muted text-[11px]">{formatTime(t.lastAt)}</span>
                         {t.unreadCount > 0 ? (
-                          <span className="grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                          <span className="grid min-h-[20px] min-w-[20px] place-items-center rounded-full bg-[var(--theme-danger)] px-1.5 text-[11px] font-bold text-[var(--theme-on-primary)]">
                             {t.unreadCount > 99 ? '99+' : t.unreadCount}
                           </span>
                         ) : null}
@@ -447,13 +455,16 @@ function MessagesPageInner() {
                     key={p.id}
                     type="button"
                     onClick={() => router.push(`/messages?peer=${encodeURIComponent(p.id)}`)}
-                    className="flex items-center justify-between rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2.5 text-left transition hover:border-sky-400/40"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2.5 text-left transition hover:border-[var(--theme-primary)]"
                   >
-                    <div className="min-w-0">
-                      <p className="theme-text truncate text-xs font-black">{p.name}</p>
-                      {p.playerCode ? <p className="theme-muted text-[10px]">{p.playerCode}</p> : null}
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FcCrest name={p.name} imageUrl={p.avatarUrl} size="sm" />
+                      <div className="min-w-0">
+                        <p className="theme-text truncate text-xs font-black">{p.name}</p>
+                        {p.playerCode ? <p className="theme-muted text-[11px]">{p.playerCode}</p> : null}
+                      </div>
                     </div>
-                    <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300">Chat →</span>
+                    <span className="shrink-0 text-xs font-bold text-[var(--theme-primary)]">Chat →</span>
                   </button>
                 ))}
               </div>

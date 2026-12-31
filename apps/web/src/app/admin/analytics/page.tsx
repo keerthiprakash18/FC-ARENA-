@@ -429,21 +429,21 @@ export default function AdminAnalyticsPage() {
                       </div>
                     ))}
                   </div>
-                  <details className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)]">
+                  <details className="mt-5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
                     <summary className="theme-text flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold">View activity data</summary>
                     <div className="overflow-x-auto px-3 pb-3">
                       <table className="w-full table-fixed text-left text-xs tabular-nums">
                         <caption className="sr-only">Verified activity by day</caption>
-                        <thead><tr className="theme-secondary-text border-b border-[var(--theme-border)]">
-                          <th scope="col" className="py-2">Date</th>
-                          <th scope="col" className="py-2 text-right break-words">{data.trend.label}</th>
-                          <th scope="col" className="py-2 text-right break-words">Confirmed results</th>
+                        <thead><tr className="theme-secondary-text bg-[var(--theme-secondary-background)]">
+                          <th scope="col" className="rounded-l-lg px-2 py-2.5 font-semibold">Date</th>
+                          <th scope="col" className="px-2 py-2.5 text-right font-semibold break-words">{data.trend.label}</th>
+                          <th scope="col" className="rounded-r-lg px-2 py-2.5 text-right font-semibold break-words">Confirmed results</th>
                         </tr></thead>
                         <tbody>{data.trend.days.map(day => (
-                          <tr key={day.day} className="theme-text border-b border-[var(--theme-border)]">
-                            <th scope="row" className="py-2 font-medium break-words"><time dateTime={day.day}>{day.day}</time></th>
-                            <td className="py-2 text-right">{day.newPlayers}</td>
-                            <td className="py-2 text-right">{day.confirmedResults}</td>
+                          <tr key={day.day} className="theme-text transition-colors even:bg-[var(--theme-surface)]/50 hover:bg-sky-500/[0.06]">
+                            <th scope="row" className="px-2 py-2.5 font-medium break-words"><time dateTime={day.day}>{day.day}</time></th>
+                            <td className="px-2 py-2.5 text-right">{day.newPlayers}</td>
+                            <td className="px-2 py-2.5 text-right">{day.confirmedResults}</td>
                           </tr>
                         ))}</tbody>
                       </table>

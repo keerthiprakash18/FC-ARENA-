@@ -1,8 +1,9 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { authenticatedRequest, getCurrentUser } from '@/lib/auth-client';
 import { ApiError } from '@/lib/api';
+import { FcNotice } from '@/components/fc/fc-ui';
 
 type TicketMessage = { id: string; body: string; createdAt: string; author: { fullName: string } };
 type Ticket = { id: string; subject: string; status: string; createdAt: string; updatedAt: string; createdBy: { fullName: string }; messages: TicketMessage[] };
@@ -18,6 +19,7 @@ export function SupportTicketPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [signedIn, setSignedIn] = useState(false);
+  const creatingRef = useRef(false);
 
   async function load() {
     try {
@@ -43,6 +45,8 @@ export function SupportTicketPanel() {
 
   async function createTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setSaving(true);
     setError('');
     try {
@@ -53,6 +57,7 @@ export function SupportTicketPanel() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to create support ticket.');
     } finally {
+      creatingRef.current = false;
       setSaving(false);
     }
   }
@@ -61,6 +66,7 @@ export function SupportTicketPanel() {
     const body = replyByTicket[ticketId]?.trim();
     if (!body) return;
     setSaving(true);
+    setError('');
     try {
       await authenticatedRequest(`/support-tickets/${ticketId}/messages`, { method: 'POST', body: JSON.stringify({ body }) });
       setReplyByTicket(current => ({ ...current, [ticketId]: '' }));
@@ -74,6 +80,7 @@ export function SupportTicketPanel() {
 
   async function updateStatus(ticketId: string) {
     setSaving(true);
+    setError('');
     try {
       await authenticatedRequest(`/support-tickets/${ticketId}`, { method: 'PATCH', body: JSON.stringify({ status: statusByTicket[ticketId] }) });
       await load();
@@ -86,7 +93,7 @@ export function SupportTicketPanel() {
 
   return (
     <div className="space-y-4">
-      {error ? <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-200">{error}</p> : null}
+      {error ? <FcNotice tone="error">{error}</FcNotice> : null}
       <section className="theme-panel rounded-2xl border p-5 sm:p-6">
         <h2 className="theme-text text-lg font-semibold">Create a support ticket</h2>
         <p className="theme-secondary-text mt-2 text-sm leading-7">Tell the FC ARENA team what happened. Keep passwords, OTPs and other secrets out of support messages.</p>
@@ -105,11 +112,36 @@ export function SupportTicketPanel() {
               <div><h3 className="theme-text font-semibold">{ticket.subject}</h3><p className="theme-muted mt-1 text-xs">Opened {new Date(ticket.createdAt).toLocaleDateString()} · {ticket.createdBy.fullName}</p></div>
               <span className="theme-soft-accent rounded-full border px-3 py-1 text-xs font-semibold">{ticket.status.replace('_', ' ')}</span>
             </div>
-            <div className="mt-4 space-y-3">
-              {ticket.messages.map(item => <div key={item.id} className="rounded-xl border border-white/10 p-3"><p className="theme-muted text-xs">{item.author.fullName} · {new Date(item.createdAt).toLocaleString()}</p><p className="theme-secondary-text mt-2 whitespace-pre-wrap text-sm leading-6">{item.body}</p></div>)}
+            <div className="mt-4 space-y-2.5">
+              {ticket.messages.map((item, idx) => {
+                const isOpener = item.author.fullName === ticket.createdBy.fullName;
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-2xl border p-3.5 ${
+                      isOpener
+                        ? 'border-[var(--theme-border)] bg-[var(--theme-background)]'
+                        : 'border-[var(--theme-primary)]/30 bg-[var(--theme-primary-soft)]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="theme-text flex items-center gap-2 text-xs font-semibold">
+                        <span>{item.author.fullName}</span>
+                        {!isOpener ? (
+                          <span className="rounded-full bg-[var(--theme-primary)] px-2 py-0.5 text-[11px] font-bold text-[var(--theme-on-primary)]">Support</span>
+                        ) : idx === 0 ? (
+                          <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--theme-text-secondary)]">Original</span>
+                        ) : null}
+                      </p>
+                      <time className="theme-muted text-[11px]" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+                    </div>
+                    <p className="theme-secondary-text mt-2 whitespace-pre-wrap text-sm leading-6">{item.body}</p>
+                  </div>
+                );
+              })}
             </div>
             {ticket.status !== 'CLOSED' ? <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input value={replyByTicket[ticket.id] ?? ''} onChange={event => setReplyByTicket(current => ({ ...current, [ticket.id]: event.target.value }))} maxLength={10000} className="theme-input min-h-11 min-w-0 flex-1 rounded-[10px] border px-3 text-sm" placeholder="Add a reply" /><button type="button" disabled={saving} onClick={() => void reply(ticket.id)} className="theme-secondary-button min-h-11 rounded-[10px] px-4 text-sm font-semibold disabled:opacity-50">Reply</button></div> : null}
-            {isManager ? <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4"><label htmlFor={`status-${ticket.id}`} className="theme-muted text-xs">Update status</label><select id={`status-${ticket.id}`} value={statusByTicket[ticket.id] ?? ticket.status} onChange={event => setStatusByTicket(current => ({ ...current, [ticket.id]: event.target.value }))} className="theme-input min-h-10 rounded-[10px] border px-3 text-sm"><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option></select><button type="button" disabled={saving} onClick={() => void updateStatus(ticket.id)} className="theme-secondary-button min-h-10 rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50">Save status</button></div> : null}
+            {isManager ? <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--theme-border)] pt-4"><label htmlFor={`status-${ticket.id}`} className="theme-muted text-xs font-semibold">Update status</label><select id={`status-${ticket.id}`} value={statusByTicket[ticket.id] ?? ticket.status} onChange={event => setStatusByTicket(current => ({ ...current, [ticket.id]: event.target.value }))} className="theme-input min-h-10 rounded-[10px] border px-3 text-sm"><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option></select><button type="button" disabled={saving} onClick={() => void updateStatus(ticket.id)} className="theme-secondary-button min-h-10 rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50">Save status</button></div> : null}
           </article>
         ))}
       </section>

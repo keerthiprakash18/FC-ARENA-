@@ -56,12 +56,30 @@ describe('Persistent club authorization and verified team history', () => {
         entries:[{registrationId:'r'}],
       }) },
       fixture: { findMany: vi.fn().mockResolvedValue([
-        { homeRegistrationId:'r',awayRegistrationId:'op',match:{confirmedResult:{status:'CONFIRMED',homeScore:3,awayScore:1,homePenaltyScore:null,awayPenaltyScore:null}} },
-        { homeRegistrationId:'op',awayRegistrationId:'r',match:{confirmedResult:{status:'PENDING_VERIFICATION',homeScore:4,awayScore:0}} },
+        { id:'f1',tournamentId:'t1',status:'COMPLETED',sequence:1,homeRegistrationId:'r',awayRegistrationId:'op',
+          tournament:{competitionFormat:'LEAGUE_ROUND_ROBIN',legType:'SINGLE_LEG'},
+          match:{status:'COMPLETED',confirmedResultSubmissionId:'rs1',confirmedResult:{id:'rs1',status:'CONFIRMED',homeScore:3,awayScore:1,homePenaltyScore:null,awayPenaltyScore:null}} },
+        { id:'f2',tournamentId:'t1',status:'COMPLETED',sequence:2,homeRegistrationId:'op',awayRegistrationId:'r',
+          tournament:{competitionFormat:'LEAGUE_ROUND_ROBIN',legType:'SINGLE_LEG'},
+          match:{status:'COMPLETED',confirmedResultSubmissionId:'rs2',confirmedResult:{id:'rs2',status:'PENDING_VERIFICATION',homeScore:4,awayScore:0}} },
       ]) },
     };
     const result=await serviceFor(prisma).details('u','example');
     expect(result.data.stats).toMatchObject({matches:1,wins:1,goalsFor:3,goalsAgainst:1,winRate:100});
+  });
+
+  it('checks the 3-club cap inside the Serializable create transaction', async () => {
+    const tx = {
+      arenaClub: { count: vi.fn().mockResolvedValue(3), create: vi.fn() },
+      auditLog: { create: vi.fn() },
+    };
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u', status: 'ACTIVE' }) },
+      $transactionWithRetry: vi.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
+    };
+    await expect(serviceFor(prisma).create('u', { name: 'Fourth Club' })).rejects.toThrow(/Maximum of 3 clubs/);
+    expect(tx.arenaClub.count).toHaveBeenCalledWith({ where: { ownerUserId: 'u' } });
+    expect(tx.arenaClub.create).not.toHaveBeenCalled();
   });
 
   it('rejects club logo upload and removal by non-captains', async () => {

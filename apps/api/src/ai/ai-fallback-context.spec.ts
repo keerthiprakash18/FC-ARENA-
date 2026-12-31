@@ -29,17 +29,33 @@ describe('FC ARENA local fallback', () => {
     expect(answer('What is my league?')).toContain('Arena League (PRIMARY)');
   });
 
-  it('orders upcoming fixtures by schedule before taking the first five', async () => {
-    const fixtures = vi.fn().mockResolvedValue([]);
+  it('orders upcoming fixtures by schedule, resolves SOLO names, and excludes CANCELLED stats', async () => {
+    const fixtures = vi.fn().mockResolvedValue([
+      {
+        id: 'fx-1',
+        fixtureCode: 'F1',
+        roundName: 'Matchday 1',
+        matchday: 1,
+        scheduledAt: null,
+        status: 'SCHEDULED',
+        tournament: { id: 't1', name: 'Solo Cup' },
+        homeRegistration: { entryName: null, members: [{ user: { fullName: 'Alice', player: { identity: { inGameName: 'AliceFC' } } } }] },
+        awayRegistration: { entryName: null, members: [{ user: { fullName: 'Bob', player: null } }] },
+        match: null,
+      },
+    ]);
+    const stats = vi.fn().mockResolvedValue([]);
     const service = new AiService({
       user: { findUnique: vi.fn().mockResolvedValue(null) },
       leagueMember: { findMany: vi.fn().mockResolvedValue([]) },
       tournamentRegistrationMember: { findMany: vi.fn().mockResolvedValue([]) },
-      playerTournamentStatistic: { findMany: vi.fn().mockResolvedValue([]) },
+      playerTournamentStatistic: { findMany: stats },
       fixture: { findMany: fixtures },
     } as never);
 
-    await (service as unknown as { buildContext: (userId: string) => Promise<unknown> }).buildContext('user-1');
+    const built = await (service as unknown as {
+      buildContext: (userId: string) => Promise<{ upcomingFixtures: Array<{ home: string; away: string }> }>;
+    }).buildContext('user-1');
     expect(fixtures).toHaveBeenCalledWith(expect.objectContaining({
       orderBy: [
         { scheduledAt: { sort: 'asc', nulls: 'last' } },
@@ -48,5 +64,9 @@ describe('FC ARENA local fallback', () => {
       ],
       take: 5,
     }));
+    expect(stats).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'user-1', tournament: { status: { not: 'CANCELLED' } } },
+    }));
+    expect(built.upcomingFixtures[0]).toMatchObject({ home: 'AliceFC', away: 'Bob' });
   });
 });

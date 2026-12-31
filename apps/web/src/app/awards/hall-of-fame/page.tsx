@@ -12,6 +12,7 @@ import {
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 
 import {
   SecondaryFeaturePage,
@@ -206,7 +207,7 @@ export default function HallOfFamePage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
+                  <p className="mt-1 text-[11px] font-black uppercase tracking-wider theme-muted">
                     {
                       item[0]
                     }
@@ -240,7 +241,7 @@ export default function HallOfFamePage() {
             </div>
 
             <FcPanel className="overflow-hidden">
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-[var(--theme-border)]">
                 {data
                   .legends
                   .map(
@@ -255,7 +256,7 @@ export default function HallOfFamePage() {
                         href={
                           `/discover/players/${legend.userId}`
                         }
-                        className="grid grid-cols-[34px_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-white/[0.025] sm:px-5"
+                        className="grid grid-cols-[34px_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-[var(--theme-primary-soft)] sm:px-5"
                       >
                         <span className="text-center text-sm font-black text-[var(--theme-primary)]">
                           #
@@ -280,7 +281,7 @@ export default function HallOfFamePage() {
                             }
                           </p>
 
-                          <p className="mt-1 font-mono text-[10px] text-sky-400">
+                          <p className="mt-1 font-mono text-[11px] text-[var(--theme-primary)]">
                             {
                               legend
                                 .player
@@ -296,7 +297,7 @@ export default function HallOfFamePage() {
                                 legend.ballonWins
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
                               Ballon
                             </p>
                           </div>
@@ -307,7 +308,7 @@ export default function HallOfFamePage() {
                                 legend.tournamentTitles
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
                               Titles
                             </p>
                           </div>
@@ -318,7 +319,7 @@ export default function HallOfFamePage() {
                                 legend.majorHonours
                               }
                             </p>
-                            <p className="text-[8px] font-black uppercase tracking-wider theme-muted">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
                               Honours
                             </p>
                           </div>
@@ -401,9 +402,10 @@ export default function HallOfFamePage() {
                       </div>
 
                       {season.winner ? (
-                        <div className="mt-5 rounded-xl border border-sky-400/15 bg-sky-300/[0.04] p-4">
-                          <p className="text-[9px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
-                            👑 Ballon Winner
+                        <div className="mt-5 rounded-xl border border-sky-400/25 bg-[var(--theme-primary-soft)] p-4">
+                          <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
+                            <FcIcon name="trophy" size={14} />
+                            Ballon Winner
                           </p>
 
                           <p className="mt-2 text-lg font-black">
@@ -428,16 +430,20 @@ export default function HallOfFamePage() {
                                 key={
                                   row.rank
                                 }
-                                className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-center"
+                                className={`rounded-xl border p-3 text-center ${
+                                  row.rank === 1
+                                    ? 'border-[#38BDF8]/50 bg-[#081320] text-[#F1F5F9]'
+                                    : 'border-[var(--theme-border)] bg-[var(--theme-elevated)]'
+                                }`}
                               >
-                                <p className="text-[9px] font-black uppercase tracking-wider theme-muted">
+                                <p className={`text-[11px] font-black uppercase tracking-wider ${row.rank === 1 ? 'text-[#7DD3FC]' : 'theme-muted'}`}>
                                   #
                                   {
                                     row.rank
                                   }
                                 </p>
 
-                                <p className="mt-1 truncate text-xs font-black">
+                                <p className={`mt-1 truncate text-xs font-black ${row.rank === 1 ? 'text-[#F1F5F9]' : ''}`}>
                                   {
                                     nameFor(
                                       row.player,
@@ -445,7 +451,7 @@ export default function HallOfFamePage() {
                                   }
                                 </p>
 
-                                <p className="mt-1 text-[10px] font-black text-[var(--theme-primary)]">
+                                <p className={`mt-1 text-[11px] font-black ${row.rank === 1 ? 'text-[#BAE6FD]' : 'text-[var(--theme-primary)]'}`}>
                                   {
                                     row.rating
                                   }
@@ -498,13 +504,15 @@ export default function HallOfFamePage() {
                           }
                           className="min-w-0"
                         >
-                          <p className="truncate font-black">
-                            🏆{' '}
-                            {
-                              nameFor(
-                                champion.player,
-                              )
-                            }
+                          <p className="flex items-center gap-1.5 font-black">
+                            <FcIcon name="trophy" size={14} className="shrink-0 text-[var(--theme-primary)]" />
+                            <span className="truncate">
+                              {
+                                nameFor(
+                                  champion.player,
+                                )
+                              }
+                            </span>
                           </p>
 
                           <p className="mt-1 truncate text-xs text-[var(--theme-text-secondary)]">

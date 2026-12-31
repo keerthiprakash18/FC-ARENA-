@@ -13,6 +13,7 @@ import {
   FcSkeleton,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 
 import {
   SecondaryFeaturePage,
@@ -486,12 +487,11 @@ export default function DiscoverPage() {
     >
       <FcPanel className="p-4 sm:p-5">
         <div role="search" className="theme-search flex min-h-12 items-center gap-3 rounded-xl border px-4">
-          <span
-            className="theme-muted text-lg"
-            aria-hidden="true"
-          >
-            ⌕
-          </span>
+          <FcIcon
+            name="search"
+            size={18}
+            className="theme-muted shrink-0"
+          />
 
           <input
             type="search"
@@ -590,7 +590,7 @@ export default function DiscoverPage() {
         <section aria-label="Search results" aria-busy={loading} className="space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Global Search
               </p>
 
@@ -647,7 +647,7 @@ export default function DiscoverPage() {
                       }
                       className="group"
                     >
-                      <FcPanel className="flex h-full items-center gap-3 p-4 transition group-hover:border-sky-400/25">
+                      <FcPanel className="flex h-full items-center gap-3 p-4 transition hover:border-[var(--theme-primary)]/45">
                         <PlayerAvatar
                           player={
                             player
@@ -663,7 +663,7 @@ export default function DiscoverPage() {
                             }
                           </p>
 
-                          <p className="mt-1 font-mono text-[10px] text-sky-400">
+                          <p className="mt-1 font-mono text-[11px] text-[var(--theme-primary)]">
                             {
                               player.playerCode
                             }
@@ -671,13 +671,13 @@ export default function DiscoverPage() {
                         </div>
 
                         <div className="text-right">
-                          <p className="text-lg font-black">
+                          <p className="text-lg font-black tabular-nums">
                             {
                               player.honours
                             }
                           </p>
 
-                          <p className="text-[9px] font-bold uppercase tracking-wider theme-muted">
+                          <p className="text-[11px] font-bold uppercase tracking-wider theme-muted">
                             Honours
                           </p>
                         </div>
@@ -971,7 +971,7 @@ export default function DiscoverPage() {
         <section className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
             <FcPanel className="p-5 sm:p-6">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 Happening Now
               </p>
 
@@ -996,7 +996,7 @@ export default function DiscoverPage() {
                         );
 
                       const content = (
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 transition hover:border-[var(--theme-primary)]/45">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-black">
                               {
@@ -1086,7 +1086,7 @@ export default function DiscoverPage() {
 
               <Link
                 href="/awards/hall-of-fame"
-                className="mt-5 inline-flex min-h-11 items-center rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30"
+                className="theme-primary-button mt-5 inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-extrabold"
               >
                 Enter Hall of Fame →
               </Link>
@@ -1151,7 +1151,7 @@ export default function DiscoverPage() {
                               href={
                                 `/leagues/${league.id}`
                               }
-                              className="text-xs font-black text-sky-400"
+                              className="text-xs font-black text-[var(--theme-primary)]"
                             >
                               Open →
                             </Link>

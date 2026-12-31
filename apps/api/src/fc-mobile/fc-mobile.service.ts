@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import {
   computeSourceHash,
@@ -67,7 +67,9 @@ export class FcMobileService {
     private readonly prisma: PrismaService,
     private readonly sync: FcMobileSyncService,
     private readonly notifications: NotificationsService,
-  ) {}
+  ) {
+    this.sync.setCacheInvalidator?.(() => this.invalidatePublicCache());
+  }
 
   private invalidatePublicCache() {
     this.publicCache.clear();
@@ -371,63 +373,79 @@ export class FcMobileService {
   }
 
   async vote(userId: string, itemId: string, vote: 'WORKED' | 'EXPIRED') {
-    return this.prisma.$transactionWithRetry(async (tx) => {
-      const item = await tx.fcMobileItem.findUnique({ where: { id: itemId } });
-      if (!item || item.status === 'HIDDEN') {
-        throw new NotFoundException('FC Mobile item could not be found.');
-      }
-      const existing = await tx.fcMobileItemVote.findUnique({
-        where: { itemId_userId: { itemId, userId } },
-      });
-      if (existing?.vote === vote) {
+    const response = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const item = await tx.fcMobileItem.findUnique({ where: { id: itemId } });
+        if (!item || item.status === 'HIDDEN') {
+          throw new NotFoundException('FC Mobile item could not be found.');
+        }
+        const existing = await tx.fcMobileItemVote.findUnique({
+          where: { itemId_userId: { itemId, userId } },
+        });
+        if (existing?.vote === vote) {
+          return {
+            success: true,
+            data: {
+              itemId,
+              myVote: vote,
+              votesWorked: item.votesWorked,
+              votesExpired: item.votesExpired,
+              hidden: false,
+            },
+            error: null,
+          };
+        }
+
+        let workedDelta = 0;
+        let expiredDelta = 0;
+        if (existing) {
+          await tx.fcMobileItemVote.update({
+            where: { itemId_userId: { itemId, userId } },
+            data: { vote },
+          });
+          if (existing.vote === 'WORKED' && item.votesWorked > 0) workedDelta -= 1;
+          else if (existing.vote === 'EXPIRED' && item.votesExpired > 0) expiredDelta -= 1;
+        } else {
+          await tx.fcMobileItemVote.create({ data: { itemId, userId, vote } });
+        }
+        if (vote === 'WORKED') workedDelta += 1;
+        else expiredDelta += 1;
+
+        const updated = await tx.fcMobileItem.update({
+          where: { id: itemId },
+          data: {
+            ...(workedDelta !== 0
+              ? { votesWorked: workedDelta > 0 ? { increment: workedDelta } : { decrement: -workedDelta } }
+              : {}),
+            ...(expiredDelta !== 0
+              ? { votesExpired: expiredDelta > 0 ? { increment: expiredDelta } : { decrement: -expiredDelta } }
+              : {}),
+          },
+          select: { votesWorked: true, votesExpired: true },
+        });
+        const shouldHide = shouldAutoHideByVotes(updated.votesWorked, updated.votesExpired);
+        if (shouldHide) {
+          await tx.fcMobileItem.update({
+            where: { id: itemId },
+            data: { status: 'EXPIRED' },
+          });
+        }
         return {
           success: true,
           data: {
             itemId,
             myVote: vote,
-            votesWorked: item.votesWorked,
-            votesExpired: item.votesExpired,
-            hidden: false,
+            votesWorked: updated.votesWorked,
+            votesExpired: updated.votesExpired,
+            hidden: shouldHide,
           },
           error: null,
         };
-      }
-      let worked = item.votesWorked;
-      let expired = item.votesExpired;
-      if (existing) {
-        await tx.fcMobileItemVote.update({
-          where: { itemId_userId: { itemId, userId } },
-          data: { vote },
-        });
-        if (existing.vote === 'WORKED') worked = Math.max(0, worked - 1);
-        else expired = Math.max(0, expired - 1);
-      } else {
-        await tx.fcMobileItemVote.create({ data: { itemId, userId, vote } });
-      }
-      if (vote === 'WORKED') worked += 1;
-      else expired += 1;
-      const shouldHide = shouldAutoHideByVotes(worked, expired);
-      await tx.fcMobileItem.update({
-        where: { id: itemId },
-        data: {
-          votesWorked: worked,
-          votesExpired: expired,
-          ...(shouldHide ? { status: 'EXPIRED' } : {}),
-        },
-      });
-      this.invalidatePublicCache();
-      return {
-        success: true,
-        data: {
-          itemId,
-          myVote: vote,
-          votesWorked: worked,
-          votesExpired: expired,
-          hidden: shouldHide,
-        },
-        error: null,
-      };
-    });
+      },
+      { isolationLevel: 'Serializable' },
+    );
+    this.invalidatePublicCache();
+    return response;
   }
 
   async toggleReminder(userId: string, itemId: string) {
@@ -486,21 +504,29 @@ export class FcMobileService {
         error: null,
       };
     }
-    const created = await this.prisma.fcMobileItem.create({
-      data: {
-        sourceHash,
-        title,
-        type: input.type,
-        confidence: 'RUMOR',
-        status: 'DRAFT',
-        summary,
-        keyRewards: [],
-        redeemCode,
-        sourceLabel: 'Community Tip',
-        sourceUrl: safeUrl,
-      },
-      select: { id: true, status: true },
-    });
+    let created: { id: string; status: string };
+    try {
+      created = await this.prisma.fcMobileItem.create({
+        data: {
+          sourceHash,
+          title,
+          type: input.type,
+          confidence: 'RUMOR',
+          status: 'DRAFT',
+          summary,
+          keyRewards: [],
+          redeemCode,
+          sourceLabel: 'Community Tip',
+          sourceUrl: safeUrl,
+        },
+        select: { id: true, status: true },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        throw new ConflictException('This FC Mobile tip has already been submitted.');
+      }
+      throw error;
+    }
     return { success: true, data: { ...created, duplicate: false }, error: null };
   }
 
@@ -539,22 +565,30 @@ export class FcMobileService {
       const d = new Date(raw);
       return Number.isNaN(d.getTime()) ? null : d;
     };
-    const item = await this.prisma.fcMobileItem.create({
-      data: {
-        sourceHash: computeSourceHash(safeUrl, title, redeemCode),
-        title,
-        type: input.type,
-        confidence: input.confidence,
-        status: 'PUBLISHED',
-        summary,
-        keyRewards: (input.keyRewards ?? []).map((r) => sanitizeSummary(r).slice(0, 60)).filter(Boolean).slice(0, 5),
-        redeemCode,
-        startsAt: parseDate(input.startsAt),
-        endsAt: parseDate(input.endsAt),
-        sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
-        sourceUrl: safeUrl,
-      },
-    });
+    let item;
+    try {
+      item = await this.prisma.fcMobileItem.create({
+        data: {
+          sourceHash: computeSourceHash(safeUrl, title, redeemCode),
+          title,
+          type: input.type,
+          confidence: input.confidence,
+          status: 'PUBLISHED',
+          summary,
+          keyRewards: (input.keyRewards ?? []).map((r) => sanitizeSummary(r).slice(0, 60)).filter(Boolean).slice(0, 5),
+          redeemCode,
+          startsAt: parseDate(input.startsAt),
+          endsAt: parseDate(input.endsAt),
+          sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
+          sourceUrl: safeUrl,
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        throw new ConflictException('An FC Mobile item with this source URL, title, or code already exists.');
+      }
+      throw error;
+    }
     this.invalidatePublicCache();
     let notifiedCount = 0;
     if (input.notifyAll || (item.type === 'REDEEM_CODE' && item.redeemCode && input.notifyAll !== false)) {
@@ -565,11 +599,6 @@ export class FcMobileService {
 
   private async broadcastItemAlert(item: { id: string; title: string; type: string; redeemCode: string | null }): Promise<number> {
     try {
-      const users = await this.prisma.user.findMany({
-        where: { status: 'ACTIVE' },
-        select: { id: true },
-        take: 1000,
-      });
       const isCode = Boolean(item.redeemCode);
       const alertTitle = isCode ? `New Redeem Code: ${item.redeemCode}` : `FC Mobile Update: ${item.title.slice(0, 70)}`;
       const alertMessage = isCode
@@ -578,27 +607,41 @@ export class FcMobileService {
       const href = isCode ? '/events?tab=CODES' : item.type === 'LEAK' || item.type === 'RUMOR' ? '/events?tab=LEAKS' : '/events?tab=LIVE';
       const now = new Date();
       let sent = 0;
-      for (let i = 0; i < users.length; i += 20) {
-        const batch = users.slice(i, i + 20);
-        await Promise.all(
-          batch.map((u) =>
-            this.notifications
-              .createForUser(u.id, {
-                type: 'ANNOUNCEMENT_PUBLISHED',
-                title: alertTitle,
-                message: alertMessage,
-                href,
-                entityType: 'FC_MOBILE_ITEM',
-                entityId: item.id,
-                dedupeKey: `fc-mobile-alert:${item.id}`,
-                eventAt: now,
-              })
-              .then(() => {
-                sent += 1;
-              })
-              .catch(() => {}),
-          ),
-        );
+      let cursor: string | undefined;
+      const pageSize = 200;
+      while (true) {
+        const users = await this.prisma.user.findMany({
+          where: { status: 'ACTIVE' },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+          take: pageSize,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        });
+        if (users.length === 0) break;
+        for (let i = 0; i < users.length; i += 20) {
+          const batch = users.slice(i, i + 20);
+          await Promise.all(
+            batch.map((u) =>
+              this.notifications
+                .createForUser(u.id, {
+                  type: 'ANNOUNCEMENT_PUBLISHED',
+                  title: alertTitle,
+                  message: alertMessage,
+                  href,
+                  entityType: 'FC_MOBILE_ITEM',
+                  entityId: item.id,
+                  dedupeKey: `fc-mobile-alert:${item.id}`,
+                  eventAt: now,
+                })
+                .then(() => {
+                  sent += 1;
+                })
+                .catch(() => {}),
+            ),
+          );
+        }
+        if (users.length < pageSize) break;
+        cursor = users[users.length - 1].id;
       }
       return sent;
     } catch {

@@ -10,9 +10,11 @@ function createHarness(options?: {
   baseTime?: Date;
   members?: Array<{ id: string; userId: string; playerCode: string; name: string; createdAt: Date }>;
   registeredByUserId?: string;
+  notificationMemberIds?: string[];
   existingInTournament?: { id: string; registrationId: string } | null;
   confirmedMatches?: Array<{ id: string; confirmedResultSubmissionId: string }>;
   unconfirmedMatches?: Array<{ duoGameProgress: unknown }>;
+  pendingSubmissions?: Array<{ id: string; matchId: string; duoGames: unknown }>;
 }) {
   const baseTime = options?.baseTime ?? new Date('2026-12-01T10:00:00.000Z');
   const members = (
@@ -59,6 +61,7 @@ function createHarness(options?: {
         status: 'APPROVED',
         createdAt: baseTime,
         registeredByUserId: state.registeredByUserId,
+        notificationMemberIds: options?.notificationMemberIds ?? [],
         members: state.members,
       })),
       update: vi.fn(async ({ data }: { data: { registeredByUserId?: string } }) => {
@@ -117,6 +120,9 @@ function createHarness(options?: {
           },
         }));
       }),
+    },
+    resultSubmission: {
+      findMany: vi.fn().mockResolvedValue(options?.pendingSubmissions ?? []),
     },
     matchResultStatEvent: {
       upsert: vi.fn(async (args: Record<string, unknown>) => {
@@ -250,5 +256,37 @@ describe('TournamentPlayerReplacementService', () => {
         secondUserId: 'u-outsider',
       }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('blocks replacing a player referenced in pending duoGames submissions and updates notificationMemberIds', async () => {
+    const { AuthorizationService } = await import('../security/authorization.service.js');
+    vi.spyOn(AuthorizationService.prototype, 'assertCanManageTournamentPermission').mockResolvedValue(undefined);
+
+    const blocked = createHarness({
+      pendingSubmissions: [
+        { id: 'sub-pending', matchId: 'm-1', duoGames: [{ homePlayerId: 'u-cap', awayPlayerId: 'u-away-0', homeGoals: 1, awayGoals: 0 }] },
+      ],
+    });
+    const preview = await blocked.service.preview('admin-1', 'tour-1', 'reg-1', {
+      outgoingUserId: 'u-cap',
+      replacementPlayerCode: 'FCA-P-000099',
+    });
+    expect(preview.data.pendingOutgoingSubmissionCount).toBe(1);
+    await expect(
+      blocked.service.replace('admin-1', 'tour-1', 'reg-1', {
+        outgoingUserId: 'u-cap',
+        replacementPlayerCode: 'FCA-P-000099',
+      }),
+    ).rejects.toThrow(ConflictException);
+
+    const allowed = createHarness({ notificationMemberIds: ['u-cap', 'u-p1'] });
+    await allowed.service.replace('admin-1', 'tour-1', 'reg-1', {
+      outgoingUserId: 'u-cap',
+      replacementPlayerCode: 'FCA-P-000099',
+    });
+    expect(allowed.getUpdatedRegistration()).toEqual({
+      registeredByUserId: 'u-sub',
+      notificationMemberIds: ['u-sub', 'u-p1'],
+    });
   });
 });

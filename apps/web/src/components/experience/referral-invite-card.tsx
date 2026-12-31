@@ -80,7 +80,7 @@ export function ReferralInviteCard() {
     <FcPanel className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#7dd3fc]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--theme-primary)]">
             INVITE &amp; EARN
           </p>
           <h2 className="theme-text mt-1 text-lg font-bold">
@@ -118,22 +118,22 @@ export function ReferralInviteCard() {
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <p className="theme-muted text-[10px] font-bold uppercase tracking-[0.14em]">Your code</p>
+        <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+          <p className="theme-muted text-[11px] font-bold uppercase tracking-[0.14em]">Your code</p>
           <p className="theme-text mt-1 font-mono text-base font-black">{data.referralCode}</p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <p className="theme-muted text-[10px] font-bold uppercase tracking-[0.14em]">Friends joined</p>
+        <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+          <p className="theme-muted text-[11px] font-bold uppercase tracking-[0.14em]">Friends joined</p>
           <p className="theme-text mt-1 text-base font-black">{data.totalReferred}</p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <p className="theme-muted text-[10px] font-bold uppercase tracking-[0.14em]">Coins earned</p>
-          <p className="mt-1 text-base font-black text-[#7dd3fc]">{data.coinsEarned}</p>
+        <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+          <p className="theme-muted text-[11px] font-bold uppercase tracking-[0.14em]">Coins earned</p>
+          <p className="mt-1 text-base font-black text-[var(--theme-primary)]">{data.coinsEarned}</p>
         </div>
       </div>
 
       {notice ? (
-        <p className="mt-3 text-xs font-semibold text-emerald-400" role="status">
+        <p className="mt-3 text-xs font-semibold text-[var(--theme-success)]" role="status">
           {notice}
         </p>
       ) : null}

@@ -7,6 +7,15 @@ import { memberSlotTimestamp, resolveSquadSlots, squadSlotLabel } from './team-s
 
 const conflict = (message: string) => new ConflictException(message);
 
+function submissionContainsUser(duoGames: unknown, userId: string): boolean {
+  if (!Array.isArray(duoGames)) return false;
+  return duoGames.some((game) => {
+    if (!game || typeof game !== 'object') return false;
+    const g = game as { homePlayerId?: unknown; awayPlayerId?: unknown };
+    return g.homePlayerId === userId || g.awayPlayerId === userId;
+  });
+}
+
 function countSavedGamesForUsers(
   matches: ReadonlyArray<{ duoGameProgress: unknown }>,
   userIds: ReadonlySet<string>,
@@ -201,6 +210,26 @@ export class TournamentPlayerReplacementService {
     return countSavedGamesForUsers(unconfirmedMatches, userIds);
   }
 
+  private async findPendingSubmissionsForUser(
+    tx: Prisma.TransactionClient,
+    tournamentId: string,
+    registrationId: string,
+    userId: string,
+  ) {
+    const pending = await tx.resultSubmission.findMany({
+      where: {
+        status: 'PENDING_VERIFICATION',
+        match: {
+          tournamentId,
+          confirmedResultSubmissionId: null,
+          fixture: { OR: [{ homeRegistrationId: registrationId }, { awayRegistrationId: registrationId }] },
+        },
+      },
+      select: { id: true, matchId: true, duoGames: true },
+    });
+    return pending.filter((sub) => submissionContainsUser(sub.duoGames, userId));
+  }
+
   async preview(userId: string, tournamentId: string, registrationId: string, dto: ReplaceTournamentPlayerDto) {
     await this.authorization.assertCanManageTournamentPermission(userId, tournamentId, 'MANAGE_PARTICIPANTS');
     const { entry, outgoing, outgoingSlotIndex, outgoingSlotLabel, player } = await this.selection(
@@ -213,12 +242,13 @@ export class TournamentPlayerReplacementService {
       tournamentId,
       OR: [{ homeRegistrationId: registrationId }, { awayRegistrationId: registrationId }],
     };
-    const [fixtureCount, confirmedMatchCount, liveSavedGameCount] = await Promise.all([
+    const [fixtureCount, confirmedMatchCount, liveSavedGameCount, pendingOutgoingSubmissions] = await Promise.all([
       this.prisma.fixture.count({ where: fixtureWhere }),
       this.prisma.fixture.count({
         where: { ...fixtureWhere, match: { is: { confirmedResultSubmissionId: { not: null } } } },
       }),
       this.countLiveSavedGames(this.prisma, tournamentId, registrationId, new Set([outgoing.userId])),
+      this.findPendingSubmissionsForUser(this.prisma, tournamentId, registrationId, outgoing.userId),
     ]);
     return {
       success: true,
@@ -239,6 +269,7 @@ export class TournamentPlayerReplacementService {
         fixtureCount,
         confirmedMatchCount,
         liveSavedGameCount,
+        pendingOutgoingSubmissionCount: pendingOutgoingSubmissions.length,
       },
       error: null,
     };
@@ -258,6 +289,18 @@ export class TournamentPlayerReplacementService {
           await this.selection(tx, tournamentId, registrationId, dto);
         const outgoingUserId = outgoing.userId;
         const outgoingPlayerCode = outgoing.user.player?.playerCode ?? null;
+
+        const pendingOutgoingSubmissions = await this.findPendingSubmissionsForUser(
+          tx,
+          tournamentId,
+          registrationId,
+          outgoingUserId,
+        );
+        if (pendingOutgoingSubmissions.length > 0) {
+          throw conflict(
+            `This player appears in ${pendingOutgoingSubmissions.length} pending result submission(s). Verify or reject those submission(s) before replacing the player.`,
+          );
+        }
 
         await this.freezeConfirmedMatches(tx, tournamentId, registrationId);
 
@@ -279,12 +322,20 @@ export class TournamentPlayerReplacementService {
           }
         }
 
-        // Transfer self-service access when the departing player registered the team.
-        // Slot order remains fixed because all member timestamps are now exact slot steps.
-        if (entry.registeredByUserId === outgoingUserId) {
+        // Transfer self-service access when the departing player registered the team,
+        // and replace their ID in notificationMemberIds if present.
+        const replaceOwner = entry.registeredByUserId === outgoingUserId;
+        const nextNotificationMemberIds =
+          Array.isArray(entry.notificationMemberIds) && entry.notificationMemberIds.includes(outgoingUserId)
+            ? [...new Set(entry.notificationMemberIds.map((id) => (id === outgoingUserId ? player.userId : id)))]
+            : null;
+        if (replaceOwner || nextNotificationMemberIds) {
           await tx.tournamentRegistration.update({
             where: { id: registrationId },
-            data: { registeredByUserId: player.userId },
+            data: {
+              ...(replaceOwner ? { registeredByUserId: player.userId } : {}),
+              ...(nextNotificationMemberIds ? { notificationMemberIds: nextNotificationMemberIds } : {}),
+            },
           });
         }
 

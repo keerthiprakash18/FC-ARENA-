@@ -26,7 +26,7 @@
 .form span { display: inline-flex; align-items: center; gap: 4px; }
 .form i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
 .win { background: #7ce0ae; }
-.draw { background: #ecca83; }
+.draw { background: #7dd3fc; }
 .loss { background: #f8a2ac; }
 .gd { margin-inline-start: auto; }
 @media (max-width: 359px) {

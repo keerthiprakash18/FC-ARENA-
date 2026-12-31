@@ -199,39 +199,33 @@ export default function CareerPage() {
                 {stats.matches > 0 ? (
                   <div className="mt-4 grid gap-4">
                     {[
-                      {
-                        label: 'Wins',
-                        count: stats.wins,
-                        tone: 'accent-[var(--theme-success)]',
-                      },
-                      {
-                        label: 'Draws',
-                        count: stats.draws,
-                        tone: 'accent-[var(--theme-warning)]',
-                      },
-                      {
-                        label: 'Losses',
-                        count: stats.losses,
-                        tone: 'accent-[var(--theme-danger)]',
-                      },
-                    ].map(({ label, count, tone }) => (
-                      <div key={label} className="min-w-0">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="theme-secondary-text text-sm">
-                            {label}
-                          </span>
-                          <strong className="theme-text tabular-nums">
-                            {count}
-                          </strong>
+                      { label: 'Wins', count: stats.wins },
+                      { label: 'Draws', count: stats.draws },
+                      { label: 'Losses', count: stats.losses },
+                    ].map(({ label, count }) => (
+                        <div key={label} className="min-w-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="theme-secondary-text text-sm">
+                              {label}
+                            </span>
+                            <strong className="theme-text tabular-nums">
+                              {count}
+                            </strong>
+                          </div>
+                          <meter
+                            min={0}
+                            max={stats.matches}
+                            value={Math.min(stats.matches, Math.max(0, count))}
+                            aria-label={`${label}: ${count} of ${stats.matches} matches`}
+                            className={`mt-2 block h-2.5 w-full appearance-none overflow-hidden rounded-full bg-[var(--theme-border)] [&::-webkit-meter-bar]:h-2.5 [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-[var(--theme-border)] [&::-webkit-meter-optimum-value]:rounded-full ${
+                              label === 'Wins'
+                                ? '[&::-webkit-meter-optimum-value]:bg-[var(--theme-success)] [&::-moz-meter-bar]:bg-[var(--theme-success)]'
+                                : label === 'Draws'
+                                  ? '[&::-webkit-meter-optimum-value]:bg-[var(--theme-warning)] [&::-moz-meter-bar]:bg-[var(--theme-warning)]'
+                                  : '[&::-webkit-meter-optimum-value]:bg-[var(--theme-danger)] [&::-moz-meter-bar]:bg-[var(--theme-danger)]'
+                            }`}
+                          />
                         </div>
-                        <meter
-                          min={0}
-                          max={stats.matches}
-                          value={Math.min(stats.matches, Math.max(0, count))}
-                          aria-label={`${label}: ${count} of ${stats.matches} matches`}
-                          className={`mt-2 h-3 w-full ${tone}`}
-                        />
-                      </div>
                     ))}
                   </div>
                 ) : (
@@ -256,35 +250,33 @@ export default function CareerPage() {
                 {stats.matches > 0 ? (
                   <div className="mt-4 grid gap-4">
                     {[
-                      {
-                        label: 'Goals scored',
-                        count: stats.goalsFor,
-                        tone: 'accent-[var(--theme-success)]',
-                      },
-                      {
-                        label: 'Goals conceded',
-                        count: stats.goalsAgainst,
-                        tone: 'accent-[var(--theme-danger)]',
-                      },
-                    ].map(({ label, count, tone }) => (
-                      <div key={label} className="min-w-0">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="theme-secondary-text text-sm">
-                            {label}
-                          </span>
-                          <strong className="theme-text tabular-nums">
-                            {count}
-                          </strong>
+                      { label: 'Goals scored', count: stats.goalsFor },
+                      { label: 'Goals conceded', count: stats.goalsAgainst },
+                    ].map(({ label, count }) => {
+                      return (
+                        <div key={label} className="min-w-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="theme-secondary-text text-sm">
+                              {label}
+                            </span>
+                            <strong className="theme-text tabular-nums">
+                              {count}
+                            </strong>
+                          </div>
+                          <meter
+                            min={0}
+                            max={goalScale}
+                            value={Math.min(goalScale, Math.max(0, count))}
+                            aria-label={`${label}: ${count}`}
+                            className={`mt-2 block h-2.5 w-full appearance-none overflow-hidden rounded-full bg-[var(--theme-border)] [&::-webkit-meter-bar]:h-2.5 [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-[var(--theme-border)] [&::-webkit-meter-optimum-value]:rounded-full ${
+                              label === 'Goals scored'
+                                ? '[&::-webkit-meter-optimum-value]:bg-[var(--theme-success)] [&::-moz-meter-bar]:bg-[var(--theme-success)]'
+                                : '[&::-webkit-meter-optimum-value]:bg-[var(--theme-danger)] [&::-moz-meter-bar]:bg-[var(--theme-danger)]'
+                            }`}
+                          />
                         </div>
-                        <meter
-                          min={0}
-                          max={goalScale}
-                          value={count}
-                          aria-label={`${label}: ${count}`}
-                          className={`mt-2 h-3 w-full ${tone}`}
-                        />
-                      </div>
-                    ))}
+                      );
+                    })}
                     <p className="theme-secondary-text text-sm">
                       Goal difference:{' '}
                       <strong className="theme-text tabular-nums">

@@ -59,6 +59,7 @@ export class RankingsService {
           name: true,
           code: true,
           mode: true,
+          duoAggregateEnabled: true,
           format: true,
           status: true,
         },
@@ -179,8 +180,7 @@ export class RankingsService {
         );
 
     const topGoals =
-      tournament.mode ===
-      'SOLO'
+      tournament.mode === 'SOLO' || tournament.duoAggregateEnabled
         ? {
             available: true,
 

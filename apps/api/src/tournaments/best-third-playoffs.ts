@@ -155,6 +155,7 @@ export async function loadGroupFairPlay(
       userId: { in: [...entriesByUser.keys()] },
       revokedAt: null,
       issuedAt: { gte: tournament.createdAt },
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
     },
     select: { userId: true, pointsDelta: true },
   });

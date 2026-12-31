@@ -26,7 +26,7 @@ export class TournamentFixtureResetService {
     const tournament = await tx.tournament.findUnique({
       where: { id: tournamentId },
       select: {
-        id: true, name: true, status: true, wizardStep: true,
+        id: true, name: true, status: true, wizardStep: true, groupMode: true,
         fixturesGeneratedAt: true, fixturesPublishedAt: true,
       },
     });
@@ -272,8 +272,14 @@ export class TournamentFixtureResetService {
       await tx.tournament.update({
         where: { id: tournamentId },
         data: {
-          fixturesGeneratedAt: null, fixturesPublishedAt: null,
-          wizardStep: 'GROUPS',
+          status: state.tournament.status === 'ACTIVE'
+            ? 'REGISTRATION_CLOSED'
+            : state.tournament.status,
+          fixturesGeneratedAt: null,
+          fixturesPublishedAt: null,
+          wizardStep: state.tournament.groupMode === 'MULTIPLE_GROUPS'
+            ? 'GROUPS'
+            : 'FIXTURE_SETTINGS',
         },
       });
       return {

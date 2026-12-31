@@ -778,7 +778,7 @@ export default function GroupsWizardPage() {
           onSubmit={
             createGroup
           }
-          className="mt-7 flex flex-col gap-3 rounded-2xl border border-white/10 bg-black/10 p-4 sm:flex-row"
+          className="mt-7 flex flex-col gap-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 sm:flex-row"
         >
 
           <label className="fc-field-label min-w-0 flex-1">Group name
@@ -800,7 +800,7 @@ export default function GroupsWizardPage() {
               data.groups.length >=
                 16
             }
-            className="rounded-xl bg-sky-400 px-5 py-3 font-black text-[#041019] disabled:opacity-40"
+            className="theme-primary-button min-h-11 rounded-xl px-5 py-3 font-black disabled:opacity-40"
           >
             + Add Group
           </button>
@@ -933,10 +933,10 @@ export default function GroupsWizardPage() {
                 key={
                   group.id
                 }
-                className="overflow-hidden rounded-[24px] border border-white/10 bg-black/10"
+                className="overflow-hidden rounded-[24px] border border-[var(--theme-border)] bg-[var(--theme-elevated)]"
               >
 
-                <header className="border-b border-white/10 p-5">
+                <header className="border-b border-[var(--theme-border)] p-5">
 
                   {editingGroupId ===
                   group.id ? (
@@ -968,7 +968,7 @@ export default function GroupsWizardPage() {
                             group.id,
                           )
                         }
-                        className="rounded-xl bg-emerald-400 px-4 py-2 text-sm font-black text-black"
+                        className="theme-primary-button min-h-10 rounded-xl px-4 py-2 text-sm font-black"
                       >
                         Save
                       </button>
@@ -980,7 +980,7 @@ export default function GroupsWizardPage() {
                             null,
                           )
                         }
-                        className="rounded-xl border border-white/10 px-3 py-2 text-sm"
+                        className="theme-secondary-button min-h-10 rounded-xl border px-3 py-2 text-sm"
                       >
                         Cancel
                       </button>
@@ -992,7 +992,7 @@ export default function GroupsWizardPage() {
                     <div className="flex items-center justify-between gap-3">
 
                       <div>
-                        <p className="text-xs font-black uppercase tracking-[0.15em] text-sky-400">
+                        <p className="text-xs font-black uppercase tracking-[0.15em] text-sky-700 dark:text-[#7dd3fc]">
                           Group {
                             group.position
                           }
@@ -1025,7 +1025,7 @@ export default function GroupsWizardPage() {
                               group.name,
                             );
                           }}
-                          className="rounded-xl border border-sky-400/20 px-3 py-2 text-xs font-black text-sky-300"
+                          className="min-h-10 rounded-xl border border-sky-500/35 px-3 py-2 text-xs font-black text-sky-700 dark:border-sky-400/25 dark:text-[#7dd3fc]"
                         >
                           Rename
                         </button>
@@ -1042,7 +1042,7 @@ export default function GroupsWizardPage() {
                               group,
                             )
                           }
-                          className="rounded-xl border border-red-400/20 px-3 py-2 text-xs font-black text-red-300 disabled:opacity-30"
+                          className="min-h-10 rounded-xl border border-red-500/35 px-3 py-2 text-xs font-black text-red-700 disabled:opacity-30 dark:border-red-400/25 dark:text-red-300"
                         >
                           Delete
                         </button>
@@ -1060,7 +1060,7 @@ export default function GroupsWizardPage() {
 
                   {group.entries.length ===
                   0 ? (
-                    <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm theme-muted">
+                    <div className="rounded-xl border border-dashed border-[var(--theme-border)] p-8 text-center text-sm theme-muted">
                       No teams in this group.
                     </div>
                   ) : (
@@ -1072,10 +1072,10 @@ export default function GroupsWizardPage() {
                           key={
                             entry.id
                           }
-                          className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] p-3"
+                          className="flex items-center gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3"
                         >
 
-                          <div className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg bg-white/[0.04]">
+                          <div className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg bg-[var(--theme-secondary-background)]">
 
                             {entry.entryLogoUrl ? (
                               <img
@@ -1128,7 +1128,7 @@ export default function GroupsWizardPage() {
                                     .value,
                                 )
                             }
-                            className="max-w-[160px] rounded-xl border border-white/10 bg-[#080e15] px-2 py-2 text-xs"
+                            className="theme-input max-w-[160px] rounded-xl border px-2 py-2 text-xs"
                           >
 
                             <option value="UNASSIGNED">
@@ -1179,7 +1179,7 @@ export default function GroupsWizardPage() {
                 `/tournaments/${tournamentId}/wizard/teams`,
               )
             }
-            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
+            className="theme-secondary-button min-h-11 rounded-xl border px-5 py-3 text-sm font-black"
           >
             ← Back
           </button>
@@ -1199,7 +1199,7 @@ export default function GroupsWizardPage() {
             onClick={() =>
               void continueWizard()
             }
-            className="rounded-xl bg-sky-400 px-6 py-3 text-sm font-black text-[#041019] disabled:opacity-40"
+            className="theme-primary-button min-h-11 rounded-xl px-6 py-3 text-sm font-black disabled:opacity-40"
           >
             Next →
           </button>

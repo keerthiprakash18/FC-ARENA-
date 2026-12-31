@@ -3,11 +3,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
 import { AwardTrophyArt } from '@/components/fc/award-trophy-art';
 import { FcFilterBar } from '@/components/fc/fc-filter-bar';
-import { FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
+import { FcEmptyState, FcLoadingScreen, FcPanel } from '@/components/fc/fc-ui';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import styles from './announcements.module.css';
 
@@ -25,7 +25,7 @@ type Announcement = {
 type AnnouncementData = { announcements: Announcement[]; publishTargets?: Target[]; canPublish: boolean };
 const targetKey = (target: Target) => `${target.scope}:${target.id}`;
 
-export default function AnnouncementsPage() {
+function AnnouncementsPageInner() {
   const params = useSearchParams();
   const leagueId = params.get('leagueId'), tournamentId = params.get('tournamentId'), announcementId = params.get('announcementId');
   const query = new URLSearchParams();
@@ -183,5 +183,13 @@ export default function AnnouncementsPage() {
         })}
       </section>
     </SecondaryFeaturePage>
+  );
+}
+
+export default function AnnouncementsPage() {
+  return (
+    <Suspense fallback={<FcLoadingScreen label="Loading announcements..." />}>
+      <AnnouncementsPageInner />
+    </Suspense>
   );
 }

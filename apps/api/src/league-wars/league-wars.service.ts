@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -1371,18 +1372,21 @@ export class LeagueWarsService {
       );
     }
 
-    await this.prisma.leagueWar.update({
+    const updated = await this.prisma.leagueWar.updateMany({
       where: {
-        id:
-          warId,
+        id: warId,
+        status: 'INVITED',
       },
       data: {
-        status:
-          'ACCEPTED',
-        acceptedAt:
-          new Date(),
+        status: 'ACCEPTED',
+        acceptedAt: new Date(),
       },
     });
+    if (updated.count !== 1) {
+      throw this.invalidStatus(
+        'Only an active invited League War can be accepted.',
+      );
+    }
 
     return this.getWar(
       userId,
@@ -1416,21 +1420,22 @@ export class LeagueWarsService {
       );
     }
 
-    await this.prisma.leagueWar.update({
+    const updated = await this.prisma.leagueWar.updateMany({
       where: {
-        id:
-          warId,
+        id: warId,
+        status: 'INVITED',
       },
       data: {
-        status:
-          'REJECTED',
-        rejectedAt:
-          new Date(),
-        rejectionReason:
-          reason?.trim() ||
-          null,
+        status: 'REJECTED',
+        rejectedAt: new Date(),
+        rejectionReason: reason?.trim() || null,
       },
     });
+    if (updated.count !== 1) {
+      throw this.invalidStatus(
+        'Only an invited League War can be rejected.',
+      );
+    }
 
     return this.getWar(
       userId,
@@ -1466,21 +1471,22 @@ export class LeagueWarsService {
       );
     }
 
-    await this.prisma.leagueWar.update({
+    const updated = await this.prisma.leagueWar.updateMany({
       where: {
-        id:
-          warId,
+        id: warId,
+        status: { in: ['INVITED', 'ACCEPTED'] },
       },
       data: {
-        status:
-          'CANCELLED',
-        cancelledAt:
-          new Date(),
-        cancellationReason:
-          reason?.trim() ||
-          null,
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancellationReason: reason?.trim() || null,
       },
     });
+    if (updated.count !== 1) {
+      throw this.invalidStatus(
+        'A League War can only be cancelled before it starts.',
+      );
+    }
 
     return this.getWar(
       userId,
@@ -1743,10 +1749,40 @@ export class LeagueWarsService {
       });
     }
 
-    await this.prisma.$transaction(
+    await this.prisma.$transactionWithRetry(
       async (
         tx,
       ) => {
+        const locked = await tx.$queryRaw<
+          Array<{
+            status: string;
+            homeReadyAt: Date | null;
+            awayReadyAt: Date | null;
+          }>
+        >`
+          SELECT "status", "homeReadyAt", "awayReadyAt"
+          FROM "league_wars"
+          WHERE "id" = ${warId}::uuid
+          FOR UPDATE
+        `;
+        const current = locked[0];
+        if (!current || current.status !== 'ACCEPTED') {
+          throw this.invalidStatus(
+            'Rosters can be edited only after the challenge is accepted and before the War starts.',
+          );
+        }
+        if (isHome ? current.homeReadyAt : current.awayReadyAt) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_WAR_ROSTER_LOCKED',
+              message:
+                'This roster is locked. Mark the League Not Ready before editing.',
+            },
+          });
+        }
+
         await tx.leagueWarParticipant.deleteMany({
           where: {
             warId,
@@ -1779,6 +1815,7 @@ export class LeagueWarsService {
           });
         }
       },
+      { isolationLevel: 'Serializable' },
     );
 
     return this.getWar(
@@ -1864,27 +1901,27 @@ export class LeagueWarsService {
         ? new Date()
         : null;
 
-    await this.prisma.leagueWar.update({
+    const readyUpdated = await this.prisma.leagueWar.updateMany({
       where: {
-        id:
-          warId,
+        id: warId,
+        status: 'ACCEPTED',
       },
       data:
-        dto.leagueId ===
-        war.homeLeagueId
+        dto.leagueId === war.homeLeagueId
           ? {
-              homeReadyAt:
-                now,
-              homeRosterLockedAt:
-                now,
+              homeReadyAt: now,
+              homeRosterLockedAt: now,
             }
           : {
-              awayReadyAt:
-                now,
-              awayRosterLockedAt:
-                now,
+              awayReadyAt: now,
+              awayRosterLockedAt: now,
             },
     });
+    if (readyUpdated.count !== 1) {
+      throw this.invalidStatus(
+        'Ready status can only change before the War starts.',
+      );
+    }
 
     return this.getWar(
       userId,
@@ -2149,6 +2186,14 @@ export class LeagueWarsService {
         matchId,
       );
 
+    if (
+      ['CONFIRMED', 'WALKOVER_CONFIRMED'].includes(match.resultStatus)
+    ) {
+      throw this.invalidStatus(
+        'Confirmed League War results cannot be overwritten.',
+      );
+    }
+
     const dualAdmin =
       access.isSuperAdmin ||
       (
@@ -2159,6 +2204,17 @@ export class LeagueWarsService {
           war.awayLeagueId,
         )
       );
+
+    if (
+      !dualAdmin &&
+      ['PENDING_CONFIRMATION', 'WALKOVER_PENDING'].includes(match.resultStatus) &&
+      match.resultSubmittedByLeagueId &&
+      !access.adminLeagueIds.includes(match.resultSubmittedByLeagueId)
+    ) {
+      throw this.invalidStatus(
+        'The opposing League has already submitted a result. Confirm or dispute it first.',
+      );
+    }
 
     const submittingLeagueId =
       access.adminLeagueIds.includes(
@@ -2435,6 +2491,14 @@ export class LeagueWarsService {
         matchId,
       );
 
+    if (
+      ['CONFIRMED', 'WALKOVER_CONFIRMED'].includes(match.resultStatus)
+    ) {
+      throw this.invalidStatus(
+        'Confirmed League War results cannot be overwritten.',
+      );
+    }
+
     const matchHomeLeagueId =
       this.matchHomeLeagueId(
         war,
@@ -2455,6 +2519,17 @@ export class LeagueWarsService {
           war.awayLeagueId,
         )
       );
+
+    if (
+      !dualAdmin &&
+      ['PENDING_CONFIRMATION', 'WALKOVER_PENDING'].includes(match.resultStatus) &&
+      match.resultSubmittedByLeagueId &&
+      !access.adminLeagueIds.includes(match.resultSubmittedByLeagueId)
+    ) {
+      throw this.invalidStatus(
+        'The opposing League has already submitted a result. Confirm or dispute it first.',
+      );
+    }
 
     const submittingLeagueId =
       access.adminLeagueIds.includes(
@@ -3388,10 +3463,10 @@ export class LeagueWarsService {
         1
     ) {
       const target =
-        Math.floor(
-          Math.random() *
-            (index +
-              1),
+        randomInt(
+          0,
+          index +
+            1,
         );
 
       [

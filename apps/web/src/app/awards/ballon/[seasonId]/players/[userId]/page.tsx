@@ -14,6 +14,7 @@ import {
   FcPanel,
   FcStatCard,
 } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 import {
   SecondaryFeaturePage,
 } from '@/components/fc/secondary-feature-page';
@@ -330,8 +331,8 @@ export default function BallonPlayerPage() {
         <span className={
           season?.status ===
           'LIVE'
-            ? 'rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300'
-            : 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
+            ? 'rounded-full border border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-success)]'
+            : 'rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]'
         }>
           {season?.status ===
           'LIVE'
@@ -346,11 +347,11 @@ export default function BallonPlayerPage() {
         </span>
       </div>
 
-      <section className="relative overflow-hidden rounded-[30px] border border-sky-400/25 bg-[#081320] p-6 text-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.3)] sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-300/10 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[30px] border border-[#38BDF8]/30 bg-[#050C14] p-6 text-[#F1F5F9] shadow-[0_20px_50px_rgba(0,0,0,0.3)] sm:p-8">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#38BDF8]/15 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-sky-300/50 bg-white/[0.05]">
+          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-[#7DD3FC]/50 bg-[#081320]">
             {ranking.profileImageUrl ? (
               <Image
                 src={
@@ -363,24 +364,24 @@ export default function BallonPlayerPage() {
                 sizes="96px"
               />
             ) : (
-              <div className="grid h-full place-items-center text-4xl">
-                👑
+              <div className="grid h-full place-items-center text-[#7DD3FC]">
+                <FcIcon name="trophy" size={38} />
               </div>
             )}
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#7DD3FC]">
               FC Arena Ballon
             </p>
 
-            <h2 className="mt-2 truncate text-3xl font-black sm:text-4xl">
+            <h2 className="mt-2 truncate text-3xl font-black text-[#F1F5F9] sm:text-4xl">
               {
                 playerName
               }
             </h2>
 
-            <p className="mt-2 font-mono text-xs text-[var(--theme-text-secondary)]">
+            <p className="mt-2 font-mono text-xs text-[#94A3B8]">
               {
                 ranking.playerCode ||
                 'FC Arena Player'
@@ -389,13 +390,13 @@ export default function BallonPlayerPage() {
           </div>
 
           <div className="sm:text-right">
-            <p className="text-5xl font-black text-[var(--theme-primary)]">
+            <p className="text-5xl font-black tabular-nums text-[#BAE6FD]">
               {
                 ranking.rating
               }
             </p>
 
-            <p className="mt-1 text-xs font-black uppercase tracking-widest text-[var(--theme-text-secondary)]">
+            <p className="mt-1 text-xs font-black uppercase tracking-widest text-[#94A3B8]">
               / 100 Rating
             </p>
           </div>
@@ -432,7 +433,7 @@ export default function BallonPlayerPage() {
               'goalsFor',
             )
           }
-          tone="amber"
+          tone="cyan"
         />
 
         <FcStatCard
@@ -476,7 +477,7 @@ export default function BallonPlayerPage() {
               'tournamentTitles',
             )
           }
-          tone="amber"
+          tone="cyan"
         />
 
         <FcStatCard
@@ -501,15 +502,15 @@ export default function BallonPlayerPage() {
                 ).toFixed(1),
               )
             }
-            tone="amber"
+            tone="cyan"
           />
         ) : null}
       </section>
 
-      <details className="overflow-hidden rounded-[24px] border border-sky-400/15 bg-sky-400/[0.035]">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+      <details className="overflow-hidden rounded-[24px] border border-[var(--theme-border)] bg-[var(--theme-surface)]">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-[var(--theme-primary-soft)]">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               Why this rating?
             </p>
             <h2 className="mt-1 text-base font-black">
@@ -521,7 +522,7 @@ export default function BallonPlayerPage() {
           </span>
         </summary>
 
-        <div className="grid gap-3 border-t border-white/[0.07] p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 border-t border-[var(--theme-border)] p-5 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ['Match Performance', breakdownMaximum.matchPerformance, 'Points per match + win rate'],
             ['Attack', breakdownMaximum.attack, 'Goals per match + total goals'],
@@ -535,7 +536,7 @@ export default function BallonPlayerPage() {
           ].map((rule) => (
             <div
               key={String(rule[0])}
-              className="rounded-xl border border-white/[0.07] bg-black/10 p-3"
+              className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-black">
@@ -554,8 +555,8 @@ export default function BallonPlayerPage() {
       </details>
 
       <FcPanel className="overflow-hidden">
-        <div className="border-b border-white/[0.07] p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
+        <div className="border-b border-[var(--theme-border)] p-5">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
             Transparent Rating
           </p>
 
@@ -616,13 +617,13 @@ export default function BallonPlayerPage() {
                   }
                 >
                   <div className="flex items-center justify-between gap-4 text-sm">
-                    <span className="font-bold text-slate-300">
+                    <span className="font-bold text-[var(--theme-text-secondary)]">
                       {
                         label
                       }
                     </span>
 
-                    <span className="font-black">
+                    <span className="font-black tabular-nums">
                       {
                         value.toFixed(
                           1,
@@ -635,13 +636,15 @@ export default function BallonPlayerPage() {
                     </span>
                   </div>
 
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--theme-border)]">
                     <div
-                      className="h-full rounded-full bg-sky-300"
+                      className="h-full rounded-full"
                       style={{
                         width:
                           width +
                           '%',
+                        backgroundImage:
+                          'linear-gradient(90deg, #38BDF8 0%, #7DD3FC 65%, #BAE6FD 100%)',
                       }}
                     />
                   </div>

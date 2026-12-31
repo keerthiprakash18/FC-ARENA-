@@ -11,6 +11,7 @@ import {
 import { errorMessage, type ApiData } from "@/lib/player-experience";
 import type { ArenaContext } from "@/lib/arena-talk";
 import { FcErrorState, FcLoadingScreen, FcPageHeader } from "@/components/fc/fc-ui";
+import { FcIcon } from "@/components/fc/fc-icons";
 import { confirmAction } from "@/components/fc/confirmation-provider";
 export default function ArenaTalkPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -175,11 +176,18 @@ export default function ArenaTalkPage() {
                   </li>)}</ul>
                 </details> : null}
                 <h2>Community guidelines</h2>
-                <ul>
-                  <li>Debate the game. Respect the player.</li>
-                  <li>Add a source when sharing news.</li>
-                  <li>Label rumours honestly.</li>
-                  <li>Report abuse and block unwanted interactions.</li>
+                <ul className="space-y-2">
+                  {[
+                    "Debate the game. Respect the player.",
+                    "Add a source when sharing news.",
+                    "Label rumours honestly.",
+                    "Report abuse and block unwanted interactions.",
+                  ].map((rule) => (
+                    <li key={rule} className="flex items-start gap-2">
+                      <FcIcon name="check" size={15} className="mt-0.5 shrink-0 text-[var(--theme-primary)]" />
+                      <span>{rule}</span>
+                    </li>
+                  ))}
                 </ul>
                 <Link className="community-button" href="/safety">
                   Safety tools ↗

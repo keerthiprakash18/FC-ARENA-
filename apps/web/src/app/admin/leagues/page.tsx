@@ -151,7 +151,7 @@ export default function AdminLeaguesPage() {
                     href={
                       `/leagues/${membership.league.id}/settings`
                     }
-                    className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+                    className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
                   >
                     Settings
                   </Link>
@@ -160,7 +160,7 @@ export default function AdminLeaguesPage() {
                     href={
                       `/leagues/${membership.league.id}/members`
                     }
-                    className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-300"
+                    className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-4 py-3 text-sm font-black"
                   >
                     Members
                   </Link>

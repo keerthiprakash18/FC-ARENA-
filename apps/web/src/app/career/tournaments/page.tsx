@@ -88,7 +88,7 @@ export default function CareerTournamentsPage() {
 
         <CareerNavigation />
         <CareerLeagueFilter data={career} />
-        <label className="fc-field-label">Competition archive<select className="theme-secondary-button rounded-xl p-3" value={archive} onChange={event=>setArchive(event.target.value)}><option value="ALL">All competitions</option><option value="ACTIVE">Current competitions</option><option value="COMPLETED">Completed competitions</option></select></label>
+        <label className="fc-field-label">Competition archive<select className="theme-input rounded-xl border p-3" value={archive} onChange={event=>setArchive(event.target.value)}><option value="ALL">All competitions</option><option value="ACTIVE">Current competitions</option><option value="COMPLETED">Completed competitions</option></select></label>
 
         {entries.length === 0 ? (
           <FcEmptyState
@@ -103,7 +103,7 @@ export default function CareerTournamentsPage() {
               <FcPanel key={entry.registration.id} className="p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">
+                    <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[var(--theme-primary)]">
                       {entry.tournament.league.name}
                     </p>
 
@@ -138,7 +138,7 @@ export default function CareerTournamentsPage() {
                   <FcStatCard
                     label="D"
                     value={entry.statistics.draws}
-                    tone="amber"
+                    tone="slate"
                   />
 
                   <FcStatCard
@@ -159,7 +159,7 @@ export default function CareerTournamentsPage() {
 
                 <Link
                   href={`/tournaments/${entry.tournament.id}`}
-                  className="mt-4 inline-flex text-sm font-black text-sky-300"
+                  className="mt-4 inline-flex text-sm font-black text-[var(--theme-primary)]"
                 >
                   Open Tournament →
                 </Link>

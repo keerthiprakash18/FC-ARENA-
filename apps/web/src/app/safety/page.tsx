@@ -511,7 +511,7 @@ export default function SafetyPage() {
         />
 
         {message ? (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
+          <div role="status" className="rounded-xl border border-[var(--theme-success)]/35 bg-[var(--theme-success-soft)] p-4 text-sm font-medium text-[var(--theme-success)]">
             {
               message
             }
@@ -519,7 +519,7 @@ export default function SafetyPage() {
         ) : null}
 
         {error ? (
-          <div className="rounded-xl border border-red-400/20 bg-red-400/[0.05] p-4 text-sm text-red-600">
+          <div role="alert" className="rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] p-4 text-sm font-medium text-[var(--theme-danger)]">
             {
               error
             }
@@ -754,7 +754,7 @@ export default function SafetyPage() {
               </button>
             </form>
 
-            <div className="mt-6 border-t border-black/10 pt-5">
+            <div className="mt-6 border-t border-[var(--theme-border)] pt-5">
               <h3 className="theme-text font-semibold">
                 Blocked players
               </h3>
@@ -866,7 +866,7 @@ export default function SafetyPage() {
                           report.status ===
                           'RESOLVED'
                             ? 'emerald'
-                            : 'amber'
+                            : 'slate'
                         }
                       />
                     </div>

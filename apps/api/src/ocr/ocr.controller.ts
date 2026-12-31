@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UploadedFile,
@@ -66,7 +67,7 @@ export class OcrController {
     request:
       AuthenticatedRequest,
 
-    @Param('matchId')
+    @Param('matchId', ParseUUIDPipe)
     matchId: string,
 
     @UploadedFile()
@@ -88,7 +89,7 @@ export class OcrController {
     request:
       AuthenticatedRequest,
 
-    @Param('matchId')
+    @Param('matchId', ParseUUIDPipe)
     matchId: string,
   ) {
     return this.ocrService.getLatestExtraction(
@@ -107,6 +108,7 @@ export class OcrController {
 
     @Param(
       'ocrExtractionId',
+      ParseUUIDPipe,
     )
     ocrExtractionId: string,
 

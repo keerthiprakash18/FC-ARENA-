@@ -5685,3 +5685,186 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   background: rgb(8 19 32 / 84%);
 }
 /* ---- END OVERRIDE obsidian-sapphire-public ---- */
+
+/* ---- BEGIN OVERRIDE obsidian-sapphire-unified ---- */
+/* Wave 2 unified Obsidian-Sapphire-Sky overrides appended AFTER all frozen V12/V13 blocks. */
+:root {
+  --arena-gold: #0369a1;
+  --arena-on-gold: #f8fafc;
+  --om-gold: #0369a1;
+}
+:root[data-mode="dark"] {
+  --arena-gold: #7dd3fc;
+  --arena-on-gold: #050c14;
+  --om-gold: #7dd3fc;
+}
+
+/* Dark-canvas broadcast heroes & scoreboards */
+.premium-hero .premium-eyebrow,
+.premium-rivalry-gateway .premium-eyebrow,
+.premium-rivalry-gateway > svg,
+.premium-home-empty > svg,
+.premium-home-empty > div:first-child {
+  color: #7dd3fc !important;
+}
+.premium-hero-identity .premium-crest,
+.premium-scoreboard .fc-match-room-score-grid .premium-crest,
+.fc-premium .premium-war-board .premium-crest {
+  background: #0b1c30 !important;
+  color: #7dd3fc !important;
+  border-color: rgb(56 189 248 / 42%) !important;
+}
+.premium-hero .premium-crest::after {
+  background: #38bdf8;
+}
+.premium-hero .theme-primary-button,
+.premium-hero .premium-primary,
+.fc-premium .fc-main .fc-league-war-page [class~="bg-rose-400"] {
+  background: #38bdf8 !important;
+  color: #050c14 !important;
+  border-color: #38bdf8 !important;
+}
+.premium-hero .theme-primary-button:hover,
+.premium-hero .premium-primary:hover {
+  background: #7dd3fc !important;
+  border-color: #7dd3fc !important;
+}
+.premium-awards-hero .premium-award-emblem {
+  stroke: #7dd3fc;
+}
+.premium-scoreboard .fc-match-room-score-grid [class*="text-5xl"],
+.premium-war-board .fc-league-war-scoreboard .premium-leading,
+.premium-war-board .premium-war-divider {
+  color: #7dd3fc !important;
+}
+.premium-war-progress progress {
+  accent-color: #38bdf8;
+}
+
+/* Mode-aware standings & tables (AA contrast in both Light and Dark) */
+.fc-compact-standings-scroll {
+  scrollbar-color: rgb(56 189 248 / 55%) transparent;
+}
+.fc-compact-team-row[data-highlighted="true"] .fc-compact-rank {
+  color: #0369a1;
+  box-shadow: inset 3px 0 #0284c7;
+}
+:root[data-mode="dark"] .fc-compact-team-row[data-highlighted="true"] .fc-compact-rank {
+  color: #7dd3fc;
+  box-shadow: inset 3px 0 #38bdf8;
+}
+.fc-compact-team-button .premium-crest {
+  background: #0d2238 !important;
+  color: #bae6fd !important;
+  border-color: rgb(56 189 248 / 38%);
+}
+.fc-premium .fc-compact-standings-table .fc-compact-points {
+  background: rgb(56 189 248 / 12%);
+  color: #0369a1;
+  font-weight: 750;
+}
+:root[data-mode="dark"] .fc-premium .fc-compact-standings-table .fc-compact-points {
+  background: rgb(56 189 248 / 14%);
+  color: #bae6fd;
+}
+.fc-compact-team-button:focus-visible,
+.fc-compact-standings-scroll:focus-visible {
+  outline-color: #38bdf8 !important;
+}
+.fc-compact-team-button[aria-expanded="true"] .fc-compact-team-name,
+.fc-premium .fc-main .premium-standings-group-header p {
+  color: #0369a1 !important;
+}
+:root[data-mode="dark"] .fc-compact-team-button[aria-expanded="true"] .fc-compact-team-name,
+:root[data-mode="dark"] .fc-premium .fc-main .premium-standings-group-header p {
+  color: #7dd3fc !important;
+}
+
+/* Mode-aware rank #1 podium card (Obsidian-Sapphire-Sky instead of warm gold) */
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(56 189 248 / 22%), transparent 65%),
+    linear-gradient(160deg, #0d2238, #081320 76%);
+  border-color: rgb(56 189 248 / 55%);
+  color: #f8fafc;
+  box-shadow: 0 14px 32px rgb(2 8 23 / 34%);
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] :is(strong, .premium-rating) {
+  color: #bae6fd;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] small {
+  color: #cbd5e1;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="2"] {
+  border-top: 3px solid #94a3b8;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="3"] {
+  border-top: 3px solid #38bdf8;
+}
+.fc-premium .fc-main .fc-podium-plinth {
+  background: rgb(56 189 248 / 14%);
+  color: #0369a1;
+}
+:root[data-mode="dark"] .fc-premium .fc-main .fc-podium-plinth {
+  background: rgb(56 189 248 / 16%);
+  color: #bae6fd;
+}
+.fc-premium .fc-main .premium-podium-player[data-rank="1"] .fc-podium-plinth {
+  background: #38bdf8;
+  color: #050c14;
+}
+
+/* Elevated glass disclosures & controls (replace boxy native paper look) */
+.premium-admin-controls,
+.fc-help-disclosure {
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--theme-primary) 16%, var(--theme-border));
+  background: color-mix(in srgb, var(--theme-elevated) 88%, var(--theme-surface));
+  box-shadow: 0 6px 18px rgb(2 6 23 / 6%);
+}
+:root[data-mode="dark"] .premium-admin-controls,
+:root[data-mode="dark"] .fc-help-disclosure {
+  background: linear-gradient(180deg, rgb(12 28 48 / 76%), rgb(8 19 32 / 86%));
+  border-color: rgb(56 189 248 / 18%);
+  box-shadow: inset 0 1px 0 rgb(186 230 253 / 6%), 0 10px 24px rgb(0 0 0 / 26%);
+}
+.community-panel {
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgb(2 6 23 / 8%);
+}
+:root[data-mode="dark"] .community-panel {
+  background:
+    radial-gradient(circle at 96% 0%, rgb(56 189 248 / 10%), transparent 46%),
+    rgb(8 19 32 / 90%);
+  border-color: rgb(56 189 248 / 18%);
+  box-shadow: inset 0 1px 0 rgb(186 230 253 / 7%), 0 14px 32px rgb(0 0 0 / 32%);
+}
+.arena-tabs {
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--theme-primary) 18%, var(--theme-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+.arena-tabs button[aria-pressed="true"] {
+  border-color: #38bdf8;
+  background: rgb(56 189 248 / 14%);
+}
+.daily-ledger {
+  border-top: 1px solid color-mix(in srgb, var(--theme-primary) 18%, var(--theme-border));
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--theme-elevated) 72%, transparent);
+}
+.daily-ledger summary {
+  font-weight: 700;
+  color: var(--theme-text);
+}
+.daily-ledger li {
+  border-bottom-color: color-mix(in srgb, var(--theme-border) 72%, transparent);
+}
+.player-edition[data-prestige-tier="LEGEND"] .edition-portrait {
+  box-shadow: 0 0 0 3px #38bdf8, 0 0 22px rgb(56 189 248 / 38%);
+}
+.player-edition[data-prestige-tier="CHAMPION"] .edition-portrait {
+  box-shadow: 0 0 0 3px #7dd3fc;
+}
+/* ---- END OVERRIDE obsidian-sapphire-unified ---- */

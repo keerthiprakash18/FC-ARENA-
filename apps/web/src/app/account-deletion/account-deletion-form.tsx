@@ -210,7 +210,7 @@ export function AccountDeletionForm() {
       {error ? (
         <p
           role="alert"
-          className="text-sm text-red-400"
+          className="rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-4 py-3 text-sm font-medium text-[var(--theme-danger)]"
         >
           {error}
         </p>

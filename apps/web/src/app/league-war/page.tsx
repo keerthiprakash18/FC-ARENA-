@@ -776,7 +776,7 @@ export default function LeagueWarPage() {
                 />
               </label>
 
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 lg:col-span-2">
+              <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 lg:col-span-2">
                 <p className="text-xs font-black theme-text">
                   Fair-play rules
                 </p>
@@ -794,7 +794,7 @@ export default function LeagueWarPage() {
                       false,
                     )
                   }
-                  className="min-h-11 rounded-xl border border-white/10 px-5 text-sm font-black text-[var(--theme-text-secondary)]"
+                  className="theme-secondary-button min-h-11 rounded-xl border px-5 text-sm font-black"
                 >
                   Cancel
                 </button>
@@ -803,7 +803,7 @@ export default function LeagueWarPage() {
                   disabled={
                     busy
                   }
-                  className="min-h-11 rounded-xl bg-rose-400 px-6 text-sm font-black text-[#18070b] disabled:opacity-40"
+                  className="theme-primary-button min-h-11 rounded-xl px-6 text-sm font-black disabled:opacity-40"
                 >
                   {busy
                     ? 'Creating...'
@@ -817,8 +817,8 @@ export default function LeagueWarPage() {
         <details className="premium-admin-controls premium-war-rankings"><summary>League rankings &amp; player form</summary>
         <section className="premium-spread mt-5">
           <FcPanel className="overflow-hidden">
-            <div className="border-b border-white/[0.07] p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
+            <div className="border-b border-[var(--theme-border)] p-5">
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[var(--theme-primary)]">
                 League Power
               </p>
 
@@ -831,7 +831,7 @@ export default function LeagueWarPage() {
               </p>
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-[var(--theme-border)]">
               {leagueRankings
                 .slice(
                   0,
@@ -880,7 +880,7 @@ export default function LeagueWarPage() {
                             }
                           </p>
 
-                          <p className="mt-0.5 text-[9px] theme-muted">
+                          <p className="mt-0.5 text-[11px] theme-muted">
                             {
                               row.wins
                             }W · {
@@ -894,7 +894,7 @@ export default function LeagueWarPage() {
                         </div>
                       </div>
 
-                      <span className="text-lg font-black text-rose-300">
+                      <span className="text-lg font-black tabular-nums text-[var(--theme-primary)]">
                         {
                           row.ratingPoints
                         }
@@ -913,8 +913,8 @@ export default function LeagueWarPage() {
           </FcPanel>
 
           <FcPanel className="overflow-hidden">
-            <div className="border-b border-white/[0.07] p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
+            <div className="border-b border-[var(--theme-border)] p-5">
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[var(--theme-success)]">
                 Player Form
               </p>
 
@@ -927,7 +927,7 @@ export default function LeagueWarPage() {
               </p>
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-[var(--theme-border)]">
               {playerRankings
                 .slice(
                   0,
@@ -946,7 +946,7 @@ export default function LeagueWarPage() {
                       <span className={
                         row.position <=
                         3
-                          ? 'text-center text-sm font-black text-emerald-300'
+                          ? 'text-center text-sm font-black text-[var(--theme-success)]'
                           : 'text-center text-xs font-black theme-muted'
                       }>
                         #{
@@ -962,7 +962,7 @@ export default function LeagueWarPage() {
                           }
                         </p>
 
-                        <p className="mt-0.5 text-[9px] theme-muted">
+                        <p className="mt-0.5 text-[11px] theme-muted">
                           {
                             row.wins
                           }W · GD {
@@ -973,7 +973,7 @@ export default function LeagueWarPage() {
                         </p>
                       </div>
 
-                      <span className="text-xs font-black text-slate-300">
+                      <span className="text-xs font-black tabular-nums text-[var(--theme-text-secondary)]">
                         {
                           row.goalsFor
                         } GF
@@ -1087,7 +1087,7 @@ export default function LeagueWarPage() {
                       className="group"
                     >
                       <FcPanel className="premium-war-preview h-full overflow-hidden transition">
-                        <div className="border-b border-white/[0.07] p-5">
+                        <div className="border-b border-[var(--theme-border)] p-5">
                           <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0">
                               <p className="truncate text-lg font-black">
@@ -1131,7 +1131,7 @@ export default function LeagueWarPage() {
                                           war.status,
                                         )
                                       ? 'slate'
-                                      : 'amber'
+                                      : 'cyan'
                               }
                             />
                           </div>
@@ -1167,8 +1167,8 @@ export default function LeagueWarPage() {
                               leader ===
                               war.homeLeague
                                 .id
-                                ? 'mt-2 text-3xl font-black text-rose-300'
-                                : 'mt-2 text-3xl font-black text-slate-200'
+                                ? 'mt-2 text-3xl font-black tabular-nums text-[var(--theme-primary)]'
+                                : 'mt-2 text-3xl font-black tabular-nums text-[var(--theme-text)]'
                             }>
                               {
                                 war
@@ -1180,8 +1180,8 @@ export default function LeagueWarPage() {
 
                             <p className={
                               war.homeReadyAt
-                                ? 'mt-1 text-[9px] font-black uppercase text-emerald-400'
-                                : 'mt-1 text-[9px] font-black uppercase theme-muted'
+                                ? 'mt-1 text-[11px] font-bold uppercase text-[var(--theme-success)]'
+                                : 'mt-1 text-[11px] font-bold uppercase theme-muted'
                             }>
                               {war.homeReadyAt
                                 ? '✓ Ready'
@@ -1190,11 +1190,11 @@ export default function LeagueWarPage() {
                           </div>
 
                           <div className="text-center">
-                            <span className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] font-black text-[var(--theme-text-secondary)]">
+                            <span className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2 text-[11px] font-black text-[var(--theme-text-secondary)]">
                               WAR PTS
                             </span>
 
-                            <p className="mt-3 text-[10px] font-bold theme-muted">
+                            <p className="mt-3 text-[11px] font-bold theme-muted">
                               {
                                 war
                                   .summary
@@ -1236,8 +1236,8 @@ export default function LeagueWarPage() {
                               leader ===
                               war.awayLeague
                                 .id
-                                ? 'mt-2 text-3xl font-black text-rose-300'
-                                : 'mt-2 text-3xl font-black text-slate-200'
+                                ? 'mt-2 text-3xl font-black tabular-nums text-[var(--theme-primary)]'
+                                : 'mt-2 text-3xl font-black tabular-nums text-[var(--theme-text)]'
                             }>
                               {
                                 war
@@ -1249,8 +1249,8 @@ export default function LeagueWarPage() {
 
                             <p className={
                               war.awayReadyAt
-                                ? 'mt-1 text-[9px] font-black uppercase text-emerald-400'
-                                : 'mt-1 text-[9px] font-black uppercase theme-muted'
+                                ? 'mt-1 text-[11px] font-bold uppercase text-[var(--theme-success)]'
+                                : 'mt-1 text-[11px] font-bold uppercase theme-muted'
                             }>
                               {war.awayReadyAt
                                 ? '✓ Ready'
@@ -1259,8 +1259,8 @@ export default function LeagueWarPage() {
                           </div>
                         </div>
 
-                        <div className="border-t border-white/[0.07] px-5 py-3">
-                          <div className="flex items-center justify-between gap-3 text-[10px] font-bold theme-muted">
+                        <div className="border-t border-[var(--theme-border)] px-5 py-3">
+                          <div className="flex items-center justify-between gap-3 text-[11px] font-bold theme-muted">
                             <span>
                               Roster {
                                 war.roster
@@ -1275,14 +1275,14 @@ export default function LeagueWarPage() {
                               }
                             </span>
 
-                            <span className="text-rose-300">
+                            <span className="font-bold text-[var(--theme-primary)]">
                               Open War →
                             </span>
                           </div>
 
                           {war.status ===
                           'INVITED' ? (
-                            <p className="mt-2 text-[9px] text-slate-700">
+                            <p className="mt-2 text-[11px] text-[var(--theme-text-muted)]">
                               Challenge expires: {
                                 dateLabel(
                                   war.challengeExpiresAt,

@@ -108,10 +108,10 @@ export function TournamentNavigation({ tournamentId }: Props) {
         }))}
       />
       <details className="theme-panel rounded-xl border px-3 py-2 text-sm">
-        <summary className="cursor-pointer font-semibold text-slate-300">
+        <summary className="theme-secondary-text cursor-pointer font-semibold">
           More tournament sections{activeTool ? ` · ${activeTool[0]}` : ''}
         </summary>
-        <nav aria-label="More tournament sections" className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+        <nav aria-label="More tournament sections" className="mt-3 flex flex-wrap gap-2 border-t border-[var(--theme-border)] pt-3">
           {fantasyEnabled ? <Link href={`/fantasy?tournamentId=${encodeURIComponent(tournamentId)}`}
             className="theme-text inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-bold">
             Arena Fantasy
@@ -123,8 +123,8 @@ export function TournamentNavigation({ tournamentId }: Props) {
           {moreItems.map(([label, suffix]) => (
             <Link key={suffix} href={base + suffix} aria-current={isActive(suffix) ? 'page' : undefined}
               className={`inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-bold transition-colors ${isActive(suffix)
-                ? 'border-sky-400/40 bg-sky-400/10 text-[var(--theme-primary)]'
-                : 'border-white/10 text-slate-300 hover:border-white/25'}`}>
+                ? 'border-sky-500/45 bg-sky-500/12 text-sky-700 dark:text-[#7dd3fc]'
+                : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)] hover:border-sky-500/40 hover:text-[var(--theme-text)]'}`}>
               {label}
             </Link>
           ))}

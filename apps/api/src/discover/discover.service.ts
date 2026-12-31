@@ -9,6 +9,7 @@ import {
   PrismaService,
 } from '../database/prisma.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
+import { SafetyService } from '../security/safety.service.js';
 
 type DiscoverType =
   | 'all'
@@ -23,6 +24,7 @@ export class DiscoverService {
     private readonly prisma:
       PrismaService,
     @Optional() private readonly cache?: RedisCacheService,
+    @Optional() private readonly safety?: SafetyService,
   ) {}
 
   async search(
@@ -580,6 +582,12 @@ export class DiscoverService {
               not:
                 'TOURNAMENT_PARTICIPATION',
             },
+            tournament: {
+              visibility: 'PUBLIC',
+              status: {
+                not: 'CANCELLED',
+              },
+            },
           },
 
           select: {
@@ -1034,6 +1042,21 @@ export class DiscoverService {
       requesterUserId,
     );
 
+    if (
+      requesterUserId !== playerUserId &&
+      this.safety &&
+      (await this.safety.isInteractionBlocked(requesterUserId, playerUserId))
+    ) {
+      throw new NotFoundException({
+        success: false,
+        data: null,
+        error: {
+          code: 'DISCOVER_PLAYER_NOT_FOUND',
+          message: 'Player could not be found.',
+        },
+      });
+    }
+
     const user =
       await this.prisma.user.findFirst({
         where: {
@@ -1094,6 +1117,9 @@ export class DiscoverService {
               },
               tournament: {
                 visibility: 'PUBLIC',
+                status: {
+                  not: 'CANCELLED',
+                },
               },
             },
 
@@ -1185,6 +1211,13 @@ export class DiscoverService {
           },
 
           playerTournamentStatistics: {
+            where: {
+              tournament: {
+                status: {
+                  not: 'CANCELLED',
+                },
+              },
+            },
             select: {
               matches: true,
               wins: true,

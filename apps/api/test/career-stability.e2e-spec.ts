@@ -195,6 +195,7 @@ describe('Two-league career, owner registration access and notifications', () =>
               code: `CS${run}${i}`,
               mode: 'SOLO',
               format: 'ROUND_ROBIN',
+              ...(i < 2 ? { competitionFormat: 'CUSTOM_MANUAL' } : {}),
               teamSize: 1,
               maxEntries: 24,
               registrationMode: 'APPROVAL',

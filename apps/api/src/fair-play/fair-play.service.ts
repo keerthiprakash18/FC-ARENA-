@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 
 import {
@@ -12,6 +13,7 @@ import {
 import {
   AuthorizationService,
 } from '../security/authorization.service.js';
+import { SafetyService } from '../security/safety.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 import type {
@@ -109,6 +111,10 @@ export class FairPlayService {
 
     private readonly notifications:
       NotificationsService,
+
+    @Optional()
+    private readonly safety?:
+      SafetyService,
   ) {}
 
   async getMyFairPlay(
@@ -288,6 +294,21 @@ export class FairPlayService {
     await this.assertActiveUser(
       targetUserId,
     );
+
+    if (
+      requesterUserId !== targetUserId &&
+      this.safety &&
+      (await this.safety.isInteractionBlocked(requesterUserId, targetUserId))
+    ) {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'INTERACTION_BLOCKED',
+          message: 'This player summary is not available.',
+        },
+      });
+    }
 
     const summary =
       await this.summaryForUser(
@@ -1389,11 +1410,13 @@ export class FairPlayService {
         async (
           tx,
         ) => {
-          const resolved =
-            await tx.fairPlayAppeal.update({
+          const claimed =
+            await tx.fairPlayAppeal.updateMany({
               where: {
                 id:
                   appeal.id,
+                status:
+                  'PENDING',
               },
 
               data: {
@@ -1410,15 +1433,41 @@ export class FairPlayService {
             });
 
           if (
-            dto.status ===
-              'OVERTURNED' &&
-            !appeal.event
-              .revokedAt
+            claimed.count !==
+            1
           ) {
-            await tx.fairPlayEvent.update({
+            throw new ConflictException({
+              success: false,
+              data: null,
+
+              error: {
+                code:
+                  'FAIR_PLAY_APPEAL_ALREADY_RESOLVED',
+
+                message:
+                  'This Fair Play appeal has already been resolved.',
+              },
+            });
+          }
+
+          const resolved =
+            await tx.fairPlayAppeal.findUniqueOrThrow({
+              where: {
+                id:
+                  appeal.id,
+              },
+            });
+
+          if (
+            dto.status ===
+              'OVERTURNED'
+          ) {
+            await tx.fairPlayEvent.updateMany({
               where: {
                 id:
                   appeal.eventId,
+                revokedAt:
+                  null,
               },
 
               data: {

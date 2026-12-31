@@ -1004,7 +1004,7 @@ export default function FixturesPage() {
                           {label}
                         </h3>
 
-                        <span className="h-px flex-1 bg-white/[0.07]" />
+                        <span className="h-px flex-1 bg-[var(--theme-border)]" />
 
                         <span className="theme-secondary-text text-xs font-semibold tabular-nums">
                           {items.length}
@@ -1027,7 +1027,7 @@ export default function FixturesPage() {
                           return (
                             <article
                               key={fixture.id}
-                              className="group rounded-2xl border border-[#253140] bg-[#121821] p-4 transition duration-200 hover:border-[#334155] hover:bg-[#151C26] sm:p-5"
+                              className="group theme-panel rounded-2xl border border-[var(--theme-border)] p-4 shadow-sm transition duration-200 hover:border-sky-500/45 dark:bg-[#081320] dark:hover:border-[#38bdf8]/45 dark:hover:bg-[#0c1a2c] sm:p-5"
                             >
                               <Link
                                 href={href}
@@ -1036,7 +1036,7 @@ export default function FixturesPage() {
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div>
-                                    <p className="text-xs font-medium text-[#38BDF8]">
+                                    <p className="text-xs font-semibold text-sky-700 dark:text-[#38BDF8]">
                                       {fixture.tournamentName}
                                     </p>
 
@@ -1061,7 +1061,7 @@ export default function FixturesPage() {
                                 <div className="premium-fixture-sides mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
                                   <FixtureTeamButton entry={fixture.home} name={home} fixtureId={fixture.id} side="HOME" reverse />
 
-                                  <span className="rounded-lg border border-sky-400/15 bg-sky-400/[0.05] px-3 py-2 text-[10px] font-black text-sky-300">
+                                  <span className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[10px] font-black text-sky-700 dark:border-[#38bdf8]/25 dark:bg-[#38bdf8]/10 dark:text-[#bae6fd]">
                                      {fixture.match?.confirmedResult
                                        ? `${fixture.match.confirmedResult.homeScore} – ${fixture.match.confirmedResult.awayScore}`
                                        : completed
@@ -1072,9 +1072,9 @@ export default function FixturesPage() {
                                   <FixtureTeamButton entry={fixture.away} name={away} fixtureId={fixture.id} side="AWAY" />
                                 </div>
 
-                              <div className="mt-5 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-end sm:justify-between">
+                              <div className="mt-5 flex flex-col gap-3 border-t border-[var(--theme-border)] pt-4 sm:flex-row sm:items-end sm:justify-between">
                                 <div>
-                                  <p className="text-xs font-black text-slate-300">
+                                  <p className="theme-text text-xs font-black">
                                     {formatFixtureDateLong(fixture.scheduledAt) ??
                                       "Schedule pending"}
                                   </p>
@@ -1088,7 +1088,7 @@ export default function FixturesPage() {
                                   <Link
                                     href={href}
                                     onClick={() => persistCurrentViewState(window.scrollY)}
-                                    className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[#284154] bg-[#14212D] px-3.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#38BDF8]/35"
+                                    className="theme-secondary-button inline-flex min-h-10 items-center justify-center rounded-[10px] border px-3.5 text-xs font-semibold transition hover:border-sky-500/45"
                                   >
                                     View Match
                                   </Link>
@@ -1105,8 +1105,8 @@ export default function FixturesPage() {
                                       }
                                       className={`inline-flex min-h-10 items-center justify-center rounded-[10px] px-3.5 text-xs font-semibold transition ${
                                         completed
-                                          ? "border border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-300 hover:bg-emerald-400/[0.10]"
-                                          : "bg-[#38BDF8] text-[#071018] hover:bg-[#0EA5E9]"
+                                          ? "border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-400/[0.08] dark:text-emerald-300"
+                                          : "theme-primary-button"
                                       }`}
                                     >
                                       {expandedResultMatchId ===
@@ -1117,7 +1117,7 @@ export default function FixturesPage() {
                                           : "Update Result"}
                                     </button>
                                   ) : (
-                                    <span className="inline-flex min-h-10 items-center rounded-[10px] border border-white/[0.06] px-3.5 text-xs font-medium text-[#536273]">
+                                    <span className="theme-muted inline-flex min-h-10 items-center rounded-[10px] border border-[var(--theme-border)] px-3.5 text-xs font-medium">
                                       Match not ready
                                     </span>
                                   )}

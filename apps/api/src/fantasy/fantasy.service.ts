@@ -1023,12 +1023,13 @@ export class FantasyService {
             await tx.fantasyRound.update({ where: { id: round.id }, data: { status: 'FINALIZED', finalizedAt: now } });
             round.status = 'FINALIZED';
             round.finalizedAt = now;
-            const roundPodium = contest.entries
-              .map(entry => ({ userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === round.id)?.points ?? 0 }))
-              .filter(row => row.points > 0)
-              .sort((a, b) => b.points - a.points)
-              .slice(0, 3)
-              .map((row, idx) => ({ userId: row.userId, rank: idx + 1 }));
+            const scored = contest.entries
+              .map(entry => ({ entryId: entry.id, userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === round.id)?.points ?? 0 }))
+              .filter(row => row.points > 0);
+            const roundRanks = computeFantasyRankMap(scored);
+            const roundPodium = scored
+              .map(row => ({ userId: row.userId, rank: roundRanks.get(row.entryId) ?? 999 }))
+              .filter(row => row.rank <= 3);
             await awardFantasyPodiumCoins(tx, round.id, roundPodium);
           }
         }
@@ -1045,12 +1046,13 @@ export class FantasyService {
           await tx.fantasyRound.update({ where: { id: created.id }, data: { status: 'FINALIZED', finalizedAt: now } });
           created.status = 'FINALIZED';
           created.finalizedAt = now;
-          const createdPodium = contest.entries
-            .map(entry => ({ userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === created.id)?.points ?? 0 }))
-            .filter(row => row.points > 0)
-            .sort((a, b) => b.points - a.points)
-            .slice(0, 3)
-            .map((row, idx) => ({ userId: row.userId, rank: idx + 1 }));
+          const scored = contest.entries
+            .map(entry => ({ entryId: entry.id, userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === created.id)?.points ?? 0 }))
+            .filter(row => row.points > 0);
+          const createdRanks = computeFantasyRankMap(scored);
+          const createdPodium = scored
+            .map(row => ({ userId: row.userId, rank: createdRanks.get(row.entryId) ?? 999 }))
+            .filter(row => row.rank <= 3);
           await awardFantasyPodiumCoins(tx, created.id, createdPodium);
         }
       }

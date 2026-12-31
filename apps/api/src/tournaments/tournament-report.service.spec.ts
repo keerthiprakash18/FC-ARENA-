@@ -11,6 +11,8 @@ function setup() {
   const db = { tournament: { findUnique: vi.fn().mockResolvedValue(tournament) }, leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'member' }) },
     tournamentRegistration: { findMany: vi.fn().mockResolvedValue([registration('a'), registration('b')]), count: vi.fn().mockResolvedValue(3) },
     tournamentGroup: { findMany: vi.fn().mockResolvedValue([{ id: 'group-a', name: 'Group A' }]) }, fixture: { findMany: vi.fn().mockResolvedValue([fixture('first')]) },
+    tournamentStandingAdjustment: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
     achievement: { findMany: vi.fn().mockResolvedValue([{ id: 'award', type: 'BEST_PLAYER', title: 'Player of the Tournament', description: 'Best performance', awardedAt: new Date('2026-11-02T12:00:00Z'), metadata: { privateProof: 'not-exported' }, user: participant('b') }]) } };
   const row = (id: string, position: number, points: number) => ({ registrationId: id, position, played: 1, wins: points ? 1 : 0, draws: 0, losses: points ? 0 : 1, goalsFor: points ? 2 : 1, goalsAgainst: points ? 1 : 2, goalDifference: points ? 1 : -1, points, form: points ? 'W' : 'L' });
   const results = { getStandings: vi.fn().mockResolvedValue({ data: { standings: [row('a', 1, 3), row('b', 2, 0)] } }) };
@@ -97,5 +99,22 @@ describe('completed tournament full report', () => {
     expect(report.teams).toHaveLength(27); expect(report.players).toHaveLength(27); expect(report.players.every(row => row.matches === 0)).toBe(true);
     expect(report.integrity.warnings.some(warning => warning.includes('individual goal scorers'))).toBe(true);
     expect(f.db.tournamentRegistration.findMany.mock.calls[0][0]).not.toHaveProperty('take');
+  });
+
+  it('merges standing adjustments into teamPerformance and uses frozen resultPlayerIds for players', async () => {
+    const f = setup();
+    f.db.tournamentStandingAdjustment.findMany.mockResolvedValue([
+      { registrationId: 'a', matchId: null, pointsDelta: -2, goalsForDelta: -1, goalsAgainstDelta: 0 },
+    ]);
+    const matchFixture = fixture('first', 'a', 'b', [2, 1]);
+    Object.assign(matchFixture.match.confirmedResult, {
+      statEvents: [{ payload: { home: { userIds: ['replaced-a'] }, away: { userIds: ['b'] } } }],
+    });
+    f.db.fixture.findMany.mockResolvedValue([matchFixture]);
+    f.db.user.findMany.mockResolvedValue([participant('replaced-a')]);
+    const report = await f.service.getReport('member', 'cup');
+    expect(report.teamPerformance.find(row => row.entry.id === 'a')).toMatchObject({ points: 1, goalsFor: 1, goalDifference: 0 });
+    expect(report.players.find(row => row.player.id === 'replaced-a')).toMatchObject({ matches: 1, wins: 1 });
+    expect(report.players.find(row => row.player.id === 'a')).toMatchObject({ matches: 0, wins: 0 });
   });
 });

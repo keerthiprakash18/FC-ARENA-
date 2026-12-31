@@ -14,6 +14,7 @@ import type {
   CreateTournamentTemplateDto,
 } from './dto/create-tournament-template.dto.js';
 import type { ReviewDeadlineCaseDto } from './dto/review-deadline-case.dto.js';
+import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from './fixture-deduplication.js';
 import { TournamentsService } from './tournaments.service.js';
 
 type TemplateConfig = {
@@ -205,15 +206,34 @@ export class TournamentToolsService {
   }
 
   async exportTournament(userId: string, tournamentId: string) {
+    const memberSelect = {
+      orderBy: [{ createdAt: 'asc' as const }, { userId: 'asc' as const }],
+      select: {
+        user: {
+          select: {
+            fullName: true,
+            player: { select: { identity: { select: { inGameName: true } } } },
+          },
+        },
+      },
+    };
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
       include: {
         fixtures: {
           orderBy: { sequence: 'asc' },
           include: {
-            homeRegistration: { select: { entryName: true } },
-            awayRegistration: { select: { entryName: true } },
-            match: { include: { confirmedResult: { select: { homeScore: true, awayScore: true, reviewedAt: true } } } },
+            homeRegistration: { select: { entryName: true, members: memberSelect } },
+            awayRegistration: { select: { entryName: true, members: memberSelect } },
+            match: {
+              select: {
+                status: true,
+                confirmedResultSubmissionId: true,
+                confirmedResult: {
+                  select: { id: true, status: true, homeScore: true, awayScore: true, reviewedAt: true },
+                },
+              },
+            },
           },
         },
         achievements: {
@@ -225,15 +245,43 @@ export class TournamentToolsService {
     if (!tournament) throw this.notFound('Tournament could not be found.');
     await this.authorization.assertCanManageTournamentPermission(userId, tournamentId, 'VIEW_REPORTS');
 
+    const resolveRegistrationName = (
+      reg: {
+        entryName: string | null;
+        members: Array<{
+          user: { fullName: string; player: { identity: { inGameName: string } | null } | null };
+        }>;
+      } | null,
+    ) => {
+      const explicit = reg?.entryName?.trim();
+      if (explicit) return explicit;
+      const names = (reg?.members ?? [])
+        .map((m) => m.user.player?.identity?.inGameName?.trim() || m.user.fullName)
+        .filter(Boolean);
+      return names.length > 0 ? names.join(' + ') : 'TBD';
+    };
+
+    const canonicalFixtures = deduplicateFixtureRecords(
+      tournament.fixtures,
+      tournament.competitionFormat,
+      tournament.legType,
+    ).filter((fixture) => fixture.status !== 'CANCELLED' && fixture.match?.status !== 'CANCELLED');
+
     const rows = [
       ['section', 'fixtureCode', 'round', 'home', 'away', 'homeScore', 'awayScore', 'verifiedAt'],
-      ...tournament.fixtures.map((fixture) => [
-        'result', fixture.fixtureCode, fixture.roundName, fixture.homeRegistration?.entryName ?? 'TBD',
-        fixture.awayRegistration?.entryName ?? 'TBD',
-        fixture.match?.confirmedResult?.homeScore?.toString() ?? '',
-        fixture.match?.confirmedResult?.awayScore?.toString() ?? '',
-        fixture.match?.confirmedResult?.reviewedAt?.toISOString() ?? '',
-      ]),
+      ...canonicalFixtures.map((fixture) => {
+        const result = isCanonicalCompletedFixture(fixture) ? fixture.match?.confirmedResult : null;
+        return [
+          'result',
+          fixture.fixtureCode,
+          fixture.roundName,
+          resolveRegistrationName(fixture.homeRegistration),
+          resolveRegistrationName(fixture.awayRegistration),
+          result?.homeScore?.toString() ?? '',
+          result?.awayScore?.toString() ?? '',
+          result?.reviewedAt?.toISOString() ?? '',
+        ];
+      }),
       [],
       ['section', 'awardType', 'title', 'recipient'],
       ...tournament.achievements.map((achievement) => ['award', achievement.type, achievement.title, achievement.user.fullName]),
@@ -275,9 +323,14 @@ export class TournamentToolsService {
     const deadlineCase = await this.prisma.fixtureDeadlineCase.findUnique({ where: { id: caseId } });
     if (!deadlineCase) throw this.notFound('Deadline case could not be found.');
     await this.authorization.assertCanManageTournamentPermission(userId, deadlineCase.tournamentId, 'MANAGE_RESULTS');
+    const isTerminal = dto.status === 'RESOLVED' || dto.status === 'WAIVED';
     const updated = await this.prisma.fixtureDeadlineCase.update({
       where: { id: caseId },
-      data: { status: dto.status, resolutionNote: dto.resolutionNote?.trim() || null, resolvedAt: new Date() },
+      data: {
+        status: dto.status,
+        resolutionNote: dto.resolutionNote?.trim() || null,
+        resolvedAt: isTerminal ? new Date() : null,
+      },
     });
     return { success: true, data: { case: updated }, error: null };
   }

@@ -59,6 +59,14 @@ describe('tournament leaderboard regressions', () => {
     expect(response.data.categories.topGoals).toMatchObject({ available: false, entries: [] });
   });
 
+  it('enables topGoals for DUO tournaments with duoAggregateEnabled', async () => {
+    const { prisma, service } = setup([statistic('p1', { goalsFor: 7 })], 'DUO');
+    prisma.tournament.findUnique.mockResolvedValue({ id: 'cup', leagueId: 'league', mode: 'DUO', duoAggregateEnabled: true });
+    const response = await service.getTournamentRankings('p1', 'cup');
+    expect(response.data.categories.topGoals.available).toBe(true);
+    expect(response.data.categories.topGoals.entries).toHaveLength(1);
+  });
+
   it('authorizes the league membership before reading statistics', async () => {
     const { service, prisma } = setup([]);
     prisma.leagueMember.findUnique.mockResolvedValue(null);

@@ -31,7 +31,7 @@ function harness(options: { played?: boolean; score?: boolean; fixtures?: number
     tournament: {
       findUnique: vi.fn().mockResolvedValue({
         id: 't-1', name: 'INTERNATIONAL FRIENDLIES',
-        status: 'REGISTRATION_CLOSED', wizardStep: 'PUBLISHED',
+        status: 'REGISTRATION_CLOSED', wizardStep: 'PUBLISHED', groupMode: 'MULTIPLE_GROUPS',
         fixturesGeneratedAt: new Date(), fixturesPublishedAt: new Date(),
       }),
       update: vi.fn().mockResolvedValue({}),
@@ -84,10 +84,24 @@ describe('tournament fixture reset safety', () => {
     expect(tx.fixture.deleteMany).toHaveBeenCalledWith({ where: { tournamentId: 't-1' } });
     expect(tx.tournament.update).toHaveBeenCalledWith({
       where: { id: 't-1' },
-      data: { fixturesGeneratedAt: null, fixturesPublishedAt: null, wizardStep: 'GROUPS' },
+      data: { status: 'REGISTRATION_CLOSED', fixturesGeneratedAt: null, fixturesPublishedAt: null, wizardStep: 'GROUPS' },
     });
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
     expect(auth.assertCanManageFixtures).toHaveBeenCalledTimes(1);
+  });
+
+  it('reverts ACTIVE single-group tournaments to REGISTRATION_CLOSED and FIXTURE_SETTINGS', async () => {
+    const { service, tx } = harness();
+    tx.tournament.findUnique.mockResolvedValueOnce({
+      id: 't-1', name: 'INTERNATIONAL FRIENDLIES',
+      status: 'ACTIVE', wizardStep: 'PUBLISHED', groupMode: 'SINGLE_GROUP',
+      fixturesGeneratedAt: new Date(), fixturesPublishedAt: new Date(),
+    });
+    await service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES');
+    expect(tx.tournament.update).toHaveBeenCalledWith({
+      where: { id: 't-1' },
+      data: { status: 'REGISTRATION_CLOSED', fixturesGeneratedAt: null, fixturesPublishedAt: null, wizardStep: 'FIXTURE_SETTINGS' },
+    });
   });
 
   it.each([{ played: true }, { score: true }])('refuses to wipe results or played activity (%j)', async options => {

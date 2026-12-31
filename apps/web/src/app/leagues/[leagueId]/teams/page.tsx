@@ -22,6 +22,7 @@ import {
   FcCrest,
   FcEmptyState,
   FcLoadingScreen,
+  FcNotice,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
@@ -101,6 +102,11 @@ export default function LeagueTeamsPage() {
       [],
     );
 
+  const [
+    partialWarning,
+    setPartialWarning,
+  ] = useState('');
+
 
   useEffect(() => {
     void (async () => {
@@ -138,6 +144,7 @@ export default function LeagueTeamsPage() {
             .data
             .tournaments;
 
+        const failedNames: string[] = [];
         const entryGroups =
           await Promise.all(
             tournaments.map(
@@ -166,11 +173,18 @@ export default function LeagueTeamsPage() {
                     }),
                   );
                 } catch {
+                  failedNames.push(tournament.name);
                   return [];
                 }
               },
             ),
           );
+
+        setPartialWarning(
+          failedNames.length > 0
+            ? `Some tournament teams could not be loaded: ${failedNames.join(', ')}. Refresh to retry.`
+            : '',
+        );
 
         setTeams(
           entryGroups.flat(),
@@ -225,6 +239,10 @@ export default function LeagueTeamsPage() {
             leagueId
           }
         />
+
+        {partialWarning ? (
+          <FcNotice tone="error">{partialWarning}</FcNotice>
+        ) : null}
 
 
         {teams.length ===

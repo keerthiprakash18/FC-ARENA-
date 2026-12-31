@@ -97,20 +97,26 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
       return { assetId: id, name: stored?.name ?? 'Unavailable player', price: stored?.price ?? 0 };
     });
   const missingSpent = missingPicks.reduce((sum, p) => sum + p.price, 0);
-  const roundById = new Map(detail.rounds.map(item => [item.id, item]));
-  const mySquadsOrdered = [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0));
-  const ownedPriceByAsset = new Map<string, number>();
-  for (const squad of mySquadsOrdered) {
-    const rndNum = roundById.get(squad.roundId)?.number ?? Infinity;
-    if (rndNum > round.number) continue;
-    const pickIds = new Set(squad.picks.map(p => p.assetId));
-    for (const key of ownedPriceByAsset.keys()) {
-      if (!pickIds.has(key)) ownedPriceByAsset.delete(key);
+  const roundById = useMemo(() => new Map(detail.rounds.map(item => [item.id, item])), [detail.rounds]);
+  const mySquadsOrdered = useMemo(
+    () => [...(detail.myEntry?.squads ?? [])].sort((a, b) => (roundById.get(a.roundId)?.number ?? 0) - (roundById.get(b.roundId)?.number ?? 0)),
+    [detail.myEntry?.squads, roundById],
+  );
+  const ownedPriceByAsset = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const squad of mySquadsOrdered) {
+      const rndNum = roundById.get(squad.roundId)?.number ?? Infinity;
+      if (rndNum > round.number) continue;
+      const pickIds = new Set(squad.picks.map(p => p.assetId));
+      for (const key of map.keys()) {
+        if (!pickIds.has(key)) map.delete(key);
+      }
+      for (const pick of squad.picks) {
+        if (!map.has(pick.assetId)) map.set(pick.assetId, pick.price);
+      }
     }
-    for (const pick of squad.picks) {
-      if (!ownedPriceByAsset.has(pick.assetId)) ownedPriceByAsset.set(pick.assetId, pick.price);
-    }
-  }
+    return map;
+  }, [mySquadsOrdered, roundById, round.number]);
   const effectivePrice = (asset: FantasyMarketAsset) => ownedPriceByAsset.has(asset.id)
     ? Math.min(asset.price, ownedPriceByAsset.get(asset.id)!)
     : asset.price;
@@ -123,8 +129,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
       const eff = ownedPriceByAsset.has(asset.id) ? Math.min(asset.price, ownedPriceByAsset.get(asset.id)!) : asset.price;
       return eff !== asset.price ? { ...asset, price: eff } : asset;
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detail.market, current?.id, previous?.id, round.number],
+    [detail.market, ownedPriceByAsset],
   );
   const lineByAsset = new Map((current?.breakdown ?? []).map(line => [line.assetId, line]));
   const scoredCardsAvailable = Boolean(current && (locked || (current.breakdown.some(line => line.appearances > 0 || line.points !== 0))));

@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { FantasyService } from '../fantasy/fantasy.service.js';
 import { refreshFantasyAfterResult } from '../results/fantasy-result-hook.js';
+import { AuthorizationService } from '../security/authorization.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 import {
   randomUUID,
@@ -61,6 +63,7 @@ export class DisputesService {
     private readonly realtime:
       MatchRealtimeService,
     @Optional() private readonly fantasy?: FantasyService,
+    @Optional() private readonly authorization?: AuthorizationService,
   ) {}
 
   async getMatchDisputes(
@@ -70,7 +73,6 @@ export class DisputesService {
     await this.assertMatchAccess(
       userId,
       matchId,
-      false,
     );
 
     const disputes =
@@ -101,7 +103,6 @@ export class DisputesService {
       await this.assertMatchAccess(
         userId,
         matchId,
-        true,
       );
 
     if (
@@ -140,33 +141,6 @@ export class DisputesService {
       });
     }
 
-    const existing =
-      await this.prisma.$queryRawUnsafe<
-        DisputeRow[]
-      >(
-        'SELECT * FROM "match_disputes" WHERE "matchId" = $1::uuid AND "raisedByUserId" = $2::uuid AND "status" = $3 LIMIT 1',
-        matchId,
-        userId,
-        'OPEN',
-      );
-
-    if (
-      existing.length > 0
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'OPEN_DISPUTE_EXISTS',
-
-          message:
-            'You already have an open dispute for this match.',
-        },
-      });
-    }
-
     const id =
       randomUUID();
 
@@ -181,50 +155,75 @@ export class DisputesService {
         ?.trim() ||
       null;
 
-    const inserted =
-      await this.prisma.$queryRawUnsafe<
-        DisputeRow[]
-      >(
-        'INSERT INTO "match_disputes" ("id","matchId","raisedByUserId","reason","evidenceUrl","status","createdAt","updatedAt") VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$7) RETURNING *',
-        id,
-        matchId,
-        userId,
-        reason,
-        evidenceUrl,
-        'OPEN',
-        now,
-      );
+    const inserted = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const currentMatch = await tx.match.findUnique({
+          where: { id: matchId },
+          select: { confirmedResultSubmissionId: true },
+        });
 
-    await this.prisma.auditLog.create({
-      data: {
-        actorUserId:
-          userId,
+        if (!currentMatch?.confirmedResultSubmissionId) {
+          throw new ConflictException({
+            success: false,
+            data: null,
 
-        action:
-          'MATCH_DISPUTE_RAISED',
+            error: {
+              code: 'CONFIRMED_RESULT_REQUIRED',
+              message:
+                'A dispute can be raised only after a result has been confirmed.',
+            },
+          });
+        }
 
-        targetType:
-          'MatchDispute',
-
-        targetId:
-          id,
-
-        scopeType:
-          'LEAGUE',
-
-        scopeId:
-          access.match.tournament
-            .leagueId,
-
-        metadata: {
+        const existing = await tx.$queryRawUnsafe<DisputeRow[]>(
+          'SELECT * FROM "match_disputes" WHERE "matchId" = $1::uuid AND "raisedByUserId" = $2::uuid AND "status" = $3 LIMIT 1',
           matchId,
-          evidenceUrl:
-            Boolean(
-              evidenceUrl,
-            ),
-        },
+          userId,
+          'OPEN',
+        );
+
+        if (existing.length > 0) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+
+            error: {
+              code: 'OPEN_DISPUTE_EXISTS',
+              message: 'You already have an open dispute for this match.',
+            },
+          });
+        }
+
+        const rows = await tx.$queryRawUnsafe<DisputeRow[]>(
+          'INSERT INTO "match_disputes" ("id","matchId","raisedByUserId","reason","evidenceUrl","status","createdAt","updatedAt") VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$7) RETURNING *',
+          id,
+          matchId,
+          userId,
+          reason,
+          evidenceUrl,
+          'OPEN',
+          now,
+        );
+
+        await tx.auditLog.create({
+          data: {
+            actorUserId: userId,
+            action: 'MATCH_DISPUTE_RAISED',
+            targetType: 'MatchDispute',
+            targetId: id,
+            scopeType: 'LEAGUE',
+            scopeId: access.match.tournament.leagueId,
+            metadata: {
+              matchId,
+              evidenceUrl: Boolean(evidenceUrl),
+            },
+          },
+        });
+
+        return rows;
       },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     refreshFantasyAfterResult(this.fantasy, access.match.tournamentId);
     this.realtime.publish(
@@ -254,73 +253,108 @@ export class DisputesService {
   async getAdminDisputes(
     userId: string,
   ) {
-    const adminRoles =
-      await this.prisma.leagueAdmin.findMany({
-        where: {
-          userId,
-        },
+    const baseSelect =
+      'SELECT d.*, u."fullName" AS "raisedByName", p."playerCode" AS "raisedByPlayerCode", pi."inGameName" AS "raisedByInGameName", r."fullName" AS "resolvedByName", t."name" AS "tournamentName", t."code" AS "tournamentCode", l."name" AS "leagueName", l."id" AS "leagueId", f."roundName" AS "roundName", f."fixtureCode" AS "fixtureCode" FROM "match_disputes" d JOIN "matches" m ON m."id" = d."matchId" JOIN "fixtures" f ON f."id" = m."fixtureId" JOIN "tournaments" t ON t."id" = m."tournamentId" JOIN "leagues" l ON l."id" = t."leagueId" JOIN "users" u ON u."id" = d."raisedByUserId" LEFT JOIN "players" p ON p."userId" = u."id" LEFT JOIN "player_identities" pi ON pi."playerId" = p."id" LEFT JOIN "users" r ON r."id" = d."resolvedByUserId"';
+    const orderBy =
+      ' ORDER BY CASE WHEN d."status" = \'OPEN\' THEN 0 ELSE 1 END, d."createdAt" DESC';
 
-        select: {
-          leagueId: true,
-        },
-      });
-
-    const leagueIds =
-      adminRoles.map(
-        (role) =>
-          role.leagueId,
+    if (this.authorization && (await this.authorization.isSuperAdmin(userId))) {
+      const disputes = await this.prisma.$queryRawUnsafe<DisputeRow[]>(
+        `${baseSelect}${orderBy}`,
       );
-
-    if (
-      leagueIds.length ===
-      0
-    ) {
       return {
         success: true,
-
-        data: {
-          disputes: [],
-        },
-
+        data: { disputes },
         error: null,
       };
     }
 
-    const placeholders =
-      leagueIds
-        .map(
-          (
-            _,
-            index,
-          ) =>
-            '$' +
-            String(
-              index + 1,
-            ) +
-            '::uuid',
-        )
+    const [adminRoles, tournamentRoles, scopedRoles] = await Promise.all([
+      this.prisma.leagueAdmin.findMany({
+        where: { userId },
+        select: { leagueId: true },
+      }),
+      this.prisma.tournamentAdmin?.findMany
+        ? this.prisma.tournamentAdmin.findMany({
+            where: { userId },
+            select: { tournamentId: true, role: true, permissions: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.roleAssignment?.findMany
+        ? this.prisma.roleAssignment.findMany({
+            where: { userId, role: 'TOURNAMENT_ADMIN' },
+            select: { scopeType: true, scopeId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const leagueIds = [
+      ...new Set([
+        ...adminRoles.map((role) => role.leagueId),
+        ...scopedRoles
+          .filter((role) => role.scopeType === 'LEAGUE')
+          .map((role) => role.scopeId),
+      ]),
+    ];
+
+    const tournamentIds = [
+      ...new Set([
+        ...tournamentRoles
+          .filter(
+            (role) =>
+              role.role === 'OWNER' ||
+              (role.permissions as string[]).some(
+                (permission) =>
+                  permission === 'VERIFY_SCORES' ||
+                  permission === 'MANAGE_RESULTS',
+              ),
+          )
+          .map((role) => role.tournamentId),
+        ...scopedRoles
+          .filter((role) => role.scopeType === 'TOURNAMENT')
+          .map((role) => role.scopeId),
+      ]),
+    ];
+
+    if (leagueIds.length === 0 && tournamentIds.length === 0) {
+      return {
+        success: true,
+        data: { disputes: [] },
+        error: null,
+      };
+    }
+
+    const conditions: string[] = [];
+    const params: string[] = [];
+
+    if (leagueIds.length > 0) {
+      const leaguePlaceholders = leagueIds
+        .map((id) => {
+          params.push(id);
+          return '$' + String(params.length) + '::uuid';
+        })
         .join(',');
+      conditions.push(`t."leagueId" IN (${leaguePlaceholders})`);
+    }
 
-    const query =
-      'SELECT d.*, u."fullName" AS "raisedByName", p."playerCode" AS "raisedByPlayerCode", pi."inGameName" AS "raisedByInGameName", r."fullName" AS "resolvedByName", t."name" AS "tournamentName", t."code" AS "tournamentCode", l."name" AS "leagueName", l."id" AS "leagueId", f."roundName" AS "roundName", f."fixtureCode" AS "fixtureCode" FROM "match_disputes" d JOIN "matches" m ON m."id" = d."matchId" JOIN "fixtures" f ON f."id" = m."fixtureId" JOIN "tournaments" t ON t."id" = m."tournamentId" JOIN "leagues" l ON l."id" = t."leagueId" JOIN "users" u ON u."id" = d."raisedByUserId" LEFT JOIN "players" p ON p."userId" = u."id" LEFT JOIN "player_identities" pi ON pi."playerId" = p."id" LEFT JOIN "users" r ON r."id" = d."resolvedByUserId" WHERE t."leagueId" IN (' +
-      placeholders +
-      ') ORDER BY CASE WHEN d."status" = \'OPEN\' THEN 0 ELSE 1 END, d."createdAt" DESC';
+    if (tournamentIds.length > 0) {
+      const tournamentPlaceholders = tournamentIds
+        .map((id) => {
+          params.push(id);
+          return '$' + String(params.length) + '::uuid';
+        })
+        .join(',');
+      conditions.push(`m."tournamentId" IN (${tournamentPlaceholders})`);
+    }
 
-    const disputes =
-      await this.prisma.$queryRawUnsafe<
-        DisputeRow[]
-      >(
-        query,
-        ...leagueIds,
-      );
+    const disputes = await this.prisma.$queryRawUnsafe<DisputeRow[]>(
+      `${baseSelect} WHERE ${conditions.join(' OR ')}${orderBy}`,
+      ...params,
+    );
 
     return {
       success: true,
-
-      data: {
-        disputes,
-      },
-
+      data: { disputes },
       error: null,
     };
   }
@@ -350,83 +384,65 @@ export class DisputesService {
       throw this.disputeNotFound();
     }
 
-    await this.assertLeagueAdmin(
+    await this.assertCanManageDispute(
       adminUserId,
       dispute.leagueId,
+      dispute.tournamentId,
     );
-
-    if (
-      dispute.status !==
-      'OPEN'
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'DISPUTE_ALREADY_CLOSED',
-
-          message:
-            'This dispute has already been resolved or rejected.',
-        },
-      });
-    }
 
     const now =
       new Date();
 
-    const updated =
-      await this.prisma.$queryRawUnsafe<
-        DisputeRow[]
-      >(
-        'UPDATE "match_disputes" SET "status" = $1, "resolutionNote" = $2, "resolvedByUserId" = $3::uuid, "resolvedAt" = $4, "updatedAt" = $4 WHERE "id" = $5::uuid RETURNING *',
-        dto.status,
-        dto.resolutionNote.trim(),
-        adminUserId,
-        now,
-        disputeId,
-      );
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorUserId:
+    const updated = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const rows = await tx.$queryRawUnsafe<DisputeRow[]>(
+          'UPDATE "match_disputes" SET "status" = $1, "resolutionNote" = $2, "resolvedByUserId" = $3::uuid, "resolvedAt" = $4, "updatedAt" = $4 WHERE "id" = $5::uuid AND "status" = \'OPEN\' RETURNING *',
+          dto.status,
+          dto.resolutionNote.trim(),
           adminUserId,
-
-        action:
-          dto.status ===
-          'RESOLVED'
-            ? 'MATCH_DISPUTE_RESOLVED'
-            : 'MATCH_DISPUTE_REJECTED',
-
-        targetType:
-          'MatchDispute',
-
-        targetId:
+          now,
           disputeId,
+        );
 
-        scopeType:
-          'LEAGUE',
+        if (rows.length === 0) {
+          throw new ConflictException({
+            success: false,
+            data: null,
 
-        scopeId:
-          dispute.leagueId,
+            error: {
+              code: 'DISPUTE_ALREADY_CLOSED',
+              message: 'This dispute has already been resolved or rejected.',
+            },
+          });
+        }
 
-        beforeData: {
-          status:
-            dispute.status,
-        },
+        await tx.auditLog.create({
+          data: {
+            actorUserId: adminUserId,
+            action:
+              dto.status === 'RESOLVED'
+                ? 'MATCH_DISPUTE_RESOLVED'
+                : 'MATCH_DISPUTE_REJECTED',
+            targetType: 'MatchDispute',
+            targetId: disputeId,
+            scopeType: 'LEAGUE',
+            scopeId: dispute.leagueId,
+            beforeData: {
+              status: 'OPEN',
+            },
+            afterData: {
+              status: dto.status,
+            },
+            metadata: {
+              matchId: dispute.matchId,
+            },
+          },
+        });
 
-        afterData: {
-          status:
-            dto.status,
-        },
-
-        metadata: {
-          matchId:
-            dispute.matchId,
-        },
+        return rows;
       },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     refreshFantasyAfterResult(this.fantasy, dispute.tournamentId);
     this.realtime.publish(
@@ -460,7 +476,6 @@ export class DisputesService {
   private async assertMatchAccess(
     userId: string,
     matchId: string,
-    allowAdmin: boolean,
   ) {
     const match =
       await this.prisma.match.findUnique({
@@ -531,35 +546,11 @@ export class DisputesService {
         userId,
       );
 
-    const admin =
-      allowAdmin
-        ? await this.prisma.leagueAdmin.findUnique({
-            where: {
-              leagueId_userId: {
-                leagueId:
-                  match.tournament
-                    .leagueId,
-
-                userId,
-              },
-            },
-          })
-        : await this.prisma.leagueAdmin.findUnique({
-            where: {
-              leagueId_userId: {
-                leagueId:
-                  match.tournament
-                    .leagueId,
-
-                userId,
-              },
-            },
-          });
-
-    const isAdmin =
-      Boolean(
-        admin,
-      );
+    const isAdmin = await this.canManageDispute(
+      userId,
+      match.tournament.leagueId,
+      match.tournamentId,
+    );
 
     if (
       !isParticipant &&
@@ -586,31 +577,43 @@ export class DisputesService {
     };
   }
 
-  private async assertLeagueAdmin(
+  private async canManageDispute(
     userId: string,
     leagueId: string,
-  ) {
-    const role =
-      await this.prisma.leagueAdmin.findUnique({
-        where: {
-          leagueId_userId: {
-            leagueId,
-            userId,
-          },
-        },
-      });
+    tournamentId: string,
+  ): Promise<boolean> {
+    if (this.authorization) {
+      if (await this.authorization.isLeagueAdmin(userId, leagueId)) return true;
+      if (await this.authorization.hasTournamentPermission(userId, tournamentId, 'VERIFY_SCORES')) return true;
+      if (await this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_RESULTS')) return true;
+      return false;
+    }
 
-    if (!role) {
+    const role = await this.prisma.leagueAdmin.findUnique({
+      where: {
+        leagueId_userId: {
+          leagueId,
+          userId,
+        },
+      },
+    });
+
+    return Boolean(role);
+  }
+
+  private async assertCanManageDispute(
+    userId: string,
+    leagueId: string,
+    tournamentId: string,
+  ) {
+    if (!(await this.canManageDispute(userId, leagueId, tournamentId))) {
       throw new ForbiddenException({
         success: false,
         data: null,
 
         error: {
-          code:
-            'LEAGUE_ADMIN_REQUIRED',
-
-          message:
-            'League Admin access is required.',
+          code: 'LEAGUE_ADMIN_REQUIRED',
+          message: 'League or Tournament Admin access is required.',
         },
       });
     }

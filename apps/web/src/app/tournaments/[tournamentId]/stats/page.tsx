@@ -311,7 +311,7 @@ export default function TournamentStatsPage() {
                     }
                     className="grid grid-cols-[auto_1fr_auto] items-center gap-4 p-4 sm:grid-cols-[auto_1fr_auto_auto_auto]"
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.035] text-xs font-black text-[var(--theme-text-secondary)]">
+                    <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] text-xs font-black text-[var(--theme-text-secondary)]">
                       {
                         index +
                         1
@@ -324,7 +324,7 @@ export default function TournamentStatsPage() {
                       }
                     </p>
 
-                    <p className="text-sm font-black text-sky-300">
+                    <p className="text-sm font-black text-sky-700 dark:text-[#7dd3fc]">
                       {
                         row.points
                       } pts

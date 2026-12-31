@@ -829,7 +829,7 @@ export default function TournamentSettingsPage() {
 
 
         {message ? (
-          <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-4 text-sm text-emerald-300">
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.08] p-4 text-sm font-medium text-emerald-800 dark:border-emerald-400/25 dark:text-emerald-300">
             {
               message
             }
@@ -837,7 +837,7 @@ export default function TournamentSettingsPage() {
         ) : null}
 
         {error ? (
-          <div className="rounded-2xl border border-red-400/20 bg-red-400/[0.05] p-4 text-sm text-red-300">
+          <div className="rounded-2xl border border-red-500/35 bg-red-500/[0.08] p-4 text-sm font-medium text-red-700 dark:border-red-400/25 dark:text-red-300">
             {
               error
             }
@@ -930,7 +930,7 @@ export default function TournamentSettingsPage() {
               href={
                 `/tournaments/${tournamentId}/wizard/setup`
               }
-              className="mt-5 inline-flex rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+              className="theme-primary-button mt-5 inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
             >
               Continue Setup Wizard
             </Link>
@@ -962,18 +962,18 @@ export default function TournamentSettingsPage() {
             <p className="theme-muted mt-3 text-sm leading-6">Use Start Fresh with Existing Teams when possible to preserve the original tournament history. Reset actions can remove unplayed group draws or fixtures; their existing server-side safety checks and confirmation steps still apply.</p>
             <div className="mt-4 space-y-4">
         {tournament.isLeagueAdmin ? (
-          <FcPanel className="border border-emerald-300 bg-emerald-50 p-5 text-slate-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-slate-100">
-            <p className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-200">
+          <FcPanel className="border border-emerald-500/35 border-l-4 border-l-emerald-500 bg-[var(--theme-elevated)] p-5 text-[var(--theme-text)]">
+            <p className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Restart Draw Without Losing Results
             </p>
             <h2 className="mt-2 text-xl font-black">Start Fresh With Existing Teams</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Wrong groups, fixtures or tournament draw? Create a new tournament
               with the same approved teams evenly distributed into editable groups, ready for a fresh
               balanced draw. Works even if the previous tournament has played
               matches, submitted results, disputes or statistics.
             </p>
-            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-[var(--theme-elevated)] dark:text-slate-100">
+            <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3 text-sm font-semibold leading-6 text-[var(--theme-text)]">
               No scores are deleted. The original tournament remains available
               for history. The fresh tournament has a new code and link, so
               players must use the new tournament going forward.
@@ -982,7 +982,7 @@ export default function TournamentSettingsPage() {
               type="button"
               disabled={busy}
               onClick={() => void restartWithExistingTeams()}
-              className="mt-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-black text-white disabled:opacity-50 sm:w-auto"
+              className="mt-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-black text-white hover:bg-emerald-600 disabled:opacity-50 sm:w-auto"
             >
               {busy ? 'Preparing...' : 'Start Fresh Draw (Keep Results Safe)'}
             </button>
@@ -990,21 +990,21 @@ export default function TournamentSettingsPage() {
         ) : null}
 
         {tournament.isLeagueAdmin ? (
-          <FcPanel className="border border-rose-400 bg-rose-50 p-5 text-slate-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-slate-100">
-            <p className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-200">
+          <FcPanel className="border border-rose-500/35 border-l-4 border-l-rose-500 bg-[var(--theme-elevated)] p-5 text-[var(--theme-text)]">
+            <p className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
               Full Tournament Draw Reset
             </p>
             <h2 className="mt-2 text-xl font-black">Start Group Draw From Scratch</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Wrong groups and fixtures? Remove the entire existing group
               draw and schedule in one action, then create a new group setup
               and generate fresh matches.
             </p>
-            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-800 dark:bg-[var(--theme-elevated)] dark:text-slate-100">
+            <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3 text-sm font-semibold leading-6 text-[var(--theme-text)]">
               Keeps the tournament, all registered players and approved teams.
               Clears group names, team assignments, fixtures, schedules and draw progress.
             </p>
-            <p className="mt-3 text-sm font-semibold leading-6 text-rose-800 dark:text-rose-200">
+            <p className="mt-3 text-sm font-semibold leading-6 text-rose-700 dark:text-rose-300">
               If scores, match results, disputes or recorded statistics exist,
               reset is blocked to protect player history. This action is irreversible.
             </p>
@@ -1012,7 +1012,7 @@ export default function TournamentSettingsPage() {
               type="button"
               disabled={busy}
               onClick={() => void resetCompleteGroupDraw()}
-              className="mt-4 min-h-12 w-full rounded-xl bg-rose-700 px-4 py-3 text-sm font-black text-white disabled:opacity-50 sm:w-auto"
+              className="mt-4 min-h-12 w-full rounded-xl bg-rose-700 px-4 py-3 text-sm font-black text-white hover:bg-rose-600 disabled:opacity-50 sm:w-auto"
             >
               {busy ? 'Checking Tournament...' : 'Reset All Groups & Fixtures'}
             </button>
@@ -1020,17 +1020,17 @@ export default function TournamentSettingsPage() {
         ) : null}
 
         {tournament.isLeagueAdmin ? (
-          <FcPanel className="border border-rose-300 bg-rose-50 p-5 text-slate-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-slate-100">
-            <p className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-200">
+          <FcPanel className="border border-rose-500/35 border-l-4 border-l-rose-500 bg-[var(--theme-elevated)] p-5 text-[var(--theme-text)]">
+            <p className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
               Fixture Management
             </p>
             <h2 className="mt-2 text-xl font-black">Reset Fixtures &amp; Start Again</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
+            <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Delete the existing draw and schedules, then generate fresh fixtures
               in the Tournament Wizard. Teams, registrations and groups stay
               intact. This action cannot be undone.
             </p>
-            <p className="mt-2 text-sm font-semibold leading-6 text-rose-800 dark:text-rose-200">
+            <p className="mt-2 text-sm font-semibold leading-6 text-rose-700 dark:text-rose-300">
               To protect player results, resets are blocked after a match starts,
               any score or dispute is submitted, or statistics are recorded.
             </p>
@@ -1100,7 +1100,7 @@ export default function TournamentSettingsPage() {
                         'open',
                       )
                     }
-                    className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-black text-[#031019] disabled:opacity-40"
+                    className="theme-primary-button min-h-11 rounded-xl px-4 py-3 text-sm font-black disabled:opacity-40"
                   >
                     Open Registration
                   </button>
@@ -1110,7 +1110,7 @@ export default function TournamentSettingsPage() {
 
 
             <FcPanel className="p-5 sm:p-6">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-700 dark:text-[#7dd3fc]">
                 Scheduling Rules
               </p>
 
@@ -1132,7 +1132,7 @@ export default function TournamentSettingsPage() {
                     defaultValue={
                       tournament.dailyMatchLimit
                     }
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                    className="theme-input rounded-xl border px-4 py-3"
                   />
                 </label>
 
@@ -1146,7 +1146,7 @@ export default function TournamentSettingsPage() {
                     type="number"
                     min="1"
                     defaultValue={tournament.resultDeadlineHours}
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                    className="theme-input rounded-xl border px-4 py-3"
                   />
                 </label>
 
@@ -1162,7 +1162,7 @@ export default function TournamentSettingsPage() {
                     defaultValue={
                       tournament.matchesPerParticipantPerDay
                     }
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                    className="theme-input rounded-xl border px-4 py-3"
                   />
                 </label>
 
@@ -1178,7 +1178,7 @@ export default function TournamentSettingsPage() {
                     defaultValue={
                       tournament.matchDurationMinutes
                     }
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                    className="theme-input rounded-xl border px-4 py-3"
                   />
                 </label>
 
@@ -1187,7 +1187,7 @@ export default function TournamentSettingsPage() {
                     disabled={
                       busy
                     }
-                    className="rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#031019] disabled:opacity-40"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black disabled:opacity-40"
                   >
                     Save Scheduling Rules
                   </button>
@@ -1196,34 +1196,34 @@ export default function TournamentSettingsPage() {
             </FcPanel>
 
             <FcPanel className="p-5 sm:p-6">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-700 dark:text-[#7dd3fc]">
                 Organizer Tools
               </p>
               <p className="mt-2 text-sm text-[var(--theme-text-secondary)]">
                 Preview a schedule before applying it. The planner respects daily capacity, participant limits and result deadlines.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <button type="button" disabled={busy} onClick={() => void runSmartSchedule(false)} className="rounded-xl border border-sky-400/30 px-4 py-3 text-sm font-black text-sky-300 disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void runSmartSchedule(false)} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black text-sky-700 disabled:opacity-40 dark:border-sky-400/35 dark:text-[#7dd3fc]">
                   Preview Smart Schedule
                 </button>
-                <button type="button" disabled={busy} onClick={() => void runSmartSchedule(true)} className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019] disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void runSmartSchedule(true)} className="theme-primary-button min-h-11 rounded-xl px-4 py-3 text-sm font-black disabled:opacity-40">
                   Apply Schedule
                 </button>
-                <button type="button" disabled={busy} onClick={() => void saveTemplate()} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-200 disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void saveTemplate()} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black disabled:opacity-40">
                   Save as Template
                 </button>
-                <button type="button" disabled={busy} onClick={() => void exportVerifiedResults()} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-200 disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void exportVerifiedResults()} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black disabled:opacity-40">
                   Export Verified CSV
                 </button>
-                <button type="button" disabled={busy} onClick={() => void loadDeadlineCases()} className="rounded-xl border border-sky-400/20 px-4 py-3 text-sm font-black text-[var(--theme-primary)] disabled:opacity-40">
+                <button type="button" disabled={busy} onClick={() => void loadDeadlineCases()} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black text-[var(--theme-primary)] disabled:opacity-40">
                   Review Deadlines
                 </button>
               </div>
 
               {smartSchedule ? (
                 <div className="mt-5 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.04] p-4">
-                    <p className="text-xs font-black uppercase tracking-wider text-emerald-300">Proposed slots</p>
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.08] p-4">
+                    <p className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Proposed slots</p>
                     <p className="mt-2 text-2xl font-black">{smartSchedule.proposals.length}</p>
                     <ul className="mt-3 space-y-1 text-xs text-[var(--theme-text-secondary)]">
                       {smartSchedule.proposals.slice(0, 5).map((proposal) => (
@@ -1231,7 +1231,7 @@ export default function TournamentSettingsPage() {
                       ))}
                     </ul>
                   </div>
-                  <div className="rounded-2xl border border-sky-400/20 bg-sky-400/[0.04] p-4">
+                  <div className="rounded-2xl border border-sky-500/30 bg-sky-500/[0.08] p-4">
                     <p className="text-xs font-black uppercase tracking-wider text-[var(--theme-primary)]">Conflicts requiring attention</p>
                     <p className="mt-2 text-2xl font-black">{smartSchedule.conflicts.length}</p>
                     <ul className="mt-3 space-y-1 text-xs text-[var(--theme-text-secondary)]">
@@ -1246,15 +1246,15 @@ export default function TournamentSettingsPage() {
               {deadlineCases.length ? (
                 <div className="mt-5 space-y-2">
                   {deadlineCases.map((deadlineCase) => (
-                    <div key={deadlineCase.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 p-4 text-sm">
+                    <div key={deadlineCase.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm">
                       <div>
                         <p className="font-black">{deadlineCase.fixture.fixtureCode} · {deadlineCase.fixture.homeRegistration?.entryName ?? 'TBD'} vs {deadlineCase.fixture.awayRegistration?.entryName ?? 'TBD'}</p>
                         <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">Due {new Date(deadlineCase.dueAt).toLocaleString()} · {deadlineCase.status}</p>
                       </div>
                       {deadlineCase.status === 'OPEN' ? (
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => void reviewDeadlineCase(deadlineCase.id, 'RESOLVED')} className="rounded-lg bg-emerald-400 px-3 py-2 text-xs font-black text-[#031019]">Resolve</button>
-                          <button type="button" onClick={() => void reviewDeadlineCase(deadlineCase.id, 'WAIVED')} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-black">Waive</button>
+                          <button type="button" onClick={() => void reviewDeadlineCase(deadlineCase.id, 'RESOLVED')} className="theme-primary-button min-h-9 rounded-lg px-3 py-2 text-xs font-black">Resolve</button>
+                          <button type="button" onClick={() => void reviewDeadlineCase(deadlineCase.id, 'WAIVED')} className="theme-secondary-button min-h-9 rounded-lg border px-3 py-2 text-xs font-black">Waive</button>
                         </div>
                       ) : null}
                     </div>
@@ -1340,7 +1340,7 @@ export default function TournamentSettingsPage() {
                                 'approve',
                               )
                             }
-                            className="rounded-xl bg-emerald-400 px-4 py-2 text-sm font-black text-[#031019] disabled:opacity-40"
+                            className="theme-primary-button min-h-10 rounded-xl px-4 py-2 text-sm font-black disabled:opacity-40"
                           >
                             Approve
                           </button>
@@ -1356,7 +1356,7 @@ export default function TournamentSettingsPage() {
                                 'reject',
                               )
                             }
-                            className="rounded-xl border border-red-400/20 px-4 py-2 text-sm font-black text-red-300 disabled:opacity-40"
+                            className="min-h-10 rounded-xl border border-red-500/35 px-4 py-2 text-sm font-black text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300"
                           >
                             Reject
                           </button>

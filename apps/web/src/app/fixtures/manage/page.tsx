@@ -115,7 +115,7 @@ export default function FixtureManagementPage() {
           action={
             <Link
               href="/fixtures/generate"
-              className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+              className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
             >
               Create Fixtures
             </Link>
@@ -186,7 +186,7 @@ export default function FixtureManagementPage() {
                       href={
                         `/tournaments/${tournament.id}/fixtures`
                       }
-                      className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+                      className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
                     >
                       Manage Schedule
                     </Link>
@@ -195,7 +195,7 @@ export default function FixtureManagementPage() {
                       href={
                         `/tournaments/${tournament.id}/settings`
                       }
-                      className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-300"
+                      className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-4 py-3 text-sm font-black"
                     >
                       Tournament Settings
                     </Link>
@@ -206,7 +206,7 @@ export default function FixtureManagementPage() {
                         href={
                           `/fixtures/generate`
                         }
-                        className="rounded-xl border border-emerald-400/20 px-4 py-3 text-sm font-black text-emerald-300"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm font-black text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300"
                       >
                         Fixture Generator
                       </Link>

@@ -270,10 +270,10 @@ function TournamentHonoursGuide() {
         <details className="fc-awards-explanation mt-2">
           <summary className="theme-secondary-text text-sm font-medium">Where are my awards?</summary>
         <p className="theme-secondary-text mt-2 text-sm leading-6">
-          Select a tournament → open its <strong className="text-slate-200">Awards</strong> tab for live races and official player trophies.
-          For DUO / TEAM competitions, official <strong className="text-slate-200">Team Golden Boot</strong> and
-          <strong className="text-slate-200"> Team Defensive Record</strong> appear in that completed tournament&apos;s
-          <strong className="text-slate-200"> Summary → Team Trophy Archive</strong>.
+          Select a tournament → open its <strong className="theme-text font-semibold">Awards</strong> tab for live races and official player trophies.
+          For DUO / TEAM competitions, official <strong className="theme-text font-semibold">Team Golden Boot</strong> and
+          <strong className="theme-text font-semibold"> Team Defensive Record</strong> appear in that completed tournament&apos;s
+          <strong className="theme-text font-semibold"> Summary → Team Trophy Archive</strong>.
           No winner is declared from a provisional race.
         </p>
         </details>
@@ -887,14 +887,14 @@ export default function AwardsPage() {
           </div>
 
           <FcPanel className="premium-awards-leader overflow-hidden">
-            <div className="border-b border-white/[0.07] p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
+            <div className="border-b border-[var(--theme-border)] p-5">
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 {qualifiedLeader ? 'Current Leader' : 'Top Qualifying Player'}
               </p>
 
               {leader ? (
                 <div className="mt-4 flex items-center gap-4">
-                  <div className="relative h-14 w-14 overflow-hidden rounded-full border border-sky-300/40 bg-white/[0.05]">
+                  <div className="relative h-14 w-14 overflow-hidden rounded-full border border-sky-400/40 bg-[var(--theme-elevated)]">
                     {leader.profileImageUrl ? (
                       <Image
                         src={
@@ -906,7 +906,7 @@ export default function AwardsPage() {
                         sizes="56px"
                       />
                     ) : (
-                        <div className="grid h-full w-full place-items-center text-xl">
+                        <div className="grid h-full w-full place-items-center text-[var(--theme-primary)]">
                           <FcIcon name="award" size={28} />
                       </div>
                     )}
@@ -919,7 +919,7 @@ export default function AwardsPage() {
                       )}
                     </p>
 
-                    <p className="mt-1 font-mono text-[10px] text-[var(--theme-text-secondary)]">
+                    <p className="mt-1 font-mono text-[11px] text-[var(--theme-text-secondary)]">
                       {
                         leader.playerCode ||
                         'FC Arena Player'
@@ -928,13 +928,13 @@ export default function AwardsPage() {
                   </div>
 
                   <div className="text-right">
-                    <p className="text-3xl font-black text-[var(--theme-primary)]">
+                    <p className="text-3xl font-black tabular-nums text-[var(--theme-primary)]">
                       {
                         leader.rating
                       }
                     </p>
 
-                    <p className="text-[10px] font-bold uppercase tracking-widest theme-muted">
+                    <p className="text-[11px] font-bold uppercase tracking-widest theme-muted">
                       / 100
                     </p>
                   </div>
@@ -951,7 +951,7 @@ export default function AwardsPage() {
               ) : null}
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-[var(--theme-border)]">
               {rankings
                 .slice(
                   0,
@@ -971,7 +971,7 @@ export default function AwardsPage() {
                           ? `/awards/ballon/${data.currentBallon.season.id}/players/${row.userId}`
                           : '/awards'
                       }
-                      className="grid grid-cols-[32px_auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition hover:bg-white/[0.025]"
+                      className="grid grid-cols-[32px_auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition hover:bg-[var(--theme-primary-soft)]"
                     >
                       <span
                         className="text-center text-sm font-black text-[var(--theme-primary)]"
@@ -992,7 +992,7 @@ export default function AwardsPage() {
                         )}
                       </span>
 
-                      <span className="text-xs font-black text-slate-300">
+                      <span className="text-xs font-black tabular-nums text-[var(--theme-text-secondary)]">
                         {
                           row.rating
                         }
@@ -1003,11 +1003,11 @@ export default function AwardsPage() {
                           row.rankChange &&
                           row.rankChange >
                             0
-                            ? 'text-xs font-bold text-emerald-400'
+                            ? 'text-xs font-bold text-[var(--theme-success)]'
                             : row.rankChange &&
                                 row.rankChange <
                                   0
-                              ? 'text-xs font-bold text-red-400'
+                              ? 'text-xs font-bold text-[var(--theme-danger)]'
                               : 'text-xs font-bold theme-muted'
                         }
                       >
@@ -1067,7 +1067,7 @@ export default function AwardsPage() {
               </p>
 
               {adminMessage ? (
-                <p className="mt-3 text-sm font-bold text-emerald-400">
+                <p className="mt-3 text-sm font-bold text-[var(--theme-success)]">
                   ✓ {
                     adminMessage
                   }
@@ -1075,7 +1075,7 @@ export default function AwardsPage() {
               ) : null}
 
               {adminError ? (
-                <p className="mt-3 text-sm font-bold text-red-400">
+                <p className="mt-3 text-sm font-bold text-[var(--theme-danger)]">
                   {
                     adminError
                   }
@@ -1089,7 +1089,7 @@ export default function AwardsPage() {
               !data
                 ?.currentBallon ? (
                 <label className="grid gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.15em] text-[var(--theme-text-secondary)]">
+                  <span className="text-[11px] font-black uppercase tracking-[0.15em] text-[var(--theme-text-secondary)]">
                     Ballon League
                   </span>
 
@@ -1111,7 +1111,7 @@ export default function AwardsPage() {
                         '',
                       );
                     }}
-                    className="min-h-11 rounded-xl border border-white/10 bg-[#121821] px-4 text-sm font-black outline-none"
+                    className="theme-input min-h-11 rounded-xl border px-4 text-sm font-semibold outline-none"
                   >
                     {adminLeagues.map(
                       (
@@ -1146,7 +1146,7 @@ export default function AwardsPage() {
                   ?.currentBallon ? (
                   <Link
                     href="/admin/ballon"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-400 px-5 text-sm font-black text-[#04130d]"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--theme-success)]/40 bg-[var(--theme-success-soft)] px-5 text-sm font-black text-[var(--theme-success)]"
                   >
                     ● Ballon is LIVE
                   </Link>
@@ -1161,7 +1161,7 @@ export default function AwardsPage() {
                         draftSeason.id,
                       )
                     }
-                    className="min-h-11 rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {adminBusy
                       ? 'Starting...'
@@ -1177,7 +1177,7 @@ export default function AwardsPage() {
                     onClick={() =>
                       void quickCreateAndStart()
                     }
-                    className="min-h-11 rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600 to-sky-600 px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-950/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {adminBusy
                       ? 'Starting...'
@@ -1187,7 +1187,7 @@ export default function AwardsPage() {
 
                 <Link
                   href="/admin/ballon"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.025] px-5 text-sm font-black text-slate-300 transition hover:border-sky-400/25"
+                  className="theme-secondary-button inline-flex min-h-11 items-center justify-center rounded-xl border px-5 text-sm font-semibold"
                 >
                   Advanced Settings
                 </Link>
@@ -1296,9 +1296,9 @@ export default function AwardsPage() {
                     key={
                       award.id
                     }
-                    className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
+                    className="flex items-center gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3"
                   >
-                    <div className="relative h-10 w-10 overflow-hidden rounded-full bg-white/[0.05]">
+                    <div className="relative h-10 w-10 overflow-hidden rounded-full bg-[var(--theme-surface)]">
                       {award
                         .player
                         .profileImageUrl ? (
@@ -1429,20 +1429,21 @@ export default function AwardsPage() {
           href="/discover"
           className="group block"
         >
-          <FcPanel className="h-full border-sky-400/15 p-5 transition group-hover:border-sky-300/35">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+          <FcPanel className="h-full border-sky-400/20 p-5 transition group-hover:border-sky-300/45">
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
               Discover competitions
             </p>
 
-            <h2 className="mt-2 text-xl font-black">
-              ⌕ Search FC Arena
+            <h2 className="mt-2 flex items-center gap-2 text-xl font-black">
+              <FcIcon name="search" size={20} className="text-[var(--theme-primary)]" />
+              <span>Search FC Arena</span>
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
               Find players, Leagues, Tournaments and Ballon seasons across FC Arena.
             </p>
 
-            <p className="mt-4 text-sm font-black text-sky-400">
+            <p className="mt-4 text-sm font-black text-[var(--theme-primary)]">
               Open Discover →
             </p>
           </FcPanel>

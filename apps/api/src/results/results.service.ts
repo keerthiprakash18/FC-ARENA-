@@ -1429,7 +1429,12 @@ export class ResultsService {
       if (aggregate) applyStandingAdjustment(aggregate, adjustment);
     }
     const adjustmentsByEntry = tableOffsetsByEntry;
-    const canManageAdjustments = await this.authorization.canManageStandings(userId, tournamentId).catch(() => false);
+    const canManageAdjustments = await this.authorization.canManageStandings(userId, tournamentId).catch((error: unknown) => {
+      if (error instanceof ForbiddenException || (error as { status?: number })?.status === 403) {
+        return false;
+      }
+      throw error;
+    });
 
     const rows =
       registrations.map(
@@ -1701,7 +1706,7 @@ export class ResultsService {
     const created = await this.prisma.$transactionWithRetry(async (tx) => {
       const tournament = await tx.tournament.findUnique({
         where: { id: tournamentId },
-        select: { status: true },
+        select: { status: true, format: true },
       });
       if (!tournament || ['COMPLETED', 'CANCELLED'].includes(tournament.status)) {
         throw new ConflictException({
@@ -1752,7 +1757,10 @@ export class ResultsService {
             error: { code: 'MATCH_NOT_FOUND', message: 'Match could not be found in this tournament.' },
           });
         }
-        if ((goalsForDelta !== 0 || goalsAgainstDelta !== 0) && (!match.confirmedResultSubmissionId || match.fixture.phase === 'PLAYOFF')) {
+        if (
+          (goalsForDelta !== 0 || goalsAgainstDelta !== 0) &&
+          (!match.confirmedResultSubmissionId || match.fixture.phase === 'PLAYOFF' || tournament.format === 'KNOCKOUT')
+        ) {
           throw new BadRequestException({
             success: false,
             data: null,

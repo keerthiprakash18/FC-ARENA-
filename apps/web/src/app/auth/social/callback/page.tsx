@@ -84,7 +84,7 @@ export default function SocialCallbackPage() {
     });
   }, []);
   function finish(data: Session, search: string) {
-    establishLoginSession(data.accessToken, data.expiresIn);
+    establishLoginSession(data.accessToken, data.expiresIn, data.user);
     applyThemePreference(data.user.themePreference);
     router.replace(signedInDestination(data.user, search));
   }

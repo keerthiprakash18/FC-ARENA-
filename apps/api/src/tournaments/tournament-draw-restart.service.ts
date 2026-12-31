@@ -80,7 +80,10 @@ export class TournamentDrawRestartService {
             select: {
               id: true, entryName: true, entryLogoUrl: true, sortOrder: true,
               registeredByUserId: true,
-              members: { select: { userId: true } },
+              members: {
+            orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+            select: { userId: true, createdAt: true },
+          },
             },
           },
           groups: { select: { id: true }, orderBy: { position: 'asc' } },
@@ -223,6 +226,7 @@ export class TournamentDrawRestartService {
           registrationId: entries[index].id,
           userId: member.userId,
           tournamentId: fresh.id,
+          ...(member.createdAt ? { createdAt: member.createdAt } : {}),
         })),
       );
       if (members.length > 0) await tx.tournamentRegistrationMember.createMany({ data: members });

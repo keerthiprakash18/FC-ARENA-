@@ -7,7 +7,7 @@ import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { confirmNamedDeletion } from "@/components/fc/confirmation-provider";
 import Link from "next/link";
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app/app-shell";
 
@@ -113,7 +113,7 @@ function toneForStatus(status: string) {
   return "emerald" as const;
 }
 
-export default function TournamentsPage() {
+function TournamentsPageContent() {
   const searchParams = useSearchParams();
   const [user, setUser] = useState<CurrentUser | null>(null);
 
@@ -478,5 +478,13 @@ export default function TournamentsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function TournamentsPage() {
+  return (
+    <Suspense fallback={<FcLoadingScreen label="Loading Tournaments..." />}>
+      <TournamentsPageContent />
+    </Suspense>
   );
 }

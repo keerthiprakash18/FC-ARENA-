@@ -723,9 +723,9 @@ export default function TournamentTeamsPage() {
               </div>
 
               {currentMatchAdmin ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+                <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300">
+                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">
                       Active Match Admin
                     </p>
 
@@ -747,13 +747,13 @@ export default function TournamentTeamsPage() {
                         currentMatchAdmin.id,
                       )
                     }
-                    className="inline-flex min-h-9 items-center justify-center rounded-[9px] border border-red-400/25 px-3 text-xs font-semibold text-red-300 disabled:opacity-40"
+                    className="inline-flex min-h-9 items-center justify-center rounded-[9px] border border-red-500/35 px-3 text-xs font-semibold text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300"
                   >
                     Remove
                   </button>
                 </div>
               ) : (
-                <span className="rounded-xl border border-white/10 px-4 py-3 text-xs font-semibold text-[var(--theme-text-secondary)]">
+                <span className="rounded-xl border border-[var(--theme-border)] px-4 py-3 text-xs font-semibold text-[var(--theme-text-secondary)]">
                   Not assigned
                 </span>
               )}
@@ -788,7 +788,7 @@ export default function TournamentTeamsPage() {
                   href={
                     `/tournaments/${tournamentId}/registration`
                   }
-                  className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-white/10 px-4 text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-white"
+                  className="theme-secondary-button inline-flex min-h-11 items-center justify-center rounded-[10px] border px-4 text-sm font-black transition"
                 >
                   Registrations
                 </Link>
@@ -798,7 +798,7 @@ export default function TournamentTeamsPage() {
                     href={
                       `/tournaments/${tournamentId}/wizard/teams`
                     }
-                    className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-sky-400 px-4 text-sm font-black text-[#031019]"
+                    className="theme-primary-button inline-flex min-h-11 items-center justify-center rounded-[10px] px-4 text-sm font-black"
                   >
                     + Add / Manage Teams
                   </Link>
@@ -826,7 +826,7 @@ export default function TournamentTeamsPage() {
 
         <TeamListExport tournamentId={tournamentId} approvedCount={entries.filter(entry => entry.status === 'APPROVED').length} />
         {entries.length > 0 ? <label id="tournament-teams" className="grid scroll-mt-24 gap-2 text-sm font-semibold">Find a team or player
-          <input type="search" value={teamSearch} onChange={event => setTeamSearch(event.target.value)} placeholder="Team name, player name or ID" className="min-h-11 w-full rounded-xl border border-white/10 bg-transparent px-4 text-sm" />
+          <input type="search" value={teamSearch} onChange={event => setTeamSearch(event.target.value)} placeholder="Team name, player name or ID" className="theme-input min-h-11 w-full rounded-xl border px-4 text-sm" />
           <span className="text-xs font-normal text-[var(--theme-text-secondary)]" role="status">{filteredEntries.length} of {entries.length} teams · Open a card for players and actions</span>
         </label> : null}
         {entries.length ===
@@ -879,7 +879,7 @@ export default function TournamentTeamsPage() {
                               )
                           }
                           placeholder="https://..."
-                          className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
+                          className="theme-input rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60"
                         />
                       </label>}
 
@@ -889,7 +889,7 @@ export default function TournamentTeamsPage() {
                           disabled={
                             busy
                           }
-                          className="rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-black text-[#03150f] disabled:opacity-40"
+                          className="theme-primary-button min-h-10 rounded-xl px-4 py-2.5 text-xs font-black disabled:opacity-40"
                         >
                           {busy
                             ? 'Saving...'
@@ -906,7 +906,7 @@ export default function TournamentTeamsPage() {
                               null,
                             )
                           }
-                          className="rounded-xl border border-white/10 px-4 py-2.5 text-xs font-black text-[var(--theme-text-secondary)] disabled:opacity-40"
+                          className="theme-secondary-button min-h-10 rounded-xl border px-4 py-2.5 text-xs font-black disabled:opacity-40"
                         >
                           Cancel
                         </button>
@@ -914,10 +914,10 @@ export default function TournamentTeamsPage() {
                     </form>
                   ) : (
                     <>
-                      <div className="space-y-2 border-t border-white/10 pt-3">
+                      <div className="space-y-2 border-t border-[var(--theme-border)] pt-3">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[10.5px] font-black uppercase tracking-[0.1em] text-[var(--theme-text-secondary)]">Registered players</p>
-                          <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300">{entry.members.length}</span>
+                          <span className="rounded-full border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-[#7dd3fc]">{entry.members.length}</span>
                         </div>
                         {entry.members.length ? entry.members.map((member, index) => {
                           const displayName = member.user.player?.identity?.inGameName || member.user.fullName;
@@ -929,14 +929,14 @@ export default function TournamentTeamsPage() {
                             <Link
                               key={member.user.id}
                               href={`/discover/players/${member.user.id}`}
-                              className="flex items-center gap-3 rounded-2xl border border-[var(--theme-border)] bg-gradient-to-br from-[#0e1b33] to-[#091222] px-3 py-2.5 text-slate-100 transition hover:border-sky-400/55"
+                              className="flex items-center gap-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2.5 text-[var(--theme-text)] transition hover:border-sky-500/50 dark:border-[#38bdf8]/20 dark:bg-[#081320] dark:hover:border-[#38bdf8]/50"
                             >
                               <span
                                 aria-hidden="true"
                                 className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[11px] font-black ${
                                   isCaptain
-                                    ? 'border-sky-300/60 bg-sky-500/20 text-sky-100'
-                                    : 'border-slate-500/45 bg-[var(--theme-surface)] text-slate-200'
+                                    ? 'border-sky-500/50 bg-sky-500/12 text-sky-800 dark:border-[#7dd3fc]/60 dark:bg-[#38bdf8]/18 dark:text-[#bae6fd]'
+                                    : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text)]'
                                 }`}
                               >
                                 {badge}
@@ -946,8 +946,8 @@ export default function TournamentTeamsPage() {
                                   {tournament.mode === 'TEAM' || tournament.mode === 'DUO' ? (
                                     <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
                                       isCaptain
-                                        ? 'border border-blue-400/45 bg-blue-600/35 text-blue-200'
-                                        : 'border border-slate-500/35 bg-slate-700/55 text-slate-300'
+                                        ? 'border border-sky-500/40 bg-sky-500/12 text-sky-800 dark:border-[#38bdf8]/45 dark:bg-[#38bdf8]/18 dark:text-[#bae6fd]'
+                                        : 'border border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]'
                                     }`}>
                                       {roleLabel}
                                     </span>
@@ -956,7 +956,7 @@ export default function TournamentTeamsPage() {
                                     {member.user.player?.playerCode || 'FC Arena player'}
                                   </span>
                                 </div>
-                                <p className="mt-0.5 truncate text-sm font-extrabold text-white">{displayName}</p>
+                                <p className="mt-0.5 truncate text-sm font-extrabold text-[var(--theme-text)]">{displayName}</p>
                               </div>
                               <span aria-hidden="true" className="text-base font-bold text-[var(--theme-text-secondary)]">›</span>
                             </Link>
@@ -974,7 +974,7 @@ export default function TournamentTeamsPage() {
                       ) : null}
 
                       {entry.canManageLogo ? (
-                        <div className="mt-4 border-t border-white/[0.06] pt-4">
+                        <div className="mt-4 border-t border-[var(--theme-border)] pt-4">
                           <p className="mb-3 text-[10px] font-black uppercase tracking-[0.12em] theme-muted">
                             Team Logo
                           </p>
@@ -1005,7 +1005,7 @@ export default function TournamentTeamsPage() {
 
 
                       {tournament.canManageAdmins ? (
-                        <div className="mt-4 space-y-2 border-t border-white/[0.06] pt-4">
+                        <div className="mt-4 space-y-2 border-t border-[var(--theme-border)] pt-4">
                           <p className="text-[10px] font-black uppercase tracking-[0.12em] theme-muted">
                             Match Admin Access
                           </p>
@@ -1032,7 +1032,7 @@ export default function TournamentTeamsPage() {
                                     key={
                                       member.user.id
                                     }
-                                    className="flex flex-col gap-2 rounded-xl border border-white/[0.07] bg-black/10 p-3 sm:flex-row sm:items-center sm:justify-between"
+                                    className="flex flex-col gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 sm:flex-row sm:items-center sm:justify-between"
                                   >
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-2">
@@ -1043,7 +1043,7 @@ export default function TournamentTeamsPage() {
                                         </p>
 
                                         {assignment ? (
-                                          <span className="rounded-full border border-emerald-400/25 bg-emerald-400/[0.07] px-2 py-1 text-[9px] font-black text-emerald-300">
+                                          <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[9px] font-black text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300">
                                             MATCH ADMIN
                                           </span>
                                         ) : null}
@@ -1067,7 +1067,7 @@ export default function TournamentTeamsPage() {
                                             assignment.id,
                                           )
                                         }
-                                        className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-red-400/25 bg-red-400/[0.04] px-3.5 text-xs font-semibold text-red-300 disabled:opacity-40"
+                                        className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-red-500/35 bg-red-500/[0.06] px-3.5 text-xs font-semibold text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300"
                                       >
                                         Remove Match Admin
                                       </button>
@@ -1085,7 +1085,7 @@ export default function TournamentTeamsPage() {
                                             member.user.id,
                                           )
                                         }
-                                        className="inline-flex min-h-10 items-center justify-center rounded-[10px] bg-sky-400 px-3.5 text-xs font-black text-[#031019] disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="theme-primary-button inline-flex min-h-10 items-center justify-center rounded-[10px] px-3.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-40"
                                       >
                                         {currentMatchAdmin
                                           ? 'Remove Current Admin First'
@@ -1107,7 +1107,7 @@ export default function TournamentTeamsPage() {
 
                       {tournament.canManageParticipants &&
                       canManageEntries ? (
-                        <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
+                        <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--theme-border)] pt-4">
                           {!isDuo && <button
                             type="button"
                             disabled={
@@ -1118,7 +1118,7 @@ export default function TournamentTeamsPage() {
                                 entry,
                               )
                             }
-                            className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-white/10 px-3.5 text-xs font-semibold text-[var(--theme-text-secondary)] transition hover:text-white disabled:opacity-40"
+                            className="theme-secondary-button inline-flex min-h-10 items-center justify-center rounded-[10px] border px-3.5 text-xs font-semibold transition disabled:opacity-40"
                           >
                             Edit Team
                           </button>}
@@ -1133,7 +1133,7 @@ export default function TournamentTeamsPage() {
                                 entry,
                               )
                             }
-                            className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-red-400/30 bg-red-400/[0.04] px-3.5 text-xs font-semibold text-red-300 transition hover:bg-red-400/[0.08] disabled:opacity-40"
+                            className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-red-500/35 bg-red-500/[0.06] px-3.5 text-xs font-semibold text-red-700 transition hover:bg-red-500/[0.12] disabled:opacity-40 dark:border-red-400/30 dark:text-red-300"
                           >
                             Delete Team
                           </button>

@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -85,11 +86,24 @@ export interface LiveRankingRow
 
 @Injectable()
 export class BallonService {
+  private readonly logger = new Logger(BallonService.name);
+
   constructor(
     private readonly prisma:
       PrismaService,
     @Optional() private readonly cache?: RedisCacheService,
   ) {}
+
+  private async invalidateBallonCache() {
+    if (!this.cache) return;
+    try {
+      await this.cache.delByPrefix('ballon:v1:');
+    } catch (error) {
+      this.logger.warn(
+        `Failed to invalidate Ballon cache: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   async createSeason(
     userId: string,
@@ -328,6 +342,8 @@ export class BallonService {
         },
       });
 
+    await this.invalidateBallonCache();
+
     return {
       success: true,
       data: {
@@ -388,6 +404,8 @@ export class BallonService {
             new Date(),
         },
       });
+
+    await this.invalidateBallonCache();
 
     return {
       success: true,
@@ -464,6 +482,8 @@ export class BallonService {
             'FINALIZING',
         },
       });
+
+    await this.invalidateBallonCache();
 
     return {
       success: true,
@@ -742,6 +762,8 @@ export class BallonService {
       },
     );
 
+    await this.invalidateBallonCache();
+
     return this.getSeason(
       userId,
       seasonId,
@@ -800,6 +822,8 @@ export class BallonService {
         },
       });
 
+    await this.invalidateBallonCache();
+
     return {
       success: true,
       data: {
@@ -844,6 +868,8 @@ export class BallonService {
         id: season.id,
       },
     });
+
+    await this.invalidateBallonCache();
 
     return {
       success: true,
@@ -2076,32 +2102,27 @@ export class BallonService {
       );
     }
 
+    const matchOrderTime = (match: any): number => {
+      const candidate =
+        match.fixture?.scheduledAt ??
+        match.fixture?.createdAt ??
+        match.createdAt ??
+        match.confirmedResult?.reviewedAt ??
+        match.confirmedResult?.updatedAt ??
+        match.updatedAt;
+      return candidate instanceof Date ? candidate.getTime() : 0;
+    };
+
     canonical.sort(
       (
         first,
         second,
-      ) => {
-        const firstAt =
-          first.confirmedResult
-            ?.reviewedAt ??
-          first.confirmedResult
-            ?.updatedAt ??
-          first.updatedAt;
-
-        const secondAt =
-          second.confirmedResult
-            ?.reviewedAt ??
-          second.confirmedResult
-            ?.updatedAt ??
-          second.updatedAt;
-
-        return (
-          firstAt.getTime() -
-            secondAt.getTime() ||
-          first.fixture.sequence -
-            second.fixture.sequence
-        );
-      },
+      ) =>
+        matchOrderTime(first) -
+          matchOrderTime(second) ||
+        (first.fixture?.sequence ?? 0) -
+          (second.fixture?.sequence ?? 0) ||
+        String(first.id ?? '').localeCompare(String(second.id ?? '')),
     );
 
     const aggregates =
@@ -2368,6 +2389,9 @@ export class BallonService {
       draw: boolean;
       roundName: string;
       eventAt: Date;
+      orderTime: number;
+      sequence: number;
+      matchId: string;
     };
 
     const eventsByUser =
@@ -2390,6 +2414,43 @@ export class BallonService {
       );
     };
 
+    const knownMembersById = new Map<string, any>();
+    const missingFrozenIds = new Set<string>();
+    for (const match of canonical) {
+      const result = match.confirmedResult;
+      const homeMembers = match.fixture.homeRegistration?.members ?? [];
+      const awayMembers = match.fixture.awayRegistration?.members ?? [];
+      for (const member of [...homeMembers, ...awayMembers]) {
+        if (!knownMembersById.has(member.userId)) {
+          knownMembersById.set(member.userId, member);
+        }
+      }
+      if (!result) continue;
+      for (const userId of [
+        ...resultPlayerIds(result, 'home', homeMembers),
+        ...resultPlayerIds(result, 'away', awayMembers),
+      ]) {
+        if (!knownMembersById.has(userId)) missingFrozenIds.add(userId);
+      }
+    }
+    const fetchedFrozenUsers =
+      missingFrozenIds.size > 0
+        ? await this.usersForIds([...missingFrozenIds])
+        : new Map<string, any>();
+    const resolveMember = (userId: string) => {
+      const existing = knownMembersById.get(userId);
+      if (existing) return existing;
+      const user = fetchedFrozenUsers.get(userId);
+      return {
+        userId,
+        user: user ?? {
+          id: userId,
+          fullName: 'Player',
+          player: null,
+        },
+      };
+    };
+
     for (
       const match
       of canonical
@@ -2409,11 +2470,7 @@ export class BallonService {
           ?.members ??
         [];
 
-      if (
-        !result ||
-        homeMembers.length === 0 ||
-        awayMembers.length === 0
-      ) {
+      if (!result) {
         continue;
       }
 
@@ -2447,6 +2504,9 @@ export class BallonService {
         mode: tournament.mode as 'SOLO' | 'DUO' | 'TEAM',
         roundName: match.fixture.roundName ?? '',
         eventAt,
+        orderTime: matchOrderTime(match),
+        sequence: match.fixture?.sequence ?? 0,
+        matchId: String(match.id ?? ''),
       } as const;
 
       // New-format Duo and Team fixtures persist every verified individual game.
@@ -2456,14 +2516,19 @@ export class BallonService {
       // Legacy fixtures without individual-game data retain the team-level fallback.
       const homeFrozenIds = resultPlayerIds(result, 'home', homeMembers);
       const awayFrozenIds = resultPlayerIds(result, 'away', awayMembers);
-      const homeFrozenSet = new Set(homeFrozenIds);
-      const awayFrozenSet = new Set(awayFrozenIds);
+      if (homeFrozenIds.length === 0 || awayFrozenIds.length === 0) {
+        continue;
+      }
       const homeRoster = homeFrozenIds.map(userId => ({ userId }));
       const awayRoster = awayFrozenIds.map(userId => ({ userId }));
 
       let homeDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
       let awayDuoGoals: ReturnType<typeof duoSideGoals> | null = null;
-      if (['DUO', 'TEAM'].includes(tournament.mode) && tournament.duoAggregateEnabled) {
+      if (
+        ['DUO', 'TEAM'].includes(tournament.mode) &&
+        tournament.duoAggregateEnabled &&
+        result.duoGames != null
+      ) {
         try {
           const games = validateDuoAggregate(
             tournament,
@@ -2485,12 +2550,11 @@ export class BallonService {
         }
       }
 
-      for (const member of homeMembers) {
-        if (!homeFrozenSet.has(member.userId)) continue;
-        const personalGoals = homeDuoGoals?.get(member.userId);
+      for (const userId of homeFrozenIds) {
+        const personalGoals = homeDuoGoals?.get(userId);
         const goalsFor = personalGoals?.scored ?? result.homeScore;
         const goalsAgainst = personalGoals?.conceded ?? result.awayScore;
-        queue(member, {
+        queue(resolveMember(userId), {
           ...baseEvent,
           goalsFor,
           goalsAgainst,
@@ -2499,12 +2563,11 @@ export class BallonService {
         });
       }
 
-      for (const member of awayMembers) {
-        if (!awayFrozenSet.has(member.userId)) continue;
-        const personalGoals = awayDuoGoals?.get(member.userId);
+      for (const userId of awayFrozenIds) {
+        const personalGoals = awayDuoGoals?.get(userId);
         const goalsFor = personalGoals?.scored ?? result.awayScore;
         const goalsAgainst = personalGoals?.conceded ?? result.homeScore;
-        queue(member, {
+        queue(resolveMember(userId), {
           ...baseEvent,
           goalsFor,
           goalsAgainst,
@@ -2518,7 +2581,13 @@ export class BallonService {
       Number(season.maximumMatches) || 40;
 
     for (const events of eventsByUser.values()) {
-      for (const event of events.slice(-maximumMatches)) {
+      const sortedEvents = [...events].sort(
+        (first, second) =>
+          first.orderTime - second.orderTime ||
+          first.sequence - second.sequence ||
+          first.matchId.localeCompare(second.matchId),
+      );
+      for (const event of sortedEvents.slice(-maximumMatches)) {
         apply(
           event.member,
           event.tournamentId,
@@ -2702,15 +2771,14 @@ export class BallonService {
       ]);
 
     for (const squad of fantasySquads) {
-      const candidateDates = [
-        squad.round.lastScoredAt,
-        squad.round.lockedAt,
-        squad.round.deadlineAt,
-      ].filter((dt): dt is Date => dt instanceof Date);
-      const inSeasonWindow = candidateDates.some(
-        (dt) => dt >= season.startAt && dt <= endBoundary,
-      );
-      if (!inSeasonWindow) {
+      // Use one canonical round timestamp so a round locked in Season 1 and
+      // re-scored in Season 2 is never double-counted across both seasons.
+      const canonicalRoundAt = squad.round.lockedAt ?? squad.round.deadlineAt;
+      if (
+        !(canonicalRoundAt instanceof Date) ||
+        canonicalRoundAt < season.startAt ||
+        canonicalRoundAt > endBoundary
+      ) {
         continue;
       }
       const aggregate = aggregates.get(squad.entry.managerUserId);

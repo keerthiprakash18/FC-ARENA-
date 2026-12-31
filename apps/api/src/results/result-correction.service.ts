@@ -19,7 +19,8 @@ import { rebuildTournamentStatisticsInTransaction } from './rebuild-tournament-s
 import { duoGamesJson, validateDuoAggregate } from './duo-aggregate.js';
 import { duoReplacementAliases, validateDuoFixtureResult } from './duo-progress.js';
 import { resultPlayerIds } from './result-roster.js';
-import { uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
+import { isUclLeg, uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
+import { COIN_ECONOMY, creditArenaCoinsIdempotent } from '../experience/coin-economy.js';
 
 type Outcome = 'W' | 'D' | 'L';
 
@@ -486,6 +487,8 @@ export class ResultCorrectionService {
           },
         });
 
+        await this.resettlePredictions(tx, match.id, dto.homeScore, dto.awayScore);
+
         await this.rebuildTournamentStatistics(
           tx,
           match.tournamentId,
@@ -780,10 +783,25 @@ export class ResultCorrectionService {
           data: {
             confirmedResultSubmissionId:
               null,
+            // Intentionally cleared so reversing returns the match to a clean state
+            // for fresh submission; assertSavedDuoGamesMatch rejects stale saved games.
+            // Use correctResult to amend individual game scores in place.
             duoGameProgress: Prisma.DbNull,
 
             status:
               restoredMatchStatus,
+          },
+        });
+
+        await tx.matchPrediction.updateMany({
+          where: {
+            matchId: match.id,
+            status: { in: ['WON', 'LOST'] },
+          },
+          data: {
+            status: 'PENDING',
+            rewardCoins: 0,
+            settledAt: null,
           },
         });
 
@@ -984,6 +1002,20 @@ export class ResultCorrectionService {
       });
     }
 
+    if (
+      isUclLeg(targetFixture) &&
+      (targetFixture.match?.homeReadyAt || targetFixture.match?.awayReadyAt)
+    ) {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'DOWNSTREAM_MATCH_LOCKED',
+          message: `This result cannot be changed because the downstream ${outcomeLabel} tie already has ready confirmations.`,
+        },
+      });
+    }
+
     const existing =
       targetSlot ===
         'HOME'
@@ -1089,11 +1121,52 @@ export class ResultCorrectionService {
     return calculateResultDelta(goalsFor, goalsAgainst);
   }
 
+  private async resettlePredictions(
+    tx: any,
+    matchId: string,
+    homeScore: number,
+    awayScore: number,
+  ) {
+    if (!tx.matchPrediction?.findMany) return;
+    const winningPick =
+      homeScore > awayScore ? 'HOME' : awayScore > homeScore ? 'AWAY' : 'DRAW';
+    const predictions = await tx.matchPrediction.findMany({
+      where: {
+        matchId,
+        status: { in: ['PENDING', 'WON', 'LOST'] },
+      },
+      select: { id: true, userId: true, pick: true, status: true },
+    });
+    const now = new Date();
+    for (const pred of predictions) {
+      const won = pred.pick === winningPick;
+      const nextStatus = won ? 'WON' : 'LOST';
+      await tx.matchPrediction.updateMany({
+        where: { id: pred.id, status: pred.status },
+        data: {
+          status: nextStatus,
+          rewardCoins: won ? COIN_ECONOMY.predictionWin : 0,
+          settledAt: now,
+        },
+      });
+      if (won && pred.status !== 'WON') {
+        await creditArenaCoinsIdempotent(
+          tx,
+          pred.userId,
+          'PREDICTION_WIN',
+          `prediction:${matchId}`,
+          COIN_ECONOMY.predictionWin,
+        );
+      }
+    }
+  }
+
   private async reopenCompletedTournament(tx: any, tournamentId: string, status: string) {
     if (status !== 'COMPLETED') return;
-    // Completion awards are derived from confirmed results. A correction must
-    // not leave the old champion/boot/glove visible as if they were still final.
+    // Completion awards and published summaries are derived from confirmed results.
+    // A correction must not leave old champions/awards/summaries visible as final.
     await tx.achievement.deleteMany({ where: { tournamentId } });
+    await tx.tournamentSummary.deleteMany({ where: { tournamentId } });
     await tx.tournament.update({
       where: { id: tournamentId }, data: { status: 'ACTIVE', completedAt: null },
     });

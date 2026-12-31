@@ -39,12 +39,17 @@ interface ConfiguredFeed {
 export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private onCacheInvalidate?: () => void;
   private readonly logger = new Logger(FcMobileSyncService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  setCacheInvalidator(callback: () => void) {
+    this.onCacheInvalidate = callback;
+  }
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.FC_MOBILE_SYNC_ENABLED !== 'true') {
@@ -256,22 +261,18 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
       take: 50,
     });
     for (const reminder of dueReminders) {
-      const dedupeKey = `fc-mobile-reminder:${reminder.itemId}:${reminder.userId}`;
-      await this.prisma.notification.upsert({
-        where: { dedupeKey },
-        create: {
-          userId: reminder.userId,
+      await this.notifications
+        .createForUser(reminder.userId, {
           type: 'ANNOUNCEMENT_PUBLISHED',
           title: 'FC Mobile event starting',
           message: `${reminder.item.title} is live now. Open FC Mobile Hub for details and source link.`,
           href: '/events',
           entityType: 'FcMobileItem',
           entityId: reminder.item.id,
-          dedupeKey,
+          dedupeKey: `fc-mobile-reminder:${reminder.itemId}`,
           eventAt: now,
-        },
-        update: {},
-      });
+        })
+        .catch(() => {});
       await this.prisma.fcMobileReminder.update({
         where: { itemId_userId: { itemId: reminder.itemId, userId: reminder.userId } },
         data: { notifiedAt: now },
@@ -449,19 +450,26 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
 
       await this.expireAndNotify(startedAt, [...expiredCodesSet]);
       const finishedAt = new Date();
+      const status =
+        errors.length === 0
+          ? 'PASS'
+          : candidatesByHash.size === 0 && publishedCount === 0
+            ? 'FAILED'
+            : 'PARTIAL';
       await this.prisma.fcMobileSyncRun.update({
         where: { id: run.id },
         data: {
           finishedAt,
-          status: errors.length && publishedCount === 0 && candidatesByHash.size === 0 ? 'PARTIAL' : 'PASS',
+          status,
           fetchedCount,
           publishedCount,
           rejectedCount,
           errorSummary: errors.length ? errors.join('; ').slice(0, 500) : null,
         },
       });
-      this.logger.log(`FC Mobile sync (${trigger}): fetched=${fetchedCount} published=${publishedCount} rejected=${rejectedCount} expired=${expiredCodesSet.size}`);
-      return { skipped: false, fetchedCount, publishedCount, rejectedCount, expiredSeen: expiredCodesSet.size, errors };
+      this.onCacheInvalidate?.();
+      this.logger.log(`FC Mobile sync (${trigger}): status=${status} fetched=${fetchedCount} published=${publishedCount} rejected=${rejectedCount} expired=${expiredCodesSet.size}`);
+      return { skipped: false, status, fetchedCount, publishedCount, rejectedCount, expiredSeen: expiredCodesSet.size, errors };
     } catch (err) {
       const msg = err instanceof Error ? err.message.slice(0, 480) : 'Unknown sync error';
       await this.prisma.fcMobileSyncRun.update({
@@ -477,30 +485,39 @@ export class FcMobileSyncService implements OnModuleInit, OnModuleDestroy {
 
   private async notifyNewRedeemCode(itemId: string, code: string) {
     try {
-      const users = await this.prisma.user.findMany({
-        where: { status: 'ACTIVE' },
-        select: { id: true },
-        take: 1000,
-      });
       const now = new Date();
-      for (let i = 0; i < users.length; i += 20) {
-        const batch = users.slice(i, i + 20);
-        await Promise.all(
-          batch.map((u) =>
-            this.notifications
-              .createForUser(u.id, {
-                type: 'ANNOUNCEMENT_PUBLISHED',
-                title: `New Redeem Code: ${code}`,
-                message: `Claim ${code} before it expires — tap to copy and redeem at EA.`,
-                href: '/events?tab=CODES',
-                entityType: 'FC_MOBILE_ITEM',
-                entityId: itemId,
-                dedupeKey: `fc-mobile-code:${itemId}`,
-                eventAt: now,
-              })
-              .catch(() => {}),
-          ),
-        );
+      let cursor: string | undefined;
+      const pageSize = 200;
+      while (true) {
+        const users = await this.prisma.user.findMany({
+          where: { status: 'ACTIVE' },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+          take: pageSize,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        });
+        if (users.length === 0) break;
+        for (let i = 0; i < users.length; i += 20) {
+          const batch = users.slice(i, i + 20);
+          await Promise.all(
+            batch.map((u) =>
+              this.notifications
+                .createForUser(u.id, {
+                  type: 'ANNOUNCEMENT_PUBLISHED',
+                  title: `New Redeem Code: ${code}`,
+                  message: `Claim ${code} before it expires — tap to copy and redeem at EA.`,
+                  href: '/events?tab=CODES',
+                  entityType: 'FC_MOBILE_ITEM',
+                  entityId: itemId,
+                  dedupeKey: `fc-mobile-code:${itemId}`,
+                  eventAt: now,
+                })
+                .catch(() => {}),
+            ),
+          );
+        }
+        if (users.length < pageSize) break;
+        cursor = users[users.length - 1].id;
       }
     } catch (err) {
       this.logger.warn(`Redeem code alert skipped: ${err instanceof Error ? err.message : 'error'}`);

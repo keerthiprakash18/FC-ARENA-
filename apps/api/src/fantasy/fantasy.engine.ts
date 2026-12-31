@@ -171,7 +171,8 @@ export function liveFixtureAssetPoints(
     };
   }
   const sideGames = fixture.games.filter(game => asset.memberIds.includes(home ? game.homePlayerId : game.awayPlayerId));
-  const used = sideGames.length ? sideGames : fixture.games;
+  if (!sideGames.length) return null;
+  const used = sideGames;
   const individual = used.reduce((total, game) => total + performancePoints(
     home ? game.homeGoals : game.awayGoals, home ? game.awayGoals : game.homeGoals, rules, false), 0) / used.length;
   const scored = fixture.games.reduce((sum, g) => sum + (home ? g.homeGoals : g.awayGoals), 0);
@@ -408,9 +409,25 @@ export function minConstrainedSquadCost(
   if (!maxPerClub || maxPerClub <= 0) return minFormationCost(usable, size, formation);
   const posCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
   const clubCounts = new Map<string, number>();
+  const suffixPosCount: Array<Record<FantasyPosition, number>> = Array.from(
+    { length: usable.length + 1 },
+    () => ({ GK: 0, DEF: 0, MID: 0, FWD: 0 }),
+  );
+  for (let i = usable.length - 1; i >= 0; i--) {
+    const prev = suffixPosCount[i + 1];
+    const curr = suffixPosCount[i];
+    curr.GK = prev.GK;
+    curr.DEF = prev.DEF;
+    curr.MID = prev.MID;
+    curr.FWD = prev.FWD;
+    curr[usable[i].position!] += 1;
+  }
+  const MAX_SEARCH_STEPS = 50_000;
+  let steps = 0;
   let best = Infinity;
   const search = (idx: number, picked: number, cost: number) => {
     if (cost >= best) return;
+    if (++steps > MAX_SEARCH_STEPS) return;
     const need = size - picked;
     if (need === 0) {
       if (FANTASY_POSITIONS.every(p => posCounts[p] >= formation[p].min)) best = cost;
@@ -418,12 +435,27 @@ export function minConstrainedSquadCost(
     }
     if (usable.length - idx < need) return;
     let minStill = 0;
-    for (const p of FANTASY_POSITIONS) if (posCounts[p] < formation[p].min) minStill += formation[p].min - posCounts[p];
+    const remainingPos = suffixPosCount[idx];
+    for (const p of FANTASY_POSITIONS) {
+      if (posCounts[p] < formation[p].min) {
+        const deficit = formation[p].min - posCounts[p];
+        if (remainingPos[p] < deficit) return;
+        minStill += deficit;
+      }
+    }
     if (minStill > need) return;
-    // Lower bound using cheapest remaining items.
+    // Tight lower bound using cheapest remaining items that still fit position & club caps.
     let lb = cost;
-    for (let k = 0; k < need; k++) lb += usable[idx + k].price;
-    if (lb >= best) return;
+    let lbPicked = 0;
+    for (let k = idx; k < usable.length && lbPicked < need; k++) {
+      const candidate = usable[k];
+      const candidatePos = candidate.position!;
+      if (posCounts[candidatePos] >= formation[candidatePos].max) continue;
+      if (candidate.registrationId && (clubCounts.get(candidate.registrationId) ?? 0) >= maxPerClub) continue;
+      lb += candidate.price;
+      lbPicked++;
+    }
+    if (lbPicked < need || lb >= best) return;
     const item = usable[idx];
     const pos = item.position!;
     const club = item.registrationId;
@@ -449,14 +481,16 @@ export function validateSelection(assetIds: string[], captain: string, vice: str
   let cost = 0;
   const roleCounts: Record<FantasyPosition, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
   const clubCounts = new Map<string, { count: number; name: string }>();
-  let allTyped = true;
   for (const id of assetIds) {
     const asset = assets.find(item => item.id === id);
     if (!asset?.available) throw new BadRequestException('One or more selections are unavailable for this round.');
     if (asset.memberIds.includes(manager)) throw new BadRequestException('You cannot select yourself or your own partnership/team.');
     cost += asset.price;
-    if (asset.position) roleCounts[asset.position]++;
-    else allTyped = false;
+    if (asset.position) {
+      roleCounts[asset.position]++;
+    } else if (formation) {
+      throw new BadRequestException('Every selected player must have an assigned position for formation validation.');
+    }
     if (maxPerClub && maxPerClub > 0 && asset.registrationId) {
       const prev = clubCounts.get(asset.registrationId);
       const nextCount = (prev?.count ?? 0) + 1;
@@ -467,7 +501,7 @@ export function validateSelection(assetIds: string[], captain: string, vice: str
       }
     }
   }
-  if (formation && allTyped) {
+  if (formation) {
     for (const pos of FANTASY_POSITIONS) {
       const rule = formation[pos];
       if (roleCounts[pos] < rule.min) throw new BadRequestException(`Select at least ${rule.min} ${pos} player${rule.min === 1 ? '' : 's'} for your squad.`);

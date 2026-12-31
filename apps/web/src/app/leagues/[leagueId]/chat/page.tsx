@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AppShell } from '@/components/app/app-shell';
 import { LeagueNavigation } from '@/components/leagues/league-navigation';
 import { FcPageHeader } from '@/components/fc/fc-ui';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import {
   authenticatedRequest,
   getCurrentUser,
@@ -58,25 +59,43 @@ export default function LeagueGroupChatPage() {
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
+  const activeLeagueIdRef = useRef(leagueId);
+  activeLeagueIdRef.current = leagueId;
+  const loadAbortRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const requestLeagueId = leagueId;
     try {
       const [me, res] = await Promise.all([
-        getCurrentUser(),
+        getCurrentUser({ signal }),
         authenticatedRequest<{ success: true; data: LeagueChatPayload }>(
-          `/leagues/${encodeURIComponent(leagueId)}/chat`,
-          { cache: 'no-store' },
+          `/leagues/${encodeURIComponent(requestLeagueId)}/chat`,
+          { cache: 'no-store', signal },
         ),
       ]);
+      if (signal?.aborted || activeLeagueIdRef.current !== requestLeagueId) return;
       setUser(me);
       setData(res.data);
       setError('');
     } catch (err) {
+      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+      if (activeLeagueIdRef.current !== requestLeagueId) return;
       setError(err instanceof Error ? err.message : 'Unable to load league group chat.');
     }
   }, [leagueId]);
 
   useEffect(() => {
-    void load();
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    setData(null);
+    setError('');
+    setNotice('');
+    void load(controller.signal);
+    return () => {
+      controller.abort();
+      if (loadAbortRef.current === controller) loadAbortRef.current = null;
+    };
   }, [load]);
 
   const userId = user?.id ?? null;
@@ -156,6 +175,13 @@ export default function LeagueGroupChatPage() {
 
   async function deleteMsg(id: string) {
     if (busy || id.startsWith('temp-')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete message?',
+      description: 'This removes the message from league chat for everyone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!confirmed) return;
     setBusy(true);
     setData((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== id) } : prev));
     try {
@@ -236,14 +262,14 @@ export default function LeagueGroupChatPage() {
                   >
                     {msg.body}
                   </div>
-                  <div className="mt-1 flex items-center gap-3 px-1 text-[11px]">
+                  <div className="mt-1 flex items-center gap-2 px-1 text-xs">
                     {msg.canDelete ? (
-                      <button type="button" onClick={() => void deleteMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-rose-500">Delete</button>
+                      <button type="button" disabled={busy} onClick={() => void deleteMsg(msg.id)} className="theme-muted min-h-10 rounded-lg px-2.5 font-semibold hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-50 dark:hover:text-rose-400">Delete</button>
                     ) : null}
                     {msg.canReport && !msg.reported ? (
-                      <button type="button" onClick={() => void reportMsg(msg.id)} className="theme-muted min-h-8 px-1 font-semibold hover:text-[var(--theme-primary)]">Report</button>
+                      <button type="button" disabled={busy} onClick={() => void reportMsg(msg.id)} className="theme-muted min-h-10 rounded-lg px-2.5 font-semibold hover:bg-sky-500/10 hover:text-sky-700 disabled:opacity-50 dark:hover:text-[#7dd3fc]">Report</button>
                     ) : msg.reported ? (
-                      <span className="text-[var(--theme-primary)]">Reported</span>
+                      <span className="px-2 text-[var(--theme-primary)]">Reported</span>
                     ) : null}
                   </div>
                 </article>

@@ -53,7 +53,7 @@ describe('linkAndRewardReferralInTx', () => {
     expect(tx.arenaCoinEntry.create).toHaveBeenNthCalledWith(1, {
       data: expect.objectContaining({
         userId: 'ref-1',
-        kind: 'CHECK_IN',
+        kind: 'REFERRAL_BONUS',
         reference: 'referral:new-2',
         delta: REFERRER_BONUS_COINS,
       }),
@@ -61,10 +61,44 @@ describe('linkAndRewardReferralInTx', () => {
     expect(tx.arenaCoinEntry.create).toHaveBeenNthCalledWith(2, {
       data: expect.objectContaining({
         userId: 'new-2',
-        kind: 'CHECK_IN',
+        kind: 'REFERRAL_WELCOME',
         reference: 'referral-welcome:new-2',
         delta: REFERRED_WELCOME_COINS,
       }),
     });
+  });
+});
+
+describe('ReferralsService.getMyReferrals', () => {
+  it('marks deleted referred users as REWARDED when rewarded and DELETED otherwise', async () => {
+    const prisma = {
+      player: { findUnique: vi.fn().mockResolvedValue({ playerCode: 'FCA-1000' }) },
+      auditLog: {
+        findMany: vi.fn().mockResolvedValue([
+          { actorUserId: null, actor: null, createdAt: new Date('2026-01-01T00:00:00Z') },
+          { actorUserId: null, actor: null, createdAt: new Date('2026-01-02T00:00:00Z') },
+          {
+            actorUserId: 'active-1',
+            actor: { fullName: 'Active User', player: { playerCode: 'FCA-1001', identity: null } },
+            createdAt: new Date('2026-01-03T00:00:00Z'),
+          },
+        ]),
+      },
+      arenaCoinEntry: {
+        findMany: vi.fn().mockResolvedValue([
+          { reference: 'referral:deleted-1', delta: REFERRER_BONUS_COINS },
+          { reference: 'referral:active-1', delta: REFERRER_BONUS_COINS },
+        ]),
+      },
+    };
+    const { ReferralsService } = await import('./referrals.service.js');
+    const result = await new ReferralsService(prisma as never).getMyReferrals('referrer-1');
+    expect(result.data.rewardedCount).toBe(2);
+    expect(result.data.coinsEarned).toBe(REFERRER_BONUS_COINS * 2);
+    expect(result.data.referrals).toEqual([
+      expect.objectContaining({ displayName: 'Deleted player', status: 'REWARDED', coins: REFERRER_BONUS_COINS }),
+      expect.objectContaining({ displayName: 'Deleted player', status: 'DELETED', coins: 0 }),
+      expect.objectContaining({ displayName: 'Active User', status: 'REWARDED', coins: REFERRER_BONUS_COINS }),
+    ]);
   });
 });

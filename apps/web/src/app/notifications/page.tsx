@@ -421,7 +421,7 @@ export default function NotificationsPage() {
                   onClick={() => setFilter(value === "results" ? "pending-results" : value)}
                   className={
                     active
-                      ? "min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl border border-sky-400/60 bg-gradient-to-br from-blue-600/90 to-sky-700/90 px-2 text-[11px] font-extrabold text-white shadow-sm disabled:opacity-50"
+                      ? "min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl border border-[var(--theme-primary)] bg-[var(--theme-primary)] px-2 text-[11px] font-extrabold text-[var(--theme-on-primary)] shadow-sm disabled:opacity-50"
                       : "min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl border border-transparent bg-transparent px-2 text-[11px] font-semibold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-elevated)] hover:text-[var(--theme-text)] disabled:opacity-50"
                   }
                 >
@@ -444,7 +444,7 @@ export default function NotificationsPage() {
                   aria-pressed={filter === value}
                   disabled={busy}
                   onClick={() => setFilter(value)}
-                  className={`${filter === value ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : "border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)]"} min-h-10 rounded-xl border px-3.5 text-xs font-bold disabled:opacity-50`}
+                  className={`${filter === value ? "border-[var(--theme-primary)] bg-[var(--theme-primary)] text-[var(--theme-on-primary)]" : "border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-secondary)] hover:bg-[var(--theme-elevated)]"} min-h-10 rounded-xl border px-3.5 text-xs font-bold disabled:opacity-50`}
                 >
                   {label}
                 </button>
@@ -487,19 +487,31 @@ export default function NotificationsPage() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter notifications by category"
-              value={typeFilter}
-              onChange={(event) => { setTypeFilter(event.target.value as "ALL" | "RESULTS" | "MATCHES" | "LEAGUES" | "ADMIN"); setLimit(20); }}
-              className="theme-input min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
-            >
-              <option value="ALL">All categories</option>
-              <option value="RESULTS">Results &amp; stats</option>
-              <option value="MATCHES">Matches &amp; disputes</option>
-              <option value="LEAGUES">Leagues &amp; cups</option>
-              <option value="ADMIN">Fair play &amp; safety</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter notifications by category">
+            {([
+              ["ALL", "All"],
+              ["RESULTS", "Results & stats"],
+              ["MATCHES", "Matches & disputes"],
+              ["LEAGUES", "Leagues & cups"],
+              ["ADMIN", "Fair play & safety"],
+            ] as const).map(([value, label]) => {
+              const active = typeFilter === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => { setTypeFilter(value); setLimit(20); }}
+                  className={
+                    active
+                      ? "min-h-9 rounded-full border border-[var(--theme-primary)] bg-[var(--theme-primary)] px-3 text-xs font-bold text-[var(--theme-on-primary)]"
+                      : "min-h-9 rounded-full border border-[var(--theme-border)] bg-[var(--theme-surface)] px-3 text-xs font-semibold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-elevated)] hover:text-[var(--theme-text)]"
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
             {query ? (
               <button
                 type="button"
@@ -507,25 +519,13 @@ export default function NotificationsPage() {
                   setSearch("");
                   setLimit(20);
                 }}
-                className="theme-secondary-button min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
+                className="theme-secondary-button min-h-9 rounded-full border px-3 text-xs font-semibold"
               >
                 Clear search
               </button>
             ) : null}
-            {typeFilter !== "ALL" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setTypeFilter("ALL");
-                  setLimit(20);
-                }}
-                className="theme-secondary-button min-h-9 rounded-lg border px-2.5 text-xs font-semibold"
-              >
-                Reset category
-              </button>
-            ) : null}
             {query || typeFilter !== "ALL" ? (
-              <p role="status" className="theme-secondary-text text-xs">{visibleNotifications.length} of {data.notifications.length} shown</p>
+              <p role="status" className="theme-secondary-text ml-1 text-xs">{visibleNotifications.length} of {data.notifications.length} shown</p>
             ) : null}
           </div>
           {query && data.unreadCount > 0 ? <p className="theme-secondary-text text-xs">Mark all as read applies to your entire inbox, not only the search results.</p> : null}
@@ -553,10 +553,10 @@ export default function NotificationsPage() {
             const content = (
               <article
                 data-unread={unread}
-                className="fc-notification-item theme-panel rounded-2xl border p-4 sm:p-5"
+                className={`fc-notification-item theme-panel rounded-2xl border p-4 sm:p-5 ${unread ? "border-l-[3px] border-l-[#38BDF8]" : ""}`}
               >
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:flex sm:gap-4">
-                  <span aria-hidden="true" className="theme-soft-accent grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sky-300">
+                  <span aria-hidden="true" className="theme-soft-accent grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-[var(--theme-primary)]">
                     <FcIcon name={notificationIconName(notification.type)} size={19} />
                   </span>
 
@@ -586,7 +586,7 @@ export default function NotificationsPage() {
                       {resultStatusView ? (
                         <FcStatusBadge
                           label={filter === "pending-results" ? "Pending verification" : "Confirmed"}
-                          tone={filter === "pending-results" ? "amber" : "emerald"}
+                          tone={filter === "pending-results" ? "cyan" : "emerald"}
                         />
                       ) : null}
                     </div>

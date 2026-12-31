@@ -92,7 +92,7 @@ export default function CareerMatchesPage() {
 
         <CareerNavigation />
         <CareerLeagueFilter data={career} />
-        <FcPanel className="grid gap-4 p-4 sm:grid-cols-2"><label className="fc-field-label">Year archive<select className="theme-secondary-button p-3" value={season} onChange={event=>setSeason(event.target.value)}><option value="ALL">All years</option>{years.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="fc-field-label">Find a team or tournament<input className="theme-secondary-button p-3" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search verified history" /></label><label className="fc-field-label sm:col-span-2">Head-to-head · verified opponents<select value={opponent} onChange={event=>setOpponent(event.target.value)} className="theme-secondary-button p-3"><option value="ALL">All opponents</option>{opponents.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label><p className="text-sm sm:col-span-2">{filtered.length} verified matches · {filtered.filter(m=>m.outcome==="W").length} W · {filtered.filter(m=>m.outcome==="D").length} D · {filtered.filter(m=>m.outcome==="L").length} L</p></FcPanel>
+        <FcPanel className="grid gap-4 p-4 sm:grid-cols-2"><label className="fc-field-label">Year archive<select className="theme-input rounded-xl border p-3" value={season} onChange={event=>setSeason(event.target.value)}><option value="ALL">All years</option>{years.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="fc-field-label">Find a team or tournament<input className="theme-input rounded-xl border p-3" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search verified history" /></label><label className="fc-field-label sm:col-span-2">Head-to-head · verified opponents<select value={opponent} onChange={event=>setOpponent(event.target.value)} className="theme-input rounded-xl border p-3"><option value="ALL">All opponents</option>{opponents.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label><p className="text-sm sm:col-span-2">{filtered.length} verified matches · {filtered.filter(m=>m.outcome==="W").length} W · {filtered.filter(m=>m.outcome==="D").length} D · {filtered.filter(m=>m.outcome==="L").length} L</p></FcPanel>
 
         {filtered.length === 0 ? (
           <FcEmptyState
@@ -118,7 +118,7 @@ export default function CareerMatchesPage() {
                           match.outcome === "W"
                             ? "emerald"
                             : match.outcome === "D"
-                              ? "amber"
+                              ? "slate"
                               : "red"
                         }
                       />
@@ -137,7 +137,7 @@ export default function CareerMatchesPage() {
                     <div className="text-left sm:text-right">
                       <p className="text-lg font-black">
                         {match.home.name}{" "}
-                        <span className="text-sky-300">
+                        <span className="tabular-nums text-[var(--theme-primary)]">
                           {match.home.score}-{match.away.score}
                         </span>{" "}
                         {match.away.name}

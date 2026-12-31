@@ -46,133 +46,146 @@ export class TournamentFixturePreviewService {
     tournamentId: string,
     dto: CreatePreviewFixtureDto,
   ) {
-    const tournament =
-      await this.getAdminTournament(
-        userId,
-        tournamentId,
-      );
-
-    this.assertDraft(
-      tournament.status,
-    );
-
-    if (tournament.competitionFormat === 'ELITE_CUP' || tournament.competitionFormat === 'UCL_CUP') {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code: 'ELITE_CUP_PREVIEW_TOPOLOGY_LOCKED',
-          message:
-            'Elite Cup and UCL Cup fixtures are generated from the approved team count. Regenerate the preview instead of adding individual fixtures.',
-        },
-      });
-    }
-
-    if (
-      tournament.competitionFormat ===
-        'SINGLE_ELIMINATION' &&
-      tournament.fixtureMode !==
-        'MANUAL'
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'PLAYOFF_PREVIEW_TOPOLOGY_LOCKED',
-          message:
-            'Auto-generated playoff topology is locked. Regenerate the preview or switch to Manual fixture mode before editing matches.',
-        },
-      });
-    }
-
-    await this.validateParticipants(
+    await this.getAdminTournament(
+      userId,
       tournamentId,
-      dto.homeRegistrationId,
-      dto.awayRegistrationId,
-      dto.groupId,
     );
 
-    await this.assertNoDuplicate(
-      tournamentId,
-      dto.homeRegistrationId,
-      dto.awayRegistrationId,
-      tournament.legType,
-      tournament.competitionFormat,
+    const fixture = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        const tournament = await this.getAdminTournament(
+          userId,
+          tournamentId,
+          tx,
+        );
+
+        this.assertDraft(
+          tournament.status,
+        );
+
+        if (tournament.competitionFormat === 'ELITE_CUP' || tournament.competitionFormat === 'UCL_CUP') {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'ELITE_CUP_PREVIEW_TOPOLOGY_LOCKED',
+              message:
+                'Elite Cup and UCL Cup fixtures are generated from the approved team count. Regenerate the preview instead of adding individual fixtures.',
+            },
+          });
+        }
+
+        if (
+          tournament.competitionFormat ===
+            'SINGLE_ELIMINATION' &&
+          tournament.fixtureMode !==
+            'MANUAL'
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code:
+                'PLAYOFF_PREVIEW_TOPOLOGY_LOCKED',
+              message:
+                'Auto-generated playoff topology is locked. Regenerate the preview or switch to Manual fixture mode before editing matches.',
+            },
+          });
+        }
+
+        await this.validateParticipants(
+          tournamentId,
+          dto.homeRegistrationId,
+          dto.awayRegistrationId,
+          dto.groupId,
+          tx,
+        );
+
+        await this.assertNoDuplicate(
+          tournamentId,
+          dto.homeRegistrationId,
+          dto.awayRegistrationId,
+          tournament.legType,
+          tournament.competitionFormat,
+          undefined,
+          tx,
+        );
+
+        const latest =
+          await tx.fixture.findFirst({
+            where: {
+              tournamentId,
+            },
+
+            orderBy: {
+              sequence:
+                'desc',
+            },
+
+            select: {
+              sequence: true,
+            },
+          });
+
+        return tx.fixture.create({
+          data: {
+            fixtureCode:
+              this.fixtureCode(),
+
+            tournamentId,
+
+            groupId:
+              dto.groupId ??
+              null,
+
+            sequence:
+              (latest?.sequence ??
+                0) + 1,
+
+            matchday:
+              dto.matchday ??
+              dto.roundNumber,
+
+            roundNumber:
+              dto.roundNumber,
+
+            roundName:
+              `Matchday ${dto.roundNumber}`,
+
+            bracketPosition:
+              1,
+
+            phase:
+              tournament.competitionFormat ===
+                'SINGLE_ELIMINATION'
+                ? 'PLAYOFF'
+                : 'STAGE',
+
+            homeRegistrationId:
+              dto.homeRegistrationId,
+
+            awayRegistrationId:
+              dto.awayRegistrationId,
+
+            scheduledAt:
+              dto.scheduledAt
+                ? new Date(
+                    dto.scheduledAt,
+                  )
+                : null,
+
+            venue:
+              dto.venue?.trim() ||
+              null,
+
+            publishedAt:
+              null,
+          },
+        });
+      },
+      { isolationLevel: 'Serializable' },
     );
-
-    const latest =
-      await this.prisma.fixture.findFirst({
-        where: {
-          tournamentId,
-        },
-
-        orderBy: {
-          sequence:
-            'desc',
-        },
-
-        select: {
-          sequence: true,
-        },
-      });
-
-    const fixture =
-      await this.prisma.fixture.create({
-        data: {
-          fixtureCode:
-            this.fixtureCode(),
-
-          tournamentId,
-
-          groupId:
-            dto.groupId ??
-            null,
-
-          sequence:
-            (latest?.sequence ??
-              0) + 1,
-
-          matchday:
-            dto.matchday ??
-            dto.roundNumber,
-
-          roundNumber:
-            dto.roundNumber,
-
-          roundName:
-            `Matchday ${dto.roundNumber}`,
-
-          bracketPosition:
-            1,
-
-          phase:
-            tournament.competitionFormat ===
-              'SINGLE_ELIMINATION'
-              ? 'PLAYOFF'
-              : 'STAGE',
-
-          homeRegistrationId:
-            dto.homeRegistrationId,
-
-          awayRegistrationId:
-            dto.awayRegistrationId,
-
-          scheduledAt:
-            dto.scheduledAt
-              ? new Date(
-                  dto.scheduledAt,
-                )
-              : null,
-
-          venue:
-            dto.venue?.trim() ||
-            null,
-
-          publishedAt:
-            null,
-        },
-      });
 
     return {
       success: true,
@@ -195,118 +208,133 @@ export class TournamentFixturePreviewService {
     fixtureId: string,
     dto: UpdatePreviewFixtureDto,
   ) {
-    const tournament =
-      await this.getAdminTournament(
-        userId,
-        tournamentId,
-      );
-
-    this.assertDraft(
-      tournament.status,
-    );
-
-    const fixture =
-      await this.getDraftFixture(
-        tournamentId,
-        fixtureId,
-      );
-
-    this.assertPlayoffPreviewEditable(
-      tournament,
-      fixture,
-    );
-
-    const homeId =
-      dto.homeRegistrationId ??
-      fixture.homeRegistrationId;
-
-    const awayId =
-      dto.awayRegistrationId ??
-      fixture.awayRegistrationId;
-
-    if (
-      !homeId ||
-      !awayId
-    ) {
-      throw new BadRequestException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'FIXTURE_PARTICIPANTS_REQUIRED',
-
-          message:
-            'Home and Away teams are required.',
-        },
-      });
-    }
-
-    await this.validateParticipants(
+    await this.getAdminTournament(
+      userId,
       tournamentId,
-      homeId,
-      awayId,
-      dto.groupId ??
-        fixture.groupId ??
-        undefined,
     );
 
-    await this.assertNoDuplicate(
-      tournamentId,
-      homeId,
-      awayId,
-      tournament.legType,
-      tournament.competitionFormat,
-      fixture.id,
+    const updated = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        const tournament = await this.getAdminTournament(
+          userId,
+          tournamentId,
+          tx,
+        );
+
+        this.assertDraft(
+          tournament.status,
+        );
+
+        const fixture =
+          await this.getDraftFixture(
+            tournamentId,
+            fixtureId,
+            tx,
+          );
+
+        this.assertPlayoffPreviewEditable(
+          tournament,
+          fixture,
+        );
+
+        const homeId =
+          dto.homeRegistrationId ??
+          fixture.homeRegistrationId;
+
+        const awayId =
+          dto.awayRegistrationId ??
+          fixture.awayRegistrationId;
+
+        if (
+          !homeId ||
+          !awayId
+        ) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+
+            error: {
+              code:
+                'FIXTURE_PARTICIPANTS_REQUIRED',
+
+              message:
+                'Home and Away teams are required.',
+            },
+          });
+        }
+
+        await this.validateParticipants(
+          tournamentId,
+          homeId,
+          awayId,
+          dto.groupId ??
+            fixture.groupId ??
+            undefined,
+          tx,
+        );
+
+        await this.assertNoDuplicate(
+          tournamentId,
+          homeId,
+          awayId,
+          tournament.legType,
+          tournament.competitionFormat,
+          fixture.id,
+          tx,
+        );
+
+        const roundNumber =
+          dto.roundNumber ??
+          fixture.roundNumber;
+
+        const groupPrefixMatch = fixture.roundName.match(/^(Group .+?\s*-\s*)/i);
+        const nextRoundName = dto.roundNumber
+          ? `${groupPrefixMatch ? groupPrefixMatch[1] : ''}Matchday ${roundNumber}`
+          : undefined;
+
+        return tx.fixture.update({
+          where: {
+            id:
+              fixture.id,
+          },
+
+          data: {
+            homeRegistrationId:
+              homeId,
+
+            awayRegistrationId:
+              awayId,
+
+            groupId:
+              dto.groupId,
+
+            roundNumber:
+              dto.roundNumber,
+
+            matchday:
+              dto.matchday,
+
+            roundName: nextRoundName,
+
+            scheduledAt:
+              dto.scheduledAt
+                ? new Date(
+                    dto.scheduledAt,
+                  )
+                : undefined,
+
+            venue:
+              dto.venue ===
+              undefined
+                ? undefined
+                : dto.venue.trim() ||
+                  null,
+          },
+        });
+      },
+      { isolationLevel: 'Serializable' },
     );
-
-    const roundNumber =
-      dto.roundNumber ??
-      fixture.roundNumber;
-
-    const updated =
-      await this.prisma.fixture.update({
-        where: {
-          id:
-            fixture.id,
-        },
-
-        data: {
-          homeRegistrationId:
-            homeId,
-
-          awayRegistrationId:
-            awayId,
-
-          groupId:
-            dto.groupId,
-
-          roundNumber:
-            dto.roundNumber,
-
-          matchday:
-            dto.matchday,
-
-          roundName:
-            dto.roundNumber
-              ? `Matchday ${roundNumber}`
-              : undefined,
-
-          scheduledAt:
-            dto.scheduledAt
-              ? new Date(
-                  dto.scheduledAt,
-                )
-              : undefined,
-
-          venue:
-            dto.venue ===
-            undefined
-              ? undefined
-              : dto.venue.trim() ||
-                null,
-        },
-      });
 
     return {
       success: true,
@@ -329,69 +357,81 @@ export class TournamentFixturePreviewService {
     tournamentId: string,
     fixtureId: string,
   ) {
-    const tournament =
-      await this.getAdminTournament(
-        userId,
-        tournamentId,
-      );
-
-    this.assertDraft(
-      tournament.status,
-    );
-
-    const fixture =
-      await this.getDraftFixture(
-        tournamentId,
-        fixtureId,
-      );
-
-    this.assertPlayoffPreviewEditable(
-      tournament,
-      fixture,
-    );
-
-    if (
-      !fixture.homeRegistrationId ||
-      !fixture.awayRegistrationId
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'FIXTURE_PARTICIPANTS_REQUIRED',
-
-          message:
-            'Cannot swap an incomplete fixture.',
-        },
-      });
-    }
-
-    await this.assertNoDuplicate(
+    await this.getAdminTournament(
+      userId,
       tournamentId,
-      fixture.awayRegistrationId,
-      fixture.homeRegistrationId,
-      tournament.legType,
-      tournament.competitionFormat,
-      fixture.id,
     );
 
-    const updated =
-      await this.prisma.fixture.update({
-        where: {
-          id:
-            fixture.id,
-        },
+    const updated = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        const tournament = await this.getAdminTournament(
+          userId,
+          tournamentId,
+          tx,
+        );
 
-        data: {
-          homeRegistrationId:
-            fixture.awayRegistrationId,
+        this.assertDraft(
+          tournament.status,
+        );
 
-          awayRegistrationId:
-            fixture.homeRegistrationId,
-        },
-      });
+        const fixture =
+          await this.getDraftFixture(
+            tournamentId,
+            fixtureId,
+            tx,
+          );
+
+        this.assertPlayoffPreviewEditable(
+          tournament,
+          fixture,
+        );
+
+        if (
+          !fixture.homeRegistrationId ||
+          !fixture.awayRegistrationId
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+
+            error: {
+              code:
+                'FIXTURE_PARTICIPANTS_REQUIRED',
+
+              message:
+                'Cannot swap an incomplete fixture.',
+            },
+          });
+        }
+
+        await this.assertNoDuplicate(
+          tournamentId,
+          fixture.awayRegistrationId,
+          fixture.homeRegistrationId,
+          tournament.legType,
+          tournament.competitionFormat,
+          fixture.id,
+          tx,
+        );
+
+        return tx.fixture.update({
+          where: {
+            id:
+              fixture.id,
+          },
+
+          data: {
+            homeRegistrationId:
+              fixture.awayRegistrationId,
+
+            awayRegistrationId:
+              fixture.homeRegistrationId,
+          },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
     return {
       success: true,
@@ -1382,9 +1422,11 @@ export class TournamentFixturePreviewService {
 
     ignoreFixtureId?:
       string,
+
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const matches =
-      await this.prisma.fixture.findMany({
+      await db.fixture.findMany({
         where: {
           tournamentId,
 
@@ -1494,6 +1536,8 @@ export class TournamentFixturePreviewService {
 
     groupId?:
       string,
+
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     if (
       homeId ===
@@ -1514,7 +1558,7 @@ export class TournamentFixturePreviewService {
     }
 
     const registrations =
-      await this.prisma.tournamentRegistration.findMany({
+      await db.tournamentRegistration.findMany({
         where: {
           id: {
             in: [
@@ -1667,9 +1711,11 @@ export class TournamentFixturePreviewService {
 
     fixtureId:
       string,
+
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const fixture =
-      await this.prisma.fixture.findFirst({
+      await db.fixture.findFirst({
         where: {
           id:
             fixtureId,

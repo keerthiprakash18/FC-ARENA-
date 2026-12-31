@@ -3,8 +3,10 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import sharp from 'sharp';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { resolveCloudinaryConfig } from '../security/cloudinary.helper.js';
 import { fetchWithTimeout } from '../security/external-request.js';
 import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
+import { deduplicateFixtureRecords } from '../tournaments/fixture-deduplication.js';
 import type { CreateClubDto } from './clubs.dto.js';
 
 function hashInvite(code: string): string {
@@ -48,12 +50,12 @@ export class ClubsService {
     const description = dto.description?.normalize('NFKC').trim() || null;
     if (name.length < 3 || name.length > 80) throw new BadRequestException('Club name must contain 3-80 characters.');
     if (description && description.length > 400) throw new BadRequestException('Description is too long.');
-    const owned = await this.prisma.arenaClub.count({ where: { ownerUserId: userId } });
-    if (owned >= 3) throw new ConflictException('Maximum of 3 clubs per captain.');
     const slugStem = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'arena-club';
     const slug = slugStem + '-' + randomBytes(4).toString('hex');
     const invite = issueInvite();
     const club = await this.prisma.$transactionWithRetry(async tx => {
+      const owned = await tx.arenaClub.count({ where: { ownerUserId: userId } });
+      if (owned >= 3) throw new ConflictException('Maximum of 3 clubs per captain.');
       const created = await tx.arenaClub.create({
         data: { name, description, slug, ownerUserId: userId, inviteHash: invite.inviteHash,
           members: { create: { userId } } },
@@ -147,17 +149,39 @@ export class ClubsService {
     });
     if (!club) throw new NotFoundException('Club not found.');
     const registrationIds = club.entries.map(e => e.registrationId);
-    const confirmed = registrationIds.length ? await this.prisma.fixture.findMany({
+    const confirmedRaw = registrationIds.length ? await this.prisma.fixture.findMany({
       where: {
+        status: 'COMPLETED',
         OR: [ { homeRegistrationId: { in: registrationIds } }, { awayRegistrationId: { in: registrationIds } } ],
-        match: { is: { confirmedResultSubmissionId: { not: null } } },
+        match: { is: { status: 'COMPLETED', confirmedResultSubmissionId: { not: null } } },
       },
-      select: { homeRegistrationId: true, awayRegistrationId: true,
-        match: { select: { confirmedResult: { select: {
-          homeScore: true, awayScore: true, homePenaltyScore: true, awayPenaltyScore: true, status: true,
+      select: {
+        id: true,
+        tournamentId: true,
+        groupId: true,
+        phase: true,
+        sequence: true,
+        matchday: true,
+        roundNumber: true,
+        status: true,
+        homeRegistrationId: true,
+        awayRegistrationId: true,
+        tournament: { select: { competitionFormat: true, legType: true } },
+        match: { select: { status: true, confirmedResultSubmissionId: true, confirmedResult: { select: {
+          id: true, homeScore: true, awayScore: true, homePenaltyScore: true, awayPenaltyScore: true, status: true,
         } } } },
       },
     }) : [];
+    const byTournament = new Map<string, typeof confirmedRaw>();
+    for (const fixture of confirmedRaw) {
+      const key = fixture.tournamentId ?? 'UNKNOWN';
+      const list = byTournament.get(key) ?? [];
+      list.push(fixture);
+      byTournament.set(key, list);
+    }
+    const confirmed = [...byTournament.values()].flatMap(list =>
+      deduplicateFixtureRecords(list, list[0]?.tournament?.competitionFormat, list[0]?.tournament?.legType),
+    );
     const linked = new Set(registrationIds);
     const stats = { matches: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 };
     for (const fixture of confirmed) {
@@ -255,13 +279,11 @@ export class ClubsService {
   }
 
   private cloudinaryConfig() {
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-    if (!cloudName || !apiKey || !apiSecret) {
+    try {
+      return resolveCloudinaryConfig();
+    } catch {
       throw new InternalServerErrorException('Club logo uploads are not configured.');
     }
-    return { cloudName, apiKey, apiSecret };
   }
 
   private signCloudinary(params: Record<string, string>, secret: string) {

@@ -491,5 +491,93 @@ describe(
         );
       },
     );
+
+    it(
+      'preserves DOUBLE_CHANCE playoff rematches across distinct rounds while collapsing same-round duplicates',
+      () => {
+        const fixtures = deduplicateFixtureRecords(
+          [
+            {
+              id: 'qualifying-final',
+              sequence: 1,
+              phase: 'PLAYOFF',
+              roundNumber: 1,
+              matchday: null,
+              groupId: null,
+              homeRegistrationId: 'ALPHA',
+              awayRegistrationId: 'BETA',
+              status: 'COMPLETED',
+              match: { status: 'COMPLETED', confirmedResultSubmissionId: 'r1' },
+            },
+            {
+              id: 'grand-final',
+              sequence: 3,
+              phase: 'PLAYOFF',
+              roundNumber: 3,
+              matchday: null,
+              groupId: null,
+              homeRegistrationId: 'ALPHA',
+              awayRegistrationId: 'BETA',
+              status: 'COMPLETED',
+              match: { status: 'COMPLETED', confirmedResultSubmissionId: 'r3' },
+            },
+            {
+              id: 'grand-final-dup',
+              sequence: 4,
+              phase: 'PLAYOFF',
+              roundNumber: 3,
+              matchday: null,
+              groupId: null,
+              homeRegistrationId: 'BETA',
+              awayRegistrationId: 'ALPHA',
+              status: 'UNSCHEDULED',
+              match: { status: 'UNSCHEDULED', confirmedResultSubmissionId: null },
+            },
+          ],
+          'GROUP_STAGE_KNOCKOUT',
+          'SINGLE_LEG',
+        );
+
+        expect(fixtures.map((f) => f.id)).toEqual(['qualifying-final', 'grand-final']);
+      },
+    );
+
+    it(
+      'preserves non-UCL two-leg playoff fixtures across distinct matchdays',
+      () => {
+        const fixtures = deduplicateFixtureRecords(
+          [
+            {
+              id: 'sf-leg-1',
+              sequence: 1,
+              phase: 'PLAYOFF',
+              roundNumber: 2,
+              matchday: 1,
+              groupId: null,
+              homeRegistrationId: 'ALPHA',
+              awayRegistrationId: 'BETA',
+              status: 'COMPLETED',
+              match: { status: 'COMPLETED', confirmedResultSubmissionId: 'r1' },
+            },
+            {
+              id: 'sf-leg-2',
+              sequence: 2,
+              phase: 'PLAYOFF',
+              roundNumber: 2,
+              matchday: 2,
+              groupId: null,
+              homeRegistrationId: 'BETA',
+              awayRegistrationId: 'ALPHA',
+              status: 'SCHEDULED',
+              match: { status: 'SCHEDULED', confirmedResultSubmissionId: null },
+            },
+          ],
+          'GROUP_STAGE_KNOCKOUT',
+          'HOME_AWAY',
+        );
+
+        expect(fixtures).toHaveLength(2);
+      },
+    );
   },
 );

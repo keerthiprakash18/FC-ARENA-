@@ -29,9 +29,20 @@ describe('scoped announcement authorization and recipients', () => {
     const { service, prisma } = setup();
     const input = { scope: 'TOURNAMENT' as const, tournamentId: 'tournament-1', title: 'Notice', body: 'Important update' };
     await expect(service.resolvePublisherScope('admin-1', input)).rejects.toThrow('administrator access');
-    prisma.tournamentAdmin.findUnique.mockResolvedValue({ id: 'assignment-1' });
+    prisma.tournamentAdmin.findUnique.mockResolvedValue({ role: 'VIEWER', permissions: ['VIEW_REPORTS'] });
+    await expect(service.resolvePublisherScope('admin-1', input)).rejects.toThrow('administrator access');
+    prisma.tournamentAdmin.findUnique.mockResolvedValue({ role: 'ADMIN', permissions: ['MANAGE_FIXTURES'] });
     expect(await service.resolvePublisherScope('admin-1', input)).toMatchObject({ leagueId: 'league-1', tournamentId: 'tournament-1' });
-    expect(prisma.tournamentAdmin.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ where: { tournamentId_userId: { tournamentId: 'tournament-1', userId: 'admin-1' } } }));
+    expect(prisma.tournamentAdmin.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { tournamentId_userId: { tournamentId: 'tournament-1', userId: 'admin-1' } },
+      select: { role: true, permissions: true },
+    }));
+  });
+  it('rejects VIEW_REPORTS-only league admins when hasLeaguePermission is available', async () => {
+    const { service, authorization } = setup();
+    (authorization as Record<string, unknown>).hasLeaguePermission = vi.fn().mockResolvedValue(false);
+    authorization.isLeagueAdmin.mockResolvedValue(true);
+    await expect(service.resolvePublisherScope('viewer-admin', { scope: 'LEAGUE', leagueId: 'league-1', title: 'Notice', body: 'Important update' })).rejects.toThrow('administrator access');
   });
   it('rejects mixed scope ids instead of silently changing the audience', async () => {
     const { service } = setup();

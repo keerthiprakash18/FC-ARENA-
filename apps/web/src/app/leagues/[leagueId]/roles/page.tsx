@@ -763,7 +763,7 @@ export default function LeagueRolesPage() {
           </div>
 
           {selectedRoleInfo ? (
-            <div className="mt-4 rounded-xl border border-white/10 bg-black/10 p-4">
+            <div className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <FcStatusBadge
                   label={

@@ -720,89 +720,94 @@ export class TournamentEntriesService {
     tournamentId: string,
     dto: ReorderTournamentEntriesDto,
   ) {
-    const tournament =
-      await this.getTournamentForAdmin(
-        userId,
-        tournamentId,
-      );
-
-    await this.assertEntriesEditable(
+    await this.getTournamentForAdmin(
+      userId,
       tournamentId,
-      tournament.status,
     );
 
-    const existing =
-      await this.prisma.tournamentRegistration.findMany({
-        where: {
+    await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        const current = await tx.tournament.findUnique({
+          where: { id: tournamentId },
+          select: { status: true },
+        });
+        if (!current) throw this.tournamentNotFound();
+
+        await this.assertEntriesEditable(
           tournamentId,
+          current.status,
+          tx,
+        );
 
-          status: {
-            in: [
-              'APPROVED',
-              'PENDING',
-            ],
-          },
-        },
-
-        select: {
-          id: true,
-        },
-      });
-
-    const actual =
-      new Set(
-        existing.map(
-          (entry) =>
-            entry.id,
-        ),
-      );
-
-    const supplied =
-      new Set(
-        dto.registrationIds,
-      );
-
-    if (
-      actual.size !==
-        supplied.size ||
-      [...actual].some(
-        (id) =>
-          !supplied.has(
-            id,
-          ),
-      )
-    ) {
-      throw new BadRequestException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'INVALID_ENTRY_ORDER',
-
-          message:
-            'Reorder request must include every current Tournament team exactly once.',
-        },
-      });
-    }
-
-    await this.prisma.$transaction(
-      dto.registrationIds.map(
-        (
-          id,
-          index,
-        ) =>
-          this.prisma.tournamentRegistration.update({
+        const existing =
+          await tx.tournamentRegistration.findMany({
             where: {
-              id,
+              tournamentId,
+
+              status: {
+                in: [
+                  'APPROVED',
+                  'PENDING',
+                ],
+              },
+            },
+
+            select: {
+              id: true,
+            },
+          });
+
+        const actual =
+          new Set(
+            existing.map(
+              (entry) =>
+                entry.id,
+            ),
+          );
+
+        const supplied =
+          new Set(
+            dto.registrationIds,
+          );
+
+        if (
+          actual.size !==
+            supplied.size ||
+          [...actual].some(
+            (id) =>
+              !supplied.has(
+                id,
+              ),
+          )
+        ) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+
+            error: {
+              code:
+                'INVALID_ENTRY_ORDER',
+
+              message:
+                'Reorder request must include every current Tournament team exactly once.',
+            },
+          });
+        }
+
+        for (let index = 0; index < dto.registrationIds.length; index++) {
+          await tx.tournamentRegistration.update({
+            where: {
+              id: dto.registrationIds[index],
             },
 
             data: {
-              sortOrder:
-                index,
+              sortOrder: index,
             },
-          }),
-      ),
+          });
+        }
+      },
+      { isolationLevel: 'Serializable', timeout: 30000 },
     );
 
     return {

@@ -140,18 +140,18 @@ export default function MatchDisputePage() {
 
           authenticatedRequest<any>(
             '/matches/' +
-              params.matchId,
+              encodeURIComponent(params.matchId),
           ),
 
           authenticatedRequest<any>(
             '/matches/' +
-              params.matchId +
+              encodeURIComponent(params.matchId) +
               '/disputes',
           ),
 
           authenticatedRequest<any>(
             '/matches/' +
-              params.matchId +
+              encodeURIComponent(params.matchId) +
               '/results',
           ),
         ]);
@@ -214,6 +214,20 @@ export default function MatchDisputePage() {
         form,
       );
 
+    const rawEvidenceUrl = String(data.get('evidenceUrl') || '').trim();
+    if (rawEvidenceUrl) {
+      try {
+        const parsed = new URL(rawEvidenceUrl);
+        if (parsed.protocol !== 'https:') {
+          setError('Evidence URL must start with https://');
+          return;
+        }
+      } catch {
+        setError('Enter a valid https:// evidence URL or leave it blank.');
+        return;
+      }
+    }
+
     setBusy(
       true,
     );
@@ -225,7 +239,7 @@ export default function MatchDisputePage() {
       const response =
         await authenticatedRequest<any>(
           '/matches/' +
-            params.matchId +
+            encodeURIComponent(params.matchId) +
             '/disputes',
           {
             method:
@@ -242,12 +256,7 @@ export default function MatchDisputePage() {
                   ),
 
                 evidenceUrl:
-                  String(
-                    data.get(
-                      'evidenceUrl',
-                    ) ||
-                      '',
-                  ) ||
+                  rawEvidenceUrl ||
                   undefined,
               }),
           },
@@ -433,9 +442,10 @@ export default function MatchDisputePage() {
 
                 <input
                   name="evidenceUrl"
-                  type="text"
+                  type="url"
+                  pattern="https://.*"
                   maxLength={2000}
-                  placeholder="Cloudinary, Drive or screenshot link"
+                  placeholder="https://... (Cloudinary, Drive or screenshot link)"
                   className="theme-input rounded-xl border px-4 py-3 outline-none"
                 />
               </label>

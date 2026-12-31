@@ -546,7 +546,7 @@ function ShareCardContent({
   label = "Share player card",
   eyebrow,
   aspect: initialAspect = "square",
-  accent = "gold",
+  accent = "cyan",
   shareUrl,
 }: ShareCardProps) {
   const pillId = useId();
@@ -775,9 +775,9 @@ function ShareCardContent({
               )}
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-300">
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#CBD5E1]">
               <span>{aspect === "story" ? "9:16 Story · 1080×1920" : "1:1 Post · 1080×1080"}</span>
-              <span className="text-sky-300">{sizeLabel}</span>
+              <span className="text-[#7DD3FC]">{sizeLabel}</span>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Card sharing options">
@@ -819,7 +819,7 @@ function ShareCardContent({
                   setMessage("");
                   setFailed(false);
                 }}
-                className="ml-auto inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-slate-300 transition hover:text-white"
+                className="ml-auto inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] transition hover:text-[#F1F5F9]"
               >
                 Close
               </button>

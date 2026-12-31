@@ -876,6 +876,7 @@ export default function TournamentPosterPage() {
   useEffect(() => {
     void (async () => {
       try {
+        const loadWarnings: string[] = [];
         const [
           current,
           tournamentResponse,
@@ -909,16 +910,19 @@ export default function TournamentPosterPage() {
                 tournamentId +
                 '/fixtures',
             ).catch(
-              () => ({
-                success:
-                  true as const,
-                data: {
-                  fixtures:
-                    [] as FixtureForUi[],
-                },
-                error:
-                  null,
-              }),
+              () => {
+                loadWarnings.push('fixtures');
+                return {
+                  success:
+                    true as const,
+                  data: {
+                    fixtures:
+                      [] as FixtureForUi[],
+                  },
+                  error:
+                    null,
+                };
+              },
             ),
 
             authenticatedRequest<{
@@ -933,18 +937,27 @@ export default function TournamentPosterPage() {
                 tournamentId +
                 '/standings',
             ).catch(
-              () => ({
-                success:
-                  true as const,
-                data: {
-                  standings:
-                    [] as Standing[],
-                },
-                error:
-                  null,
-              }),
+              () => {
+                loadWarnings.push('standings');
+                return {
+                  success:
+                    true as const,
+                  data: {
+                    standings:
+                      [] as Standing[],
+                  },
+                  error:
+                    null,
+                };
+              },
             ),
           ]);
+
+        if (loadWarnings.length > 0) {
+          setError(
+            `Unable to load live ${loadWarnings.join(' and ')} data. Please refresh before exporting a poster.`,
+          );
+        }
 
         setUser(
           current,
@@ -1589,7 +1602,7 @@ export default function TournamentPosterPage() {
               />
             </div>
 
-            <div className="mx-auto max-w-[620px] overflow-hidden rounded-2xl border border-white/10 bg-black/30 shadow-2xl">
+            <div className="mx-auto max-w-[620px] overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[#081320] shadow-2xl">
               {previewUrl ? (
                 <img
                   src={

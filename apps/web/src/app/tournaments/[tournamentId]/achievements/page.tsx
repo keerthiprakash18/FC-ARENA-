@@ -262,7 +262,7 @@ function RaceList<Row extends RaceRow | VerifiedScoreRow>({
                   </p>
                 </div>
 
-                <p className="col-start-2 -mt-1 text-left text-xs font-black text-slate-300 sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
+                <p className="col-start-2 -mt-1 text-left text-xs font-black theme-text sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
                   {metric(
                     row,
                   )}
@@ -480,7 +480,7 @@ export default function AchievementsPage() {
     !data
   ) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#05080d] text-[var(--theme-text-secondary)]">
+      <div className="grid min-h-screen place-items-center bg-[var(--theme-background)] text-[var(--theme-text-secondary)]">
         {
           error ||
           'Loading Awards...'
@@ -586,15 +586,15 @@ export default function AchievementsPage() {
             </span>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/10 p-3">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
               <h3 className="font-bold">Available now · Award Races</h3>
               <p className="mt-1 text-sm leading-5 text-[var(--theme-text-secondary)]">
                 Verified goals and clean sheets show provisional leaders while matches are ongoing.
                 DUO and aggregate TEAM player results are individual when per-player 1v1 game scores are verified.
               </p>
-              {!isCompleted ? <a href="#live-award-races" className="mt-2 inline-block text-sm font-bold text-sky-300 underline underline-offset-4">See live races ↓</a> : null}
+              {!isCompleted ? <a href="#live-award-races" className="mt-2 inline-block text-sm font-bold text-sky-700 underline underline-offset-4 dark:text-[#7dd3fc]">See live races ↓</a> : null}
             </div>
-            <div className="rounded-xl border border-white/10 p-3">
+            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
               <h3 className="font-bold">After the final · Official Awards</h3>
               <p className="mt-1 text-sm leading-5 text-[var(--theme-text-secondary)]">
                 Champion, player honours and, for DUO/TEAM tournaments, separate official Team Golden Boot

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { authenticatedRequest } from "@/lib/auth-client";
+import { authenticatedRequest, peekCurrentUser } from "@/lib/auth-client";
 import type { DailyRewardsData } from "@/lib/daily-rewards";
 import type { ApiData } from "@/lib/player-experience";
 import styles from "./arena-hub-strip.module.css";
@@ -62,35 +62,75 @@ function headlineMode(item: HeadlineItem | null): "code" | "player" | "upcoming"
 
 // Share one in-flight request + short cache so Ticker & Cards never double-fetch.
 const PREVIEW_TTL_MS = 30_000;
-let cachedPreview: { data: EventsPreviewPayload; at: number } | null = null;
-let inflightPreview: Promise<EventsPreviewPayload | null> | null = null;
+let cachedPreview: { userId: string | null; data: EventsPreviewPayload; at: number } | null = null;
+let inflightPreview: { userId: string | null; promise: Promise<EventsPreviewPayload | null> } | null = null;
+
+function clearEventsPreviewCache() {
+  cachedPreview = null;
+  inflightPreview = null;
+}
+
+function getPreviewUserId(): string | null {
+  return peekCurrentUser()?.id ?? null;
+}
 
 function fetchEventsPreview(): Promise<EventsPreviewPayload | null> {
-  if (cachedPreview && Date.now() - cachedPreview.at < PREVIEW_TTL_MS) {
+  const userId = getPreviewUserId();
+  if (cachedPreview && cachedPreview.userId === userId && Date.now() - cachedPreview.at < PREVIEW_TTL_MS) {
     return Promise.resolve(cachedPreview.data);
   }
-  if (inflightPreview) return inflightPreview;
-  inflightPreview = authenticatedRequest<ApiData<EventsPreviewPayload>>("/fc-mobile/items?tab=ALL")
+  if (cachedPreview && cachedPreview.userId !== userId) {
+    clearEventsPreviewCache();
+  }
+  if (inflightPreview && inflightPreview.userId === userId) {
+    return inflightPreview.promise;
+  }
+  const requestUserId = userId;
+  const promise = authenticatedRequest<ApiData<EventsPreviewPayload>>("/fc-mobile/items?tab=ALL")
     .then((res) => {
-      cachedPreview = { data: res.data, at: Date.now() };
+      if (getPreviewUserId() === requestUserId) {
+        cachedPreview = { userId: requestUserId, data: res.data, at: Date.now() };
+      }
       return res.data;
     })
     .catch(() => null)
     .finally(() => {
-      inflightPreview = null;
+      if (inflightPreview?.promise === promise) {
+        inflightPreview = null;
+      }
     });
-  return inflightPreview;
+  inflightPreview = { userId: requestUserId, promise };
+  return promise;
 }
 
 function useEventsPreview() {
-  const [hub, setHub] = useState<EventsPreviewPayload | null>(() => cachedPreview?.data ?? null);
+  const [hub, setHub] = useState<EventsPreviewPayload | null>(() => {
+    const userId = getPreviewUserId();
+    return cachedPreview && cachedPreview.userId === userId ? cachedPreview.data : null;
+  });
   useEffect(() => {
     let active = true;
-    void fetchEventsPreview().then((data) => {
-      if (active && data) setHub(data);
-    });
+    const syncPreview = () => {
+      void fetchEventsPreview().then((data) => {
+        if (active) setHub(data);
+      });
+    };
+    const handleSignedOut = () => {
+      clearEventsPreviewCache();
+      if (active) setHub(null);
+    };
+    const handleSignedIn = () => {
+      clearEventsPreviewCache();
+      if (active) setHub(null);
+      syncPreview();
+    };
+    window.addEventListener("fc-arena:signed-out", handleSignedOut);
+    window.addEventListener("fc-arena:signed-in", handleSignedIn);
+    syncPreview();
     return () => {
       active = false;
+      window.removeEventListener("fc-arena:signed-out", handleSignedOut);
+      window.removeEventListener("fc-arena:signed-in", handleSignedIn);
     };
   }, []);
   return hub;
@@ -273,13 +313,27 @@ export function ArenaHubCards() {
 
   useEffect(() => {
     let active = true;
-    authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in")
-      .then((res) => {
-        if (active) setRewards(res.data);
-      })
-      .catch(() => {});
+    const loadRewards = () => {
+      authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in")
+        .then((res) => {
+          if (active) setRewards(res.data);
+        })
+        .catch(() => {});
+    };
+    const handleSignedOut = () => {
+      if (active) setRewards(null);
+    };
+    const handleSignedIn = () => {
+      if (active) setRewards(null);
+      loadRewards();
+    };
+    window.addEventListener("fc-arena:signed-out", handleSignedOut);
+    window.addEventListener("fc-arena:signed-in", handleSignedIn);
+    loadRewards();
     return () => {
       active = false;
+      window.removeEventListener("fc-arena:signed-out", handleSignedOut);
+      window.removeEventListener("fc-arena:signed-in", handleSignedIn);
     };
   }, []);
 

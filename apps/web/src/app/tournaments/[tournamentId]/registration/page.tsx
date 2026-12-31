@@ -14,6 +14,7 @@ import type {
   FormEvent,
 } from 'react';
 import {
+  Suspense,
   useMemo,
   useRef,
   useState,
@@ -231,7 +232,7 @@ function memberPlayerCode(
 }
 
 
-export default function TournamentRegistrationPage() {
+function TournamentRegistrationPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pendingOnly = searchParams.get('view') === 'pending';
@@ -952,7 +953,7 @@ export default function TournamentRegistrationPage() {
 
 
         {message ? (
-          <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-4 text-sm text-emerald-300">
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.08] p-4 text-sm font-medium text-emerald-800 dark:border-emerald-400/25 dark:text-emerald-300">
             {
               message
             }
@@ -960,7 +961,7 @@ export default function TournamentRegistrationPage() {
         ) : null}
 
         {error ? (
-          <div className="rounded-2xl border border-red-400/20 bg-red-400/[0.05] p-4 text-sm text-red-300">
+          <div className="rounded-2xl border border-red-500/35 bg-red-500/[0.08] p-4 text-sm font-medium text-red-700 dark:border-red-400/25 dark:text-red-300">
             {
               error
             }
@@ -970,7 +971,7 @@ export default function TournamentRegistrationPage() {
 
         <FcPanel className="p-5 sm:p-6">
           <div className="grid gap-3 sm:grid-cols-4">
-            <div className="rounded-xl bg-white/[0.025] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Participation
               </p>
@@ -981,7 +982,7 @@ export default function TournamentRegistrationPage() {
               </p>
             </div>
 
-            <div className="rounded-xl bg-white/[0.025] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Players Per Entry
               </p>
@@ -992,7 +993,7 @@ export default function TournamentRegistrationPage() {
               </p>
             </div>
 
-            <div className="rounded-xl bg-white/[0.025] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Approval
               </p>
@@ -1009,7 +1010,7 @@ export default function TournamentRegistrationPage() {
               </p>
             </div>
 
-            <div className="rounded-xl bg-white/[0.025] p-4">
+            <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-4">
               <p className="text-[10px] uppercase tracking-wider theme-muted">
                 Approved Entries
               </p>
@@ -1084,7 +1085,7 @@ export default function TournamentRegistrationPage() {
                         'open',
                       )
                     }
-                    className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-black text-[#03150f] disabled:opacity-40"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black disabled:opacity-40"
                   >
                     {busy
                       ? 'Opening...'
@@ -1105,7 +1106,7 @@ export default function TournamentRegistrationPage() {
                         'close',
                       )
                     }
-                    className="rounded-xl border border-sky-400/25 bg-sky-400/[0.04] px-5 py-3 text-sm font-black text-[var(--theme-primary)] disabled:opacity-40"
+                    className="min-h-11 rounded-xl border border-sky-500/35 bg-sky-500/[0.08] px-5 py-3 text-sm font-black text-sky-700 disabled:opacity-40 dark:border-sky-400/30 dark:text-[#7dd3fc]"
                   >
                     {busy
                       ? 'Closing...'
@@ -1127,7 +1128,7 @@ export default function TournamentRegistrationPage() {
                         `/tournaments/${tournamentId}/wizard/teams`,
                       )
                     }
-                    className="rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#031019]"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black"
                   >
                     Continue Tournament Setup
                   </button>
@@ -1137,7 +1138,7 @@ export default function TournamentRegistrationPage() {
 
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
+              <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                 <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Status
                 </p>
@@ -1153,19 +1154,19 @@ export default function TournamentRegistrationPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
+              <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                 <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Approved
                 </p>
 
-                <p className="mt-2 text-xl font-black text-emerald-300">
+                <p className="mt-2 text-xl font-black text-emerald-700 dark:text-emerald-300">
                   {
                     approvedRegistrations.length
                   }
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
+              <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                 <p className="text-[10px] uppercase tracking-wider theme-muted">
                   Pending
                 </p>
@@ -1183,7 +1184,7 @@ export default function TournamentRegistrationPage() {
               'REGISTRATION_CLOSED' &&
             pendingRegistrations.length >
               0 ? (
-              <p className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/[0.04] p-4 text-sm leading-6 text-[var(--theme-primary)]">
+              <p className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/[0.08] p-4 text-sm leading-6 text-sky-800 dark:text-[#bae6fd]">
                 Registration is closed, but {pendingRegistrations.length} application(s) still need a decision. Approve or reject them below before continuing.
               </p>
             ) : null}
@@ -1231,7 +1232,7 @@ export default function TournamentRegistrationPage() {
               <div className="grid gap-3">
               {(pendingOnly ? pendingRegistrations : registrations).length ===
               0 ? (
-                <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 text-sm text-[var(--theme-text-secondary)]">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-5 text-sm text-[var(--theme-text-secondary)]">
                   {pendingOnly ? 'No registrations are waiting for approval.' : 'No player has submitted a Tournament registration yet.'}
                 </div>
               ) : (
@@ -1243,7 +1244,7 @@ export default function TournamentRegistrationPage() {
                       key={
                         registration.id
                       }
-                      className="rounded-2xl border border-white/[0.08] bg-black/20 p-4 sm:p-5"
+                      className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 sm:p-5"
                     >
                       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div className="min-w-0">
@@ -1273,7 +1274,7 @@ export default function TournamentRegistrationPage() {
                               <span className="theme-muted">
                                 Player ID:
                               </span>{' '}
-                              <span className="font-mono font-black text-slate-300">
+                              <span className="theme-text font-mono font-black">
                                 {
                                   memberPlayerCode(
                                     registration,
@@ -1286,7 +1287,7 @@ export default function TournamentRegistrationPage() {
                               <span className="theme-muted">
                                 Team Name:
                               </span>{' '}
-                              <span className="font-black text-slate-300">
+                              <span className="theme-text font-black">
                                 {
                                   registration.entryName ||
                                   'Not provided'
@@ -1340,7 +1341,7 @@ export default function TournamentRegistrationPage() {
                                   'approve',
                                 )
                               }
-                              className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-black text-[#03150f] disabled:opacity-40"
+                              className="theme-primary-button min-h-11 rounded-xl px-4 py-3 text-sm font-black disabled:opacity-40"
                             >
                               {reviewBusy ===
                               `${registration.id}:approve`
@@ -1360,7 +1361,7 @@ export default function TournamentRegistrationPage() {
                                   'reject',
                                 )
                               }
-                              className="rounded-xl border border-red-400/25 bg-red-400/[0.05] px-4 py-3 text-sm font-black text-red-300 disabled:opacity-40"
+                              className="min-h-11 rounded-xl border border-red-500/35 bg-red-500/[0.06] px-4 py-3 text-sm font-black text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300"
                             >
                               {reviewBusy ===
                               `${registration.id}:reject`
@@ -1407,7 +1408,7 @@ export default function TournamentRegistrationPage() {
                   <p className="theme-text mt-2 text-base font-bold [overflow-wrap:anywhere]">{myRegistration.entryName || 'Club assignment pending'}</p>
                 ) : <p className="mt-2 text-sm leading-6 text-[var(--theme-text-secondary)]">
                   Game Name:{' '}
-                  <span className="font-black text-slate-300">
+                  <span className="theme-text font-black">
                     {
                       memberGameName(
                         myRegistration,
@@ -1416,7 +1417,7 @@ export default function TournamentRegistrationPage() {
                   </span>
                   {' · '}
                   Team Name:{' '}
-                  <span className="font-black text-slate-300">
+                  <span className="theme-text font-black">
                     {
                       myRegistration.entryName ||
                       'Not provided'
@@ -1446,7 +1447,7 @@ export default function TournamentRegistrationPage() {
                   const roleTitle = memberEntry?.slotLabel ?? squadSlotLabel(slot, tournament.mode);
                   if (!memberEntry) {
                     return (
-                      <li key={`open-slot-${slot}`} className="rounded-xl border border-dashed border-white/10 p-3 text-xs text-[var(--theme-text-secondary)]">
+                      <li key={`open-slot-${slot}`} className="rounded-xl border border-dashed border-[var(--theme-border)] p-3 text-xs text-[var(--theme-text-secondary)]">
                         <span className="block text-[10px] font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">{roleTitle}</span>
                         <span className="mt-1 block">Open · Waiting for teammate to join “{myRegistration.entryName || 'this squad'}”</span>
                       </li>
@@ -1454,7 +1455,7 @@ export default function TournamentRegistrationPage() {
                   }
                   const member = memberEntry.user;
                   return (
-                    <li key={member.id} className="rounded-xl border border-white/10 p-3 [overflow-wrap:anywhere]">
+                    <li key={member.id} className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 [overflow-wrap:anywhere]">
                       <span className="block text-[10px] font-black uppercase tracking-wider text-sky-400">
                         {roleTitle}{member.id === user.id ? ' · You' : ''}
                       </span>
@@ -1476,36 +1477,36 @@ export default function TournamentRegistrationPage() {
 
             {myRegistration.status ===
             'APPROVED' ? (
-              <p className="mt-4 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.04] p-4 text-sm leading-6 text-emerald-300">
+              <p className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-4 text-sm leading-6 text-emerald-800 dark:border-emerald-400/20 dark:text-emerald-300">
                 Approved. Your entry is now eligible for Tournament groups, fixtures, standings and verified match statistics.
               </p>
             ) : null}
 
             {editingMyRegistration ? (
-              <div className="mt-5 space-y-4 rounded-2xl border border-sky-400/20 bg-sky-400/[0.04] p-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300">Edit Your Team</p>
+              <div className="mt-5 space-y-4 rounded-2xl border border-sky-500/30 bg-sky-500/[0.06] p-4">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-700 dark:text-[#7dd3fc]">Edit Your Team</p>
                 <FootballTeamPicker tournamentId={tournamentId} excludeEntryId={myRegistration.id} value={editEntryName} onChange={setEditEntryName} disabled={editBusy} />
                 {tournament.teamSize > 1 && canEditMyRoster && myRegistration.members.length === tournament.teamSize ? (
                   <label className="grid gap-2">
                     <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">FC ARENA Player IDs</span>
-                    <textarea value={editPlayerCodes} onChange={(event) => setEditPlayerCodes(event.target.value)} rows={Math.max(3, tournament.teamSize)} placeholder="One Player ID per line" className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono outline-none focus:border-sky-400/50" />
+                    <textarea value={editPlayerCodes} onChange={(event) => setEditPlayerCodes(event.target.value)} rows={Math.max(3, tournament.teamSize)} placeholder="One Player ID per line" className="theme-input rounded-xl border px-4 py-3 font-mono outline-none focus:border-sky-500/60" />
                   </label>
                 ) : null}
                 {!canEditMyRoster ? <p className="text-xs leading-5 text-[var(--theme-text-secondary)]">You can update the team name. Player changes are locked once fixtures are generated.</p> : myRegistration.members.length < tournament.teamSize ? <p className="text-xs leading-5 text-[var(--theme-text-secondary)]">You can rename this squad while teammates join. Full roster edits are available once all {tournament.teamSize} players are in.</p> : null}
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={editBusy} onClick={() => void saveMyRegistration()} className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019] disabled:opacity-40">{editBusy ? 'Saving...' : 'Save Team Changes'}</button>
-                  <button type="button" disabled={editBusy} onClick={() => setEditingMyRegistration(false)} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-[var(--theme-text-secondary)] disabled:opacity-40">Cancel</button>
+                  <button type="button" disabled={editBusy} onClick={() => void saveMyRegistration()} className="theme-primary-button min-h-11 rounded-xl px-4 py-3 text-sm font-black disabled:opacity-40">{editBusy ? 'Saving...' : 'Save Team Changes'}</button>
+                  <button type="button" disabled={editBusy} onClick={() => setEditingMyRegistration(false)} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black disabled:opacity-40">Cancel</button>
                 </div>
               </div>
             ) : (
               <div className="mt-5 flex flex-wrap gap-2">
                 {canEditMyRegistration ? (
-                  <button type="button" onClick={beginEditMyRegistration} className="rounded-xl border border-sky-400/25 px-4 py-3 text-sm font-black text-sky-300">Edit Your Team</button>
+                  <button type="button" onClick={beginEditMyRegistration} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black text-sky-700 dark:border-sky-400/30 dark:text-[#7dd3fc]">Edit Your Team</button>
                 ) : editLockReason ? (
-                  <p className="rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-4 text-sm leading-6 text-[var(--theme-primary)]">{editLockReason}</p>
+                  <p className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-4 text-sm leading-6 text-[var(--theme-primary)]">{editLockReason}</p>
                 ) : null}
                 {myRegistration.status === 'PENDING' && registrationOpen && tournament.teamSize > 1 ? (
-                  <button type="button" disabled={busy} onClick={() => void leaveMySquad()} className="rounded-xl border border-red-400/25 bg-red-400/[0.05] px-4 py-3 text-sm font-black text-red-300 disabled:opacity-40">
+                  <button type="button" disabled={busy} onClick={() => void leaveMySquad()} className="min-h-11 rounded-xl border border-red-500/35 bg-red-500/[0.06] px-4 py-3 text-sm font-black text-red-700 disabled:opacity-40 dark:border-red-400/25 dark:text-red-300">
                     {busy ? 'Leaving...' : 'Leave Squad'}
                   </button>
                 ) : null}
@@ -1514,7 +1515,7 @@ export default function TournamentRegistrationPage() {
 
             {myRegistration.status !==
             'REJECTED' ? (
-              <div className="mt-5 border-t border-white/[0.06] pt-5">
+              <div className="mt-5 border-t border-[var(--theme-border)] pt-5">
                 <p className="mb-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--theme-text-secondary)]">
                   Team Logo
                 </p>
@@ -1557,7 +1558,7 @@ export default function TournamentRegistrationPage() {
 
             {myRegistration.status ===
             'REJECTED' ? (
-              <p className="mt-4 rounded-xl border border-red-400/15 bg-red-400/[0.04] p-4 text-sm leading-6 text-red-300">
+              <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.08] p-4 text-sm leading-6 text-red-700 dark:border-red-400/20 dark:text-red-300">
                 The admin rejected this entry. If registration is still open, you can correct the details and submit again.
               </p>
             ) : null}
@@ -1624,11 +1625,11 @@ export default function TournamentRegistrationPage() {
 
                 {teamJoinMode === 'INDIVIDUAL' ? (
                   <div className="space-y-5">
-                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 text-sm">
+                    <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4 text-sm">
                       <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--theme-text-secondary)]">Your Player Identity</p>
                       <p className="mt-1 font-bold">
                         {user.player?.identity?.inGameName || user.fullName}
-                        <span className="ml-2 font-mono text-xs text-sky-300">{captainCode || 'Player profile required'}</span>
+                        <span className="ml-2 font-mono text-xs text-sky-700 dark:text-[#7dd3fc]">{captainCode || 'Player profile required'}</span>
                       </p>
                       {!captainCode || !hasInGameName ? (
                         <p className="mt-2 text-xs text-[var(--theme-primary)]">
@@ -1657,7 +1658,7 @@ export default function TournamentRegistrationPage() {
                               };
                             });
                             return (
-                              <li key={squad.id} className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
+                              <li key={squad.id} className="space-y-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <strong className="text-base font-black">{squad.entryName}</strong>
                                   <span className="theme-tone-primary theme-text rounded-full border px-2.5 py-0.5 text-[11px] font-bold">
@@ -1666,10 +1667,10 @@ export default function TournamentRegistrationPage() {
                                 </div>
                                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                                   {slotEntries.map(({ slot, roleLabel, member }) => (
-                                    <div key={slot} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-xs">
+                                    <div key={slot} className="rounded-lg border border-[var(--theme-border)] bg-[var(--theme-surface)] p-2.5 text-xs">
                                       <p className="text-[10px] font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">{roleLabel}</p>
                                       {member ? (
-                                        <p className="mt-1 truncate font-bold text-slate-200">
+                                        <p className="theme-text mt-1 truncate font-bold">
                                           {member.user.player?.identity?.inGameName || member.user.fullName}
                                         </p>
                                       ) : (
@@ -1677,7 +1678,7 @@ export default function TournamentRegistrationPage() {
                                           type="button"
                                           disabled={busy || !captainCode || !hasInGameName}
                                           onClick={() => void joinSquadEntry({ registrationId: squad.id, entryName: squad.entryName ?? undefined, slotIndex: slot })}
-                                          className="mt-1.5 min-h-9 w-full rounded-lg bg-sky-400 px-2.5 py-1.5 text-xs font-black text-[#031019] disabled:opacity-40"
+                                          className="theme-primary-button mt-1.5 min-h-10 w-full rounded-lg px-2.5 py-1.5 text-xs font-black disabled:opacity-40"
                                         >
                                           {busy ? 'Joining...' : `Join as ${roleLabel}`}
                                         </button>
@@ -1697,7 +1698,7 @@ export default function TournamentRegistrationPage() {
                         event.preventDefault();
                         void joinSquadEntry({ entryName: squadTeamName.trim(), slotIndex: resolvedSlotIndex });
                       }}
-                      className="grid gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4"
+                      className="grid gap-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4"
                     >
                       <div>
                         <p className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
@@ -1732,7 +1733,7 @@ export default function TournamentRegistrationPage() {
                                 onClick={() => setChosenSlotIndex(slot)}
                                 className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-black transition ${
                                   taken
-                                    ? 'border-white/10 bg-white/[0.02] text-[var(--theme-text-secondary)] line-through opacity-50'
+                                    ? 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)] line-through opacity-50'
                                     : selected
                                       ? 'theme-primary-button'
                                       : 'theme-secondary-button'
@@ -1756,7 +1757,7 @@ export default function TournamentRegistrationPage() {
                       {error ? <p role="alert" className="fc-notice" data-tone="error">{error}</p> : null}
                       <button
                         disabled={busy || !captainCode || !hasInGameName || !squadTeamName.trim()}
-                        className="rounded-xl bg-sky-400 px-5 py-3 font-black text-[#031019] disabled:opacity-40"
+                        className="theme-primary-button min-h-11 rounded-xl px-5 py-3 font-black disabled:opacity-40"
                       >
                         {busy
                           ? 'Joining...'
@@ -1798,7 +1799,7 @@ export default function TournamentRegistrationPage() {
                                 autoCapitalize="characters"
                                 spellCheck={false}
                                 placeholder="FCA-P-000000"
-                                className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-sm font-bold text-white outline-none focus:border-sky-400/50"
+                                className="theme-input rounded-xl border px-4 py-3 font-mono text-sm font-bold outline-none focus:border-sky-500/60"
                               />
                             </label>
                           );
@@ -1843,7 +1844,7 @@ export default function TournamentRegistrationPage() {
                         ''
                       }
                       readOnly
-                      className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 font-mono font-black text-[var(--theme-text-secondary)] outline-none"
+                      className="theme-input rounded-xl border px-4 py-3 font-mono font-black text-[var(--theme-text-secondary)] outline-none"
                     />
                   </label>
 
@@ -1873,8 +1874,8 @@ export default function TournamentRegistrationPage() {
                         80
                       }
                       placeholder="Your FC Mobile game name"
-                      className={`rounded-xl border border-white/10 px-4 py-3 outline-none focus:border-sky-400/50 ${
-                        hasInGameName ? 'bg-white/[0.03] font-semibold text-slate-300' : 'bg-black/20'
+                      className={`theme-input rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60 ${
+                        hasInGameName ? 'font-semibold text-[var(--theme-text-secondary)]' : ''
                       }`}
                     />
 
@@ -1894,14 +1895,14 @@ export default function TournamentRegistrationPage() {
                 <>
                   <FootballTeamPicker tournamentId={tournamentId} label="Club or team name" disabled={busy} />
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <p className="theme-muted rounded-xl border border-white/10 px-4 py-3 text-sm">
+                    <p className="theme-muted rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-4 py-3 text-sm">
                       Your Player ID · Captain <strong className="theme-text block font-mono">{captainCode || 'Player profile required'}</strong>
                     </p>
                     <label className="grid gap-1 text-sm font-bold">
                       Partner’s FC ARENA Player ID
                       <input value={playerCodes} onChange={event => setPlayerCodes(event.target.value)} required
                         autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="FCA-P-000000"
-                        className="min-w-0 rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono outline-none focus:border-sky-400/50" />
+                        className="theme-input min-w-0 rounded-xl border px-4 py-3 font-mono outline-none focus:border-sky-500/60" />
                     </label>
                   </div>
                 </>
@@ -1937,7 +1938,7 @@ export default function TournamentRegistrationPage() {
                       }
                       required
                       placeholder="One Player ID per line"
-                      className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono outline-none focus:border-sky-400/50"
+                      className="theme-input rounded-xl border px-4 py-3 font-mono outline-none focus:border-sky-500/60"
                     />
                   </label>
                 </>
@@ -1995,5 +1996,13 @@ export default function TournamentRegistrationPage() {
         ) : null}
       </div>
     </AppShell>
+  );
+}
+
+export default function TournamentRegistrationPage() {
+  return (
+    <Suspense fallback={<FcLoadingScreen label="Loading Registration..." />}>
+      <TournamentRegistrationPageContent />
+    </Suspense>
   );
 }

@@ -966,12 +966,12 @@
 .futTierTag {
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid rgb(226 196 128 / 55%);
-  background: rgb(20 18 14 / 62%);
+  border: 1px solid rgb(56 189 248 / 55%);
+  background: rgb(5 12 20 / 72%);
   font-size: 8.5px;
   font-weight: 900;
   letter-spacing: 0.1em;
-  color: #f3e4bd !important;
+  color: #bae6fd !important;
 }
 
 .futGroupTag {

@@ -273,30 +273,30 @@ function confidenceLabel(confidence: number | null) {
 
 function confidenceClass(confidence: number | null) {
   if (confidence === null) {
-    return "border-white/10 bg-white/5 text-[var(--theme-text-secondary)]";
+    return "border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]";
   }
 
   if (confidence >= 0.85) {
-    return "border-emerald-400/20 bg-emerald-400/5 text-emerald-300";
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 
   if (confidence >= 0.5) {
-    return "border-sky-400/20 bg-sky-400/5 text-[var(--theme-primary)]";
+    return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-[#7dd3fc]";
   }
 
-  return "border-red-400/20 bg-red-400/5 text-red-300";
+  return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
 }
 
 function realtimeBadgeClass(state: RealtimeConnectionState) {
   if (state === "connected") {
-    return "border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-300";
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 
   if (state === "reconnecting" || state === "connecting") {
-    return "border-sky-400/20 bg-sky-400/[0.07] text-[var(--theme-primary)]";
+    return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-[#7dd3fc]";
   }
 
-  return "border-white/10 bg-white/[0.04] text-[var(--theme-text-secondary)]";
+  return "border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]";
 }
 
 function MatchScheduleLabel({ schedule, status }: { schedule: MatchCenter['schedule']; status: string }) {
@@ -1356,7 +1356,7 @@ function MatchRoom() {
                 <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${realtimeBadgeClass(realtimeState)}`}>
                   {realtimeState === "connected" ? "● LIVE SYNC" : realtimeState === "reconnecting" ? "● RECONNECTING" : realtimeState === "connecting" ? "● CONNECTING" : "● OFFLINE"}
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">{match.status.replaceAll("_", " ")}</span>
+                <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--theme-text-secondary)]">{match.status.replaceAll("_", " ")}</span>
               </div>
               <p className="fc-match-task-title mt-3 text-sm font-semibold" role="status">{roomTitle}</p>
               <p className="theme-secondary-text mt-1 text-sm">{roomHint}</p>
@@ -1781,7 +1781,7 @@ function MatchRoom() {
               {match.tournament.duoAggregateEnabled ? (
                 <DuoAggregateInputs home={match.fixture.home} away={match.fixture.away} prefix="corrected" gameCount={match.tournament.duoGamesPerFixture}
                   initial={confirmed.duoGames} disabled={busy} />
-              ) : (<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
+              ) : (<div key={`${confirmed.id}-${confirmed.homeScore}-${confirmed.awayScore}`} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
                 <label className="grid gap-2 text-sm font-bold">
                   {home}
 
@@ -1881,8 +1881,8 @@ function MatchRoom() {
                   key={submission.id}
                   className={`rounded-2xl border p-5 ${
                     active
-                      ? "border-emerald-400/30 bg-emerald-400/[0.03]"
-                      : "border-white/10 bg-black/10"
+                      ? "border-emerald-500/35 bg-emerald-500/[0.06]"
+                      : "border-[var(--theme-border)] bg-[var(--theme-elevated)]"
                   }`}
                 >
                   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -1942,7 +1942,7 @@ function MatchRoom() {
                         <button
                           disabled={busy}
                           onClick={() => void confirmResult(submission.id)}
-                          className="rounded-xl theme-primary-button px-4 py-2 text-sm font-black"
+                          className="min-h-10 rounded-xl theme-primary-button px-4 py-2 text-sm font-black disabled:opacity-50"
                         >
                           Confirm
                         </button>
@@ -1950,7 +1950,7 @@ function MatchRoom() {
                         <button
                           disabled={busy}
                           onClick={() => void rejectResult(submission.id)}
-                          className="rounded-xl border border-red-400/20 px-4 py-2 text-sm font-black text-red-300"
+                          className="min-h-10 rounded-xl border border-red-500/35 px-4 py-2 text-sm font-black text-red-700 hover:bg-red-500/10 disabled:opacity-50 dark:border-red-400/25 dark:text-red-300"
                         >
                           Reject
                         </button>

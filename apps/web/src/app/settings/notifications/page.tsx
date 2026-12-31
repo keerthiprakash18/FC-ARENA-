@@ -99,23 +99,42 @@ export default function NotificationPreferencesPage() {
         <FcPageHeader eyebrow="Account" title="Notification Preferences" subtitle="Choose which categories create new FC ARENA inbox and phone alerts. Existing notifications stay available in your inbox." />
         {error ? <FcErrorState message={error} onRetry={() => window.location.reload()} /> : null}
         {message ? <p role="status" className="theme-success rounded-xl border p-4 text-sm">{message}</p> : null}
-        <FcPanel className="divide-y p-2 sm:p-3">
-          {ITEMS.map(({ key, title, description }) => (
-            <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-white/[0.03]">
-              <span>
-                <span className="theme-text block text-sm font-semibold">{title}</span>
-                <span className="theme-muted mt-1 block text-sm leading-6">{description}</span>
-              </span>
-              <input
-                type="checkbox"
-                checked={preferences[key]}
-                disabled={saving !== null}
-                onChange={() => void toggle(key)}
-                className="h-5 w-5 accent-[#38bdf8]"
-                aria-label={title}
-              />
-            </label>
-          ))}
+        <FcPanel className="divide-y divide-[var(--theme-border)] p-2 sm:p-3">
+          {ITEMS.map(({ key, title, description }) => {
+            const checked = preferences[key];
+            return (
+              <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-[var(--theme-primary-soft)]">
+                <span>
+                  <span className="theme-text block text-sm font-semibold">{title}</span>
+                  <span className="theme-muted mt-1 block text-sm leading-6">{description}</span>
+                </span>
+                <span className="relative inline-flex h-7 w-12 shrink-0 items-center">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={saving !== null}
+                    onChange={() => void toggle(key)}
+                    className="peer sr-only"
+                    aria-label={title}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`block h-7 w-12 rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--theme-focus)] peer-disabled:opacity-50 ${
+                      checked
+                        ? 'border-[#0284C7] bg-[#0EA5E9] dark:border-[#38BDF8] dark:bg-[#38BDF8]'
+                        : 'border-[var(--theme-control-border)] bg-[var(--theme-elevated)]'
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                      checked ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </label>
+            );
+          })}
         </FcPanel>
 
         <FcPanel className="p-5 sm:p-6">
@@ -125,15 +144,31 @@ export default function NotificationPreferencesPage() {
             wait until the window ends; urgent match and dispute alerts continue.
             Your in-app notification inbox always remains available.
           </p>
-          <label className="mt-4 flex items-center gap-3 text-sm">
-            <input
-              aria-label="Enable phone push quiet hours"
-              type="checkbox"
-              checked={preferences.quietHours.enabled}
-              disabled={saving !== null}
-              onChange={event => void saveQuietHours({ ...preferences.quietHours, enabled: event.target.checked })}
-              className="h-5 w-5 accent-[#38bdf8]"
-            />
+          <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm">
+            <span className="relative inline-flex h-7 w-12 shrink-0 items-center">
+              <input
+                aria-label="Enable phone push quiet hours"
+                type="checkbox"
+                checked={preferences.quietHours.enabled}
+                disabled={saving !== null}
+                onChange={event => void saveQuietHours({ ...preferences.quietHours, enabled: event.target.checked })}
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className={`block h-7 w-12 rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--theme-focus)] peer-disabled:opacity-50 ${
+                  preferences.quietHours.enabled
+                    ? 'border-[#0284C7] bg-[#0EA5E9] dark:border-[#38BDF8] dark:bg-[#38BDF8]'
+                    : 'border-[var(--theme-control-border)] bg-[var(--theme-elevated)]'
+                }`}
+              />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  preferences.quietHours.enabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </span>
             <span className="theme-text font-semibold">Enable quiet hours (IST)</span>
           </label>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">

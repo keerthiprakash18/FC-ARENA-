@@ -12,6 +12,14 @@ export interface AnnouncementScope {
 }
 
 const adminRole = 'TOURNAMENT_ADMIN' as const;
+const LEAGUE_ANNOUNCEMENT_PERMISSIONS = ['MANAGE_SETTINGS', 'MANAGE_TOURNAMENTS', 'MANAGE_MEMBERS'] as const;
+const TOURNAMENT_ANNOUNCEMENT_PERMISSIONS = [
+  'MANAGE_FIXTURES',
+  'MANAGE_RESULTS',
+  'VERIFY_SCORES',
+  'MANAGE_PARTICIPANTS',
+  'MANAGE_SETTINGS',
+] as const;
 
 export function announcementNotificationsEnabled(value: unknown): boolean {
   return !value || typeof value !== 'object' || Array.isArray(value)
@@ -22,6 +30,16 @@ export function announcementNotificationsEnabled(value: unknown): boolean {
 export class AnnouncementAudienceService {
   constructor(private readonly prisma: PrismaService, private readonly authorization: AuthorizationService) {}
 
+  private async canPublishToLeague(userId: string, leagueId: string): Promise<boolean> {
+    if (typeof this.authorization.hasLeaguePermission === 'function') {
+      for (const permission of LEAGUE_ANNOUNCEMENT_PERMISSIONS) {
+        if (await this.authorization.hasLeaguePermission(userId, leagueId, permission)) return true;
+      }
+      return false;
+    }
+    return this.authorization.isLeagueAdmin(userId, leagueId);
+  }
+
   async resolvePublisherScope(userId: string, dto: CreateAnnouncementDto): Promise<AnnouncementScope> {
     const scope = dto.scope ?? 'GLOBAL';
     if (scope === 'GLOBAL') {
@@ -31,7 +49,7 @@ export class AnnouncementAudienceService {
     }
     if (scope === 'LEAGUE') {
       if (!dto.leagueId || dto.tournamentId) throw new BadRequestException('Choose one league for this announcement.');
-      if (!(await this.authorization.isLeagueAdmin(userId, dto.leagueId))) throw new ForbiddenException('League administrator access is required for this league.');
+      if (!(await this.canPublishToLeague(userId, dto.leagueId))) throw new ForbiddenException('League administrator access is required for this league.');
       const league = await this.prisma.league.findUnique({ where: { id: dto.leagueId }, select: { id: true, name: true } });
       if (!league) throw new NotFoundException('League not found.');
       return { leagueId: league.id, tournamentId: null, name: league.name };
@@ -39,9 +57,21 @@ export class AnnouncementAudienceService {
     if (scope !== 'TOURNAMENT' || !dto.tournamentId || dto.leagueId) throw new BadRequestException('Choose one tournament for this announcement.');
     const tournament = await this.prisma.tournament.findUnique({ where: { id: dto.tournamentId }, select: { id: true, leagueId: true, name: true, createdByUserId: true } });
     if (!tournament) throw new NotFoundException('Tournament not found.');
-    const allowed = await this.authorization.isLeagueAdmin(userId, tournament.leagueId)
+    const directTournamentAdmin = await this.prisma.tournamentAdmin.findUnique({
+      where: { tournamentId_userId: { tournamentId: tournament.id, userId } },
+      select: { role: true, permissions: true },
+    });
+    const hasDirectTournamentPermission = Boolean(
+      directTournamentAdmin &&
+        (directTournamentAdmin.role === 'OWNER' ||
+          (Array.isArray(directTournamentAdmin.permissions) &&
+            directTournamentAdmin.permissions.some((permission) =>
+              (TOURNAMENT_ANNOUNCEMENT_PERMISSIONS as readonly string[]).includes(String(permission)),
+            ))),
+    );
+    const allowed = await this.canPublishToLeague(userId, tournament.leagueId)
       || await this.authorization.canManageTournament(userId, tournament.id)
-      || Boolean(await this.prisma.tournamentAdmin.findUnique({ where: { tournamentId_userId: { tournamentId: tournament.id, userId } }, select: { id: true } }));
+      || hasDirectTournamentPermission;
     if (!allowed) throw new ForbiddenException('Tournament administrator access is required for this tournament.');
     return { leagueId: tournament.leagueId, tournamentId: tournament.id, name: tournament.name, createdByUserId: tournament.createdByUserId };
   }
@@ -72,16 +102,49 @@ export class AnnouncementAudienceService {
     ]);
     const assignedLeagues = assignments.filter(row => row.scopeType === 'LEAGUE').map(row => row.scopeId);
     const assignedTournaments = assignments.filter(row => row.scopeType === 'TOURNAMENT').map(row => row.scopeId);
-    const managedLeagues = await this.prisma.league.findMany({
+    const managedLeaguesRaw = await this.prisma.league.findMany({
       where: superAdmin ? {} : { admins: { some: { userId } } },
-      select: { id: true, name: true }, orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        ...(superAdmin
+          ? {}
+          : { admins: { where: { userId }, select: { role: true, permissions: true } } }),
+      },
+      orderBy: { name: 'asc' },
     });
+    const managedLeagues = superAdmin
+      ? managedLeaguesRaw.map(({ id, name }) => ({ id, name }))
+      : managedLeaguesRaw
+          .filter((row) =>
+            (row.admins ?? []).some(
+              (admin) =>
+                admin.role === 'OWNER' ||
+                (Array.isArray(admin.permissions) &&
+                  admin.permissions.some((permission) =>
+                    (LEAGUE_ANNOUNCEMENT_PERMISSIONS as readonly string[]).includes(String(permission)),
+                  )),
+            ),
+          )
+          .map(({ id, name }) => ({ id, name }));
     const managedLeagueIds = managedLeagues.map(row => row.id);
-    const [managedTournaments, visibleLeagues, visibleTournaments] = await Promise.all([
-      this.prisma.tournament.findMany({ where: superAdmin ? {} : { OR: [
-        { leagueId: { in: [...managedLeagueIds, ...assignedLeagues] } }, { createdByUserId: userId },
-        { admins: { some: { userId } } }, { id: { in: assignedTournaments } },
-      ] }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    const [managedTournamentsRaw, visibleLeagues, visibleTournaments] = await Promise.all([
+      this.prisma.tournament.findMany({
+        where: superAdmin ? {} : { OR: [
+          { leagueId: { in: [...managedLeagueIds, ...assignedLeagues] } }, { createdByUserId: userId },
+          { admins: { some: { userId } } }, { id: { in: assignedTournaments } },
+        ] },
+        select: {
+          id: true,
+          name: true,
+          leagueId: true,
+          createdByUserId: true,
+          ...(superAdmin
+            ? {}
+            : { admins: { where: { userId }, select: { role: true, permissions: true } } }),
+        },
+        orderBy: { name: 'asc' },
+      }),
       this.prisma.league.findMany({ where: superAdmin ? {} : { OR: [
         { members: { some: { userId } } }, { admins: { some: { userId } } }, { id: { in: assignedLeagues } },
       ] }, select: { id: true } }),
@@ -91,6 +154,25 @@ export class AnnouncementAudienceService {
         { registrationMembers: { some: { userId, registration: { status: 'APPROVED' } } } },
       ] }, select: { id: true } }),
     ]);
+    const managedTournaments = superAdmin
+      ? managedTournamentsRaw.map(({ id, name }) => ({ id, name }))
+      : managedTournamentsRaw
+          .filter(
+            (row) =>
+              managedLeagueIds.includes(row.leagueId) ||
+              assignedLeagues.includes(row.leagueId) ||
+              assignedTournaments.includes(row.id) ||
+              row.createdByUserId === userId ||
+              (row.admins ?? []).some(
+                (admin) =>
+                  admin.role === 'OWNER' ||
+                  (Array.isArray(admin.permissions) &&
+                    admin.permissions.some((permission) =>
+                      (TOURNAMENT_ANNOUNCEMENT_PERMISSIONS as readonly string[]).includes(String(permission)),
+                    )),
+              ),
+          )
+          .map(({ id, name }) => ({ id, name }));
     const publishTargets = [
       ...(superAdmin ? [{ scope: 'GLOBAL' as const, id: 'GLOBAL', name: 'FC ARENA community' }] : []),
       ...managedLeagues.map(row => ({ scope: 'LEAGUE' as const, ...row })),

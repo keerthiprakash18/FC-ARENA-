@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { PremiumHero } from '@/components/fc/premium-ui';
-import { FcStatusBadge } from '@/components/fc/fc-ui';
+import { FcCrest, FcStatusBadge } from '@/components/fc/fc-ui';
+import { FcIcon } from '@/components/fc/fc-icons';
 import { apiRequest } from '@/lib/api';
 
 interface Fixture {
@@ -79,35 +80,55 @@ export default function PublicMatchdayPage() {
       </section> : null}
       {data ? <>
         <section aria-label="Live fixture status" className="space-y-3">
-          <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-black">🔴 {"Live Fixtures"}</h2>
-            <FcStatusBadge label={live.length ? live.length+' active' : 'None active'} /></div>
-          {live.length ? <div className="grid gap-3 sm:grid-cols-2">{live.map(f=><article key={f.id} className="theme-panel rounded-2xl border p-4">
-            <div className="flex justify-between gap-2"><span className="theme-secondary-text text-xs">{f.roundName}</span><FcStatusBadge label="LIVE" tone="red" /></div>
-            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
-              <strong className="break-words">{f.home}</strong><span className="text-xl font-black">vs</span><strong className="break-words">{f.away}</strong>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-xl font-black">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                {live.length ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" /> : null}
+                <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${live.length ? 'bg-red-500' : 'bg-[var(--theme-text-muted)]'}`} />
+              </span>
+              <span>{"Live Fixtures"}</span>
+            </h2>
+            <FcStatusBadge label={live.length ? live.length+' active' : 'None active'} />
+          </div>
+          {live.length ? <div className="grid gap-3 sm:grid-cols-2">{live.map(f=><article key={f.id} className="overflow-hidden rounded-2xl border border-[#38bdf8]/30 bg-[#050c14] p-4 text-[#f1f5f9] shadow-lg">
+            <div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-[#94a3b8]">{f.roundName}</span><span className="inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FCA5A5]"><span className="h-1.5 w-1.5 rounded-full bg-red-400" aria-hidden="true" />LIVE</span></div>
+            <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+              <div className="flex flex-col items-center gap-2"><FcCrest name={f.home} size="sm" /><strong className="break-words text-sm text-[#f1f5f9]">{f.home}</strong></div>
+              <span className="rounded-xl border border-[#38bdf8]/30 bg-[#081320] px-3 py-1.5 text-sm font-black tracking-widest text-[#7dd3fc]">VS</span>
+              <div className="flex flex-col items-center gap-2"><FcCrest name={f.away} size="sm" /><strong className="break-words text-sm text-[#f1f5f9]">{f.away}</strong></div>
             </div>
-            <p className="theme-secondary-text mt-3 text-center text-xs">{"Awaiting verified result. Scores are not published until approval."}</p>
+            <p className="mt-4 text-center text-xs text-[#94a3b8]">{"Awaiting verified result. Scores are not published until approval."}</p>
           </article>)}</div> : <p className="theme-secondary-text text-sm">{"No live fixtures"}</p>}
         </section>
         <section aria-label="Upcoming match schedule" className="space-y-3">
-          <h2 className="text-xl font-black">{"Upcoming"}</h2>
+          <h2 className="flex items-center gap-2 text-xl font-black">
+            <FcIcon name="calendar" size={19} className="text-[var(--theme-primary)]" />
+            <span>{"Upcoming"}</span>
+          </h2>
           {upcoming.length ? <div className="grid gap-3 sm:grid-cols-2">
             {upcoming.map(f=><article key={f.id} className="theme-panel rounded-2xl border p-4">
               <div className="theme-secondary-text flex items-center justify-between gap-3 text-xs"><span>{f.roundName}</span><span>{f.scheduledAt?new Date(f.scheduledAt).toLocaleString():"Kickoff pending"}</span></div>
-              <div className="mt-3 flex items-center justify-between gap-3 font-bold"><span className="break-words">{f.home}</span><span className="text-[var(--theme-primary)]">VS</span><span className="break-words text-right">{f.away}</span></div>
+              <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3 font-bold">
+                <div className="flex min-w-0 items-center gap-2"><FcCrest name={f.home} size="sm" /><span className="break-words">{f.home}</span></div>
+                <span className="text-xs font-black tracking-wider text-[var(--theme-primary)]">VS</span>
+                <div className="flex min-w-0 items-center justify-end gap-2"><span className="break-words text-right">{f.away}</span><FcCrest name={f.away} size="sm" /></div>
+              </div>
             </article>)}
           </div> : <p className="theme-secondary-text text-sm">{"No upcoming fixtures"}</p>}
         </section>
         <section aria-label="Verified match results" className="space-y-3">
-          <h2 className="text-xl font-black">🏆 {"Verified Results"}</h2>
+          <h2 className="flex items-center gap-2 text-xl font-black">
+            <FcIcon name="trophy" size={19} className="text-[var(--theme-primary)]" />
+            <span>{"Verified Results"}</span>
+          </h2>
           {results.length ? <div className="grid gap-3 sm:grid-cols-2">
-            {results.map(f=><article key={f.id} className="theme-panel rounded-2xl border p-4">
-              <p className="theme-secondary-text text-xs">{f.roundName} · {"Verified score"}</p>
+            {results.map(f=><article key={f.id} className="overflow-hidden rounded-2xl border border-[#38bdf8]/25 bg-[#081320] p-4 text-[#f1f5f9]">
+              <p className="text-xs font-medium text-[#94a3b8]">{f.roundName} · {"Verified score"}</p>
               <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <strong className="break-words">{f.home}</strong>
-                <span className="rounded-xl bg-[var(--theme-primary-soft)] px-3 py-2 text-lg font-black tabular-nums">
+                <div className="flex min-w-0 items-center gap-2"><FcCrest name={f.home} size="sm" /><strong className="break-words text-sm text-[#f1f5f9]">{f.home}</strong></div>
+                <span className="rounded-xl border border-[#38bdf8]/35 bg-[#050c14] px-3 py-1.5 text-lg font-black tabular-nums text-[#bae6fd]">
                   {f.result!.homeScore} – {f.result!.awayScore}</span>
-                <strong className="break-words text-right">{f.away}</strong>
+                <div className="flex min-w-0 items-center justify-end gap-2"><strong className="break-words text-right text-sm text-[#f1f5f9]">{f.away}</strong><FcCrest name={f.away} size="sm" /></div>
               </div>
             </article>)}
           </div> : <p className="theme-secondary-text text-sm">{"No verified results"}</p>}

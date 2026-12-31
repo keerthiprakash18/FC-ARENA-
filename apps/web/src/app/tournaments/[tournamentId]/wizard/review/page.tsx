@@ -219,42 +219,42 @@ export default function ReviewPage() {
             }
           </h2>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid divide-y divide-[var(--theme-border)]/70 rounded-xl bg-[var(--theme-surface)]/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
 
-            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+            <div className="p-4">
               <p className="theme-secondary-text text-xs">
                 Teams
               </p>
-              <p className="mt-1 text-2xl font-black">
+              <p className="mt-1 text-2xl font-black tabular-nums">
                 {
                   review.approvedEntries
                 }
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+            <div className="p-4">
               <p className="theme-secondary-text text-xs">
                 Groups
               </p>
-              <p className="mt-1 text-2xl font-black">
+              <p className="mt-1 text-2xl font-black tabular-nums">
                 {
                   review.groups.length
                 }
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+            <div className="p-4">
               <p className="theme-secondary-text text-xs">
                 Fixtures
               </p>
-              <p className="mt-1 text-2xl font-black">
+              <p className="mt-1 text-2xl font-black tabular-nums">
                 {
                   review.fixtureCount
                 }
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+            <div className="p-4">
               <p className="theme-secondary-text text-xs">
                 Format
               </p>

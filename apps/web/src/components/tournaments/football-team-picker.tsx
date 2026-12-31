@@ -82,13 +82,13 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
       onChange={event => { setDraft(event.target.value); onChange?.(event.target.value); }} required={required} disabled={disabled} maxLength={120}
       aria-invalid={duplicate || undefined} aria-describedby={duplicate ? `${inputId}-taken` : undefined}
       placeholder="Choose a club, country or enter your own team name"
-      className="w-full min-w-0 rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50 disabled:opacity-50" />
+      className="theme-input w-full min-w-0 rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60 disabled:opacity-50" />
     {duplicate ? <p id={`${inputId}-taken`} role="alert" className="text-sm text-[var(--theme-primary)]">Already chosen in this tournament. Choose another team.</p> : null}
     <button type="button" disabled={disabled} aria-expanded={open} aria-controls={panelId}
-      onClick={() => setOpen(current => !current)} className="min-h-11 rounded-xl border border-sky-400/30 px-4 py-2 text-sm font-semibold text-sky-300 disabled:opacity-50">
+      onClick={() => setOpen(current => !current)} className="theme-secondary-button min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold text-sky-700 disabled:opacity-50 dark:border-sky-400/35 dark:text-[#7dd3fc]">
       {open ? 'Close team choices' : 'Choose football team'}
     </button>
-    {open ? <fieldset id={panelId} disabled={disabled} onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); input.current?.focus(); } }} className="min-w-0 space-y-4 rounded-xl border border-white/10 bg-black/10 p-4">
+    {open ? <fieldset id={panelId} disabled={disabled} onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); input.current?.focus(); } }} className="theme-panel min-w-0 space-y-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
       <legend className="px-1 text-sm font-bold">Football team choices</legend>
       <div className="flex flex-wrap gap-2">
         {(['CLUB', 'NATIONAL'] as const).map(type => <button type="button" key={type} aria-pressed={kind === type}
@@ -103,7 +103,7 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
       {catalog ? <>
         <p className="text-xs text-[var(--theme-text-secondary)]">{catalog.leagues.length} leagues · {catalog.nationalTeams.length} national teams. You can also use a custom team name.</p>
         {kind === 'CLUB' ? <label className="grid gap-2 text-sm">Football league
-          <select value={league} onChange={event => { setLeague(event.target.value); setQuery(''); setLimit(40); }} className="min-h-11 w-full min-w-0 rounded-lg border border-white/10 bg-[var(--theme-panel,#102033)] px-3 py-2">
+          <select value={league} onChange={event => { setLeague(event.target.value); setQuery(''); setLimit(40); }} className="theme-input min-h-11 w-full min-w-0 rounded-lg border px-3 py-2">
             <option value="">All leagues</option>
             {catalog.leagues.map(item => <option key={item.id} value={item.id}>{item.name} · {item.country}</option>)}
           </select>
@@ -111,7 +111,7 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
         <label className="grid gap-2 text-sm">{kind === 'CLUB' ? 'Search clubs' : 'Search countries'}
           <input type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(40); }} maxLength={80}
             onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
-            className="min-h-11 w-full min-w-0 rounded-lg border border-white/10 bg-black/20 px-3 py-2" />
+            className="theme-input min-h-11 w-full min-w-0 rounded-lg border px-3 py-2" />
         </label>
         <p role="status" className="text-xs text-[var(--theme-text-secondary)]">{results.length} {kind === 'CLUB' ? 'clubs' : 'national teams'} found</p>
         <ul aria-label="Football team results" className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
@@ -120,14 +120,14 @@ export function FootballTeamPicker({ tournamentId, excludeEntryId, id, name = 'e
             const taken = chosen.has(normalized);
             const canJoin = taken && Boolean(joinableTeamNames?.has(normalized));
             return <li key={team.id} className="min-w-0"><button type="button" onClick={() => select(team.name)} disabled={!choices.ready || (taken && !canJoin)}
-              className="h-full min-h-11 w-full break-words rounded-lg border border-white/10 p-3 text-left hover:border-sky-400/50 focus-visible:outline-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60">
+              className="theme-text h-full min-h-11 w-full break-words rounded-lg border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3 text-left transition hover:border-sky-500/60 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-60">
               <span className="block text-sm font-semibold">{team.name}</span><span className="mt-1 block text-xs text-[var(--theme-text-secondary)]">{team.group}</span>
-              {canJoin ? <span className="mt-2 block text-xs font-bold text-sky-300">Open squad · click to join</span> : taken ? <span className="mt-2 block text-xs font-bold text-[var(--theme-primary)]">Already chosen</span> : null}
+              {canJoin ? <span className="mt-2 block text-xs font-bold text-sky-700 dark:text-[#7dd3fc]">Open squad · click to join</span> : taken ? <span className="mt-2 block text-xs font-bold text-[var(--theme-primary)]">Already chosen</span> : null}
             </button></li>;
           })}
         </ul>
         {!results.length ? <p className="text-sm text-[var(--theme-text-secondary)]">No teams match this search. Try another league or enter a custom name above.</p> : null}
-        {results.length > limit ? <button type="button" onClick={() => setLimit(current => current + 40)} className="min-h-11 text-sm text-sky-300 underline">Show more teams</button> : null}
+        {results.length > limit ? <button type="button" onClick={() => setLimit(current => current + 40)} className="min-h-11 text-sm font-semibold text-sky-700 underline dark:text-[#7dd3fc]">Show more teams</button> : null}
       </> : null}
     </fieldset> : null}
   </div>;

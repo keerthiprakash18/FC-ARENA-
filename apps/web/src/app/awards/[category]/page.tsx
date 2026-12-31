@@ -568,13 +568,13 @@ export default function AwardCategoryPage() {
           </span>
         </summary>
 
-        <div className="grid gap-3 border-t border-white/[0.07] p-5 sm:grid-cols-2">
+        <div className="grid gap-3 border-t border-[var(--theme-border)] p-5 sm:grid-cols-2">
           {config.rules.map((rule) => (
             <div
               key={rule.label}
-              className="rounded-2xl border border-white/[0.07] bg-black/10 p-4"
+              className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4"
             >
-              <p className="text-sm font-black text-slate-200">
+              <p className="text-sm font-black text-[var(--theme-text)]">
                 {rule.label}
               </p>
               <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
@@ -584,7 +584,7 @@ export default function AwardCategoryPage() {
           ))}
         </div>
 
-        <p className="border-t border-white/[0.07] px-5 py-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
+        <p className="border-t border-[var(--theme-border)] px-5 py-4 text-xs leading-5 text-[var(--theme-text-secondary)]">
           Individual races use verified SOLO results or verified individual DUO games. Aggregate DUO and TEAM scores appear as team records. Unverified, cancelled or duplicate fixtures do not count.
           {' '}DUO matches count the fixtures you played; games, goals and rates use only your own individual games.
         </p>
@@ -599,7 +599,7 @@ export default function AwardCategoryPage() {
       backHref="/awards"
       backLabel="Awards"
       action={
-        <span className="rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-300">
+        <span className="rounded-full border border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--theme-success)]">
           {error ? 'Refresh needed' : loading ? 'Loading' : '● Live · 60s'}
           {lastUpdated
             ? ` · ${lastUpdated.toLocaleTimeString([], {
@@ -610,30 +610,30 @@ export default function AwardCategoryPage() {
         </span>
       }
     >
-      <section className="relative overflow-hidden rounded-[22px] border border-[#38bdf8]/35 bg-[#081320] p-4 text-[#f6f8f7] shadow-[0_18px_40px_rgba(0,0,0,0.28)] sm:p-6">
+      <section className="relative overflow-hidden rounded-[22px] border border-[#38bdf8]/35 bg-[#050c14] p-4 text-[#f1f5f9] shadow-[0_18px_40px_rgba(0,0,0,0.28)] sm:p-6">
         <div className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-[#38bdf8]/16 blur-3xl" />
 
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <AwardTrophyArt kind={heroArtKind} size={60} />
             <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7dd3fc]">
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#7dd3fc]">
                 FC Arena Honours
               </p>
-              <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">
+              <h2 className="mt-1 text-xl font-black text-[#f1f5f9] sm:text-2xl">
                 {config.title}
               </h2>
-              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[#c1cbd4] sm:text-sm">
+              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[#cbd5e1] sm:text-sm">
                 {config.detail}
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#38bdf8]/25 bg-[#38bdf8]/[0.06] px-4 py-3 text-center">
+          <div className="rounded-2xl border border-[#38bdf8]/30 bg-[#081320] px-4 py-3 text-center">
             <p className="text-2xl font-black tabular-nums text-[#bae6fd]">
               {myHonourCount}
             </p>
-            <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#b9c7d0]">
+            <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">
               My honours
             </p>
           </div>
@@ -804,20 +804,20 @@ export default function AwardCategoryPage() {
                                     )}
                                   </p>
 
-                                  <p className="mt-1 truncate font-mono text-[9px] theme-muted">
+                                  <p className="mt-1 truncate font-mono text-[11px] theme-muted">
                                     {
                                       row.playerCode ||
                                       'FC Arena Player'
                                     }
                                   </p>
                                   {row.games !== undefined ? (
-                                    <p className="mt-1 text-[10px] leading-4 text-[var(--theme-text-secondary)]">
+                                    <p className="mt-1 text-[11px] leading-4 text-[var(--theme-text-secondary)]">
                                       {row.matches} {row.matches === 1 ? 'match' : 'matches'} · {row.games} {row.games === 1 ? 'game' : 'games'}
                                     </p>
                                   ) : null}
                                 </div>
 
-                                <p className="col-start-3 -mt-1 text-left text-xs font-black text-slate-300 sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
+                                <p className="col-start-3 -mt-1 text-left text-xs font-black text-[var(--theme-text-secondary)] sm:col-start-auto sm:mt-0 sm:max-w-36 sm:text-right">
                                   {raceMetric(
                                     key,
                                     row,
@@ -1062,7 +1062,7 @@ export default function AwardCategoryPage() {
       ) : null}
 
       {error ? (
-        <FcPanel className="p-5 text-sm text-red-300">
+        <FcPanel className="border-[var(--theme-danger)]/40 bg-[var(--theme-danger-soft)] p-5 text-sm text-[var(--theme-danger)]">
           <div role="alert">{error}</div>
           <button type="button" onClick={() => setAttempt(value => value + 1)} className="theme-secondary-button mt-3 rounded-lg border px-3 py-2 font-semibold">Retry award data</button>
         </FcPanel>

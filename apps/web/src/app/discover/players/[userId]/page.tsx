@@ -239,7 +239,7 @@ export default function PublicPlayerPage() {
       backHref="/discover"
       backLabel="Discover"
       className="premium-player-page"
-      header={data ? <PremiumHero eyebrow="FC Arena · Player identity" title={nameFor(data)} crest={nameFor(data)} imageUrl={data.player.profileImageUrl} description="Verified competition statistics and a career built on the pitch." action={<ShareCard label="Share player card" filename="fc-arena-player" aspect="story" accent="cyan" shareUrl={`https://fcarena.in/public/players/${encodeURIComponent(data.player.playerCode)}`} title={nameFor(data)} lines={[data.player.playerCode, `${data.lifetimeStatistics.matches} matches · ${data.lifetimeStatistics.wins} wins`, `${data.lifetimeStatistics.goalsFor} goals · ${data.lifetimeStatistics.winRate}% win rate`]} />}>
+      header={data ? <PremiumHero eyebrow="FC Arena · Player identity" title={nameFor(data)} description="Verified competition statistics and a career built on the pitch." action={<div className="flex flex-col items-start gap-4 lg:items-end"><PublicPlayerCard userId={data.player.userId} player={{ name: nameFor(data), code: data.player.playerCode, avatar: data.player.profileImageUrl, verified: data.player.verified, matches: data.lifetimeStatistics.matches, wins: data.lifetimeStatistics.wins, goals: data.lifetimeStatistics.goalsFor, winRate: data.lifetimeStatistics.winRate }} /><ShareCard label="Share player card" filename="fc-arena-player" aspect="story" accent="cyan" shareUrl={`https://fcarena.in/public/players/${encodeURIComponent(data.player.playerCode)}`} title={nameFor(data)} lines={[data.player.playerCode, `${data.lifetimeStatistics.matches} matches · ${data.lifetimeStatistics.wins} wins`, `${data.lifetimeStatistics.goalsFor} goals · ${data.lifetimeStatistics.winRate}% win rate`]} /></div>}>
         <div className="premium-hero-tags"><span>{data.player.playerCode}</span><span>Member since {new Date(data.player.joinedAt).toLocaleDateString()}</span>{data.player.verified ? <FcStatusBadge label="Verified" tone="emerald" /> : null}</div>
         {fairPlay ? <div className="premium-player-fair-play"><strong>{fairPlay.score}</strong><div><p>Fair Play · {fairPlay.status.replaceAll('_', ' ')}</p><small>Summary only · event details private</small></div></div> : null}
       </PremiumHero> : undefined}
@@ -264,7 +264,6 @@ export default function PublicPlayerPage() {
 
       {data ? (
         <>
-          <PublicPlayerCard userId={data.player.userId} player={{ name: nameFor(data), code: data.player.playerCode, avatar: data.player.profileImageUrl, verified: data.player.verified, matches: data.lifetimeStatistics.matches, wins: data.lifetimeStatistics.wins, goals: data.lifetimeStatistics.goalsFor, winRate: data.lifetimeStatistics.winRate }} />
           <section className="premium-metrics premium-player-metrics" aria-label="Player career summary">
             {[
               [
@@ -323,7 +322,7 @@ export default function PublicPlayerPage() {
                     }
                   </p>
 
-                  <p className="mt-1 text-[9px] font-black uppercase tracking-wider theme-muted">
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-wider theme-muted">
                     {
                       item[0]
                     }
@@ -335,7 +334,7 @@ export default function PublicPlayerPage() {
 
           <section className="premium-spread">
             <FcPanel className="p-5">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[var(--theme-primary)]">
                 League Identity
               </p>
 
@@ -353,7 +352,7 @@ export default function PublicPlayerPage() {
                         membership
                           .league.id
                       }
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-black">
@@ -424,7 +423,7 @@ export default function PublicPlayerPage() {
                         href={
                           `/awards/ballon/${row.season.id}`
                         }
-                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3 transition hover:border-[var(--theme-primary)]/45"
                       >
                         <div className="min-w-0">
                           <p className="truncate font-black">
@@ -538,7 +537,7 @@ export default function PublicPlayerPage() {
                     >
                       <AwardEmblem kind={awardEmblemKind(achievement.type)} />
                       <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-sky-400">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-[var(--theme-primary)]">
                         Tournament Honour
                       </p>
 

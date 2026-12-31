@@ -12,6 +12,7 @@ import { officialDuoIndividualAwards } from './duo-official-awards.js';
 import { calculateTeamHonours } from './team-honours.js';
 import { rankVerifiedScores } from './verified-score-races.js';
 import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
+import { resultPlayerIds } from '../results/result-roster.js';
 import { isUclLeg, resolveAggregateWinner } from '../results/ucl-ties.js';
 import {
   deduplicateFixtureRecords,
@@ -1067,10 +1068,12 @@ export class AchievementsService {
       throw this.tournamentNotFound();
     }
 
-    await this.assertLeagueMember(
-      userId,
-      tournament.leagueId,
-    );
+    if (!(await this.authorization.isSuperAdmin(userId))) {
+      await this.assertLeagueMember(
+        userId,
+        tournament.leagueId,
+      );
+    }
 
     const admin =
       await this.prisma.leagueAdmin.findUnique({
@@ -1240,8 +1243,7 @@ export class AchievementsService {
       await this.prisma.fixture.count({
         where: {
           tournamentId,
-          groupId:
-            null,
+          phase: 'PLAYOFF',
         },
       });
 
@@ -1986,7 +1988,7 @@ export class AchievementsService {
         ],
       });
 
-    const completedMatches =
+    const rawCompletedMatches =
       await tx.match.findMany({
         where: {
           tournamentId,
@@ -2003,6 +2005,11 @@ export class AchievementsService {
             select: {
               id: true,
               status: true,
+              sequence: true,
+              groupId: true,
+              phase: true,
+              matchday: true,
+              roundNumber: true,
               roundName:
                 true,
               homeRegistrationId:
@@ -2013,6 +2020,24 @@ export class AchievementsService {
           },
         },
       });
+
+    const completedMatches = deduplicateFixtureRecords(
+      rawCompletedMatches
+        .map((match: any) => ({
+          ...match.fixture,
+          match: {
+            status: match.status,
+            confirmedResultSubmissionId: match.confirmedResultSubmissionId,
+            confirmedResult: match.confirmedResult
+              ? { id: match.confirmedResult.id, status: match.confirmedResult.status }
+              : null,
+          },
+          sourceMatch: match,
+        }))
+        .filter(isCanonicalCompletedFixture),
+      tournament.competitionFormat,
+      tournament.legType,
+    ).map((fixture: any) => fixture.sourceMatch);
 
     let totalGoals = 0;
     let biggestWin:
@@ -2290,8 +2315,14 @@ export class AchievementsService {
         },
 
         include: {
-          confirmedResult:
-            true,
+          confirmedResult: {
+            include: {
+              statEvents: {
+                where: { type: 'APPLY' },
+                select: { payload: true },
+              },
+            },
+          },
 
           fixture: {
             include: {
@@ -2495,10 +2526,7 @@ export class AchievementsService {
       }
 
       applySide(
-        home.members.map(
-          (member: any) =>
-            member.userId,
-        ),
+        resultPlayerIds(result, 'home', home.members),
         result.homeScore >
           result.awayScore,
         result.awayScore ===
@@ -2509,10 +2537,7 @@ export class AchievementsService {
       );
 
       applySide(
-        away.members.map(
-          (member: any) =>
-            member.userId,
-        ),
+        resultPlayerIds(result, 'away', away.members),
         result.awayScore >
           result.homeScore,
         result.homeScore ===
@@ -2566,19 +2591,19 @@ export class AchievementsService {
     tx: any,
     tournamentId: string,
   ) {
-    const matches =
+    const tournament = await tx.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { competitionFormat: true, legType: true, duoAggregateEnabled: true },
+    });
+
+    const rawMatches =
       await tx.match.findMany({
         where: {
           tournamentId,
-
+          status: 'COMPLETED',
           confirmedResultSubmissionId: {
             not: null,
           },
-        },
-
-        orderBy: {
-          updatedAt:
-            'asc',
         },
 
         include: {
@@ -2588,8 +2613,14 @@ export class AchievementsService {
             },
           },
 
-          confirmedResult:
-            true,
+          confirmedResult: {
+            include: {
+              statEvents: {
+                where: { type: 'APPLY' },
+                select: { payload: true },
+              },
+            },
+          },
 
           fixture: {
             include: {
@@ -2608,6 +2639,42 @@ export class AchievementsService {
           },
         },
       });
+
+    const orderTime = (match: any) => {
+      const candidate =
+        match.fixture?.scheduledAt ??
+        match.fixture?.createdAt ??
+        match.createdAt ??
+        match.confirmedResult?.reviewedAt ??
+        match.confirmedResult?.updatedAt ??
+        match.updatedAt;
+      return candidate instanceof Date ? candidate.getTime() : 0;
+    };
+
+    const matches = deduplicateFixtureRecords(
+      rawMatches
+        .map((match: any) => ({
+          ...match.fixture,
+          match: {
+            status: match.status,
+            confirmedResultSubmissionId: match.confirmedResultSubmissionId,
+            confirmedResult: match.confirmedResult
+              ? { id: match.confirmedResult.id, status: match.confirmedResult.status }
+              : null,
+          },
+          sourceMatch: match,
+        }))
+        .filter(isCanonicalCompletedFixture),
+      tournament?.competitionFormat,
+      tournament?.legType,
+    )
+      .map((fixture: any) => fixture.sourceMatch)
+      .sort(
+        (first: any, second: any) =>
+          orderTime(first) - orderTime(second) ||
+          (first.fixture?.sequence ?? 0) - (second.fixture?.sequence ?? 0) ||
+          String(first.id ?? '').localeCompare(String(second.id ?? '')),
+      );
 
     const current =
       new Map<string, number>();
@@ -2687,21 +2754,21 @@ export class AchievementsService {
       }
 
       for (
-        const member
-        of home.members
+        const userId
+        of resultPlayerIds(result, 'home', home.members)
       ) {
         applyOutcome(
-          member.userId,
+          userId,
           homeWon,
         );
       }
 
       for (
-        const member
-        of away.members
+        const userId
+        of resultPlayerIds(result, 'away', away.members)
       ) {
         applyOutcome(
-          member.userId,
+          userId,
           awayWon,
         );
       }

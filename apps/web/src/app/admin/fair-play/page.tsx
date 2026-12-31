@@ -698,7 +698,7 @@ export default function AdminFairPlayPage() {
       <AdminNavigation />
 
       {error ? (
-        <FcPanel className="border-red-400/20 p-4 text-sm text-red-300">
+        <FcPanel className="border-red-500/35 bg-red-500/[0.08] p-4 text-sm text-red-700 dark:text-red-300">
           {
             error
           }
@@ -706,7 +706,7 @@ export default function AdminFairPlayPage() {
       ) : null}
 
       {message ? (
-        <FcPanel className="border-emerald-400/20 p-4 text-sm font-black text-emerald-300">
+        <FcPanel className="border-emerald-500/35 bg-emerald-500/[0.08] p-4 text-sm font-black text-emerald-700 dark:text-emerald-300">
           ✓ {
             message
           }
@@ -736,7 +736,7 @@ export default function AdminFairPlayPage() {
                 </p>
 
                 {selectedPolicy ? (
-                  <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                  <div className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-4">
                     <p className="font-black">
                       {
                         selectedPolicy.title
@@ -1086,7 +1086,7 @@ export default function AdminFairPlayPage() {
                     </div>
 
                     <p className="mt-3 text-sm leading-6 text-[var(--theme-text-secondary)]">
-                      <b className="text-slate-300">
+                      <b className="theme-text">
                         Appeal:
                       </b>{' '}
                       {
@@ -1141,7 +1141,7 @@ export default function AdminFairPlayPage() {
                             'OVERTURNED',
                           )
                         }
-                        className="min-h-10 rounded-xl bg-emerald-400 px-4 text-xs font-black text-[#04130d] disabled:opacity-50"
+                        className="theme-primary-button min-h-10 rounded-xl px-4 text-xs font-black disabled:opacity-50"
                       >
                         Accept Appeal · Revoke Event
                       </button>
@@ -1322,7 +1322,7 @@ export default function AdminFairPlayPage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-300">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-700 dark:text-red-300">
                       Revoke Event
                     </p>
 
@@ -1370,7 +1370,7 @@ export default function AdminFairPlayPage() {
                   disabled={
                     busy
                   }
-                  className="mt-3 min-h-10 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 text-xs font-black text-red-300 disabled:opacity-50"
+                  className="mt-3 min-h-10 rounded-xl border border-red-500/35 bg-red-500/[0.08] px-4 text-xs font-black text-red-700 disabled:opacity-50 dark:border-red-400/25 dark:bg-red-400/[0.06] dark:text-red-300"
                 >
                   Revoke Fair Play Event
                 </button>

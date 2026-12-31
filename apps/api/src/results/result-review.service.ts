@@ -31,10 +31,18 @@ export class ResultReviewService {
       },
       orderBy: { name: 'asc' },
     });
-    if (!tournaments.length)
+    if (!tournaments.length) {
+      if (await this.authorization.isSuperAdmin(userId)) {
+        return {
+          success: true,
+          data: { submissions: [], tournaments: [], total: 0, page: query.page, pageSize: 20 },
+          error: null,
+        };
+      }
       throw new ForbiddenException(
         'Result verification permission is required.',
       );
+    }
     const where: Prisma.ResultSubmissionWhereInput = {
       status: query.status,
       match: {

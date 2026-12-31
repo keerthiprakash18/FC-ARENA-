@@ -732,7 +732,15 @@ export class FixturesService {
       }
 
       if (!placed) {
-        const hasGlobalCapacity = [...dailyTotals.values()].some((total) => total < tournament.dailyMatchLimit);
+        const horizonDayKeys = new Set<string>();
+        const dayCursor = new Date(requestedStart);
+        while (dayCursor < horizon) {
+          horizonDayKeys.add(dayKey(dayCursor));
+          dayCursor.setUTCDate(dayCursor.getUTCDate() + 1);
+        }
+        const hasGlobalCapacity = [...horizonDayKeys].some(
+          (key) => (dailyTotals.get(key) ?? 0) < tournament.dailyMatchLimit,
+        );
         conflicts.push({
           fixtureId: fixture.id,
           fixtureCode: fixture.fixtureCode,
@@ -1460,73 +1468,72 @@ export class FixturesService {
         fixtureId,
       );
 
-    if (
-      fixture.status ===
-      'COMPLETED'
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'COMPLETED_FIXTURE_LOCKED',
-
-          message:
-            'A completed fixture cannot be cancelled.',
-        },
-      });
-    }
-
     await this.ensureMatchExists(
       fixture.tournamentId,
       fixture.id,
     );
 
-    await this.prisma.$transaction([
-      this.prisma.fixture.update({
-        where: {
-          id: fixture.id,
-        },
-        data: {
-          status: 'CANCELLED',
-        },
-      }),
+    const cancelledMatchId = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const currentFixture = await tx.fixture.findUnique({
+          where: { id: fixture.id },
+          select: {
+            id: true,
+            status: true,
+            match: { select: { id: true, confirmedResultSubmissionId: true } },
+          },
+        });
+        if (!currentFixture || currentFixture.status === 'COMPLETED') {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'COMPLETED_FIXTURE_LOCKED',
+              message: 'A completed fixture cannot be cancelled.',
+            },
+          });
+        }
+        if (currentFixture.match?.confirmedResultSubmissionId) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'CONFIRMED_RESULT_LOCKED',
+              message: 'A fixture with a confirmed result cannot be cancelled.',
+            },
+          });
+        }
 
-      this.prisma.match.update({
-        where: {
-          fixtureId:
-            fixture.id,
-        },
-        data: {
-          status:
-            'CANCELLED',
+        await tx.fixture.update({
+          where: { id: fixture.id },
+          data: { status: 'CANCELLED' },
+        });
 
-          homeReadyAt:
-            null,
+        const updatedMatch = await tx.match.update({
+          where: { fixtureId: fixture.id },
+          data: {
+            status: 'CANCELLED',
+            homeReadyAt: null,
+            awayReadyAt: null,
+          },
+          select: { id: true },
+        });
 
-          awayReadyAt:
-            null,
-        },
-      }),
-    ]);
+        if (tx.matchPrediction?.updateMany) {
+          await tx.matchPrediction.updateMany({
+            where: { matchId: updatedMatch.id, status: 'PENDING' },
+            data: { status: 'VOID', rewardCoins: 0, settledAt: new Date() },
+          });
+        }
 
-    const cancelledMatch =
-      await this.prisma.match.findUnique({
-        where: {
-          fixtureId:
-            fixture.id,
-        },
+        return updatedMatch.id;
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
-        select: {
-          id: true,
-        },
-      });
-
-    if (
-      cancelledMatch
-    ) {
+    if (cancelledMatchId) {
       this.realtime.publish(
-        cancelledMatch.id,
+        cancelledMatchId,
         'fixture_cancelled',
       );
     }

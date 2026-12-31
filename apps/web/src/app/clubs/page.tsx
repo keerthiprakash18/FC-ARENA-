@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import Link from 'next/link';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
-import { FcCrest, FcEmptyState, FcPanel } from '@/components/fc/fc-ui';
+import { FcCrest, FcEmptyState, FcNotice, FcPanel } from '@/components/fc/fc-ui';
 import { FcReveal } from '@/components/fc/fc-motion';
 import { authenticatedRequest } from '@/lib/auth-client';
 
@@ -95,8 +95,8 @@ export default function ClubsPage() {
   return <SecondaryFeaturePage title={"FC ARENA Clubs"} eyebrow="Permanent club identity"
     subtitle={"Create a permanent club and link approved DUO / TEAM entries. Historical results are never inferred from a matching name."}
     backHref="/community/teams" backLabel="Tournament Teams">
-    {error ? <p role="alert" className="rounded-xl border border-[var(--theme-danger)] p-3 text-sm text-[var(--theme-danger)]">{error}</p> : null}
-    {notice ? <p role="status" className="rounded-xl border border-[var(--theme-border)] p-3 text-sm text-[var(--theme-success)]">{notice}</p> : null}
+    {error ? <FcNotice tone="error">{error}</FcNotice> : null}
+    {notice ? <FcNotice tone="success">{notice}</FcNotice> : null}
     {invite ? <section aria-label="One-time private club invitation" className="rounded-2xl border border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] p-4">
       <h2 className="text-base font-bold">{"This invitation code is shown only once."}</h2>
       <p className="mt-1 text-sm">{"Copy it now or regenerate a new one from the club profile."}</p>

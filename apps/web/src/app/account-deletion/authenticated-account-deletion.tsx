@@ -275,7 +275,7 @@ export function AuthenticatedAccountDeletion() {
       {error ? (
         <p
           role="alert"
-          className="mt-4 text-sm text-red-600"
+          className="mt-4 rounded-xl border border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] px-4 py-3 text-sm font-medium text-[var(--theme-danger)]"
         >
           {error}
         </p>

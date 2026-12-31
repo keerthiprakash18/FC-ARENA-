@@ -158,13 +158,17 @@ export default function AppearancePage() {
                   setMessage("Light Mode applied.");
                 }}
                 className={
-                  "min-h-11 min-w-max flex-1 whitespace-nowrap rounded-[9px] px-5 text-sm font-semibold transition sm:flex-none " +
+                  "inline-flex min-h-11 min-w-max flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] px-5 text-sm font-semibold transition sm:flex-none " +
                   (displayMode === "LIGHT"
                     ? "theme-primary-button"
                     : "theme-secondary-button")
                 }
               >
-                ☀ Light
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+                </svg>
+                <span>Light</span>
               </button>
 
               <button
@@ -176,15 +180,24 @@ export default function AppearancePage() {
                   setMessage("Dark Mode applied and saved on this device.");
                 }}
                 className={
-                  "min-h-11 min-w-max flex-1 whitespace-nowrap rounded-[9px] px-5 text-sm font-semibold transition sm:flex-none " +
+                  "inline-flex min-h-11 min-w-max flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] px-5 text-sm font-semibold transition sm:flex-none " +
                   (displayMode === "DARK"
                     ? "theme-primary-button"
                     : "theme-secondary-button")
                 }
               >
-                ◐ Dark
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+                <span>Dark</span>
               </button>
-              <button type="button" aria-pressed={displayMode === "SYSTEM"} onClick={() => { setDisplayMode("SYSTEM"); setMessage("Following your device appearance."); }} className={`min-h-11 w-full whitespace-nowrap rounded-lg px-4 text-sm font-semibold sm:w-auto ${displayMode === "SYSTEM" ? "theme-primary-button" : "theme-secondary-button"}`}>Use device theme</button>
+              <button type="button" aria-pressed={displayMode === "SYSTEM"} onClick={() => { setDisplayMode("SYSTEM"); setMessage("Following your device appearance."); }} className={`inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold sm:w-auto ${displayMode === "SYSTEM" ? "theme-primary-button" : "theme-secondary-button"}`}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <path d="M8 21h8m-4-4v4" />
+                </svg>
+                <span>Use device theme</span>
+              </button>
             </div>
           </div>
         </FcPanel>
@@ -206,15 +219,15 @@ export default function AppearancePage() {
                 <div className="mt-4 flex flex-1 flex-wrap items-start justify-between gap-3 pb-4">
                   <div>
                     <h3 className="text-lg font-bold">{option.name}</h3>
-                    <p className="mt-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--theme-text-muted)]">
+                    <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--theme-primary)]">
                       {option.inspiration}
                     </p>
-
-                    <details className="mt-2 text-sm text-[var(--theme-text-muted)]">
-                      <summary className="min-h-11 cursor-pointer content-center rounded-md font-semibold text-[var(--theme-primary)] focus-visible:outline-2 focus-visible:outline-offset-2">Theme details<span className="sr-only">: {option.name}</span></summary>
-                      <p className="mt-1 font-semibold">{option.palette}</p>
-                      <p className="mt-2">{option.description}</p>
-                    </details>
+                    <p className="mt-1.5 text-xs font-medium text-[var(--theme-text-secondary)]">
+                      {option.palette}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--theme-text-muted)]">
+                      {option.description}
+                    </p>
                   </div>
 
                   {current ? (
@@ -245,7 +258,7 @@ export default function AppearancePage() {
             <h2 className="font-semibold">Reset Appearance</h2>
 
             <p className="mt-1 text-sm text-[var(--theme-text-muted)]">
-              Reset your saved colour palette to the FC ARENA default theme.
+              Reset your saved colour palette to the Obsidian–Sapphire–Sky default matchday theme.
             </p>
           </div>
 

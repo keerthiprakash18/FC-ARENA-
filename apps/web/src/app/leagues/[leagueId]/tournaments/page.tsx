@@ -16,6 +16,7 @@ import type {
   FormEvent,
 } from 'react';
 import {
+  Suspense,
   useEffect,
   useState,
 } from 'react';
@@ -92,7 +93,7 @@ interface TournamentTemplate {
 }
 
 
-export default function LeagueTournamentsPage() {
+function LeagueTournamentsPageContent() {
   const params =
     useParams<{
       leagueId:
@@ -518,7 +519,7 @@ export default function LeagueTournamentsPage() {
           href={
             `/leagues/${leagueId}`
           }
-          className="inline-flex text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-sky-300"
+          className="inline-flex text-sm font-black text-[var(--theme-text-secondary)] transition hover:text-sky-700 dark:hover:text-[#7dd3fc]"
         >
           ← Back to League
         </Link>
@@ -542,7 +543,7 @@ export default function LeagueTournamentsPage() {
                       !value,
                   )
                 }
-                className="rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#031019]"
+                className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black"
               >
                 + New Tournament
               </button>
@@ -557,8 +558,8 @@ export default function LeagueTournamentsPage() {
         {(showCreate || (isAdmin && tournaments.length === 0)) &&
         isAdmin ? (
           <FcPanel className="overflow-hidden">
-            <div className="border-b border-white/[0.07] bg-[linear-gradient(120deg,rgba(14,165,233,0.08),transparent_60%)] p-5 sm:p-6">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-400">
+            <div className="border-b border-[var(--theme-border)] bg-[linear-gradient(120deg,rgba(14,165,233,0.10),transparent_60%)] p-5 sm:p-6">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-700 dark:text-[#7dd3fc]">
                 Start Draft
               </p>
 
@@ -591,7 +592,7 @@ export default function LeagueTournamentsPage() {
                       3
                     }
                     placeholder="Indian State Championship"
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
+                    className="theme-input rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60"
                   />
                 </label>
 
@@ -609,7 +610,7 @@ export default function LeagueTournamentsPage() {
                     value={entryCount}
                     onChange={(event) => setEntryCount(event.target.value)}
                     required
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
+                    className="theme-input rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60"
                   />
                 </label>
 
@@ -618,7 +619,7 @@ export default function LeagueTournamentsPage() {
                     <span className="text-xs font-black uppercase tracking-wider text-[var(--theme-text-secondary)]">
                       Start from Template
                     </span>
-                    <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
+                    <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} className="theme-input rounded-xl border px-4 py-3">
                       <option value="">Use competition settings below</option>
                       {templates.map((template) => (
                         <option key={template.id} value={template.id}>{template.name}</option>
@@ -635,7 +636,7 @@ export default function LeagueTournamentsPage() {
                     Competition Format
                   </p>
 
-                  <span className="rounded-full border border-emerald-400/20 bg-emerald-400/[0.05] px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                  <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300">
                     Ready
                   </span>
                 </div>
@@ -697,8 +698,8 @@ export default function LeagueTournamentsPage() {
                         className={`rounded-2xl border p-4 text-left transition duration-200 ${
                           competitionFormat ===
                           value
-                            ? 'border-sky-400/35 bg-sky-400/[0.08]'
-                            : 'border-white/10 bg-white/[0.02] hover:border-white/20'
+                            ? 'border-sky-500/50 bg-sky-500/12'
+                            : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] hover:border-sky-500/35'
                         }`}
                       >
                         <p className="font-black">
@@ -762,8 +763,8 @@ export default function LeagueTournamentsPage() {
                         className={`rounded-2xl border p-4 text-left transition ${
                           mode ===
                           value
-                            ? 'border-sky-400/30 bg-sky-400/[0.08]'
-                            : 'border-white/10 bg-white/[0.02]'
+                            ? 'border-sky-500/50 bg-sky-500/12'
+                            : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] hover:border-sky-500/35'
                         }`}
                       >
                         <p className="font-black">
@@ -802,13 +803,13 @@ export default function LeagueTournamentsPage() {
                     max="11"
                     defaultValue="4"
                     required
-                    className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-sky-400/50"
+                    className="theme-input rounded-xl border px-4 py-3 outline-none focus:border-sky-500/60"
                   />
                 </label>
               ) : null}
 
 
-              <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-[var(--theme-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs leading-5 theme-muted">
                   Next: Setup → Teams → Groups when required → Fixture Settings → Preview → Qualification when required → Review.
                 </p>
@@ -821,7 +822,7 @@ export default function LeagueTournamentsPage() {
                         false,
                       )
                     }
-                    className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-[var(--theme-text-secondary)]"
+                    className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black"
                   >
                     Cancel
                   </button>
@@ -830,7 +831,7 @@ export default function LeagueTournamentsPage() {
                     disabled={
                       busy
                     }
-                    className="rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#031019] disabled:opacity-50"
+                    className="theme-primary-button min-h-11 rounded-xl px-5 py-3 text-sm font-black disabled:opacity-50"
                   >
                     {busy
                       ? 'Creating...'
@@ -896,7 +897,7 @@ export default function LeagueTournamentsPage() {
                     }
                     className="overflow-hidden transition hover:border-sky-400/25"
                   >
-                    <div className="border-b border-white/[0.07] bg-[linear-gradient(120deg,rgba(14,165,233,0.06),transparent_60%)] p-5">
+                    <div className="border-b border-[var(--theme-border)] bg-[linear-gradient(120deg,rgba(14,165,233,0.08),transparent_60%)] p-5">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-4">
                           <FcCrest
@@ -909,7 +910,7 @@ export default function LeagueTournamentsPage() {
                           />
 
                           <div>
-                            <p className="font-mono text-[10px] text-sky-400">
+                            <p className="font-mono text-[10px] font-bold text-sky-700 dark:text-[#7dd3fc]">
                               {
                                 tournament.code
                               }
@@ -943,7 +944,7 @@ export default function LeagueTournamentsPage() {
 
                     <div className="p-5">
                       <div className="grid grid-cols-3 gap-2">
-                        <div className="rounded-xl bg-white/[0.025] p-3">
+                        <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-3">
                           <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Format
                           </p>
@@ -958,7 +959,7 @@ export default function LeagueTournamentsPage() {
                           </p>
                         </div>
 
-                        <div className="rounded-xl bg-white/[0.025] p-3">
+                        <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-3">
                           <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Registered
                           </p>
@@ -974,7 +975,7 @@ export default function LeagueTournamentsPage() {
                           </p>
                         </div>
 
-                        <div className="rounded-xl bg-white/[0.025] p-3">
+                        <div className="rounded-xl border border-[var(--theme-border)]/70 bg-[var(--theme-elevated)] p-3">
                           <p className="text-[9px] uppercase tracking-wider theme-muted">
                             Start
                           </p>
@@ -999,7 +1000,7 @@ export default function LeagueTournamentsPage() {
                             href={
                               `/tournaments/${tournament.id}/wizard/setup`
                             }
-                            className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+                            className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
                           >
                             Continue Setup
                           </Link>
@@ -1008,7 +1009,7 @@ export default function LeagueTournamentsPage() {
                             href={
                               `/tournaments/${tournament.id}`
                             }
-                            className="rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019]"
+                            className="theme-primary-button inline-flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-black"
                           >
                             View Tournament
                           </Link>
@@ -1018,7 +1019,7 @@ export default function LeagueTournamentsPage() {
                           href={
                             `/tournaments/${tournament.id}/teams`
                           }
-                          className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-300"
+                          className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-4 py-3 text-sm font-black"
                         >
                           Manage Teams
                         </Link>
@@ -1027,7 +1028,7 @@ export default function LeagueTournamentsPage() {
                           href={
                             `/tournaments/${tournament.id}/fixtures`
                           }
-                          className="rounded-xl border border-white/10 px-4 py-3 text-sm font-black text-slate-300"
+                          className="theme-secondary-button inline-flex min-h-11 items-center rounded-xl border px-4 py-3 text-sm font-black"
                         >
                           Fixtures
                         </Link>
@@ -1037,7 +1038,7 @@ export default function LeagueTournamentsPage() {
                             type="button"
                             disabled={cloningTournamentId === tournament.id}
                             onClick={() => void cloneTournament(tournament)}
-                            className="rounded-xl border border-sky-400/30 bg-sky-400/[0.04] px-4 py-3 text-sm font-black text-[var(--theme-primary)] transition hover:bg-sky-400/[0.08] disabled:opacity-40"
+                            className="min-h-11 rounded-xl border border-sky-500/35 bg-sky-500/[0.08] px-4 py-3 text-sm font-black text-sky-700 transition hover:bg-sky-500/[0.14] disabled:opacity-40 dark:border-sky-400/35 dark:text-[#7dd3fc]"
                           >
                             {cloningTournamentId === tournament.id ? 'Cloning...' : 'Clone Tournament'}
                           </button>
@@ -1055,7 +1056,7 @@ export default function LeagueTournamentsPage() {
                                 tournament,
                               )
                             }
-                            className="rounded-xl border border-red-400/30 bg-red-400/[0.04] px-4 py-3 text-sm font-black text-red-300 transition hover:bg-red-400/[0.08] disabled:opacity-40"
+                            className="min-h-11 rounded-xl border border-red-500/35 bg-red-500/[0.06] px-4 py-3 text-sm font-black text-red-700 transition hover:bg-red-500/[0.12] disabled:opacity-40 dark:border-red-400/30 dark:text-red-300"
                           >
                             {deletingTournamentId ===
                             tournament.id
@@ -1073,5 +1074,13 @@ export default function LeagueTournamentsPage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+export default function LeagueTournamentsPage() {
+  return (
+    <Suspense fallback={<FcLoadingScreen label="Loading Tournaments..." />}>
+      <LeagueTournamentsPageContent />
+    </Suspense>
   );
 }

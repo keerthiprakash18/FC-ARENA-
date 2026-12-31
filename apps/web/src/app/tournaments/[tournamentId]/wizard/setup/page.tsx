@@ -522,7 +522,7 @@ export default function TournamentSetupPage() {
       >
 
         {error ? (
-          <div role="alert" className="mb-6 rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-300">
+          <div role="alert" className="mb-6 rounded-2xl border border-red-500/35 bg-red-500/[0.08] p-4 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300">
             {error}
           </div>
         ) : null}
@@ -576,7 +576,7 @@ export default function TournamentSetupPage() {
 
 
           <div>
-            <p className="mb-3 text-sm font-black text-slate-300">
+            <p className="theme-secondary-text mb-3 text-sm font-black">
               Participation Type
             </p>
 
@@ -604,8 +604,8 @@ export default function TournamentSetupPage() {
                     className={`rounded-2xl border p-4 text-left ${
                       mode ===
                       value
-                        ? 'border-sky-400/40 bg-sky-400/10'
-                        : 'border-white/10 bg-black/10'
+                        ? 'border-sky-500/50 bg-sky-500/12'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] hover:border-sky-500/35'
                     }`}
                   >
                     <p className="font-black">
@@ -648,7 +648,7 @@ export default function TournamentSetupPage() {
 
           <section aria-labelledby="tournament-format-heading">
             <h2 id="tournament-format-heading" className="fc-form-section-title">Competition format</h2>
-            <p className="mb-3 text-sm font-black text-slate-300">
+            <p className="theme-secondary-text mb-3 text-sm font-black">
               Tournament Format
             </p>
 
@@ -733,8 +733,8 @@ export default function TournamentSetupPage() {
                      className={`rounded-2xl border p-4 text-left ${
                       competitionFormat ===
                       value
-                        ? 'border-sky-400/40 bg-sky-400/10'
-                        : 'border-white/10 bg-black/10'
+                        ? 'border-sky-500/50 bg-sky-500/12'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] hover:border-sky-500/35'
                     }`}
                   >
                     <p className="font-black">
@@ -751,7 +751,7 @@ export default function TournamentSetupPage() {
 
 
           <div>
-            <p className="mb-3 text-sm font-black text-slate-300">
+            <p className="theme-secondary-text mb-3 text-sm font-black">
               Group Mode
             </p>
             <p className="theme-muted mb-3 text-xs leading-5">
@@ -782,8 +782,8 @@ export default function TournamentSetupPage() {
                     className={`rounded-2xl border p-4 text-left disabled:opacity-30 ${
                       groupMode ===
                       value
-                        ? 'border-sky-400/40 bg-sky-400/10'
-                        : 'border-white/10 bg-black/10'
+                        ? 'border-sky-500/50 bg-sky-500/12'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] hover:border-sky-500/35'
                     }`}
                   >
                     <p className="font-black">
@@ -1062,7 +1062,7 @@ export default function TournamentSetupPage() {
               disabled={
                 busy
               }
-              className="rounded-xl bg-sky-400 px-6 py-3 font-black text-[#041019] disabled:opacity-40"
+              className="theme-primary-button min-h-11 rounded-xl px-6 py-3 font-black disabled:opacity-40"
             >
               {busy
                 ? 'Saving...'

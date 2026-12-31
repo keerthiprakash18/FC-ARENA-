@@ -151,6 +151,20 @@ export function fixturePairKey(
     return [phase, fixture.roundNumber, fixture.matchday, home, away].join(':');
   }
 
+  // Non-UCL playoffs can legitimately pair the same teams across distinct rounds
+  // (e.g. DOUBLE_CHANCE Qualifying Final & Grand Final) or separate return legs.
+  // Keeping roundNumber and matchday in the key preserves those matches while
+  // still suppressing accidental duplicates inside the same playoff round/leg.
+  if (phase === 'PLAYOFF') {
+    const roundKey = fixture.roundNumber ?? 'NO_ROUND';
+    const matchdayKey = fixture.matchday ?? 'NO_MD';
+    if (competitionFormat === 'DOUBLE_ROUND_ROBIN' || legType === 'HOME_AWAY') {
+      return [phase, group, roundKey, matchdayKey, home, away].join(':');
+    }
+    const playoffPair = [home, away].sort();
+    return [phase, group, roundKey, matchdayKey, ...playoffPair].join(':');
+  }
+
   /*
    * Double Round Robin legitimately
    * contains two meetings between the

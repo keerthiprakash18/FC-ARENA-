@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import { confirmAction } from '@/components/fc/confirmation-provider';
-import { FcCrest, FcPanel } from '@/components/fc/fc-ui';
+import { FcCrest, FcNotice, FcPanel } from '@/components/fc/fc-ui';
 import { authenticatedRequest, authenticatedUpload } from '@/lib/auth-client';
 import { prepareLogoUpload } from '@/lib/logo-upload';
 
@@ -36,19 +36,34 @@ export default function ClubProfilePage() {
   const [notice, setNotice] = useState('');
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await authenticatedRequest<{ data: { club: ClubDetails; stats: Stats } }>('/clubs/' + encodeURIComponent(slug));
+      const response = await authenticatedRequest<{ data: { club: ClubDetails; stats: Stats } }>('/clubs/' + encodeURIComponent(slug), { signal });
+      if (signal?.aborted) return;
       setClub(response.data.club); setStats(response.data.stats);
       if (response.data.club.isCaptain) {
         const entries = await authenticatedRequest<{ data: { entries: Linkable[] } }>(
-          '/clubs/' + response.data.club.id + '/linkable-entries');
+          '/clubs/' + response.data.club.id + '/linkable-entries', { signal });
+        if (signal?.aborted) return;
         setChoices(entries.data.entries);
+      } else {
+        setChoices([]);
       }
       setError('');
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to load club.'); }
+    } catch (failure) {
+      if (signal?.aborted) return;
+      setError(failure instanceof Error ? failure.message : 'Unable to load club.');
+    }
   }, [slug]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setClub(null);
+    setStats(null);
+    setChoices([]);
+    setInvite('');
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   async function rotate() {
     if (!club || busy) return;
@@ -114,17 +129,17 @@ export default function ClubProfilePage() {
 
   return <SecondaryFeaturePage title={club?.name || "FC ARENA Clubs"} eyebrow="FC ARENA Club" backHref="/clubs" backLabel="Clubs"
     subtitle={"Permanent teams, members and verified history"}>
-    {error ? <p role="alert" className="rounded-xl border border-[var(--theme-danger)] p-3 text-sm text-[var(--theme-danger)]">{error}</p> : null}
-    {notice ? <p role="status" className="rounded-xl border border-[var(--theme-border)] p-3 text-sm text-[var(--theme-success)]">{notice}</p> : null}
+    {error ? <FcNotice tone="error">{error}</FcNotice> : null}
+    {notice ? <FcNotice tone="success">{notice}</FcNotice> : null}
     {club ? <div className="space-y-5">
       <FcPanel className="flex flex-wrap items-center gap-4 p-5">
         <FcCrest name={club.name} imageUrl={club.logoUrl} size="lg" />
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-bold">{club.name}</h1>
+          <h2 className="break-words text-2xl font-bold">{club.name}</h2>
           <p className="theme-secondary-text mt-1 text-sm">{club.description || 'Official persistent FC ARENA club identity'}</p>
           <p className="theme-secondary-text mt-2 text-xs">{club.members.length} {"members"} · {club.entries.length} {"linked entries"}</p>
         </div>
-        {club.isCaptain ? <span className="rounded-xl bg-[var(--theme-primary-soft)] px-3 py-2 text-sm font-semibold">{"Club captain"}</span> : null}
+        {club.isCaptain ? <span className="rounded-xl bg-[var(--theme-primary-soft)] px-3 py-2 text-sm font-semibold text-[var(--theme-primary)]">{"Club captain"}</span> : null}
       </FcPanel>
       {stats ? <section aria-label="Confirmed club match statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

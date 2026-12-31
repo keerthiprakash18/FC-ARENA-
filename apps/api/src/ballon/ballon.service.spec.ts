@@ -227,6 +227,22 @@ describe('BallonService rules', () => {
     });
   });
 
+  it('invalidates the Ballon Redis cache on season deletion', async () => {
+    const prisma = basePrisma();
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-1',
+      status: 'LIVE',
+      eligibleLeagueIds: [],
+      eligibleTournamentIds: [],
+    });
+    const cache = { delByPrefix: vi.fn().mockResolvedValue(undefined) };
+    const service = new BallonService(prisma as any, cache as any);
+
+    await service.deleteSeason('admin', 'season-1');
+
+    expect(cache.delByPrefix).toHaveBeenCalledWith('ballon:v1:');
+  });
+
   it('rejects invalid scoring totals', async () => {
     const prisma =
       basePrisma();

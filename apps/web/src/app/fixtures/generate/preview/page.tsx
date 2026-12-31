@@ -23,10 +23,13 @@ import {
 
 import {
   FcCrest,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
+
+import { ApiError } from '@/lib/api';
 
 import {
   authenticatedRequest,
@@ -384,6 +387,10 @@ export default function FixturePreviewPage() {
       } catch (
         err
       ) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -1033,6 +1040,14 @@ export default function FixturePreviewPage() {
     }
   }
 
+
+  if (error && !user) {
+    return (
+      <AppShell>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
 
   if (!user) {
     return (

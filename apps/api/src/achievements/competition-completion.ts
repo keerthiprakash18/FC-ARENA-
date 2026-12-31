@@ -29,7 +29,8 @@ export function countMissingRequiredFixtureResults(
 
   return matches.filter(
     (match) =>
-      match.status !== 'COMPLETED' ||
-      !match.confirmedResultSubmissionId,
+      match.status !== 'CANCELLED' &&
+      (match.status !== 'COMPLETED' ||
+        !match.confirmedResultSubmissionId),
   ).length;
 }

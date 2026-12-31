@@ -39,7 +39,7 @@ describe(
     );
 
     it(
-      'blocks cancelled or unconfirmed fixtures in a double-leg competition',
+      'excludes cancelled fixtures and blocks unconfirmed fixtures in a double-leg competition',
       () => {
         const missing =
           countMissingRequiredFixtureResults(
@@ -64,7 +64,7 @@ describe(
             'HOME_AWAY',
           );
 
-        expect(missing).toBe(2);
+        expect(missing).toBe(1);
       },
     );
 

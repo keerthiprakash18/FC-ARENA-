@@ -1,6 +1,7 @@
 'use client';
 
 import { leagueInviteQuery } from '@/lib/league-invite';
+import { captureGrowthAttributionFromSearch } from '@/lib/growth-attribution';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -33,7 +34,11 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [ready, setReady] = useState(false);
-  useEffect(() => { setNotice(initialRegistrationNotice()); setReady(true); }, []);
+  useEffect(() => {
+    captureGrowthAttributionFromSearch(window.location.search);
+    setNotice(initialRegistrationNotice());
+    setReady(true);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 

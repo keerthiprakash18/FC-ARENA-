@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/app/app-shell';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
@@ -38,7 +38,7 @@ type SavedDraft = { settings: Settings; step: number; id?: string; dirty?: boole
 type Envelope<T> = { data: T };
 type LeagueChoice = { adminRole: string | null; league: { id: string; name: string; code: string } };
 
-export default function TournamentStudioPage() {
+function TournamentStudioPageContent() {
   const router = useRouter();
   const params = useSearchParams();
   const leagueId = params.get('leagueId') || '';
@@ -116,6 +116,14 @@ export default function TournamentStudioPage() {
     );
   }
   return <AppShell currentUser={user}>{content}</AppShell>;
+}
+
+export default function TournamentStudioPage() {
+  return (
+    <Suspense fallback={<FcLoadingScreen label="Opening Tournament Studio..." />}>
+      <TournamentStudioPageContent />
+    </Suspense>
+  );
 }
 
 function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }: {

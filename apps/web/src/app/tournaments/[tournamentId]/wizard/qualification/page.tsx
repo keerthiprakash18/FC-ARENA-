@@ -16,9 +16,12 @@ import {
 } from "@/components/app/app-shell";
 
 import {
+  FcErrorState,
   FcLoadingScreen,
   FcNotice,
 } from "@/components/fc/fc-ui";
+
+import { ApiError } from "@/lib/api";
 
 import {
   TournamentWizardShell,
@@ -215,7 +218,7 @@ function MiniBracket({
           <div className="theme-soft-accent rounded-lg border p-2">Elite Seed 2 vs Elite Seed 3</div>
         </div>
         <div className="space-y-2">
-          <div className="rounded-lg border border-sky-400/25 bg-sky-400/10 p-2 text-[var(--theme-primary)]">
+          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sky-800 dark:text-[#bae6fd]">
             Qualifying losers → Second Chance
           </div>
           <div className="theme-soft-accent rounded-lg border p-2">Semi Final</div>
@@ -439,14 +442,20 @@ export default function QualificationPage() {
     void load().catch(
       (
         err,
-      ) =>
+      ) => {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
         setError(
           err instanceof Error
             ? err.message
             : "Unable to load playoff setup.",
-        ),
+        );
+      },
     );
   }, [
+    router,
     tournamentId,
   ]);
 
@@ -610,6 +619,14 @@ export default function QualificationPage() {
   }
 
 
+  if (error && (!user || steps.length === 0)) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
+
   if (
     !user ||
     steps.length ===
@@ -625,7 +642,7 @@ export default function QualificationPage() {
     <TournamentWizardShell tournamentId={tournamentId} currentStep="QUALIFICATION" steps={steps} title="UCL Qualification" description="League standings decide the seeded knockout paths. The top seeds enter directly and play-off winners join them.">
       <FcNotice tone="error">{error}</FcNotice>
       <UclFormatCard approvedTeams={approvedEntries} />
-      <button type="button" disabled={busy} onClick={() => void save()} className="mt-5 rounded-xl bg-sky-400 px-5 py-3 font-bold text-[#031019] disabled:opacity-50">{busy ? 'Saving...' : 'Save UCL Format & Continue'}</button>
+      <button type="button" disabled={busy} onClick={() => void save()} className="theme-primary-button mt-5 min-h-11 rounded-xl px-5 py-3 font-bold disabled:opacity-50">{busy ? 'Saving...' : 'Save UCL Format & Continue'}</button>
     </TournamentWizardShell>
   </AppShell>;
 
@@ -833,7 +850,7 @@ export default function QualificationPage() {
              ) : competitionFormat === "ELITE_CUP" || competitionFormat === "UCL_CUP" ? (
                <div className="field">
                  <span>Total Playoff Entries</span>
-                 <div className="rounded-xl border border-sky-400/20 bg-sky-400/5 px-4 py-3 text-sm font-black text-sky-200">
+                 <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm font-black text-sky-800 dark:border-sky-400/25 dark:text-[#bae6fd]">
                    Automatic · {totalQualifiers} entries
                  </div>
                  <p className="theme-muted mt-2 text-xs leading-5">

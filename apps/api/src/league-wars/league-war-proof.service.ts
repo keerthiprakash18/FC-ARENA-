@@ -1,6 +1,7 @@
 import { assertImageFormat } from '../security/image-format.js';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -82,7 +83,7 @@ export class LeagueWarProofService {
 
     const [
       user,
-      admin,
+      adminRows,
       match,
     ] =
       await Promise.all([
@@ -95,7 +96,7 @@ export class LeagueWarProofService {
             role: true,
           },
         }),
-        this.prisma.leagueAdmin.findFirst({
+        this.prisma.leagueAdmin.findMany({
           where: {
             userId,
             leagueId: {
@@ -106,7 +107,7 @@ export class LeagueWarProofService {
             },
           },
           select: {
-            id: true,
+            leagueId: true,
           },
         }),
         this.prisma.leagueWarMatch.findUnique({
@@ -117,14 +118,18 @@ export class LeagueWarProofService {
           select: {
             id: true,
             warId: true,
+            resultStatus: true,
+            resultSubmittedByLeagueId: true,
           },
         }),
       ]);
 
+    const adminLeagueIds = adminRows.map((row) => row.leagueId);
+    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
     if (
-      user?.role !==
-        'SUPER_ADMIN' &&
-      !admin
+      !isSuperAdmin &&
+      adminLeagueIds.length === 0
     ) {
       throw new ForbiddenException({
         success: false,
@@ -151,6 +156,37 @@ export class LeagueWarProofService {
             'LEAGUE_WAR_MATCH_NOT_FOUND',
           message:
             'League War match could not be found.',
+        },
+      });
+    }
+
+    if (
+      ['CONFIRMED', 'WALKOVER_CONFIRMED'].includes(match.resultStatus)
+    ) {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'LEAGUE_WAR_RESULT_CONFIRMED',
+          message:
+            'Match proof cannot be overwritten after the result is confirmed.',
+        },
+      });
+    }
+
+    if (
+      !isSuperAdmin &&
+      ['PENDING_CONFIRMATION', 'WALKOVER_PENDING'].includes(match.resultStatus) &&
+      match.resultSubmittedByLeagueId &&
+      !adminLeagueIds.includes(match.resultSubmittedByLeagueId)
+    ) {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'LEAGUE_WAR_RESULT_PENDING',
+          message:
+            'The opposing League has submitted a result. Confirm or dispute it before changing proof.',
         },
       });
     }
@@ -381,16 +417,34 @@ export class LeagueWarProofService {
       });
     }
 
-    await this.prisma.leagueWarMatch.update({
+    const updated = await this.prisma.leagueWarMatch.updateMany({
       where: {
-        id:
-          matchId,
+        id: matchId,
+        warId,
+        resultStatus: {
+          notIn: ['CONFIRMED', 'WALKOVER_CONFIRMED'],
+        },
+        ...(!isSuperAdmin &&
+        ['PENDING_CONFIRMATION', 'WALKOVER_PENDING'].includes(match.resultStatus) &&
+        match.resultSubmittedByLeagueId
+          ? { resultSubmittedByLeagueId: match.resultSubmittedByLeagueId }
+          : {}),
       },
       data: {
-        proofUrl:
-          payload.secure_url,
+        proofUrl: payload.secure_url,
       },
     });
+    if (updated.count !== 1) {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'LEAGUE_WAR_RESULT_CHANGED',
+          message:
+            'This match result changed while uploading proof. Reload and try again.',
+        },
+      });
+    }
 
     return {
       success: true,

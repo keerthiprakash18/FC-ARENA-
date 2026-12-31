@@ -3,6 +3,13 @@ import { PrismaService } from '../database/prisma.service.js';
 import { AchievementsService } from '../achievements/achievements.service.js';
 import { ResultsService } from '../results/results.service.js';
 import { calculateResultDelta } from '../results/result-outcome.js';
+import {
+  applyStandingAdjustment,
+  groupAdjustmentsByMatch,
+  resolveOfficialMatchScore,
+  summarizeStandingAdjustments,
+} from '../results/standing-adjustments.js';
+import { resultPlayerIds } from '../results/result-roster.js';
 import { isUclLeg } from '../results/ucl-ties.js';
 import { duoSideGoals, parseDuoGames } from '../results/duo-aggregate.js';
 import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from './fixture-deduplication.js';
@@ -64,7 +71,7 @@ export class TournamentReportService {
 
   async getReport(userId: string, tournamentId: string): Promise<TournamentReport> {
     const tournament = await this.metadata(userId, tournamentId);
-    const [registrations, groups, fixtures, awards, standingsResponse, summaryResponse] = await Promise.all([
+    const [registrations, groups, fixtures, awards, adjustmentRows, standingsResponse, summaryResponse] = await Promise.all([
       this.prisma.tournamentRegistration.findMany({ where: { tournamentId, status: 'APPROVED' }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: {
         id: true, entryName: true, entryLogoUrl: true, groupId: true, members: { orderBy: { userId: 'asc' }, select: { user: { select: playerSelect } } },
       } }),
@@ -74,9 +81,11 @@ export class TournamentReportService {
         bracketPosition: true, phase: true, matchday: true, scheduledAt: true, status: true, homeRegistrationId: true, awayRegistrationId: true,
         match: { select: { id: true, status: true, confirmedResultSubmissionId: true, confirmedResult: { select: {
           id: true, status: true, homeScore: true, awayScore: true, duoGames: true, homePenaltyScore: true, awayPenaltyScore: true, reviewedAt: true,
+          statEvents: { where: { type: 'APPLY' }, select: { payload: true } },
         } } } },
       } }),
       this.prisma.achievement.findMany({ where: { tournamentId }, orderBy: [{ awardedAt: 'asc' }, { id: 'asc' }], select: { id: true, type: true, title: true, description: true, awardedAt: true, user: { select: playerSelect } } }),
+      this.prisma.tournamentStandingAdjustment.findMany({ where: { tournamentId, revokedAt: null }, select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true } }),
       this.results.getStandings(userId, tournamentId),
       this.achievements.getTournamentSummary(userId, tournamentId).catch(error => {
         // Legacy completed tournaments can lack an unambiguous published placement.
@@ -110,15 +119,18 @@ export class TournamentReportService {
     if (placements.source === 'DERIVED') warnings.push('This legacy tournament has no published summary snapshot; placements use the existing official summary calculation.');
 
     const canonical = deduplicateFixtureRecords(fixtures, tournament.competitionFormat, tournament.legType);
+    const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
+    const appliedMatchScoreIds = new Set<string>();
     const totals = new Map(teams.map(team => [team.id, emptyStats()]));
     const individualTotals = new Map<string, ReportStatistics>();
-    const addPersonalStats = (playerId: string, goalsFor: number, goalsAgainst: number) => {
-      const current = individualTotals.get(playerId) ?? emptyStats();
+    const playerTotals = new Map<string, ReportStatistics>();
+    const addPersonalStats = (target: Map<string, ReportStatistics>, playerId: string, goalsFor: number, goalsAgainst: number) => {
+      const current = target.get(playerId) ?? emptyStats();
       const delta = calculateResultDelta(goalsFor, goalsAgainst);
       current.played++;
       for (const key of ['wins', 'draws', 'losses', 'goalsFor', 'goalsAgainst', 'goalDifference', 'points'] as const) current[key] += delta[key];
       current.form = (current.form + delta.outcome).slice(-10);
-      individualTotals.set(playerId, current);
+      target.set(playerId, current);
     };
     const matches: TournamentReport['matches'] = canonical.map(fixture => {
       const result = isCanonicalCompletedFixture(fixture) ? fixture.match!.confirmedResult! : null;
@@ -128,7 +140,18 @@ export class TournamentReportService {
         if (first?.match?.confirmedResult) aggregate = { home: result.homeScore + first.match.confirmedResult.awayScore, away: result.awayScore + first.match.confirmedResult.homeScore, firstLegFixtureCode: first.fixtureCode };
       }
       if (result) {
-        for (const [id, goalsFor, goalsAgainst] of [[fixture.homeRegistrationId, result.homeScore, result.awayScore], [fixture.awayRegistrationId, result.awayScore, result.homeScore]] as const) {
+        const matchId = fixture.match?.id ?? null;
+        const official = resolveOfficialMatchScore(
+          result.homeScore,
+          result.awayScore,
+          fixture.homeRegistrationId,
+          fixture.awayRegistrationId,
+          matchId ? adjustmentsByMatch.get(matchId) : undefined,
+        );
+        if (matchId) appliedMatchScoreIds.add(matchId);
+        const homeEntry = fixture.homeRegistrationId ? byId.get(fixture.homeRegistrationId) ?? null : null;
+        const awayEntry = fixture.awayRegistrationId ? byId.get(fixture.awayRegistrationId) ?? null : null;
+        for (const [id, goalsFor, goalsAgainst] of [[fixture.homeRegistrationId, official.homeScore, official.awayScore], [fixture.awayRegistrationId, official.awayScore, official.homeScore]] as const) {
           const stats = id ? totals.get(id) : null;
           if (!stats) continue;
           const delta = calculateResultDelta(goalsFor, goalsAgainst);
@@ -139,8 +162,15 @@ export class TournamentReportService {
         if (tournament.duoAggregateEnabled) {
           const games = parseDuoGames(result.duoGames);
           if (games) {
-            for (const [playerId, goals] of duoSideGoals(games, true)) addPersonalStats(playerId, goals.scored, goals.conceded);
-            for (const [playerId, goals] of duoSideGoals(games, false)) addPersonalStats(playerId, goals.scored, goals.conceded);
+            for (const [playerId, goals] of duoSideGoals(games, true)) addPersonalStats(individualTotals, playerId, goals.scored, goals.conceded);
+            for (const [playerId, goals] of duoSideGoals(games, false)) addPersonalStats(individualTotals, playerId, goals.scored, goals.conceded);
+          }
+        } else {
+          for (const playerId of resultPlayerIds(result, 'home', (homeEntry?.members ?? []).map(m => ({ userId: m.id })))) {
+            addPersonalStats(playerTotals, playerId, official.homeScore, official.awayScore);
+          }
+          for (const playerId of resultPlayerIds(result, 'away', (awayEntry?.members ?? []).map(m => ({ userId: m.id })))) {
+            addPersonalStats(playerTotals, playerId, official.awayScore, official.homeScore);
           }
         }
       }
@@ -149,6 +179,11 @@ export class TournamentReportService {
         home: fixture.homeRegistrationId ? byId.get(fixture.homeRegistrationId) ?? null : null, away: fixture.awayRegistrationId ? byId.get(fixture.awayRegistrationId) ?? null : null,
         score: result ? { home: result.homeScore, away: result.awayScore, homePenalties: result.homePenaltyScore, awayPenalties: result.awayPenaltyScore, confirmedAt: iso(result.reviewedAt) } : null, aggregate };
     });
+    const tableOffsetsByEntry = summarizeStandingAdjustments(adjustmentRows, appliedMatchScoreIds);
+    for (const [registrationId, adjustment] of tableOffsetsByEntry) {
+      const stats = totals.get(registrationId);
+      if (stats) applyStandingAdjustment(stats, adjustment);
+    }
     const omittedUnconfirmedScores = canonical.filter(fixture => fixture.homeRegistrationId && fixture.awayRegistrationId && fixture.status !== 'CANCELLED' && fixture.match?.status !== 'CANCELLED' && !isCanonicalCompletedFixture(fixture)).length;
     if (omittedUnconfirmedScores) warnings.push(`${omittedUnconfirmedScores} fixture(s) have no canonical confirmed score; unverified or stale scores are omitted.`);
     if (fixtures.length !== canonical.length) warnings.push(`${fixtures.length - canonical.length} duplicate fixture record(s) were excluded using the app's canonical fixture rules.`);
@@ -162,15 +197,34 @@ export class TournamentReportService {
     });
     const standings: TournamentReport['standings'] = groups.length ? groups.map(group => ({ id: group.id, name: group.name, kind: 'GROUP', rows: tableRows.filter(row => row.entry.groupId === group.id).map((row, index) => ({ ...row, position: index + 1 })) })) : tournament.format === 'KNOCKOUT' ? [] : [{ id: 'overall', name: tournament.competitionFormat === 'UCL_CUP' ? 'League Phase' : 'Final League Table', kind: tournament.competitionFormat === 'UCL_CUP' ? 'LEAGUE_PHASE' : 'LEAGUE', rows: tableRows }];
     const teamPerformance = teams.map(entry => ({ entry, ...totals.get(entry.id)! })).sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor || a.entry.name.localeCompare(b.entry.name));
-    const participants = new Map<string, TournamentReport['players'][number]>();
+    const activePlayerStats = tournament.duoAggregateEnabled ? individualTotals : playerTotals;
+    const playerById = new Map<string, ReportPlayer>();
     for (const entry of teams) for (const member of entry.members) {
-      const stats = tournament.duoAggregateEnabled ? (individualTotals.get(member.id) ?? emptyStats()) : totals.get(entry.id)!;
-      const current = participants.get(member.id) ?? { player: member, matches: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, form: '', winRate: 0 };
-      current.matches += stats.played;
-      for (const key of ['wins', 'draws', 'losses', 'goalsFor', 'goalsAgainst', 'goalDifference'] as const) current[key] += stats[key];
-      current.form = (current.form + stats.form).slice(-10);
-      current.winRate = current.matches ? Math.round(current.wins / current.matches * 1000) / 10 : 0;
-      participants.set(member.id, current);
+      playerById.set(member.id, member);
+    }
+    const missingPlayerIds = [...activePlayerStats.keys()].filter(id => !playerById.has(id));
+    if (missingPlayerIds.length > 0 && this.prisma.user?.findMany) {
+      const missingUsers = await this.prisma.user.findMany({
+        where: { id: { in: missingPlayerIds } },
+        select: playerSelect,
+      });
+      for (const user of missingUsers) playerById.set(user.id, player(user));
+    }
+    const participants = new Map<string, TournamentReport['players'][number]>();
+    for (const [playerId, member] of playerById.entries()) {
+      const stats = activePlayerStats.get(playerId) ?? emptyStats();
+      participants.set(playerId, {
+        player: member,
+        matches: stats.played,
+        wins: stats.wins,
+        draws: stats.draws,
+        losses: stats.losses,
+        goalsFor: stats.goalsFor,
+        goalsAgainst: stats.goalsAgainst,
+        goalDifference: stats.goalDifference,
+        form: stats.form.slice(-10),
+        winRate: stats.played ? Math.round(stats.wins / stats.played * 1000) / 10 : 0,
+      });
     }
     const verified = matches.filter(match => match.score);
     const totalGoals = verified.reduce((sum, match) => sum + match.score!.home + match.score!.away, 0);

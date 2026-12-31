@@ -1130,9 +1130,9 @@ export default function TournamentFixturesPage() {
 
         {groupedFixtures.length ===
         0 ? (
-          <section className="rounded-[24px] border border-dashed border-white/10 p-12 text-center">
+          <section className="rounded-[24px] border border-dashed border-[var(--theme-border)] p-12 text-center">
 
-            <p className="text-lg font-black text-slate-300">
+            <p className="theme-text text-lg font-black">
               No fixtures available.
             </p>
 
@@ -1143,7 +1143,7 @@ export default function TournamentFixturesPage() {
             <Link
               href={`/tournaments/${tournamentId}/groups`}
               scroll
-              className="mt-5 inline-flex rounded-xl bg-sky-400 px-5 py-3 text-sm font-black text-[#041019]"
+              className="theme-primary-button mt-5 inline-flex min-h-11 items-center rounded-xl px-5 py-3 text-sm font-black"
             >
               Open Group Manager
             </Link>
@@ -1163,10 +1163,10 @@ export default function TournamentFixturesPage() {
                   className="space-y-5"
                 >
 
-                  <div className="flex items-end justify-between border-b border-white/10 pb-4">
+                  <div className="flex items-end justify-between border-b border-[var(--theme-border)] pb-4">
 
                     <div>
-                      <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-400">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-700 dark:text-[#7dd3fc]">
                         {isLeagueTable ? 'League matchdays' : 'Competition Group'}
                       </p>
 

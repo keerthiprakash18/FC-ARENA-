@@ -19,10 +19,13 @@ import {
 } from '@/components/fixtures/fixture-generator-shell';
 
 import {
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
+
+import { ApiError } from '@/lib/api';
 
 import {
   authenticatedRequest,
@@ -148,6 +151,10 @@ export default function FixtureSavePage() {
       } catch (
         err
       ) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -228,6 +235,14 @@ export default function FixtureSavePage() {
     }
   }
 
+
+  if (error && !user) {
+    return (
+      <AppShell>
+        <FcErrorState message={error} onRetry={() => window.location.reload()} />
+      </AppShell>
+    );
+  }
 
   if (!user) {
     return (

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError } from "@/lib/api";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
 import { PlayerIdentityCard } from "@/components/experience/player-identity-card";
@@ -251,6 +253,7 @@ type PendingPurchase =
     };
 
 export default function ArenaStorePage() {
+  const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [career, setCareer] = useState<CareerSnapshot | null>(null);
   const [experience, setExperience] = useState<PlayerExperience | null>(null);
@@ -275,23 +278,29 @@ export default function ArenaStorePage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pendingPurchase]);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try {
       const [u, c, exp, rw] = await Promise.all([
         getCurrentUser(),
-        authenticatedRequest<ApiData<CareerSnapshot>>("/players/me/career"),
-        authenticatedRequest<ApiData<PlayerExperience>>("/experience/me"),
-        authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in"),
+        authenticatedRequest<ApiData<CareerSnapshot>>("/players/me/career", { signal }),
+        authenticatedRequest<ApiData<PlayerExperience>>("/experience/me", { signal }),
+        authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in", { signal }),
       ]);
+      if (signal?.aborted) return;
       setUser(u);
       setCareer(c.data);
       setExperience(exp.data);
       setRewards(rw.data);
     } catch (err) {
+      if (signal?.aborted) return;
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
       setError(errorMessage(err));
     }
-  }, []);
+  }, [router]);
 
   const refreshRewardsOnly = useCallback(async () => {
     try {
@@ -307,12 +316,16 @@ export default function ArenaStorePage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    const controller = new AbortController();
+    void loadAll(controller.signal);
     const refresh = () => {
       void refreshRewardsOnly();
     };
     window.addEventListener("fc-arena:rewards-changed", refresh);
-    return () => window.removeEventListener("fc-arena:rewards-changed", refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener("fc-arena:rewards-changed", refresh);
+    };
   }, [loadAll, refreshRewardsOnly]);
 
   async function act(kind: "purchase" | "equip" | "streak-freeze", itemId?: string) {
@@ -531,8 +544,15 @@ export default function ArenaStorePage() {
         </section>
 
         {error && (
-          <div role="alert" className={`${styles.notice} ${styles.noticeError}`}>
-            {error}
+          <div role="alert" className={`${styles.notice} ${styles.noticeError} ${styles.noticeRow}`}>
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="theme-secondary-button inline-flex min-h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-bold"
+            >
+              Retry
+            </button>
           </div>
         )}
         {notice && (
@@ -931,14 +951,24 @@ export default function ArenaStorePage() {
             )}
 
             {rewards.ledger.length > 0 && (
-              <details className="daily-ledger">
-                <summary>Recent coin activity</summary>
-                <ul>
+              <details className={`daily-ledger overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] shadow-sm`}>
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-primary-soft)]">
+                  <span>Recent coin activity</span>
+                  <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--theme-text-secondary)]">
+                    {rewards.ledger.length} entries
+                  </span>
+                </summary>
+                <ul className="divide-y divide-[var(--theme-border)] border-t border-[var(--theme-border)]">
                   {rewards.ledger.map((entry) => (
-                    <li key={entry.id}>
-                      <span>
-                        {ledgerKindLabel(entry.kind)}
-                        <small>
+                    <li
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-[var(--theme-text)]">
+                          {ledgerKindLabel(entry.kind)}
+                        </span>
+                        <small className="block text-xs text-[var(--theme-text-muted)]">
                           {new Date(entry.createdAt).toLocaleDateString("en-IN", {
                             timeZone: "Asia/Kolkata",
                             day: "numeric",
@@ -946,11 +976,19 @@ export default function ArenaStorePage() {
                           })}
                         </small>
                       </span>
-                      <b>
+                      <b
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                          entry.delta > 0
+                            ? "bg-[var(--theme-success-soft)] text-[var(--theme-success)]"
+                            : "bg-[var(--theme-danger-soft)] text-[var(--theme-danger)]"
+                        }`}
+                      >
                         {entry.delta > 0 ? "+" : ""}
                         {entry.delta} coins
                       </b>
-                      <span>Balance: {entry.balanceAfter}</span>
+                      <span className="text-xs font-semibold tabular-nums text-[var(--theme-text-secondary)]">
+                        Balance: {entry.balanceAfter}
+                      </span>
                     </li>
                   ))}
                 </ul>

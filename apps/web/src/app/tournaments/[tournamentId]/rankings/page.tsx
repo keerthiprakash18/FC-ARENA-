@@ -428,17 +428,17 @@ export default function RankingsPage() {
                         className="border-b border-[var(--theme-border)] text-center"
                       >
                         <td className="p-4 text-left">
-                          <span className={`font-black ${
+                          <span className={`font-black tabular-nums ${
                             player.position ===
                             1
-                              ? 'text-[var(--theme-primary)]'
+                              ? 'text-sky-700 dark:text-[#38bdf8]'
                               : player.position ===
                                   2
-                                ? 'text-slate-300'
+                                ? 'text-slate-700 dark:text-slate-300'
                                 : player.position ===
                                     3
-                                  ? 'text-orange-300'
-                                  : 'text-sky-400'
+                                  ? 'text-amber-800 dark:text-amber-300'
+                                  : 'text-[var(--theme-text-secondary)]'
                           }`}>
                             #
                             {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
+import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -265,5 +265,40 @@ describe('virtual market and selection integrity', () => {
     ];
     expect(minConstrainedSquadCost(impossible, 4, formation, 1)).toBeNull();
     expect(minConstrainedSquadCost(impossible, 4, formation, 2)).toBe(24);
+  });
+
+  it('returns null from liveFixtureAssetPoints when sideGames is empty for registration assets', () => {
+    const liveFx = {
+      id: 'fx-1',
+      status: 'LIVE',
+      homeRegistrationId: 'club-a',
+      awayRegistrationId: 'club-b',
+      games: [{ homePlayerId: 'other-1', awayPlayerId: 'other-2', homeGoals: 2, awayGoals: 1 }],
+    };
+    const clubAsset = { id: 'club-a', registrationId: 'club-a', name: 'Club A', memberIds: ['a1', 'a2'] };
+    expect(liveFixtureAssetPoints(liveFx, clubAsset, 'DUO')).toBeNull();
+  });
+
+  it('rejects untyped picks when formation enforcement is enabled', () => {
+    const formation = squadFormation(4);
+    const pool = [
+      { id: 'p1', price: 10, available: true, memberIds: ['p1'], position: 'GK' as const },
+      { id: 'p2', price: 10, available: true, memberIds: ['p2'], position: 'DEF' as const },
+      { id: 'p3', price: 10, available: true, memberIds: ['p3'], position: 'MID' as const },
+      { id: 'p4', price: 10, available: true, memberIds: ['p4'] },
+    ];
+    expect(() => validateSelection(['p1', 'p2', 'p3', 'p4'], 'p1', 'p2', 4, 100, pool, 'mgr', formation))
+      .toThrow(/assigned position/);
+  });
+
+  it('terminates quickly on large infeasible minConstrainedSquadCost pools', () => {
+    const formation = squadFormation(7);
+    const large = Array.from({ length: 40 }, (_, i) => ({
+      price: 6 + (i % 5),
+      available: true,
+      position: (['DEF', 'MID', 'FWD'][i % 3]) as 'DEF' | 'MID' | 'FWD',
+      registrationId: `club-${i % 10}`,
+    }));
+    expect(minConstrainedSquadCost(large, 7, formation, 1)).toBeNull();
   });
 });

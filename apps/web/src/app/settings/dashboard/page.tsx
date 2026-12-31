@@ -65,13 +65,39 @@ export default function DashboardPreferencesPage() {
         <FcPageHeader eyebrow="Account" title="Dashboard Preferences" subtitle="Choose which dashboard sections appear. This keeps customization safe and portable without changing dashboard data or card ordering." />
         {error ? <FcErrorState message={error} onRetry={() => window.location.reload()} /> : null}
         {message ? <p role="status" className="theme-success rounded-xl border p-4 text-sm">{message}</p> : null}
-        <FcPanel className="divide-y p-2 sm:p-3">
-          {ITEMS.map(({ key, title, description }) => (
-            <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-[var(--theme-elevated)]">
-              <span><span className="theme-text block text-sm font-semibold">{title}</span><span className="theme-muted mt-1 block text-sm leading-6">{description}</span></span>
-              <input type="checkbox" checked={!hiddenSections.includes(key)} disabled={saving !== null} onChange={() => void toggle(key)} className="h-5 w-5 accent-[#38BDF8]" aria-label={`${title} visible`} />
-            </label>
-          ))}
+        <FcPanel className="divide-y divide-[var(--theme-border)] p-2 sm:p-3">
+          {ITEMS.map(({ key, title, description }) => {
+            const checked = !hiddenSections.includes(key);
+            return (
+              <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition hover:bg-[var(--theme-primary-soft)]">
+                <span><span className="theme-text block text-sm font-semibold">{title}</span><span className="theme-muted mt-1 block text-sm leading-6">{description}</span></span>
+                <span className="relative inline-flex h-7 w-12 shrink-0 items-center">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={saving !== null}
+                    onChange={() => void toggle(key)}
+                    className="peer sr-only"
+                    aria-label={`${title} visible`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`block h-7 w-12 rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--theme-focus)] peer-disabled:opacity-50 ${
+                      checked
+                        ? 'border-[#0284C7] bg-[#0EA5E9] dark:border-[#38BDF8] dark:bg-[#38BDF8]'
+                        : 'border-[var(--theme-control-border)] bg-[var(--theme-elevated)]'
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                      checked ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </label>
+            );
+          })}
         </FcPanel>
       </div>
     </AppShell>

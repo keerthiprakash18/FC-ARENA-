@@ -526,7 +526,7 @@ export default function AdminAndroidReleasesPage() {
             ) : null}
 
             {error ? (
-              <p className="mt-4 text-sm font-black text-red-300">
+              <p className="mt-4 text-sm font-black text-red-700 dark:text-red-300">
                 {
                   error
                 }
@@ -920,7 +920,7 @@ export default function AdminAndroidReleasesPage() {
                             release.id,
                           )
                         }
-                        className="min-h-10 rounded-xl bg-emerald-400 px-4 text-xs font-black text-[#04130d] disabled:opacity-50"
+                        className="theme-primary-button min-h-10 rounded-xl px-4 text-xs font-black disabled:opacity-50"
                       >
                         Publish {
                           release.channel
@@ -930,7 +930,7 @@ export default function AdminAndroidReleasesPage() {
 
                     {release.status ===
                     'PUBLISHED' ? (
-                      <span className="inline-flex min-h-10 items-center rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 text-xs font-black text-emerald-300">
+                      <span className="inline-flex min-h-10 items-center rounded-xl border border-emerald-500/35 bg-emerald-500/[0.08] px-4 text-xs font-black text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/[0.06] dark:text-emerald-300">
                         ● Current {
                           release.channel
                         }
@@ -960,7 +960,7 @@ export default function AdminAndroidReleasesPage() {
       </section>
 
       <FcPanel className="p-5 text-xs leading-5 text-[var(--theme-text-secondary)]">
-        <b className="text-slate-300">
+        <b className="theme-text">
           Release safety:
         </b>{' '}
         Play versionCode must always increase. Published records are immutable. Only a PRODUCTION record drives the native app update prompt; Internal/Closed records remain tracking-only.

@@ -63,12 +63,12 @@ export function TournamentEntryLimit({ tournament, onUpdated }: {
         <div>
           <h2 className="text-lg font-black">Entry Limit</h2>
           <p className="mt-1 text-sm text-[var(--theme-text-secondary)]">
-            Current limit: <strong className="text-slate-200">{tournament.maxEntries}</strong> player or team entries.
+            Current limit: <strong className="theme-text">{tournament.maxEntries}</strong> player or team entries.
           </p>
         </div>
         {canEdit && !editing ? (
           <button type="button" onClick={() => { setEditing(true); setMessage(''); setError(''); }}
-            className="min-h-11 rounded-xl border border-sky-400/30 px-4 py-3 text-sm font-black text-sky-300">
+            className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black text-sky-700 dark:border-sky-400/35 dark:text-[#7dd3fc]">
             Edit Entry Limit
           </button>
         ) : null}
@@ -88,22 +88,22 @@ export function TournamentEntryLimit({ tournament, onUpdated }: {
             <span className="text-xs font-black text-[var(--theme-text-secondary)]">New entry limit</span>
             <input name="maxEntries" type="number" inputMode="numeric" required step="1"
               min={minimum} max={128} defaultValue={tournament.maxEntries}
-              disabled={busy} className="min-h-11 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" />
+              disabled={busy} className="theme-input min-h-11 w-full rounded-xl border px-4 py-3" />
           </label>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy}
-              className="min-h-11 rounded-xl bg-sky-400 px-4 py-3 text-sm font-black text-[#031019] disabled:opacity-40">
+              className="theme-primary-button min-h-11 rounded-xl px-4 py-3 text-sm font-black disabled:opacity-40">
               {busy ? 'Saving...' : 'Save Entry Limit'}
             </button>
             <button type="button" disabled={busy} onClick={() => { setEditing(false); setError(''); }}
-              className="min-h-11 rounded-xl border border-white/10 px-4 py-3 text-sm font-black disabled:opacity-40">
+              className="theme-secondary-button min-h-11 rounded-xl border px-4 py-3 text-sm font-black disabled:opacity-40">
               Cancel
             </button>
           </div>
         </form>
       ) : null}
-      {message ? <p role="status" className="mt-4 text-sm text-emerald-300">{message}</p> : null}
-      {error ? <p role="alert" className="mt-4 text-sm text-red-300">{error}</p> : null}
+      {message ? <p role="status" className="mt-4 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{message}</p> : null}
+      {error ? <p role="alert" className="mt-4 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p> : null}
     </FcPanel>
   );
 }

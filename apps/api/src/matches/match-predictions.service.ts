@@ -26,23 +26,76 @@ function displayNameOf(user: {
   return user.player?.identity?.inGameName?.trim() || user.fullName;
 }
 
+type SideRegistrationLike = {
+  entryName: string | null;
+  members: Array<{
+    userId: string;
+    user: {
+      fullName: string;
+      player?: { identity?: { inGameName: string | null } | null } | null;
+    };
+  }>;
+} | null | undefined;
+
+function resolveSideName(registration: SideRegistrationLike, fallback: string): string {
+  const entryName = registration?.entryName?.trim();
+  if (entryName) return entryName;
+  const memberNames = (registration?.members ?? [])
+    .map((m) => displayNameOf(m.user))
+    .filter((name) => Boolean(name && name.trim()));
+  if (memberNames.length > 0) return memberNames.join(' + ');
+  return fallback;
+}
+
 @Injectable()
 export class MatchPredictionsService {
   private readonly logger = new Logger(MatchPredictionsService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private async loadMatchContext(matchId: string) {
+  private async getAccessibleTournamentWhere(userId: string, db = this.prisma) {
+    const memberships = await db.leagueMember.findMany({
+      where: { userId },
+      select: { leagueId: true },
+    });
+    const leagueIds = memberships.map((m) => m.leagueId);
+    return {
+      OR: [
+        { visibility: 'PUBLIC' as const },
+        ...(leagueIds.length > 0 ? [{ leagueId: { in: leagueIds } }] : []),
+      ],
+    };
+  }
+
+  private async assertTournamentAccess(
+    userId: string,
+    tournament: { leagueId: string; visibility: string },
+    db: Pick<PrismaService, 'leagueMember'> = this.prisma,
+  ) {
+    if (tournament.visibility === 'PUBLIC') return;
+    const membership = await db.leagueMember.findUnique({
+      where: { leagueId_userId: { leagueId: tournament.leagueId, userId } },
+      select: { id: true },
+    });
+    if (!membership) {
+      throw new ForbiddenException('You must be a member of this league to access match predictions.');
+    }
+  }
+
+  private async loadMatchContext(
+    matchId: string,
+    db: Pick<PrismaService, 'match'> = this.prisma,
+  ) {
     if (!UUID_RE.test(matchId)) {
       throw new NotFoundException('Match not found.');
     }
-    const match = await this.prisma.match.findUnique({
+    const match = await db.match.findUnique({
       where: { id: matchId },
       select: {
         id: true,
         status: true,
         confirmedResultSubmissionId: true,
-        tournament: { select: { id: true, name: true } },
+        tournament: { select: { id: true, name: true, leagueId: true, visibility: true } },
         fixture: {
           select: {
             scheduledAt: true,
@@ -50,13 +103,35 @@ export class MatchPredictionsService {
             homeRegistration: {
               select: {
                 entryName: true,
-                members: { select: { userId: true } },
+                members: {
+                  orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+                  select: {
+                    userId: true,
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: { select: { identity: { select: { inGameName: true } } } },
+                      },
+                    },
+                  },
+                },
               },
             },
             awayRegistration: {
               select: {
                 entryName: true,
-                members: { select: { userId: true } },
+                members: {
+                  orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+                  select: {
+                    userId: true,
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: { select: { identity: { select: { inGameName: true } } } },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
@@ -97,6 +172,7 @@ export class MatchPredictionsService {
 
   async getPrediction(userId: string, matchId: string) {
     const match = await this.loadMatchContext(matchId);
+    await this.assertTournamentAccess(userId, match.tournament);
     const [mine, rows] = await Promise.all([
       this.prisma.matchPrediction.findUnique({
         where: { matchId_userId: { matchId: match.id, userId } },
@@ -122,8 +198,8 @@ export class MatchPredictionsService {
       success: true,
       data: {
         matchId: match.id,
-        homeName: match.fixture?.homeRegistration?.entryName || 'Home',
-        awayName: match.fixture?.awayRegistration?.entryName || 'Away',
+        homeName: resolveSideName(match.fixture?.homeRegistration, 'Home'),
+        awayName: resolveSideName(match.fixture?.awayRegistration, 'Away'),
         tournamentName: match.tournament?.name || 'Tournament',
         scheduledAt: match.fixture?.scheduledAt?.toISOString() ?? null,
         rewardCoins: COIN_ECONOMY.predictionWin,
@@ -148,33 +224,44 @@ export class MatchPredictionsService {
   }
 
   async submitPrediction(userId: string, matchId: string, dto: CreateMatchPredictionDto) {
-    const match = await this.loadMatchContext(matchId);
-    const state = this.lockState(match, userId);
-    if (state.lockReason === 'PARTICIPANT') {
-      throw new ForbiddenException('You cannot predict a match you are playing in.');
-    }
-    if (state.locked) {
-      throw new ConflictException('Predictions are locked for this match.');
+    if (!UUID_RE.test(matchId)) {
+      throw new NotFoundException('Match not found.');
     }
     if (dto.pick !== 'HOME' && dto.pick !== 'DRAW' && dto.pick !== 'AWAY') {
       throw new BadRequestException('Pick must be HOME, DRAW, or AWAY.');
     }
 
-    await this.prisma.matchPrediction.upsert({
-      where: { matchId_userId: { matchId: match.id, userId } },
-      create: { matchId: match.id, userId, pick: dto.pick, status: 'PENDING', rewardCoins: 0 },
-      update: { pick: dto.pick },
-    });
+    await this.prisma.$transaction(
+      async (tx) => {
+        const match = await this.loadMatchContext(matchId, tx as Pick<PrismaService, 'match'>);
+        await this.assertTournamentAccess(userId, match.tournament, tx as Pick<PrismaService, 'leagueMember'>);
+        const state = this.lockState(match, userId);
+        if (state.lockReason === 'PARTICIPANT') {
+          throw new ForbiddenException('You cannot predict a match you are playing in.');
+        }
+        if (state.locked) {
+          throw new ConflictException('Predictions are locked for this match.');
+        }
+        await tx.matchPrediction.upsert({
+          where: { matchId_userId: { matchId: match.id, userId } },
+          create: { matchId: match.id, userId, pick: dto.pick, status: 'PENDING', rewardCoins: 0 },
+          update: { pick: dto.pick },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
-    return this.getPrediction(userId, match.id);
+    return this.getPrediction(userId, matchId);
   }
 
   async listUpcoming(userId: string) {
+    const tournamentWhere = await this.getAccessibleTournamentWhere(userId);
     const matches = await this.prisma.match.findMany({
       where: {
         status: { in: ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED', 'LIVE'] },
         confirmedResultSubmissionId: null,
         resultSubmissions: { none: { status: { in: ['PENDING_VERIFICATION', 'CONFIRMED'] } } },
+        tournament: tournamentWhere,
         fixture: {
           homeRegistrationId: { not: null },
           awayRegistrationId: { not: null },
@@ -191,10 +278,38 @@ export class MatchPredictionsService {
             scheduledAt: true,
             roundName: true,
             homeRegistration: {
-              select: { entryName: true, members: { select: { userId: true } } },
+              select: {
+                entryName: true,
+                members: {
+                  orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+                  select: {
+                    userId: true,
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: { select: { identity: { select: { inGameName: true } } } },
+                      },
+                    },
+                  },
+                },
+              },
             },
             awayRegistration: {
-              select: { entryName: true, members: { select: { userId: true } } },
+              select: {
+                entryName: true,
+                members: {
+                  orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+                  select: {
+                    userId: true,
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: { select: { identity: { select: { inGameName: true } } } },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -225,8 +340,8 @@ export class MatchPredictionsService {
           tournamentName: m.tournament.name,
           roundName: m.fixture?.roundName ?? null,
           scheduledAt: m.fixture?.scheduledAt?.toISOString() ?? null,
-          homeName: m.fixture?.homeRegistration?.entryName || 'Home',
-          awayName: m.fixture?.awayRegistration?.entryName || 'Away',
+          homeName: resolveSideName(m.fixture?.homeRegistration, 'Home'),
+          awayName: resolveSideName(m.fixture?.awayRegistration, 'Away'),
           myPick,
           rewardCoins: COIN_ECONOMY.predictionWin,
           summary: {
@@ -246,8 +361,12 @@ export class MatchPredictionsService {
   }
 
   async getLeaderboard(userId: string) {
+    const tournamentWhere = await this.getAccessibleTournamentWhere(userId);
     const settled = await this.prisma.matchPrediction.findMany({
-      where: { status: { in: ['WON', 'LOST'] } },
+      where: {
+        status: { in: ['WON', 'LOST'] },
+        match: { tournament: tournamentWhere },
+      },
       select: {
         userId: true,
         status: true,
@@ -301,7 +420,7 @@ export class MatchPredictionsService {
       }));
 
     const minePending = await this.prisma.matchPrediction.count({
-      where: { userId, status: 'PENDING' },
+      where: { userId, status: 'PENDING', match: { tournament: tournamentWhere } },
     });
     const mine = ranked.find((r) => r.userId === userId) ?? {
       rank: null,

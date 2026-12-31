@@ -300,6 +300,11 @@ export class AiService {
         this.prisma.playerTournamentStatistic.findMany({
           where: {
             userId,
+            tournament: {
+              status: {
+                not: 'CANCELLED',
+              },
+            },
           },
 
           select: {
@@ -407,6 +412,24 @@ export class AiService {
               select: {
                 entryName:
                   true,
+                members: {
+                  select: {
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: {
+                          select: {
+                            identity: {
+                              select: {
+                                inGameName: true,
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
 
@@ -414,6 +437,24 @@ export class AiService {
               select: {
                 entryName:
                   true,
+                members: {
+                  select: {
+                    user: {
+                      select: {
+                        fullName: true,
+                        player: {
+                          select: {
+                            identity: {
+                              select: {
+                                inGameName: true,
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
 
@@ -433,6 +474,31 @@ export class AiService {
           take: 5,
         }),
       ]);
+
+    const registrationName = (
+      registration:
+        | {
+            entryName: string | null;
+            members?: Array<{
+              user: {
+                fullName: string;
+                player?: { identity?: { inGameName: string | null } | null } | null;
+              };
+            }>;
+          }
+        | null
+        | undefined,
+    ) => {
+      if (!registration) return 'TBD';
+      if (registration.entryName) return registration.entryName;
+      const names = (registration.members ?? [])
+        .map(
+          (member) =>
+            member.user.player?.identity?.inGameName ?? member.user.fullName,
+        )
+        .filter(Boolean);
+      return names.join(' + ') || 'TBD';
+    };
 
     const upcomingFixtures =
       fixtures
@@ -456,13 +522,9 @@ export class AiService {
           status:
             fixture.status,
           home:
-            fixture.homeRegistration
-              ?.entryName ??
-            'TBD',
+            registrationName(fixture.homeRegistration),
           away:
-            fixture.awayRegistration
-              ?.entryName ??
-            'TBD',
+            registrationName(fixture.awayRegistration),
           matchId:
             fixture.match?.id ??
             null,

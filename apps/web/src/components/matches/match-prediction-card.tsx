@@ -121,19 +121,19 @@ export function MatchPredictionCard({
       </div>
 
       {myPick?.status === 'WON' ? (
-        <p className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-200" role="status">
+        <p className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200" role="status">
           Prediction hit! +{myPick.rewardCoins} Arena Coins credited to your wallet.
         </p>
       ) : myPick?.status === 'LOST' ? (
-        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs font-semibold text-[var(--theme-text-secondary)]" role="status">
+        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs font-semibold text-[var(--theme-text)]" role="status">
           Match finished. Your pick ({myPick.pick}) did not land this time.
         </p>
       ) : state.lockReason === 'PARTICIPANT' ? (
-        <p className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-xs text-[var(--theme-text-secondary)]">
+        <p className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-xs text-sky-900 dark:text-slate-200">
           You&apos;re playing in this match — predictions are open to spectators only.
         </p>
       ) : state.locked ? (
-        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs text-[var(--theme-text-secondary)]">
+        <p className="mt-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 py-2 text-xs text-[var(--theme-text)]">
           Predictions are locked ({state.lockReason === 'RESULT_SUBMITTED' ? 'result awaiting review' : state.lockReason === 'CANCELLED' ? 'match cancelled' : 'match completed'}).
         </p>
       ) : null}

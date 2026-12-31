@@ -41,6 +41,8 @@ final class ArenaLaunchFilmView extends FrameLayout
         void onChanged(boolean enabled);
     }
 
+    private static final long VIDEO_REVEAL_FALLBACK_MS = 400L;
+    private static final long VIDEO_FADE_IN_MS = 120L;
     private static final String TAG = "FCArenaBrandFilm";
     private final TextureView video;
     private final TextView audioButton;
@@ -48,11 +50,14 @@ final class ArenaLaunchFilmView extends FrameLayout
     private final Completion completion;
     private final SoundPreference preference;
     private final float density;
+    private final Runnable revealVideoFallback = this::revealVideo;
+    private Runnable onPlaybackStarted;
     private MediaPlayer player;
     private Surface surface;
     private int sourceWidth = 1080;
     private int sourceHeight = 1920;
     private boolean soundEnabled;
+    private boolean videoRevealed;
     private boolean finished;
     private boolean released;
 
@@ -71,10 +76,13 @@ final class ArenaLaunchFilmView extends FrameLayout
         this.preference = preference;
         this.completion = completion;
         density = getResources().getDisplayMetrics().density;
-        setBackgroundColor(Color.BLACK);
+        // Stay transparent until the first video frame renders so the underlying
+        // ArenaLaunchView crest stays visible instead of flashing black.
+        setBackgroundColor(Color.TRANSPARENT);
 
         video = new TextureView(context);
         video.setOpaque(true);
+        video.setAlpha(0f);
         video.setSurfaceTextureListener(this);
         addView(video, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -84,7 +92,9 @@ final class ArenaLaunchFilmView extends FrameLayout
         audioButton.setTextSize(11f);
         audioButton.setTypeface(Typeface.DEFAULT_BOLD);
         audioButton.setGravity(Gravity.CENTER);
-        audioButton.setPadding(dp(14), dp(8), dp(14), dp(8));
+        audioButton.setMinHeight(dp(44));
+        audioButton.setMinWidth(dp(44));
+        audioButton.setPadding(dp(16), dp(10), dp(16), dp(10));
         audioButton.setBackground(pillBackground(0xCC0C1722, 0x44F5F6F4));
         audioButton.setClickable(true);
         audioButton.setFocusable(true);
@@ -109,7 +119,9 @@ final class ArenaLaunchFilmView extends FrameLayout
         skipButton.setTextSize(11f);
         skipButton.setTypeface(Typeface.DEFAULT_BOLD);
         skipButton.setGravity(Gravity.CENTER);
-        skipButton.setPadding(dp(16), dp(8), dp(16), dp(8));
+        skipButton.setMinHeight(dp(44));
+        skipButton.setMinWidth(dp(64));
+        skipButton.setPadding(dp(18), dp(10), dp(18), dp(10));
         skipButton.setBackground(pillBackground(0xCC0C1722, 0x88D9B977));
         skipButton.setClickable(true);
         skipButton.setFocusable(true);
@@ -131,6 +143,17 @@ final class ArenaLaunchFilmView extends FrameLayout
         shape.setCornerRadius(dp(999));
         shape.setStroke(dp(1), strokeColor);
         return shape;
+    }
+
+    void setOnPlaybackStartedListener(Runnable listener) {
+        onPlaybackStarted = listener;
+    }
+
+    private void revealVideo() {
+        removeCallbacks(revealVideoFallback);
+        if (videoRevealed || released || finished) return;
+        videoRevealed = true;
+        video.animate().alpha(1f).setDuration(VIDEO_FADE_IN_MS).start();
     }
 
     private void stopAudioQuietly() {
@@ -207,8 +230,11 @@ final class ArenaLaunchFilmView extends FrameLayout
             current.setOnPreparedListener(prepared -> {
                 if (released) return;
                 try {
+                    updateVideoTransform();
                     applySoundVolume();
                     prepared.start();
+                    if (onPlaybackStarted != null) onPlaybackStarted.run();
+                    postDelayed(revealVideoFallback, VIDEO_REVEAL_FALLBACK_MS);
                     Log.i(TAG, "FC ARENA 7-second brand film started with bundled AAC audio.");
                 } catch (RuntimeException exception) {
                     Log.w(TAG, "Brand film could not start: " + exception.getClass().getSimpleName());
@@ -227,6 +253,7 @@ final class ArenaLaunchFilmView extends FrameLayout
             current.setOnInfoListener((p, what, extra) -> {
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     Log.i(TAG, "Brand film first video frame displayed.");
+                    revealVideo();
                 }
                 return false;
             });
@@ -271,6 +298,7 @@ final class ArenaLaunchFilmView extends FrameLayout
 
     private void finish(boolean completed) {
         if (finished || released) return;
+        removeCallbacks(revealVideoFallback);
         finished = true;
         completion.onFinished(completed);
     }
@@ -278,6 +306,9 @@ final class ArenaLaunchFilmView extends FrameLayout
     void release() {
         if (released) return;
         released = true;
+        removeCallbacks(revealVideoFallback);
+        onPlaybackStarted = null;
+        video.animate().cancel();
         if (player != null) {
             MediaPlayer current = player;
             player = null;

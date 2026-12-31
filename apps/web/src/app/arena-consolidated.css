@@ -5868,3 +5868,113 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   box-shadow: 0 0 0 3px #7dd3fc;
 }
 /* ---- END OVERRIDE obsidian-sapphire-unified ---- */
+
+/* ---- BALLON D'OR CHAMPIONSHIP GOLD LAYER ---- */
+@keyframes ballonRise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ballonShimmer {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  55%, 100% { transform: translateX(220%) skewX(-18deg); }
+}
+@keyframes ballonLivePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.55; }
+}
+.ballon-gold-podium {
+  display: grid;
+  align-items: end;
+  gap: 10px;
+}
+.ballon-gold-step {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(217, 185, 119, 0.28);
+  background: linear-gradient(180deg, #0E1B28 0%, #070C12 100%);
+  color: #F8FAFC;
+  padding: 18px 10px 14px;
+  text-align: center;
+  min-width: 0;
+  transition: transform 180ms ease, border-color 180ms ease;
+  animation: ballonRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ballon-gold-step:hover {
+  transform: translateY(-2px);
+  border-color: rgba(217, 185, 119, 0.65);
+}
+.ballon-gold-step[data-rank="2"] { animation-delay: 80ms; padding-top: 22px; }
+.ballon-gold-step[data-rank="1"] {
+  animation-delay: 160ms;
+  padding-top: 28px;
+  padding-bottom: 18px;
+  border-color: rgba(240, 211, 143, 0.72);
+  background: linear-gradient(180deg, rgba(217, 185, 119, 0.22) 0%, #0C1722 52%, #070C12 100%);
+  box-shadow: 0 18px 40px -20px rgba(217, 185, 119, 0.52);
+}
+.ballon-gold-step[data-rank="3"] { animation-delay: 240ms; padding-top: 18px; }
+.ballon-gold-step[data-rank="1"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(240, 211, 143, 0.20), transparent);
+  animation: ballonShimmer 4.2s ease-in-out infinite;
+}
+.ballon-gold-plinth {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  min-width: 42px;
+  height: 22px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.08);
+  color: #E2E8F0;
+}
+.ballon-gold-step[data-rank="1"] .ballon-gold-plinth {
+  background: linear-gradient(135deg, #F0D38F 0%, #C99F52 100%);
+  color: #0B141E;
+}
+.ballon-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #34D399;
+  animation: ballonLivePulse 1.8s ease-in-out infinite;
+}
+.ballon-gold-bar-track {
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-border) 75%, transparent);
+}
+.ballon-gold-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #C99F52 0%, #F0D38F 100%);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 640px) {
+  .ballon-gold-podium { gap: 16px; }
+  .ballon-gold-step { padding: 24px 16px 18px; }
+  .ballon-gold-step[data-rank="1"] { padding-top: 38px; padding-bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ballon-gold-step,
+  .ballon-gold-step[data-rank="1"]::after,
+  .ballon-live-dot,
+  .ballon-gold-bar-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* ---- END BALLON D'OR CHAMPIONSHIP GOLD LAYER ---- */

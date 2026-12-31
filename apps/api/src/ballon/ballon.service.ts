@@ -1990,7 +1990,7 @@ export class BallonService {
           )
         : season.endAt;
 
-    const inWindow =
+    const rawInWindow =
       rawMatches.filter(
         (match) => {
           const result =
@@ -2012,6 +2012,27 @@ export class BallonService {
           );
         },
       );
+
+    // Exclude Event Cup no-show walkovers / double forfeits so only real matches affect Ballon d'Or.
+    let walkoverMatchIds = new Set<string>();
+    const candidateIds = rawInWindow.map((match) => match.id).filter(Boolean);
+    if (candidateIds.length > 0 && typeof this.prisma.eventCampaignWalkoverClaim?.findMany === 'function') {
+      try {
+        const claims = await this.prisma.eventCampaignWalkoverClaim.findMany({
+          where: {
+            matchId: { in: candidateIds },
+            status: { in: ['AWARDED_WALKOVER', 'DOUBLE_FORFEIT'] },
+          },
+          select: { matchId: true },
+        });
+        walkoverMatchIds = new Set(claims.map((c) => c.matchId));
+      } catch {
+        // Safe fallback for pre-migration / test mocks.
+      }
+    }
+    const inWindow = walkoverMatchIds.size > 0
+      ? rawInWindow.filter((match) => !walkoverMatchIds.has(match.id))
+      : rawInWindow;
 
     const byTournament =
       new Map<

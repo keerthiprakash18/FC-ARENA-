@@ -362,13 +362,71 @@ export function PremiumPodium({ rows, seasonId }: { rows: readonly {
   const podium = rows.filter(row => row.eligible && row.position <= 3);
   if (!podium.length) return null;
   const displayRows = podium.length === 3 ? podium.toSorted((a, b) => [2, 1, 3].indexOf(a.position) - [2, 1, 3].indexOf(b.position)) : podium;
-  return <section className="premium-podium" aria-label="Season podium" style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}>
-    {displayRows.map(row => <Link key={row.userId} data-rank={row.position} className="premium-podium-player fc-podium-step" href={`/awards/ballon/${seasonId}/players/${row.userId}`}>
-      <span className="premium-podium-rank">{row.position === 1 ? '1st · Leader' : row.position === 2 ? '2nd · Silver' : '3rd · Bronze'}</span>
-      <FcCrest name={row.inGameName || row.fullName} imageUrl={row.profileImageUrl} size="lg" />
-      <strong>{row.inGameName || row.fullName}</strong>
-      <span className="premium-rating">{row.rating}</span><small>Ballon rating / 100</small>
-      <span className="fc-podium-plinth" aria-hidden="true">#{row.position}</span>
-    </Link>)}
-  </section>;
+  return (
+    <section
+      className="ballon-gold-podium"
+      aria-label="Season Ballon d'Or podium"
+      style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}
+    >
+      {displayRows.map((row) => {
+        const displayName = row.inGameName || row.fullName;
+        const pct = Math.max(0, Math.min(100, Math.round(row.rating)));
+        return (
+          <Link
+            key={row.userId}
+            data-rank={row.position}
+            className="ballon-gold-step"
+            href={`/awards/ballon/${seasonId}/players/${row.userId}`}
+          >
+            <span
+              className="mb-2.5 block text-[10px] font-extrabold uppercase tracking-[0.12em]"
+              style={{ color: row.position === 1 ? '#F0D38F' : '#CBD5E1' }}
+            >
+              {row.position === 1 ? '♛ Leader' : row.position === 2 ? '2nd · Silver' : '3rd · Bronze'}
+            </span>
+            <div className="flex justify-center">
+              <div
+                className="overflow-hidden rounded-2xl p-[2px]"
+                style={
+                  row.position === 1
+                    ? { background: 'linear-gradient(135deg, #F0D38F, #B88E3F)' }
+                    : { background: 'rgba(255,255,255,0.18)' }
+                }
+              >
+                <FcCrest name={displayName} imageUrl={row.profileImageUrl} size="lg" />
+              </div>
+            </div>
+            <strong
+              className="mt-2.5 block text-[13px] font-black leading-snug [overflow-wrap:anywhere] sm:text-[15px]"
+              style={{ color: '#FFFFFF' }}
+            >
+              {displayName}
+            </strong>
+            <span
+              className="mt-1.5 block font-black tabular-nums leading-none"
+              style={{
+                fontSize: row.position === 1 ? '32px' : '24px',
+                color: row.position === 1 ? '#F0D38F' : '#F8FAFC',
+              }}
+            >
+              {row.rating}
+            </span>
+            <small className="mt-0.5 block text-[10px] font-semibold" style={{ color: '#94A3B8' }}>
+              Rating / 100
+            </small>
+            <div className="mx-auto mt-2 h-1 w-full max-w-[92px] overflow-hidden rounded-full bg-white/12">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${pct}%`,
+                  background: 'linear-gradient(90deg, #C99F52, #F0D38F)',
+                }}
+              />
+            </div>
+            <span className="ballon-gold-plinth" aria-hidden="true">#{row.position}</span>
+          </Link>
+        );
+      })}
+    </section>
+  );
 }

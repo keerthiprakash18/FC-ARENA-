@@ -528,4 +528,96 @@ describe('EventCupService invariants', () => {
     expect(deletedNotifications).toHaveLength(1);
     expect(auditLogs[0].data.action).toBe('EVENT_CUP_DELETED');
   });
+
+  it('defaults Event Cup host league to FC ARENA GLOBAL and auto-enrolls players under the 4-league limit', async () => {
+    const createdTournaments: any[] = [];
+    const createdMemberships: any[] = [];
+
+    const prismaCreate = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }),
+      },
+      league: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: any) => {
+          if (where?.name?.equals === 'FC ARENA GLOBAL') {
+            return { id: 'global-league-id', name: 'FC ARENA GLOBAL' };
+          }
+          return { id: 'old-league-id', name: 'FC ARENA TAMIL' };
+        }),
+      },
+      eventCampaign: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          tournament: {
+            create: vi.fn().mockImplementation(async ({ data }: any) => {
+              createdTournaments.push(data);
+              return { ...data, league: { name: 'FC ARENA GLOBAL' } };
+            }),
+          },
+          eventCampaign: {
+            create: vi.fn().mockImplementation(async ({ data }: any) => data),
+          },
+        }),
+      ),
+    };
+    const createSvc = new EventCupService(prismaCreate as never);
+    const created = await createSvc.adminCreate('owner', { name: 'Global Jan Cup', slotCap: 64 });
+    expect(createdTournaments[0].leagueId).toBe('global-league-id');
+    expect(created.data.campaign.leagueName).toBe('FC ARENA GLOBAL');
+
+    // Auto-enroll under 4 leagues (cap 1000), skip gracefully at 4 leagues
+    const makeRegPrisma = (userLeagueCount: number) => ({
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'u-join',
+          fullName: 'Joiner',
+          status: 'ACTIVE',
+          player: { id: 'p-join', playerCode: 'FCA-P-888', identity: { inGameName: 'JoinerFC', gameUid: '44556677' } },
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
+          ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN', leagueId: 'global-league-id' }),
+          },
+          eventCampaignEntry: {
+            findUnique: vi.fn().mockResolvedValue(null),
+            findFirst: vi.fn().mockResolvedValue(null),
+            count: vi.fn().mockResolvedValue(0),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn().mockImplementation(async ({ data }: any) => data),
+          },
+          tournamentRegistration: {
+            findFirst: vi.fn().mockResolvedValue(null),
+            create: vi.fn().mockImplementation(async ({ data }: any) => data),
+          },
+          tournamentRegistrationMember: { create: vi.fn().mockResolvedValue({}) },
+          leagueMember: {
+            findUnique: vi.fn().mockResolvedValue(null),
+            count: vi.fn().mockResolvedValue(userLeagueCount),
+            create: vi.fn().mockImplementation(async ({ data }: any) => {
+              createdMemberships.push(data);
+              return data;
+            }),
+          },
+          league: {
+            findUnique: vi.fn().mockResolvedValue({ maxMembers: 1000, _count: { members: 120 } }),
+          },
+          notification: { upsert: vi.fn().mockResolvedValue({}) },
+        }),
+      ),
+      eventCampaignEntry: { groupBy: vi.fn().mockResolvedValue([{ status: 'CONFIRMED', _count: { _all: 1 } }]) },
+    });
+
+    await new EventCupService(makeRegPrisma(1) as never).register('s1', 'u-join', {});
+    expect(createdMemberships).toHaveLength(1);
+    expect(createdMemberships[0]).toMatchObject({ leagueId: 'global-league-id', userId: 'u-join', type: 'SECONDARY' });
+
+    const atCapRes = await new EventCupService(makeRegPrisma(4) as never).register('s1', 'u-join', {});
+    expect(atCapRes.data.entry.status).toBe('CONFIRMED');
+    expect(createdMemberships).toHaveLength(1);
+  });
 });

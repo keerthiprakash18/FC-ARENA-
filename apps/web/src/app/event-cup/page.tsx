@@ -429,7 +429,7 @@ function EventCupHubInner() {
           className="relative overflow-hidden rounded-[24px] border border-[#D9B977]/45 shadow-2xl"
           style={{ backgroundColor: '#070C12', color: '#F3F6F5' }}
         >
-          <div className="relative h-56 w-full overflow-hidden sm:h-64">
+          <div className="relative h-64 w-full overflow-hidden sm:h-72">
             <img
               src="/brand/event-cup-trophy-v1.webp"
               alt="FC ARENA Event Cup Trophy"
@@ -835,6 +835,49 @@ function EventCupHubInner() {
                 🛡 {campaign.safetyNotice}
               </p>
             </section>
+
+            {/* Linked Ballon d'Or Live Race Card */}
+            {campaign.ballonSeason ? (
+              <section
+                className="relative overflow-hidden rounded-[20px] border border-[#D9B977]/50 p-4 shadow-lg"
+                style={{ backgroundColor: '#0C1722', color: '#FFFFFF' }}
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {campaign.ballonSeason.status === 'LIVE' ? (
+                        <span className="ballon-live-dot" aria-hidden="true" />
+                      ) : null}
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.14em]" style={{ color: '#D9B977' }}>
+                        {campaign.leagueName || 'FC ARENA GLOBAL'} · Ballon d&apos;Or
+                      </p>
+                    </div>
+                    <h2 className="mt-1 text-base font-black leading-snug [overflow-wrap:anywhere]" style={{ color: '#FFFFFF' }}>
+                      {campaign.ballonSeason.name}
+                    </h2>
+                    <p className="mt-0.5 text-xs leading-relaxed" style={{ color: '#CBD5E1' }}>
+                      Verified Event Cup matches count automatically (walkovers excluded).
+                    </p>
+                  </div>
+                  <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                    <Link
+                      href={`/awards/ballon/${encodeURIComponent(campaign.ballonSeason.id)}?tournament=${encodeURIComponent(campaign.tournamentId)}`}
+                      className="inline-flex min-h-10 items-center justify-center rounded-full px-4 text-xs font-extrabold shadow-sm"
+                      style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                    >
+                      This Cup Race →
+                    </Link>
+                    <Link
+                      href={`/awards/ballon/${encodeURIComponent(campaign.ballonSeason.id)}`}
+                      className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#D9B977]/45 px-3.5 text-xs font-bold"
+                      style={{ color: '#D9B977' }}
+                    >
+                      Full Season
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
             {/* Tournament Schedule Card */}
             <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">

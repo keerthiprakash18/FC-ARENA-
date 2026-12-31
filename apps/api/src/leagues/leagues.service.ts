@@ -15,7 +15,7 @@ import type { CreateLeagueDto } from './dto/create-league.dto.js';
 import type { DeleteLeagueDto } from './dto/delete-league.dto.js';
 import type { DiscoverLeaguesDto } from './dto/discover-leagues.dto.js';
 
-const LEAGUE_MEMBER_LIMIT = 100;
+const LEAGUE_MEMBER_LIMIT = 1000;
 const PLAYER_LEAGUE_LIMIT = 4;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -499,7 +499,7 @@ export class LeaguesService {
     }
 
     if (league._count.members >= league.maxMembers) {
-      throw this.leagueFull();
+      throw this.leagueFull(league.maxMembers);
     }
 
     const existingApplication =
@@ -702,7 +702,7 @@ export class LeaguesService {
         if (
           leagueMemberCount >= application.league.maxMembers
         ) {
-          throw this.leagueFull();
+          throw this.leagueFull(application.league.maxMembers);
         }
 
         if (playerLeagueCount >= PLAYER_LEAGUE_LIMIT) {
@@ -1173,14 +1173,13 @@ export class LeaguesService {
     });
   }
 
-  private leagueFull() {
+  private leagueFull(limit = LEAGUE_MEMBER_LIMIT) {
     return new ConflictException({
       success: false,
       data: null,
       error: {
         code: 'LEAGUE_FULL',
-        message:
-          'This League has reached its maximum capacity of 100 members.',
+        message: `This League has reached its maximum capacity of ${limit} members.`,
       },
     });
   }

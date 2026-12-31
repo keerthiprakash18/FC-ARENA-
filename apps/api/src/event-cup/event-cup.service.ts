@@ -161,11 +161,18 @@ export class EventCupService {
         status: string;
         mode: string;
         competitionFormat: string;
+        leagueId?: string;
+        league?: { name: string } | null;
         startAt?: Date | null;
         endAt?: Date | null;
       };
     },
-    counts: { confirmed: number; waitlisted: number; optedIn?: number },
+    counts: {
+      confirmed: number;
+      waitlisted: number;
+      optedIn?: number;
+      ballonSeason?: { id: string; name: string; status: string; minimumMatches: number } | null;
+    },
   ) {
     const windowBounds = computeCurrentWindowBoundsIst(
       campaign.windowStartHourIst,
@@ -179,6 +186,9 @@ export class EventCupService {
       tournamentId: campaign.tournament.id,
       tournamentCode: campaign.tournament.code,
       tournamentStatus: campaign.tournament.status,
+      leagueId: campaign.tournament.leagueId ?? null,
+      leagueName: campaign.tournament.league?.name ?? null,
+      ballonSeason: counts.ballonSeason ?? null,
       competitionFormat: campaign.tournament.competitionFormat,
       formatLabel: shape.formatLabel,
       editionLabel: campaign.editionLabel,
@@ -242,6 +252,60 @@ export class EventCupService {
     };
   }
 
+  private async findLinkedBallonSeason(leagueId: string | undefined, tournamentId: string) {
+    if (typeof this.prisma.ballonSeason?.findMany !== 'function') return null;
+    try {
+      const seasons = await this.prisma.ballonSeason.findMany({
+        where: { status: { in: ['LIVE', 'LOCKED'] } },
+        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+        take: 15,
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          minimumMatches: true,
+          eligibleLeagueIds: true,
+          eligibleTournamentIds: true,
+        },
+      });
+      const match = seasons.find((s) => {
+        const tIds = Array.isArray(s.eligibleTournamentIds) ? (s.eligibleTournamentIds as unknown[]).map(String) : [];
+        const lIds = Array.isArray(s.eligibleLeagueIds) ? (s.eligibleLeagueIds as unknown[]).map(String) : [];
+        if (tIds.includes(tournamentId)) return true;
+        return tIds.length === 0 && Boolean(leagueId && lIds.includes(leagueId));
+      });
+      return match
+        ? { id: match.id, name: match.name, status: match.status, minimumMatches: match.minimumMatches }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async resolveHostLeague(explicitLeagueId?: string) {
+    if (explicitLeagueId) {
+      return this.prisma.league.findUnique({
+        where: { id: explicitLeagueId },
+        select: { id: true, name: true },
+      });
+    }
+    const exactGlobal = await this.prisma.league.findFirst({
+      where: { name: { equals: 'FC ARENA GLOBAL', mode: 'insensitive' } },
+      select: { id: true, name: true },
+    });
+    if (exactGlobal) return exactGlobal;
+    const anyGlobal = await this.prisma.league.findFirst({
+      where: { name: { contains: 'GLOBAL', mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true },
+    });
+    if (anyGlobal) return anyGlobal;
+    return this.prisma.league.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true },
+    });
+  }
+
   private async entryCounts(campaignId: string) {
     const grouped = await this.prisma.eventCampaignEntry.groupBy({
       by: ['status'],
@@ -272,6 +336,8 @@ export class EventCupService {
             status: true,
             mode: true,
             competitionFormat: true,
+            leagueId: true,
+            league: { select: { name: true } },
             startAt: true,
             endAt: true,
           },
@@ -281,8 +347,9 @@ export class EventCupService {
     if (!campaign) {
       return { success: true, data: { campaign: null, myEntry: null }, error: null };
     }
-    const [counts, myEntry] = await Promise.all([
+    const [counts, ballonSeason, myEntry] = await Promise.all([
       this.entryCounts(campaign.id),
+      this.findLinkedBallonSeason(campaign.tournament.leagueId, campaign.tournament.id),
       viewerUserId
         ? this.prisma.eventCampaignEntry.findUnique({
             where: { campaignId_userId: { campaignId: campaign.id, userId: viewerUserId } },
@@ -300,7 +367,7 @@ export class EventCupService {
     return {
       success: true,
       data: {
-        campaign: this.serializeCampaignSummary(campaign, counts),
+        campaign: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
         myEntry,
       },
       error: null,
@@ -338,9 +405,10 @@ export class EventCupService {
 
   async getCampaignHub(slug: string, viewerUserId?: string) {
     const campaign = await this.getCampaignBySlug(slug, false);
-    const [counts, myEntry, optIn, myMatches, pendingMatchesCount, verifiedMatchesCount, confirmedEntries] =
+    const [counts, ballonSeason, myEntry, optIn, myMatches, pendingMatchesCount, verifiedMatchesCount, confirmedEntries] =
       await Promise.all([
         this.entryCounts(campaign.id),
+        this.findLinkedBallonSeason(campaign.tournament.leagueId, campaign.tournament.id),
         viewerUserId
           ? this.prisma.eventCampaignEntry.findUnique({
               where: { campaignId_userId: { campaignId: campaign.id, userId: viewerUserId } },
@@ -518,7 +586,7 @@ export class EventCupService {
     return {
       success: true,
       data: {
-        campaign: this.serializeCampaignSummary(campaign, counts),
+        campaign: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
         registrationClosed: campaign.status === 'OPEN' && campaign.tournament.status !== 'REGISTRATION_OPEN',
         progress: {
           matchesVerified: verifiedMatchesCount,
@@ -623,7 +691,7 @@ export class EventCupService {
         }
         const linkedTournament = await tx.tournament.findUnique({
           where: { id: campaign.tournamentId },
-          select: { status: true },
+          select: { status: true, leagueId: true },
         });
         if (!linkedTournament || linkedTournament.status !== 'REGISTRATION_OPEN') {
           throw new BadRequestException({
@@ -801,6 +869,42 @@ export class EventCupService {
                 idempotencyKey,
               },
             });
+
+        // Auto-enroll player into the Event Cup host league (e.g. FC ARENA GLOBAL, cap 1000)
+        // when they have a free league slot (< 4). Never block Event Cup registration if already in 4 leagues.
+        if (
+          assignedStatus === 'CONFIRMED' &&
+          linkedTournament.leagueId &&
+          typeof tx.leagueMember?.findUnique === 'function' &&
+          typeof tx.league?.findUnique === 'function'
+        ) {
+          const existingMember = await tx.leagueMember.findUnique({
+            where: { leagueId_userId: { leagueId: linkedTournament.leagueId, userId } },
+            select: { id: true },
+          });
+          if (!existingMember) {
+            const [userLeagueCount, hostLeague] = await Promise.all([
+              tx.leagueMember.count({ where: { userId } }),
+              tx.league.findUnique({
+                where: { id: linkedTournament.leagueId },
+                select: { maxMembers: true, _count: { select: { members: true } } },
+              }),
+            ]);
+            if (
+              hostLeague &&
+              userLeagueCount < 4 &&
+              hostLeague._count.members < hostLeague.maxMembers
+            ) {
+              await tx.leagueMember.create({
+                data: {
+                  leagueId: linkedTournament.leagueId,
+                  userId,
+                  type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
+                },
+              });
+            }
+          }
+        }
 
         const regDedupeKey = `event-cup:reg:${campaign.id}:${userId}:${entry.status}:${entry.slotNumber ?? entry.waitlistOrder}`;
         await tx.notification.upsert({
@@ -1431,6 +1535,31 @@ export class EventCupService {
 
   // ==================== SUPER_ADMIN ONLY CONTROLS ====================
 
+  async adminListHostLeagues(adminUserId: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const rows = await this.prisma.league.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        maxMembers: true,
+        _count: { select: { members: true } },
+      },
+    });
+    const leagues = rows
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        code: row.code,
+        maxMembers: row.maxMembers,
+        memberCount: row._count.members,
+        isGlobal: row.name.trim().toUpperCase() === 'FC ARENA GLOBAL' || row.name.toUpperCase().includes('GLOBAL'),
+      }))
+      .sort((a, b) => Number(b.isGlobal) - Number(a.isGlobal) || a.name.localeCompare(b.name));
+    return { success: true, data: { leagues }, error: null };
+  }
+
   async adminList(adminUserId: string) {
     await this.assertSuperAdmin(adminUserId);
     const rows = await this.prisma.eventCampaign.findMany({
@@ -1444,6 +1573,8 @@ export class EventCupService {
             status: true,
             mode: true,
             competitionFormat: true,
+            leagueId: true,
+            league: { select: { name: true } },
             startAt: true,
             endAt: true,
           },
@@ -1458,9 +1589,10 @@ export class EventCupService {
     });
     const campaigns = await Promise.all(
       rows.map(async (row) => {
-        const [counts, fixtureCount, completedMatchesCount, fantasyFixtureRefs, fantasyAssetRefs] =
+        const [counts, ballonSeason, fixtureCount, completedMatchesCount, fantasyFixtureRefs, fantasyAssetRefs] =
           await Promise.all([
             this.entryCounts(row.id),
+            this.findLinkedBallonSeason(row.tournament.leagueId, row.tournament.id),
             this.prisma.fixture.count({ where: { tournamentId: row.tournamentId } }),
             this.prisma.match.count({ where: { tournamentId: row.tournamentId, status: 'COMPLETED' } }),
             this.prisma.fantasyRoundFixture.count({ where: { fixture: { tournamentId: row.tournamentId } } }),
@@ -1473,7 +1605,7 @@ export class EventCupService {
           deleteBlockReason = 'Linked to a Fantasy contest. Archive instead.';
         }
         return {
-          ...this.serializeCampaignSummary(row, { ...counts, optedIn: row._count.alertOptIns }),
+          ...this.serializeCampaignSummary(row, { ...counts, optedIn: row._count.alertOptIns, ballonSeason }),
           pendingClaimsCount: row._count.walkoverClaims,
           fixtureCount,
           completedMatchesCount,
@@ -1488,12 +1620,10 @@ export class EventCupService {
   async adminCreate(adminUserId: string, dto: CreateEventCampaignDto) {
     await this.assertSuperAdmin(adminUserId);
 
-    const targetLeague = dto.leagueId
-      ? await this.prisma.league.findUnique({ where: { id: dto.leagueId }, select: { id: true } })
-      : await this.prisma.league.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+    const targetLeague = await this.resolveHostLeague(dto.leagueId);
 
     if (!targetLeague) {
-      throw new BadRequestException('Create an official FC ARENA community league first before creating an Event Cup.');
+      throw new BadRequestException('Create an official FC ARENA community league (e.g. FC ARENA GLOBAL) first before creating an Event Cup.');
     }
 
     const baseSlug = (dto.slug?.trim().toLowerCase() || slugifyCampaign(dto.name));
@@ -1550,7 +1680,7 @@ export class EventCupService {
           startAt,
           endAt,
         },
-        select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
+        select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, leagueId: true, league: { select: { name: true } }, startAt: true, endAt: true },
       });
 
       const campaign = await tx.eventCampaign.create({
@@ -1750,7 +1880,7 @@ export class EventCupService {
         },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, leagueId: true, league: { select: { name: true } }, startAt: true, endAt: true },
           },
         },
       });
@@ -1888,7 +2018,7 @@ export class EventCupService {
         where: { id },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, leagueId: true, league: { select: { name: true } }, startAt: true, endAt: true },
           },
         },
       });
@@ -2127,7 +2257,7 @@ export class EventCupService {
         },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, leagueId: true, league: { select: { name: true } }, startAt: true, endAt: true },
           },
         },
       });

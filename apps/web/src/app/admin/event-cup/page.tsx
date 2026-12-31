@@ -28,11 +28,32 @@ interface WalkoverClaimRow {
   createdAt: string;
 }
 
+interface EventRosterRow {
+  id: string;
+  userId: string;
+  status: 'CONFIRMED' | 'WAITLISTED' | 'WITHDRAWN' | 'DISQUALIFIED';
+  registrationStatus: string;
+  slotNumber: number | null;
+  waitlistOrder: number | null;
+  displayName: string;
+  playerCode: string | null;
+  maskedGameUid: string | null;
+  groupName: string | null;
+  isVerified: boolean;
+  noShowCount: number;
+  extensionsUsed: number;
+  joinedAt: string;
+  promotedAt: string | null;
+}
+
 export default function AdminEventCupPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [campaigns, setCampaigns] = useState<EventCampaignSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [claims, setClaims] = useState<WalkoverClaimRow[]>([]);
+  const [roster, setRoster] = useState<EventRosterRow[]>([]);
+  const [rosterFilter, setRosterFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITLISTED' | 'DISQUALIFIED' | 'WITHDRAWN'>('ALL');
+  const [rosterSearch, setRosterSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -70,6 +91,18 @@ export default function AdminEventCupPage() {
     }
   }, []);
 
+  const loadRoster = useCallback(async (campaignId: string, status = 'ALL') => {
+    try {
+      const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await authenticatedRequest<{ data: { entries: EventRosterRow[] } }>(
+        `/admin/event-cup/${encodeURIComponent(campaignId)}/entries${qs}`,
+      );
+      setRoster(res.data.entries ?? []);
+    } catch {
+      setRoster([]);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -87,14 +120,14 @@ export default function AdminEventCupPage() {
       const firstId = selectedId || res.data.campaigns[0]?.id || '';
       if (firstId) {
         setSelectedId(firstId);
-        await loadClaims(firstId);
+        await Promise.all([loadClaims(firstId), loadRoster(firstId, rosterFilter)]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load Event Cup admin.');
     } finally {
       setLoading(false);
     }
-  }, [selectedId, loadClaims]);
+  }, [selectedId, loadClaims, loadRoster, rosterFilter]);
 
   useEffect(() => {
     void loadAll();
@@ -146,6 +179,58 @@ export default function AdminEventCupPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeRegistrationForDraw() {
+    if (!selected) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await authenticatedRequest(`/admin/event-cup/${encodeURIComponent(selected.id)}/close-registration`, {
+        method: 'POST',
+      });
+      setNotice('Registration closed! Now open Manage Groups & Fixtures to create groups and generate fixtures.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not close registration.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeRosterEntry(entry: EventRosterRow, status: 'WITHDRAWN' | 'DISQUALIFIED') {
+    if (!selected) return;
+    const confirmed = window.confirm(
+      `${status === 'DISQUALIFIED' ? 'Disqualify' : 'Remove'} ${entry.displayName}?${
+        entry.status === 'CONFIRMED' && selected.status === 'OPEN'
+          ? ' Waitlist #1 will auto-promote FIFO.'
+          : ''
+      }`,
+    );
+    if (!confirmed) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await authenticatedRequest<{ data: { promotedUserId: string | null; freedSlot: number | null } }>(
+        `/admin/event-cup/${encodeURIComponent(selected.id)}/entries/${encodeURIComponent(entry.id)}/remove`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ status }),
+        },
+      );
+      setNotice(
+        res.data.promotedUserId
+          ? `${entry.displayName} marked ${status}. Waitlist #1 auto-promoted to Slot #${res.data.freedSlot}!`
+          : `${entry.displayName} marked ${status}.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update player entry.');
     } finally {
       setBusy(false);
     }
@@ -286,7 +371,7 @@ export default function AdminEventCupPage() {
                   type="button"
                   onClick={() => {
                     setSelectedId(c.id);
-                    void loadClaims(c.id);
+                    void Promise.all([loadClaims(c.id), loadRoster(c.id, rosterFilter)]);
                   }}
                   className={`min-h-11 rounded-xl border px-4 text-xs font-bold transition ${
                     c.id === selectedId
@@ -306,7 +391,7 @@ export default function AdminEventCupPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-[#D9B977]">
-                        {selected.theme} · {selected.windowStartHourIst}:00 AM IST Window · {selected.slotsFilled}/{selected.slotCap} Filled ({selected.waitlistCount} Waitlisted)
+                        {selected.theme} · {selected.windowStartHourIst}:00 AM IST · {selected.slotsFilled}/{selected.slotCap} Filled ({selected.waitlistCount} Waitlisted) · Tournament: {selected.tournamentStatus}
                       </p>
                       <h3 className="mt-1 text-xl font-black" style={{ color: '#FFFFFF' }}>{selected.name}</h3>
                     </div>
@@ -315,7 +400,7 @@ export default function AdminEventCupPage() {
                       className="inline-flex min-h-11 items-center rounded-xl border border-white/25 px-4 text-xs font-bold"
                       style={{ color: '#FFFFFF' }}
                     >
-                      Manage Groups / Draw →
+                      Manage Groups &amp; Fixtures →
                     </Link>
                   </div>
 
@@ -337,17 +422,167 @@ export default function AdminEventCupPage() {
                     >
                       Popup: {selected.popup.enabled ? 'ON (Tap to Hide)' : 'OFF (Tap to Show)'}
                     </button>
+                    {selected.status === 'OPEN' && selected.tournamentStatus === 'REGISTRATION_OPEN' ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void closeRegistrationForDraw()}
+                        className="min-h-11 rounded-xl bg-[#D9B977] px-3.5 text-xs font-bold text-[#0C1722] disabled:opacity-50"
+                      >
+                        Close Reg (Ready for Draw)
+                      </button>
+                    ) : null}
                     {(['OPEN', 'LIVE', 'COMPLETED', 'ARCHIVED'] as const).map((st) => (
                       <button
                         key={st}
                         type="button"
-                        disabled={busy || selected.status === st}
+                        disabled={busy || (selected.status === st && selected.tournamentStatus !== 'REGISTRATION_CLOSED')}
                         onClick={() => void patchCampaign({ status: st }, `Status changed to ${st}.`)}
                         className="min-h-11 rounded-xl border border-white/20 px-3 text-xs font-bold text-white disabled:border-[#D9B977] disabled:text-[#D9B977]"
                       >
                         Set {st}
                       </button>
                     ))}
+                  </div>
+                  <p className="mt-3 text-[11px]" style={{ color: '#B9C7D5' }}>
+                    Flow: 1) OPEN (players join with UID + FIFO waitlist) → 2) Close Reg → 3) Manage Groups &amp; Fixtures → 4) Set LIVE → 5) Publish Proof.
+                  </p>
+                </div>
+
+                {/* Registered Players & Waitlist Roster */}
+                <div className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-black text-[var(--theme-text)]">
+                        Registered Players &amp; Waitlist ({selected.slotsFilled}/{selected.slotCap} · {selected.waitlistCount} waiting)
+                      </h3>
+                      <p className="text-xs text-[var(--theme-text-secondary)]">
+                        Full owner visibility of slots, masked Game UID, group assignment, and no-shows.
+                      </p>
+                    </div>
+                    <input
+                      value={rosterSearch}
+                      onChange={(e) => setRosterSearch(e.target.value)}
+                      placeholder="Search name, code, UID, group, slot…"
+                      className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm sm:w-64"
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(['ALL', 'CONFIRMED', 'WAITLISTED', 'DISQUALIFIED', 'WITHDRAWN'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => {
+                          setRosterFilter(f);
+                          void loadRoster(selected.id, f);
+                        }}
+                        className={`min-h-10 rounded-xl border px-3 text-xs font-bold transition ${
+                          rosterFilter === f
+                            ? 'border-[#D9B977] bg-[#0C1722] text-[#D9B977]'
+                            : 'border-[var(--theme-border)] bg-[var(--theme-elevated)] text-[var(--theme-text)]'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 overflow-x-auto">
+                    {(() => {
+                      const q = rosterSearch.trim().toLowerCase();
+                      const filtered = roster.filter((r) => {
+                        if (!q) return true;
+                        return (
+                          r.displayName.toLowerCase().includes(q) ||
+                          (r.playerCode?.toLowerCase().includes(q) ?? false) ||
+                          (r.maskedGameUid?.toLowerCase().includes(q) ?? false) ||
+                          (r.groupName?.toLowerCase().includes(q) ?? false) ||
+                          String(r.slotNumber ?? '').includes(q)
+                        );
+                      });
+                      if (!filtered.length) {
+                        return (
+                          <p className="py-5 text-center text-sm text-[var(--theme-text-secondary)]">
+                            No players match this filter yet.
+                          </p>
+                        );
+                      }
+                      return (
+                        <table className="w-full min-w-[600px] text-left text-xs tabular-nums">
+                          <thead>
+                            <tr className="border-b border-[var(--theme-border)] text-[var(--theme-text-secondary)]">
+                              <th className="py-2 pr-2">Slot / WL</th>
+                              <th className="py-2 pr-2">Player</th>
+                              <th className="py-2 pr-2">UID</th>
+                              <th className="py-2 pr-2">Group</th>
+                              <th className="py-2 pr-2">Status</th>
+                              <th className="py-2 pr-2 text-right">No-Shows</th>
+                              <th className="py-2 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filtered.map((row) => (
+                              <tr key={row.id} className="border-b border-[var(--theme-border)]/50 last:border-0">
+                                <td className="py-2 pr-2 font-black">
+                                  {row.status === 'CONFIRMED'
+                                    ? `#${row.slotNumber ?? '—'}`
+                                    : row.status === 'WAITLISTED'
+                                      ? `WL #${row.waitlistOrder ?? '—'}`
+                                      : '—'}
+                                </td>
+                                <td className="py-2 pr-2">
+                                  <p className="font-bold text-[var(--theme-text)] [overflow-wrap:anywhere]">
+                                    {row.displayName} {row.isVerified ? '✓' : ''}
+                                  </p>
+                                  <p className="font-mono text-[11px] text-[var(--theme-text-secondary)]">
+                                    {row.playerCode ?? '—'}
+                                  </p>
+                                </td>
+                                <td className="py-2 pr-2 font-mono">{row.maskedGameUid ?? '—'}</td>
+                                <td className="py-2 pr-2">{row.groupName ?? 'Unassigned'}</td>
+                                <td className="py-2 pr-2">
+                                  <span
+                                    className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                      row.status === 'CONFIRMED'
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : row.status === 'WAITLISTED'
+                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    }`}
+                                  >
+                                    {row.status}
+                                  </span>
+                                </td>
+                                <td className="py-2 pr-2 text-right">{row.noShowCount}</td>
+                                <td className="py-2 text-right">
+                                  {['CONFIRMED', 'WAITLISTED'].includes(row.status) ? (
+                                    <div className="inline-flex gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void removeRosterEntry(row, 'WITHDRAWN')}
+                                        className="min-h-9 rounded-lg border border-[var(--theme-border)] px-2.5 text-[11px] font-bold"
+                                      >
+                                        Remove
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void removeRosterEntry(row, 'DISQUALIFIED')}
+                                        className="min-h-9 rounded-lg border border-rose-400/50 px-2.5 text-[11px] font-bold text-rose-700 dark:text-rose-300"
+                                      >
+                                        DQ
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-[var(--theme-text-secondary)]">Inactive</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      );
+                    })()}
                   </div>
                 </div>
 

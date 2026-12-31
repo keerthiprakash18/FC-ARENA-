@@ -113,6 +113,9 @@ describe('EventCupService invariants', () => {
           return data;
         }),
       },
+      tournament: {
+        findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN' }),
+      },
       playerIdentity: {
         findFirst: vi.fn().mockResolvedValue(null),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -178,6 +181,9 @@ describe('EventCupService invariants', () => {
           $queryRaw: vi.fn().mockResolvedValue([
             { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
           ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN' }),
+          },
           eventCampaignEntry: {
             findUnique: vi.fn().mockResolvedValue(null),
             findFirst: vi.fn().mockResolvedValue({ id: 'existing-owner' }),
@@ -199,6 +205,9 @@ describe('EventCupService invariants', () => {
           $queryRaw: vi.fn().mockResolvedValue([
             { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
           ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN' }),
+          },
           eventCampaignEntry: {
             findUnique: vi.fn().mockResolvedValue({
               id: 'e-withdraw',
@@ -336,5 +345,70 @@ describe('EventCupService invariants', () => {
     expect(serialized).not.toContain('dateOfBirth');
     expect(res.data.maskedGameUid).toBe('••••4821');
     expect(res.data.displayName).toBe('கார்த்திக் FC');
+  });
+
+  it('blocks register once linked tournament registration is closed for the draw', async () => {
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'u-late',
+          fullName: 'Late Player',
+          status: 'ACTIVE',
+          player: { id: 'p-late', playerCode: 'FCA-P-777', identity: { inGameName: 'Late', gameUid: '55551234' } },
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
+          ]),
+          tournament: { findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_CLOSED' }) },
+        }),
+      ),
+    };
+    const service = new EventCupService(prisma as never);
+    await expect(service.register('s1', 'u-late', {})).rejects.toMatchObject({
+      response: { error: { code: 'EVENT_REG_CLOSED' } },
+    });
+  });
+
+  it('lets SUPER_ADMIN remove a confirmed player and FIFO auto-promote Waitlist #1 while blocking non-owners', async () => {
+    const updates: Array<{ id: string; data: any }> = [];
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValueOnce({ id: 'u-normal', role: 'USER', status: 'ACTIVE' })
+          .mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
+          ]),
+          eventCampaignEntry: {
+            findFirst: vi.fn()
+              .mockResolvedValueOnce({ id: 'e-1', registrationId: 'r-1', userId: 'u-1', status: 'CONFIRMED', slotNumber: 7 })
+              .mockResolvedValueOnce({ id: 'e-wl-1', registrationId: 'r-wl-1', userId: 'u-wl-1' }),
+            update: vi.fn().mockImplementation(async ({ where, data }: any) => {
+              updates.push({ id: where.id, data });
+              return data;
+            }),
+            findMany: vi.fn().mockResolvedValue([{ id: 'e-wl-2' }]),
+          },
+          tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+          notification: { upsert: vi.fn().mockResolvedValue({}) },
+          auditLog: { create: vi.fn().mockResolvedValue({}) },
+        }),
+      ),
+      eventCampaignEntry: { groupBy: vi.fn().mockResolvedValue([]) },
+    };
+    const service = new EventCupService(prisma as never);
+    await expect(service.adminListEntries('u-normal', 'c1')).rejects.toMatchObject({
+      response: { error: { code: 'SUPER_ADMIN_ONLY' } },
+    });
+    const removed = await service.adminRemoveEntry('owner', 'c1', 'e-1', { status: 'DISQUALIFIED', reason: 'Duplicate account' });
+    expect(removed.data.freedSlot).toBe(7);
+    expect(removed.data.promotedUserId).toBe('u-wl-1');
+    expect(updates.find((u) => u.id === 'e-wl-1')?.data).toMatchObject({ status: 'CONFIRMED', slotNumber: 7 });
+    expect(updates.find((u) => u.id === 'e-wl-2')?.data).toMatchObject({ waitlistOrder: 1 });
   });
 });

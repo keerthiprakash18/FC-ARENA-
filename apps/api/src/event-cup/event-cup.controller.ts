@@ -14,6 +14,7 @@ import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import {
+  AdminRemoveEventEntryDto,
   BroadcastEventAlertDto,
   CreateEventCampaignDto,
   DecideWalkoverClaimDto,
@@ -147,6 +148,31 @@ export class EventCupAdminController {
     @Body() dto: UpdateEventCampaignDto,
   ) {
     return this.eventCup.adminUpdate(req.user.sub, id, dto);
+  }
+
+  @Post(':id/close-registration')
+  closeRegistration(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthRequest) {
+    return this.eventCup.adminCloseRegistration(req.user.sub, id);
+  }
+
+  @Get(':id/entries')
+  listEntries(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('status') status: string | undefined,
+    @Query('q') q: string | undefined,
+    @Req() req: AuthRequest,
+  ) {
+    return this.eventCup.adminListEntries(req.user.sub, id, status, q);
+  }
+
+  @Post(':id/entries/:entryId/remove')
+  removeEntry(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('entryId', new ParseUUIDPipe()) entryId: string,
+    @Req() req: AuthRequest,
+    @Body() dto: AdminRemoveEventEntryDto,
+  ) {
+    return this.eventCup.adminRemoveEntry(req.user.sub, id, entryId, dto);
   }
 
   @Post(':id/proof')

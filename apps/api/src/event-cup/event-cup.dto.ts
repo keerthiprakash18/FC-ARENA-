@@ -368,3 +368,13 @@ export class ReviewReferralDto {
   @MaxLength(120)
   reason?: string;
 }
+
+export class AdminRemoveEventEntryDto {
+  @IsIn(['WITHDRAWN', 'DISQUALIFIED'])
+  status!: 'WITHDRAWN' | 'DISQUALIFIED';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
+}

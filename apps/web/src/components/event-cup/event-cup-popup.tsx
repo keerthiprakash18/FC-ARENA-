@@ -33,8 +33,12 @@ export function EventCupPopup() {
         if (!c || !c.popup.enabled || !['OPEN', 'LIVE'].includes(c.status)) return;
         const storageKey = `fcarena:event-popup:${c.id}:v${c.popup.version}`;
         try {
-          const dismissed = window.localStorage.getItem(storageKey);
-          if (dismissed === todayKeyIst() || dismissed === 'SESSION') return;
+          if (
+            window.localStorage.getItem(storageKey) === todayKeyIst() ||
+            window.sessionStorage.getItem(storageKey) === 'SESSION'
+          ) {
+            return;
+          }
         } catch {
           // Ignore storage errors in restricted WebViews.
         }
@@ -59,10 +63,11 @@ export function EventCupPopup() {
     if (campaign) {
       const storageKey = `fcarena:event-popup:${campaign.id}:v${campaign.popup.version}`;
       try {
-        window.localStorage.setItem(
-          storageKey,
-          permanentToday ? todayKeyIst() : todayKeyIst(),
-        );
+        if (permanentToday) {
+          window.localStorage.setItem(storageKey, todayKeyIst());
+        } else {
+          window.sessionStorage.setItem(storageKey, 'SESSION');
+        }
       } catch {
         // Ignore storage errors.
       }
@@ -85,7 +90,7 @@ export function EventCupPopup() {
       >
         <button
           type="button"
-          onClick={() => dismiss(true)}
+          onClick={() => dismiss(dontShowToday)}
           aria-label="Close Event Cup popup"
           className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/8 text-lg font-bold text-white transition hover:bg-white/20"
         >

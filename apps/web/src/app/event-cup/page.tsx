@@ -19,6 +19,7 @@ import type { EventCupCardData, EventCupCardKind } from '@/lib/event-cup-cards';
 
 interface HubPayload {
   campaign: EventCampaignSummary;
+  registrationClosed?: boolean;
   progress: {
     matchesVerified: number;
     matchesPending: number;
@@ -54,6 +55,13 @@ interface HubPayload {
     myReady: boolean;
     opponentReady: boolean;
     score: { home: number; away: number } | null;
+  }>;
+  participants?: Array<{
+    slotNumber: number;
+    displayName: string;
+    playerCode: string | null;
+    groupName: string | null;
+    isVerified: boolean;
   }>;
   groups: Array<{
     id: string;
@@ -119,6 +127,10 @@ function EventCupHubInner() {
   const [claimKind, setClaimKind] = useState<'WALKOVER' | 'EXTENSION'>('WALKOVER');
   const [claimReason, setClaimReason] = useState('');
   const [claimScreenshot, setClaimScreenshot] = useState('');
+  const [playerQuery, setPlayerQuery] = useState('');
+  const [showAllPlayers, setShowAllPlayers] = useState(false);
+  const [groupQuery, setGroupQuery] = useState('');
+  const [showAllGroups, setShowAllGroups] = useState(false);
 
   const loadAll = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -338,10 +350,11 @@ function EventCupHubInner() {
     campaign.slotCap > 0
       ? Math.min(100, Math.round((campaign.slotsFilled / campaign.slotCap) * 100))
       : 0;
-  const isOpen = campaign.status === 'OPEN';
+  const isOpen = campaign.status === 'OPEN' && !hub?.registrationClosed;
+  const isDrawing = campaign.status === 'OPEN' && Boolean(hub?.registrationClosed);
   const isLive = campaign.status === 'LIVE';
   const isDone = campaign.status === 'COMPLETED';
-  const activeStageKey = isOpen ? 'REG' : isLive ? 'GROUPS' : 'FINAL';
+  const activeStageKey = isOpen || isDrawing ? 'REG' : isLive ? 'GROUPS' : 'FINAL';
 
   return (
     <AppShell currentUser={user ?? undefined}>
@@ -392,9 +405,11 @@ function EventCupHubInner() {
                     ? campaign.isFull
                       ? 'FULL · WAITLIST OPEN'
                       : 'REGISTRATIONS OPEN'
-                    : isLive
-                      ? 'GROUP / KO LIVE'
-                      : 'COMPLETED · PROOF VERIFIED'}
+                    : isDrawing
+                      ? 'REG CLOSED · DRAW IN PROGRESS'
+                      : isLive
+                        ? 'GROUP / KO LIVE'
+                        : 'COMPLETED · PROOF VERIFIED'}
                 </span>
                 <span className="rounded-full border border-[#D9B977]/40 bg-[#D9B977]/12 px-2.5 py-1 text-[11px] font-bold text-[#D9B977]">
                   FREE ENTRY
@@ -755,46 +770,153 @@ function EventCupHubInner() {
           </section>
         ) : null}
 
+        {/* Registered Players Slot Board (Privacy-safe: zero PII / zero UID) */}
+        {hub?.participants?.length ? (
+          <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-black text-[var(--theme-text)]">
+                  Confirmed Players ({hub.participants.length} / {campaign.slotCap})
+                </h3>
+                <p className="text-xs text-[var(--theme-text-secondary)]">
+                  Verified slot numbers assigned atomically. No emails, phone numbers, or Game UIDs are shown publicly.
+                </p>
+              </div>
+              <input
+                value={playerQuery}
+                onChange={(e) => setPlayerQuery(e.target.value)}
+                placeholder="Find player / code / slot…"
+                className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm sm:w-56"
+              />
+            </div>
+            {(() => {
+              const q = playerQuery.trim().toLowerCase();
+              const filtered = hub.participants.filter((p) => {
+                if (!q) return true;
+                return (
+                  p.displayName.toLowerCase().includes(q) ||
+                  (p.playerCode?.toLowerCase().includes(q) ?? false) ||
+                  (p.groupName?.toLowerCase().includes(q) ?? false) ||
+                  String(p.slotNumber).includes(q)
+                );
+              });
+              const visible = showAllPlayers || q ? filtered : filtered.slice(0, 24);
+              return (
+                <>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {visible.map((p) => (
+                      <div
+                        key={`${p.slotNumber}-${p.playerCode ?? p.displayName}`}
+                        className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-3 py-2.5"
+                      >
+                        <span className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0C1722] text-xs font-black tabular-nums text-[#D9B977]">
+                          #{p.slotNumber}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-[var(--theme-text)]">
+                            {p.displayName} {p.isVerified ? '✓' : ''}
+                          </p>
+                          <p className="truncate font-mono text-[11px] text-[var(--theme-text-secondary)]">
+                            {p.playerCode ?? 'Player'}
+                            {p.groupName ? ` · ${p.groupName}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {filtered.length > 24 && !q ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPlayers((prev) => !prev)}
+                      className="mt-3 min-h-11 w-full rounded-xl border border-[var(--theme-border)] text-xs font-bold text-[var(--theme-text)]"
+                    >
+                      {showAllPlayers ? 'Show fewer players' : `Show all ${filtered.length} players`}
+                    </button>
+                  ) : null}
+                </>
+              );
+            })()}
+          </section>
+        ) : null}
+
         {/* Group Snapshot */}
         {hub?.groups.length ? (
           <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-black text-[var(--theme-text)]">Groups Snapshot</h3>
-              <Link href={campaign.watchUrl} className="text-xs font-bold text-[var(--theme-primary)]">
-                Full Live Table →
-              </Link>
+              <h3 className="text-lg font-black text-[var(--theme-text)]">
+                Groups Snapshot ({hub.groups.length})
+              </h3>
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <input
+                  value={groupQuery}
+                  onChange={(e) => setGroupQuery(e.target.value)}
+                  placeholder="Find group or player…"
+                  className="theme-input min-h-10 flex-1 rounded-xl border px-3 text-xs sm:w-48"
+                />
+                <Link href={campaign.watchUrl} className="whitespace-nowrap text-xs font-bold text-[var(--theme-primary)]">
+                  Full Live Table →
+                </Link>
+              </div>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {hub.groups.slice(0, 8).map((group) => (
-                <div key={group.id} className="overflow-x-auto rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#8A631F] dark:text-[#D9B977]">
-                    {group.name}
-                  </p>
-                  <table className="w-full text-left text-xs tabular-nums">
-                    <thead>
-                      <tr className="border-b border-[var(--theme-border)] text-[var(--theme-text-secondary)]">
-                        <th className="py-1">Player</th>
-                        <th className="py-1 text-right">P</th>
-                        <th className="py-1 text-right">GD</th>
-                        <th className="py-1 text-right">Pts</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {group.rows.map((r) => (
-                        <tr key={r.registrationId} className="border-b border-[var(--theme-border)]/50 last:border-0">
-                          <td className="max-w-[140px] truncate py-1.5 font-semibold text-[var(--theme-text)]">
-                            {r.playerName}
-                          </td>
-                          <td className="py-1.5 text-right">{r.played}</td>
-                          <td className="py-1.5 text-right">{r.goalDifference}</td>
-                          <td className="py-1.5 text-right font-black">{r.points}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ))}
-            </div>
+            {(() => {
+              const gq = groupQuery.trim().toLowerCase();
+              const filteredGroups = hub.groups.filter((g) => {
+                if (!gq) return true;
+                return (
+                  g.name.toLowerCase().includes(gq) ||
+                  g.rows.some(
+                    (r) =>
+                      r.playerName.toLowerCase().includes(gq) ||
+                      (r.playerCode?.toLowerCase().includes(gq) ?? false),
+                  )
+                );
+              });
+              const visibleGroups = showAllGroups || gq ? filteredGroups : filteredGroups.slice(0, 8);
+              return (
+                <>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {visibleGroups.map((group) => (
+                      <div key={group.id} className="overflow-x-auto rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+                        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#8A631F] dark:text-[#D9B977]">
+                          {group.name}
+                        </p>
+                        <table className="w-full text-left text-xs tabular-nums">
+                          <thead>
+                            <tr className="border-b border-[var(--theme-border)] text-[var(--theme-text-secondary)]">
+                              <th className="py-1">Player</th>
+                              <th className="py-1 text-right">P</th>
+                              <th className="py-1 text-right">GD</th>
+                              <th className="py-1 text-right">Pts</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.rows.map((r) => (
+                              <tr key={r.registrationId} className="border-b border-[var(--theme-border)]/50 last:border-0">
+                                <td className="max-w-[140px] truncate py-1.5 font-semibold text-[var(--theme-text)]">
+                                  {r.playerName}
+                                </td>
+                                <td className="py-1.5 text-right">{r.played}</td>
+                                <td className="py-1.5 text-right">{r.goalDifference}</td>
+                                <td className="py-1.5 text-right font-black">{r.points}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ))}
+                  </div>
+                  {filteredGroups.length > 8 && !gq ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllGroups((prev) => !prev)}
+                      className="mt-3 min-h-11 w-full rounded-xl border border-[var(--theme-border)] text-xs font-bold text-[var(--theme-text)]"
+                    >
+                      {showAllGroups ? 'Show fewer groups' : `Show all ${filteredGroups.length} groups`}
+                    </button>
+                  ) : null}
+                </>
+              );
+            })()}
           </section>
         ) : null}
 

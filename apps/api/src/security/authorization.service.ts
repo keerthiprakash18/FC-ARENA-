@@ -105,8 +105,9 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true },
+      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
     });
+    if (tournament?.eventCampaign) return false;
     return Boolean(tournament && (tournament.createdByUserId === userId || await this.isLeagueOwner(userId, tournament.leagueId)));
   }
 
@@ -130,8 +131,9 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true },
+      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
     });
+    if (tournament?.eventCampaign) return false;
     if (tournament?.createdByUserId === userId) return true;
     if (tournament && await this.isLeagueOwner(userId, tournament.leagueId)) return true;
     // League tournament managers review entries across that league. Other
@@ -209,11 +211,16 @@ export class AuthorizationService {
           id: true,
           leagueId: true,
           createdByUserId: true,
+          eventCampaign: { select: { id: true } },
         },
       });
 
     if (!tournament) {
       throw this.tournamentNotFound();
+    }
+
+    if (tournament.eventCampaign) {
+      return this.isSuperAdmin(userId);
     }
 
     if (
@@ -270,11 +277,16 @@ export class AuthorizationService {
 
         select: {
           leagueId: true,
+          eventCampaign: { select: { id: true } },
         },
       });
 
     if (!tournament) {
       throw this.tournamentNotFound();
+    }
+
+    if (tournament.eventCampaign) {
+      return this.isSuperAdmin(userId);
     }
 
     if (await this.hasTournamentPermission(userId, tournamentId, 'MANAGE_FIXTURES')) return true;
@@ -314,6 +326,7 @@ export class AuthorizationService {
           tournament: {
             select: {
               leagueId: true,
+              eventCampaign: { select: { id: true } },
             },
           },
         },
@@ -332,6 +345,10 @@ export class AuthorizationService {
             'Match could not be found.',
         },
       });
+    }
+
+    if (match.tournament.eventCampaign) {
+      return this.isSuperAdmin(userId);
     }
 
     if (await this.hasTournamentPermission(userId, match.tournamentId, 'VERIFY_SCORES')) return true;
@@ -410,9 +427,9 @@ export class AuthorizationService {
     if (await this.isSuperAdmin(userId)) return true;
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { createdByUserId: true, leagueId: true },
+      select: { createdByUserId: true, leagueId: true, eventCampaign: { select: { id: true } } },
     });
-    if (!tournament) return false;
+    if (!tournament || tournament.eventCampaign) return false;
     if (tournament.createdByUserId === userId) return true;
     if (await this.isLeagueOwner(userId, tournament.leagueId)) return true;
     if (await this.hasLeaguePermission(userId, tournament.leagueId, 'MANAGE_STANDINGS')) return true;
@@ -465,7 +482,12 @@ export class AuthorizationService {
       if (role.scopeType === 'LEAGUE') leagueIds.push(role.scopeId);
       if (role.scopeType === 'TOURNAMENT') tournamentIds.push(role.scopeId);
     }
-    return { OR: [{ createdByUserId: userId }, { leagueId: { in: leagueIds } }, { id: { in: tournamentIds } }] };
+    return {
+      AND: [
+        { eventCampaign: { is: null } },
+        { OR: [{ createdByUserId: userId }, { leagueId: { in: leagueIds } }, { id: { in: tournamentIds } }] },
+      ],
+    };
   }
 
   /** The same scopes accepted by canVerifyResult, applied before queue pagination. */
@@ -480,7 +502,12 @@ export class AuthorizationService {
       if (role.scopeType === 'TOURNAMENT') tournamentIds.push(role.scopeId);
       if (role.scopeType === 'LEAGUE') leagueIds.push(role.scopeId);
     }
-    return { OR: [{ createdByUserId: userId }, { id: { in: tournamentIds } }, { leagueId: { in: leagueIds } }] };
+    return {
+      AND: [
+        { eventCampaign: { is: null } },
+        { OR: [{ createdByUserId: userId }, { id: { in: tournamentIds } }, { leagueId: { in: leagueIds } }] },
+      ],
+    };
   }
 
   async getEffectiveAccess(

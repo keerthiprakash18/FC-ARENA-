@@ -1,9 +1,9 @@
 {
   "packageName": "in.fcarena.app",
-  "highestKnownUploadedVersionCode": 24,
-  "highestKnownUploadedVersionName": "1.0.22",
-  "nextCandidateVersionCode": 25,
-  "nextCandidateVersionName": "1.0.23",
-  "lastReviewed": "2026-12-30",
-  "note": "On 2026-12-30, Play Console library showed 1.0.21 (23) uploaded 2026-11-16 as highest listed in Add from library, while uploading versionCode 24 (1.0.22) returned 'Version code 24 has already been used.' Version code 25 (1.0.23) is the next unused candidate."
+  "highestKnownUploadedVersionCode": 25,
+  "highestKnownUploadedVersionName": "1.0.23",
+  "nextCandidateVersionCode": 26,
+  "nextCandidateVersionName": "1.0.24",
+  "lastReviewed": "2026-12-31",
+  "note": "Build 25 (1.0.23) signed AAB was prepared on 2026-12-30. Version code 26 (1.0.24) is the next unused Play Store candidate containing the cold-launch brand-film reliability fix (PR #341)."
 }

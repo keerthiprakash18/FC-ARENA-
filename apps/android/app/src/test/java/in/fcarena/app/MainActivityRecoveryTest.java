@@ -383,11 +383,17 @@ public class MainActivityRecoveryTest {
         assertEquals(View.LAYER_TYPE_NONE, web(activity).getLayerType());
     }
 
-    @Test public void launchFilmPlaysOnceWithSkipControlAndThenUsesFastSplash() throws Exception {
-        preferences.edit().putBoolean("launch_film_enabled", true).remove("launch_film_seen").commit();
+    @Test public void launchFilmPlaysOnEveryColdOpenEvenWithLegacySeenFlagAndSkipsOnResume() throws Exception {
+        preferences.edit()
+                .putInt("installed_version_code", BuildConfig.VERSION_CODE - 1)
+                .putBoolean("launch_film_enabled", true)
+                .putBoolean("launch_film_seen", true)
+                .commit();
         MainActivity firstLaunch = launch();
+        assertFalse("Upgrade must clear legacy launch_film_seen lockout",
+                preferences.contains("launch_film_seen"));
         ArenaLaunchFilmView film = (ArenaLaunchFilmView) field(firstLaunch, "launchFilm");
-        assertNotNull("First install launch must present the 7-second brand film", film);
+        assertNotNull("Cold launch must present the 7-second brand film", film);
         View skipButton = null;
         for (int i = 0; i < film.getChildCount(); i++) {
             View child = film.getChildAt(i);
@@ -400,12 +406,87 @@ public class MainActivityRecoveryTest {
         assertNotNull("Opening film must provide a Skip control", skipButton);
         skipButton.performClick();
         assertTrue((boolean) field(firstLaunch, "launchFilmFinished"));
-        assertTrue(preferences.getBoolean("launch_film_seen", false));
+        assertFalse("Skipping the film must not permanently disable future cold opens",
+                preferences.getBoolean("launch_film_seen", false));
+
+        controller.pause().resume();
+        assertNull("Warm resume must never replay the opening film",
+                field(firstLaunch, "launchFilm"));
         controller.pause().stop().destroy();
 
         controller = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
-        assertNull("Repeat cold opens must skip the 7-second film and launch fast",
+        assertNotNull("Repeat cold opens must still present the 7-second brand film",
                 field(controller.get(), "launchFilm"));
         assertNotNull(field(controller.get(), "launchIntro"));
+    }
+
+    @Test public void failedLaunchFilmKeepsFallbackRevealAndDoesNotLockOutFutureLaunches() throws Exception {
+        preferences.edit().putBoolean("launch_film_enabled", true).remove("launch_film_seen").commit();
+        MainActivity activity = launch();
+        assertNotNull(field(activity, "launchFilm"));
+
+        java.lang.reflect.Method onFinished =
+                MainActivity.class.getDeclaredMethod("onLaunchFilmFinished", boolean.class);
+        onFinished.setAccessible(true);
+        onFinished.invoke(activity, false);
+
+        assertNull("Failed film must release immediately", field(activity, "launchFilm"));
+        assertFalse("Playback failure must not persist launch_film_seen",
+                preferences.getBoolean("launch_film_seen", false));
+        long remaining = (long) field(activity, "launchRevealUntil") - SystemClock.uptimeMillis();
+        assertTrue("Fallback crest reveal must keep visible duration when film fails before first frame",
+                remaining > 100L);
+        controller.pause().stop().destroy();
+
+        controller = Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
+        assertNotNull("Next cold open must retry the 7-second brand film",
+                field(controller.get(), "launchFilm"));
+    }
+
+    @Test public void playbackStartExtendsWatchdogWithoutTrappingStartup() throws Exception {
+        preferences.edit().putBoolean("launch_film_enabled", true).commit();
+        MainActivity activity = launch();
+        ArenaLaunchFilmView film = (ArenaLaunchFilmView) field(activity, "launchFilm");
+        assertNotNull(film);
+        drawLaunchFrame((ArenaLaunchView) field(activity, "launchIntro"));
+
+        // Simulate a slower decoder taking 4s before playback actually starts.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+        java.lang.reflect.Method onStarted =
+                MainActivity.class.getDeclaredMethod("onLaunchFilmPlaybackStarted");
+        onStarted.setAccessible(true);
+        onStarted.invoke(activity);
+
+        // At 10s total (6s into playback), the film must still be running.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertSame(film, field(activity, "launchFilm"));
+
+        // Once the bounded post-start watchdog expires, startup must never stay trapped.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+        assertNull(field(activity, "launchFilm"));
+        assertNull(field(activity, "launchIntro"));
+        assertNotNull(field(activity, "launchLoadingHint"));
+    }
+
+    @Test public void versionUpdateDialogWaitsUntilLaunchIntroFinishes() throws Exception {
+        MainActivity activity = launch();
+        assertNotNull(field(activity, "launchIntro"));
+
+        java.lang.reflect.Method showDialog = MainActivity.class.getDeclaredMethod(
+                "showVersionUpdateDialog",
+                String.class, String.class, String.class, boolean.class);
+        showDialog.setAccessible(true);
+        showDialog.invoke(activity, "1.0.24", "Intro fix",
+                "https://play.google.com/store/apps/details?id=in.fcarena.app", false);
+
+        assertNull("Update dialog must not interrupt the active launch intro",
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
+        assertNotNull(field(activity, "pendingVersionDialog"));
+
+        drawLaunchFrame((ArenaLaunchView) field(activity, "launchIntro"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_250));
+        assertNull(field(activity, "launchIntro"));
+        assertNotNull("Queued update dialog must appear after the launch intro ends",
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
     }
 }

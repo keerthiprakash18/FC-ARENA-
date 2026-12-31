@@ -74,9 +74,12 @@ public final class MainActivity extends Activity {
     private static final long PAGE_LOAD_TIMEOUT_MS = 20_000L;
     private static final long LAUNCH_INTRO_TIMEOUT_MS = 1_200L;
     private static final long LAUNCH_FILM_TIMEOUT_MS = 10_000L;
+    private static final long LAUNCH_FILM_POST_START_TIMEOUT_MS =
+            ArenaLaunchFilmView.FILM_DURATION_MS + 2_500L;
+    private static final long LAUNCH_FILM_FINISH_WAIT_MS = 2_000L;
     private static final String LAUNCH_FILM_ENABLED_KEY = "launch_film_enabled";
     private static final String LAUNCH_FILM_SOUND_KEY = "launch_film_sound_enabled";
-    private static final String LAUNCH_FILM_SEEN_KEY = "launch_film_seen";
+    private static final String LEGACY_LAUNCH_FILM_SEEN_KEY = "launch_film_seen";
     private static final long LAUNCH_INTRO_EXIT_MS = 120L;
 
     private FrameLayout root;
@@ -87,6 +90,7 @@ public final class MainActivity extends Activity {
     private boolean launchFilmFinished;
     private long launchStartedAt = -1L;
     private TextView launchLoadingHint;
+    private Runnable pendingVersionDialog;
     private long launchNavigation;
     private String launchNavigationUrl;
     private long launchVisualNavigation = -1L;
@@ -194,6 +198,7 @@ public final class MainActivity extends Activity {
                     .remove(STARTUP_GUARD_KEY)
                     .remove(SAFE_STARTUP_GUARD_KEY)
                     .remove(VERSION_CHECK_AT_KEY)
+                    .remove(LEGACY_LAUNCH_FILM_SEEN_KEY)
                     .commit();
         }
         scheduleVersionCheck();
@@ -254,8 +259,7 @@ public final class MainActivity extends Activity {
                 : Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
         boolean motion = animationsEnabled && !softwareRendering
                 && (activityManager == null || !activityManager.isLowRamDevice());
-        boolean filmFirstRunPending = !preferences.getBoolean(LAUNCH_FILM_SEEN_KEY, false);
-        boolean useFilm = motion && filmFirstRunPending
+        boolean useFilm = motion
                 && preferences.getBoolean(LAUNCH_FILM_ENABLED_KEY, true)
                 && ArenaLaunchFilmView.hasBundledFilm(this);
         launchPresentation = new FrameLayout(this);
@@ -263,11 +267,13 @@ public final class MainActivity extends Activity {
         launchFilmFinished = false;
         launchIntro = new ArenaLaunchView(this, motion, () -> {
             launchStartedAt = SystemClock.uptimeMillis();
-            launchRevealUntil = launchStartedAt
-                    + (launchFilm != null ? ArenaLaunchFilmView.FILM_DURATION_MS
-                    : ArenaLaunchView.REVEAL_DURATION_MS);
-            root.postDelayed(launchIntroTimeout,
-                    launchFilm != null ? LAUNCH_FILM_TIMEOUT_MS : LAUNCH_INTRO_TIMEOUT_MS);
+            if (launchRevealUntil < 0L) {
+                launchRevealUntil = launchStartedAt
+                        + (launchFilm != null ? ArenaLaunchFilmView.FILM_DURATION_MS
+                        : ArenaLaunchView.REVEAL_DURATION_MS);
+                root.postDelayed(launchIntroTimeout,
+                        launchFilm != null ? LAUNCH_FILM_TIMEOUT_MS : LAUNCH_INTRO_TIMEOUT_MS);
+            }
             handoffLaunchIntro();
         });
         launchPresentation.addView(launchIntro, new FrameLayout.LayoutParams(
@@ -279,6 +285,7 @@ public final class MainActivity extends Activity {
                     enabled -> preferences.edit()
                             .putBoolean(LAUNCH_FILM_SOUND_KEY, enabled).apply(),
                     this::onLaunchFilmFinished);
+            launchFilm.setOnPlaybackStartedListener(this::onLaunchFilmPlaybackStarted);
             launchPresentation.addView(launchFilm, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
@@ -286,22 +293,32 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
+    private void onLaunchFilmPlaybackStarted() {
+        if (launchFilm == null || launchIntro == null || launchIntroExiting) return;
+        launchRevealUntil = SystemClock.uptimeMillis() + ArenaLaunchFilmView.FILM_DURATION_MS;
+        root.removeCallbacks(launchIntroTimeout);
+        root.postDelayed(launchIntroTimeout, LAUNCH_FILM_POST_START_TIMEOUT_MS);
+    }
+
     private void onLaunchFilmFinished(boolean completed) {
         if (launchFilm == null || launchIntro == null) return;
-        if (preferences != null) {
-            preferences.edit().putBoolean(LAUNCH_FILM_SEEN_KEY, true).apply();
-        }
         if (completed) {
             launchFilmFinished = true;
             launchRevealUntil = SystemClock.uptimeMillis();
+            if (launchVisualNavigation != launchNavigation) {
+                root.removeCallbacks(launchIntroTimeout);
+                root.postDelayed(launchIntroTimeout, LAUNCH_FILM_FINISH_WAIT_MS);
+            }
         } else {
-            // Decode errors, unsupported devices or missing media never trap startup.
+            // Decode errors, unsupported devices or missing media never trap startup
+            // and never permanently disable the opening film for later cold launches.
             ArenaLaunchFilmView failed = launchFilm;
             launchFilm = null;
             failed.release();
             if (launchPresentation != null) launchPresentation.removeView(failed);
+            long startBase = launchStartedAt >= 0L ? launchStartedAt : SystemClock.uptimeMillis();
             launchRevealUntil = Math.max(SystemClock.uptimeMillis(),
-                    launchStartedAt + ArenaLaunchView.REVEAL_DURATION_MS);
+                    startBase + ArenaLaunchView.REVEAL_DURATION_MS);
             root.removeCallbacks(launchIntroTimeout);
             root.postDelayed(launchIntroTimeout, LAUNCH_INTRO_TIMEOUT_MS);
         }
@@ -372,6 +389,8 @@ public final class MainActivity extends Activity {
         launchIntro = null;
         launchFilmFinished = false;
         launchStartedAt = -1L;
+        launchRevealUntil = -1L;
+        launchIntroExiting = false;
         FrameLayout presentation = launchPresentation;
         launchPresentation = null;
         if (presentation != null) {
@@ -379,6 +398,17 @@ public final class MainActivity extends Activity {
             presentation.removeAllViews();
             root.removeView(presentation);
         }
+        flushPendingVersionDialog();
+    }
+
+    private void flushPendingVersionDialog() {
+        if (launchIntro != null || pendingVersionDialog == null
+                || !resumed || isFinishing() || isDestroyed()) {
+            return;
+        }
+        Runnable action = pendingVersionDialog;
+        pendingVersionDialog = null;
+        action.run();
     }
 
     private void removeLaunchLoadingHint() {
@@ -509,6 +539,15 @@ public final class MainActivity extends Activity {
             boolean forceUpdate
     ) {
         if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (launchIntro != null) {
+            pendingVersionDialog = () -> showVersionUpdateDialog(
+                    latestVersionName,
+                    releaseNotes,
+                    playStoreUrl,
+                    forceUpdate
+            );
             return;
         }
 
@@ -1353,6 +1392,7 @@ public final class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        flushPendingVersionDialog();
         // FCM may rotate its token while the app is backgrounded or updated.
         // Publish the current token using the existing authenticated web bridge.
         if (!showingOfflinePage && webView != null && webView.getUrl() != null
@@ -1434,6 +1474,7 @@ public final class MainActivity extends Activity {
             predictiveBackRegistered = false;
         }
         clearLaunchPresentation();
+        pendingVersionDialog = null;
         root.removeCallbacks(updateRefresh);
         stopNetworkRecovery();
         clearStartupGuard();

@@ -5690,10 +5690,12 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
 /* Wave 2 unified Obsidian-Sapphire-Sky overrides appended AFTER all frozen V12/V13 blocks. */
 :root {
   --arena-gold: #0369a1;
+  --arena-on-gold: #f8fafc;
   --om-gold: #0369a1;
 }
 :root[data-mode="dark"] {
   --arena-gold: #7dd3fc;
+  --arena-on-gold: #050c14;
   --om-gold: #7dd3fc;
 }
 

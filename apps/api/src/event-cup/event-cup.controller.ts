@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -148,6 +149,14 @@ export class EventCupAdminController {
     @Body() dto: UpdateEventCampaignDto,
   ) {
     return this.eventCup.adminUpdate(req.user.sub, id, dto);
+  }
+
+  @Delete(':id')
+  remove(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: AuthRequest,
+  ) {
+    return this.eventCup.adminDelete(req.user.sub, id);
   }
 
   @Post(':id/close-registration')

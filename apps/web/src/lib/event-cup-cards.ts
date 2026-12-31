@@ -1,5 +1,6 @@
 import { create as createQr } from 'qrcode';
 import {
+  formatIstShort,
   graphemeInitials,
   resolveEventTheme,
   type EventCupThemeKey,
@@ -23,6 +24,7 @@ export interface EventCupCardData {
   maskedGameUid?: string | null;
   record?: { played: number; wins: number; draws: number; losses: number };
   watchUrl?: string;
+  startAt?: string | null;
   finalScoreLabel?: string | null;
   prizeLabel?: string | null;
   prizeRefId?: string | null;
@@ -380,7 +382,10 @@ export async function renderEventCupCardBlob(card: EventCupCardData): Promise<Bl
     });
     ctx.fillStyle = '#B9C7D5';
     ctx.font = '600 20px system-ui, -apple-system, sans-serif';
-    ctx.fillText('4-Player Groups · 24h Window (7 AM IST) · Verified OCR', cx, yCursor + 98, innerW - 80);
+    const subMeta = card.startAt
+      ? `Starts ${formatIstShort(card.startAt)} · Verified OCR`
+      : '24h Match Window (7 AM IST) · Verified OCR';
+    ctx.fillText(subMeta, cx, yCursor + 98, innerW - 80);
   }
 
   // Footer with QR & disclaimer

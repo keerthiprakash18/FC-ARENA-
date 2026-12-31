@@ -83,7 +83,15 @@ export class CreateEventCampaignDto {
 
   @IsOptional()
   @IsISO8601({ strict: true })
-  registrationDeadlineAt?: string;
+  registrationDeadlineAt?: string | null;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  startAt?: string | null;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  endAt?: string | null;
 
   @IsOptional()
   @IsInt()
@@ -216,6 +224,14 @@ export class UpdateEventCampaignDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   registrationDeadlineAt?: string | null;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  startAt?: string | null;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  endAt?: string | null;
 
   @IsOptional()
   @IsInt()

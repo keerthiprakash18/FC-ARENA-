@@ -3,7 +3,15 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app/app-shell';
-import type { EventCampaignSummary, EventCupThemeKey } from '@/components/event-cup/event-cup-theme';
+import {
+  buildEventShareMessage,
+  formatIstShort,
+  fromIstDateTimeLocal,
+  getEventCupShareUrl,
+  toIstDateTimeLocal,
+  type EventCampaignSummary,
+  type EventCupThemeKey,
+} from '@/components/event-cup/event-cup-theme';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 
@@ -84,8 +92,17 @@ export default function AdminEventCupPage() {
   const [secondPrize, setSecondPrize] = useState('Google Play Code');
   const [topReferrerPrize, setTopReferrerPrize] = useState('Mini Code + Frame');
   const [windowStartHourIst, setWindowStartHourIst] = useState(7);
+  const [createRegCloseIst, setCreateRegCloseIst] = useState('');
+  const [createStartIst, setCreateStartIst] = useState('');
+  const [createEndIst, setCreateEndIst] = useState('');
   const [editSlotCap, setEditSlotCap] = useState<string>('');
   const [editFormat, setEditFormat] = useState<string>('GROUP_STAGE_KNOCKOUT');
+  const [editRegCloseIst, setEditRegCloseIst] = useState('');
+  const [editStartIst, setEditStartIst] = useState('');
+  const [editEndIst, setEditEndIst] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   // Proof form
   const [winnerName, setWinnerName] = useState('');
@@ -137,17 +154,18 @@ export default function AdminEventCupPage() {
       const list = res.data.campaigns ?? [];
       setCampaigns(list);
       if (list.length === 0) {
+        setSelectedId('');
         setStudioTab('CREATE');
       } else {
-        const firstId = selectedId || list[0]?.id || '';
-        if (firstId) {
-          setSelectedId(firstId);
-          const cur = list.find((c) => c.id === firstId) ?? list[0];
-          if (cur) {
-            setEditSlotCap(String(cur.slotCap));
-            setEditFormat(cur.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
-          }
-          await Promise.all([loadClaims(firstId), loadRoster(firstId, rosterFilter)]);
+        const cur = list.find((c) => c.id === selectedId) ?? list[0];
+        if (cur) {
+          setSelectedId(cur.id);
+          setEditSlotCap(String(cur.slotCap));
+          setEditFormat(cur.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
+          setEditRegCloseIst(toIstDateTimeLocal(cur.registrationDeadlineAt));
+          setEditStartIst(toIstDateTimeLocal(cur.startAt));
+          setEditEndIst(toIstDateTimeLocal(cur.endAt));
+          await Promise.all([loadClaims(cur.id), loadRoster(cur.id, rosterFilter)]);
         }
       }
     } catch (err) {
@@ -174,8 +192,21 @@ export default function AdminEventCupPage() {
       setBusy(false);
       return;
     }
+    const regCloseIso = fromIstDateTimeLocal(createRegCloseIst);
+    const startIso = fromIstDateTimeLocal(createStartIst);
+    const endIso = fromIstDateTimeLocal(createEndIst);
+    if (regCloseIso && startIso && new Date(regCloseIso) > new Date(startIso)) {
+      setError('Registration close date must be on or before Tournament Start Date.');
+      setBusy(false);
+      return;
+    }
+    if (startIso && endIso && new Date(endIso) < new Date(startIso)) {
+      setError('End date must be on or after Tournament Start Date.');
+      setBusy(false);
+      return;
+    }
     try {
-      await authenticatedRequest('/admin/event-cup', {
+      const createdRes = await authenticatedRequest<{ data: { campaign: EventCampaignSummary } }>('/admin/event-cup', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(),
@@ -186,6 +217,9 @@ export default function AdminEventCupPage() {
           status: 'OPEN',
           slotCap: parsedCap,
           windowStartHourIst: Number(windowStartHourIst),
+          ...(regCloseIso ? { registrationDeadlineAt: regCloseIso } : {}),
+          ...(startIso ? { startAt: startIso } : {}),
+          ...(endIso ? { endAt: endIso } : {}),
           firstPrize: firstPrize.trim(),
           secondPrize: secondPrize.trim(),
           topReferrerPrize: topReferrerPrize.trim(),
@@ -193,7 +227,11 @@ export default function AdminEventCupPage() {
         }),
       });
       setName('');
-      setNotice('Event Cup created! Toggle Show Popup whenever ready to launch to all users.');
+      setCreateRegCloseIst('');
+      setCreateStartIst('');
+      setCreateEndIst('');
+      setSelectedId(createdRes.data.campaign.id);
+      setNotice('Event Cup created! Copy & share the invite link below, or toggle Show Popup when ready.');
       setStudioTab('ROSTER');
       await loadAll();
     } catch (err) {
@@ -201,6 +239,65 @@ export default function AdminEventCupPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveScheduleDates() {
+    if (!selected) return;
+    const regCloseIso = fromIstDateTimeLocal(editRegCloseIst);
+    const startIso = fromIstDateTimeLocal(editStartIst);
+    const endIso = fromIstDateTimeLocal(editEndIst);
+    if (regCloseIso && startIso && new Date(regCloseIso) > new Date(startIso)) {
+      setError('Registration close date must be on or before Tournament Start Date.');
+      return;
+    }
+    if (startIso && endIso && new Date(endIso) < new Date(startIso)) {
+      setError('End date must be on or after Tournament Start Date.');
+      return;
+    }
+    await patchCampaign(
+      {
+        registrationDeadlineAt: regCloseIso,
+        startAt: startIso,
+        endAt: endIso,
+      },
+      'Schedule dates updated live! Players now see the new dates on popup, banner & share link.',
+    );
+  }
+
+  async function handleDeleteCampaign() {
+    if (!selected) return;
+    const playerCount = selected.slotsFilled + selected.waitlistCount;
+    if (playerCount > 0 && deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      setError('Type DELETE to confirm deleting an Event Cup with registered players.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await authenticatedRequest(`/admin/event-cup/${encodeURIComponent(selected.id)}`, {
+        method: 'DELETE',
+      });
+      const removedName = selected.name;
+      setDeleteModalOpen(false);
+      setDeleteConfirmText('');
+      setSelectedId('');
+      setNotice(`"${removedName}" deleted permanently. You can now create a fresh Event Cup.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete Event Cup.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function copyShare(text: string, label: string) {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopiedLink(true);
+      setNotice(label);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    });
   }
 
   async function patchCampaign(patch: Record<string, unknown>, msg: string) {
@@ -426,6 +523,9 @@ export default function AdminEventCupPage() {
                   setSelectedId(c.id);
                   setEditSlotCap(String(c.slotCap));
                   setEditFormat(c.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
+                  setEditRegCloseIst(toIstDateTimeLocal(c.registrationDeadlineAt));
+                  setEditStartIst(toIstDateTimeLocal(c.startAt));
+                  setEditEndIst(toIstDateTimeLocal(c.endAt));
                   void Promise.all([loadClaims(c.id), loadRoster(c.id, rosterFilter)]);
                 }}
                 className={`min-h-10 rounded-full border px-4 text-xs font-bold transition ${
@@ -473,84 +573,135 @@ export default function AdminEventCupPage() {
 
         {/* CREATE NEW TAB */}
         {studioTab === 'CREATE' ? (
-          <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
-            <h2 className="text-base font-black text-[var(--theme-text)]">Launch New Monthly Event Cup</h2>
-            <form onSubmit={(e) => void createCampaign(e)} className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Event Cup Name">
-                <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Jan Star Pass Cup" className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
-              </Field>
-              <Field label="Edition Label">
-                <input value={editionLabel} onChange={(e) => setEditionLabel(e.target.value)} required className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
-              </Field>
-              <Field label="Format" hint="League, Knockout, or Groups + KO">
-                <select value={competitionFormat} onChange={(e) => setCompetitionFormat(e.target.value as typeof competitionFormat)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
-                  <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
-                  <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
-                  <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
-                  <option value="SINGLE_ELIMINATION">Pure Knockout</option>
-                  <option value="UCL_CUP">Champions Cup (Groups + KO)</option>
-                </select>
-              </Field>
-              <Field label="Match Legs">
-                <select
-                  value={competitionFormat === 'DOUBLE_ROUND_ROBIN' ? 'HOME_AWAY' : legType}
-                  disabled={competitionFormat === 'DOUBLE_ROUND_ROBIN'}
-                  onChange={(e) => setLegType(e.target.value as typeof legType)}
-                  className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm disabled:opacity-60"
-                >
-                  <option value="SINGLE_LEG">Single Leg</option>
-                  <option value="HOME_AWAY">Home &amp; Away (2 Legs)</option>
-                </select>
-              </Field>
-              <Field label="Theme Skin">
-                <select value={theme} onChange={(e) => setTheme(e.target.value as EventCupThemeKey)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
-                  <option value="TOTS">TOTS · Emerald Gold</option>
-                  <option value="TOTY">TOTY · Royal Gold</option>
-                  <option value="UCL">UCL · Starlight Cyan</option>
-                  <option value="CLASSIC">Obsidian · Champagne Gold</option>
-                </select>
-              </Field>
-              <Field label="Custom Slot Cap (4–1024)" hint="Any count you want — no fixed 64">
-                <input type="number" min={4} max={1024} required value={slotCap} onChange={(e) => setSlotCap(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {['16', '32', '64', '100', '128', '256'].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setSlotCap(preset)}
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                        slotCap === preset ? 'border-[#D9B977] bg-[#0C1722] text-[#D9B977]' : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)]'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
+          <form onSubmit={(e) => void createCampaign(e)} className="space-y-4">
+            {/* Step 1: Basic Info */}
+            <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A631F] dark:text-[#D9B977]">Step 1 of 4</p>
+              <h2 className="mt-0.5 text-base font-black text-[var(--theme-text)]">Event Name &amp; Theme</h2>
+              <div className="mt-3 grid gap-3.5 sm:grid-cols-3">
+                <Field label="Event Cup Name *">
+                  <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Jan Star Pass Cup" className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Edition / Season Label">
+                  <input value={editionLabel} onChange={(e) => setEditionLabel(e.target.value)} required placeholder="Season 1 · Solo" className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Poster Theme">
+                  <select value={theme} onChange={(e) => setTheme(e.target.value as EventCupThemeKey)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
+                    <option value="TOTS">TOTS · Emerald Gold</option>
+                    <option value="TOTY">TOTY · Royal Gold</option>
+                    <option value="UCL">UCL · Starlight Cyan</option>
+                    <option value="CLASSIC">Obsidian · Champagne Gold</option>
+                  </select>
+                </Field>
+              </div>
+            </section>
+
+            {/* Step 2: Format & Slots */}
+            <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A631F] dark:text-[#D9B977]">Step 2 of 4</p>
+              <h2 className="mt-0.5 text-base font-black text-[var(--theme-text)]">Format &amp; Total Players (Slots)</h2>
+              <div className="mt-3 grid gap-3.5 sm:grid-cols-3">
+                <Field label="Competition Format" hint="Choose League, Knockout, or Groups + KO">
+                  <select value={competitionFormat} onChange={(e) => setCompetitionFormat(e.target.value as typeof competitionFormat)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm">
+                    <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
+                    <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
+                    <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
+                    <option value="SINGLE_ELIMINATION">Pure Knockout</option>
+                    <option value="UCL_CUP">Champions Cup (Groups + KO)</option>
+                  </select>
+                </Field>
+                <Field label="Match Legs">
+                  <select
+                    value={competitionFormat === 'DOUBLE_ROUND_ROBIN' ? 'HOME_AWAY' : legType}
+                    disabled={competitionFormat === 'DOUBLE_ROUND_ROBIN'}
+                    onChange={(e) => setLegType(e.target.value as typeof legType)}
+                    className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm disabled:opacity-60"
+                  >
+                    <option value="SINGLE_LEG">Single Leg</option>
+                    <option value="HOME_AWAY">Home &amp; Away (2 Legs)</option>
+                  </select>
+                </Field>
+                <Field label="Custom Slot Cap (4–1024)" hint="Any count you want — no fixed 64">
+                  <input type="number" min={4} max={1024} required value={slotCap} onChange={(e) => setSlotCap(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {['16', '32', '64', '100', '128', '256'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setSlotCap(preset)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                          slotCap === preset ? 'border-[#D9B977] bg-[#0C1722] text-[#D9B977]' : 'border-[var(--theme-border)] text-[var(--theme-text-secondary)]'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              </div>
+            </section>
+
+            {/* Step 3: Schedule Dates (IST) */}
+            <section className="rounded-[20px] border border-[#D9B977]/45 bg-[var(--theme-surface)] p-5">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A631F] dark:text-[#D9B977]">Step 3 of 4</p>
+              <h2 className="mt-0.5 text-base font-black text-[var(--theme-text)]">Tournament Dates (IST)</h2>
+              <p className="mt-0.5 text-xs text-[var(--theme-text-secondary)]">
+                Shown clearly to all players on Home Banner, Popup, Event Cup Hub &amp; WhatsApp Share Link.
+              </p>
+              <div className="mt-3 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="Registration Closes (IST)" hint="Last date/time to join">
+                  <input type="datetime-local" value={createRegCloseIst} onChange={(e) => setCreateRegCloseIst(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Tournament Starts (IST)" hint="Kickoff date shown to players">
+                  <input type="datetime-local" value={createStartIst} onChange={(e) => setCreateStartIst(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Final / End Date (IST)" hint="Optional expected finish">
+                  <input type="datetime-local" value={createEndIst} onChange={(e) => setCreateEndIst(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Daily Window Hour (IST)" hint="7 = 7:00 AM → 7:00 AM IST">
+                  <input type="number" min={0} max={23} value={windowStartHourIst} onChange={(e) => setWindowStartHourIst(Number(e.target.value))} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
+                </Field>
+              </div>
+              {createRegCloseIst || createStartIst || createEndIst ? (
+                <div className="mt-3 rounded-xl border border-[#D9B977]/35 bg-[#0C1722] px-3.5 py-2.5 text-xs" style={{ color: '#E2E8F0' }}>
+                  <span className="font-bold" style={{ color: '#D9B977' }}>Players will see: </span>
+                  {createRegCloseIst ? `Reg closes ${formatIstShort(fromIstDateTimeLocal(createRegCloseIst))} · ` : ''}
+                  {createStartIst ? `Starts ${formatIstShort(fromIstDateTimeLocal(createStartIst))}` : 'Start date TBA'}
+                  {createEndIst ? ` · Ends ${formatIstShort(fromIstDateTimeLocal(createEndIst))}` : ''}
                 </div>
-              </Field>
-              <Field label="Daily Start Hour (IST)" hint="7 = 7:00 AM → 7:00 AM IST">
-                <input type="number" min={0} max={23} value={windowStartHourIst} onChange={(e) => setWindowStartHourIst(Number(e.target.value))} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums" />
-              </Field>
-              <Field label="1st Champion Prize">
-                <input value={firstPrize} onChange={(e) => setFirstPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
-              </Field>
-              <Field label="2nd Runner-Up Prize">
-                <input value={secondPrize} onChange={(e) => setSecondPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
-              </Field>
-              <Field label="Top Referrer Prize" hint="Keep short for clean podium">
-                <input value={topReferrerPrize} onChange={(e) => setTopReferrerPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
-              </Field>
-              <div className="flex items-end">
+              ) : null}
+            </section>
+
+            {/* Step 4: Prizes & Create */}
+            <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A631F] dark:text-[#D9B977]">Step 4 of 4</p>
+              <h2 className="mt-0.5 text-base font-black text-[var(--theme-text)]">Prizes &amp; Launch</h2>
+              <div className="mt-3 grid gap-3.5 sm:grid-cols-3">
+                <Field label="1st Champion Prize">
+                  <input value={firstPrize} onChange={(e) => setFirstPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="2nd Runner-Up Prize">
+                  <input value={secondPrize} onChange={(e) => setSecondPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+                <Field label="Top Referrer Prize" hint="Keep short for clean podium">
+                  <input value={topReferrerPrize} onChange={(e) => setTopReferrerPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
+                </Field>
+              </div>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[var(--theme-text-secondary)]">
+                  Starts with Popup OFF so you can check the link &amp; dates before broadcasting to all users.
+                </p>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-11 w-full rounded-xl px-4 text-sm font-extrabold disabled:opacity-50"
+                  className="min-h-11 shrink-0 rounded-xl px-6 text-sm font-extrabold shadow-md disabled:opacity-50"
                   style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
                 >
-                  Create Event Cup
+                  {busy ? 'Creating…' : 'Create Event Cup →'}
                 </button>
               </div>
-            </form>
-          </section>
+            </section>
+          </form>
         ) : null}
 
         {studioTab !== 'CREATE' && !selected ? (
@@ -560,8 +711,77 @@ export default function AdminEventCupPage() {
         {/* ROSTER & LIVE CONTROL TAB */}
         {studioTab === 'ROSTER' && selected ? (
           <div className="space-y-4">
+            {/* Share Invite Link Card (Always Prominent!) */}
+            <section
+              className="rounded-[20px] border border-[#D9B977]/50 p-4 shadow-md"
+              style={{ backgroundColor: '#0C1722', color: '#F3F6F5' }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em]" style={{ color: '#D9B977' }}>
+                    Share Invite Link
+                  </p>
+                  <h2 className="mt-0.5 text-base font-black" style={{ color: '#FFFFFF' }}>
+                    Invite Players to {selected.name}
+                  </h2>
+                </div>
+                <span className="rounded-full border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold" style={{ color: '#A7F3D0', backgroundColor: 'rgba(16,185,129,0.12)' }}>
+                  Starts: {formatIstShort(selected.startAt)}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  readOnly
+                  aria-label="Event Cup invite link"
+                  value={getEventCupShareUrl(selected)}
+                  className="min-h-11 flex-1 rounded-xl border border-white/20 px-3 font-mono text-xs"
+                  style={{ backgroundColor: '#132334', color: '#F8FAFC' }}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyShare(getEventCupShareUrl(selected), 'Invite link copied! Paste in WhatsApp / Telegram.')}
+                    className="min-h-11 rounded-xl px-4 text-xs font-extrabold"
+                    style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                  >
+                    {copiedLink ? 'Copied ✓' : 'Copy Link'}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(buildEventShareMessage(selected))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center rounded-xl border border-emerald-400/45 px-4 text-xs font-extrabold"
+                    style={{ backgroundColor: 'rgba(16,185,129,0.18)', color: '#A7F3D0' }}
+                  >
+                    WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = getEventCupShareUrl(selected);
+                      const msg = buildEventShareMessage(selected);
+                      if (typeof navigator !== 'undefined' && navigator.share) {
+                        void navigator.share({ title: selected.name, text: msg, url: shareUrl }).catch(() => {
+                          copyShare(msg, 'Invite message copied!');
+                        });
+                      } else {
+                        copyShare(msg, 'Full invite message + dates copied!');
+                      }
+                    }}
+                    className="min-h-11 rounded-xl border border-white/25 px-3.5 text-xs font-bold"
+                    style={{ color: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.08)' }}
+                  >
+                    Share Message
+                  </button>
+                </div>
+              </div>
+              <p className="mt-2 whitespace-pre-line rounded-xl border border-white/10 bg-black/25 px-3 py-2 font-mono text-[10px] leading-relaxed" style={{ color: '#CBD5E1' }}>
+                {buildEventShareMessage(selected)}
+              </p>
+            </section>
+
             <div className="rounded-[20px] border border-[#D9B977]/40 p-4" style={{ backgroundColor: '#0C1722', color: '#F3F6F5' }}>
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
                   <p className="text-lg font-black tabular-nums" style={{ color: '#D9B977' }}>{selected.slotsFilled}/{selected.slotCap}</p>
                   <p className="text-[10px] font-semibold" style={{ color: '#CBD5E1' }}>Confirmed</p>
@@ -581,6 +801,12 @@ export default function AdminEventCupPage() {
                         ? 'REG CLOSED'
                         : selected.tournamentStatus}
                   </p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
+                  <p className="text-[11px] font-black leading-7" style={{ color: '#F0D38F' }}>
+                    {selected.startAt ? formatIstShort(selected.startAt) : 'Not Set'}
+                  </p>
+                  <p className="text-[10px] font-semibold" style={{ color: '#CBD5E1' }}>Start Date</p>
                 </div>
               </div>
 
@@ -628,54 +854,109 @@ export default function AdminEventCupPage() {
                 ))}
               </div>
               <p className="mt-2.5 text-[10px]" style={{ color: '#94A3B8' }}>
-                Order: 1) OPEN → 2) Close Reg → 3) Groups &amp; Fixtures → 4) LIVE → 5) Publish Proof.
+                Order: 1) Set Dates &amp; Share Link → 2) OPEN → 3) Close Reg → 4) Groups &amp; Fixtures → 5) LIVE → 6) Publish Proof.
               </p>
 
+              {/* Inline Edit Schedule Dates (IST) */}
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.14em]" style={{ color: '#D9B977' }}>
+                  Edit Schedule Dates (IST)
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-semibold" style={{ color: '#CBD5E1' }}>Reg Closes (IST)</span>
+                    <input
+                      type="datetime-local"
+                      value={editRegCloseIst}
+                      onChange={(e) => setEditRegCloseIst(e.target.value)}
+                      className="min-h-10 w-full rounded-xl border border-white/20 px-2.5 text-xs"
+                      style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-semibold" style={{ color: '#CBD5E1' }}>Starts (IST)</span>
+                    <input
+                      type="datetime-local"
+                      value={editStartIst}
+                      onChange={(e) => setEditStartIst(e.target.value)}
+                      className="min-h-10 w-full rounded-xl border border-white/20 px-2.5 text-xs"
+                      style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-semibold" style={{ color: '#CBD5E1' }}>Ends (IST)</span>
+                    <input
+                      type="datetime-local"
+                      value={editEndIst}
+                      onChange={(e) => setEditEndIst(e.target.value)}
+                      className="min-h-10 w-full rounded-xl border border-white/20 px-2.5 text-xs"
+                      style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void saveScheduleDates()}
+                      className="min-h-10 w-full rounded-xl px-3 text-xs font-extrabold disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+                    >
+                      Save Dates
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               {/* Inline Customize Slot Cap & Format */}
-              <div className="mt-3 grid gap-2 border-t border-white/10 pt-3 sm:grid-cols-3">
-                <select
-                  aria-label="Edit format"
-                  value={editFormat}
-                  onChange={(e) => setEditFormat(e.target.value)}
-                  className="min-h-10 rounded-xl border border-white/20 px-3 text-xs"
-                  style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
-                >
-                  <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
-                  <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
-                  <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
-                  <option value="SINGLE_ELIMINATION">Pure Knockout</option>
-                  <option value="UCL_CUP">Champions Cup</option>
-                </select>
-                <input
-                  type="number"
-                  min={4}
-                  max={1024}
-                  aria-label="Edit slot cap"
-                  value={editSlotCap}
-                  onChange={(e) => setEditSlotCap(e.target.value)}
-                  placeholder="Slot cap (4–1024)"
-                  className="min-h-10 rounded-xl border border-white/20 px-3 text-xs tabular-nums"
-                  style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    const cap = Number(editSlotCap);
-                    if (!Number.isInteger(cap) || cap < 4 || cap > 1024) {
-                      setError('Slot cap must be between 4 and 1024.');
-                      return;
-                    }
-                    void patchCampaign(
-                      { slotCap: cap, competitionFormat: editFormat },
-                      `Updated to ${cap} slots · ${editFormat.replaceAll('_', ' ')}.`,
-                    );
-                  }}
-                  className="min-h-10 rounded-xl border border-[#D9B977]/60 px-3 text-xs font-extrabold disabled:opacity-50"
-                  style={{ color: '#D9B977' }}
-                >
-                  Save Format / Slots
-                </button>
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.14em]" style={{ color: '#D9B977' }}>
+                  Edit Format &amp; Slot Cap
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <select
+                    aria-label="Edit format"
+                    value={editFormat}
+                    onChange={(e) => setEditFormat(e.target.value)}
+                    className="min-h-10 rounded-xl border border-white/20 px-3 text-xs"
+                    style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                  >
+                    <option value="GROUP_STAGE_KNOCKOUT">Groups + Knockout</option>
+                    <option value="LEAGUE_ROUND_ROBIN">League (Round Robin)</option>
+                    <option value="DOUBLE_ROUND_ROBIN">League (Home &amp; Away)</option>
+                    <option value="SINGLE_ELIMINATION">Pure Knockout</option>
+                    <option value="UCL_CUP">Champions Cup</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={4}
+                    max={1024}
+                    aria-label="Edit slot cap"
+                    value={editSlotCap}
+                    onChange={(e) => setEditSlotCap(e.target.value)}
+                    placeholder="Slot cap (4–1024)"
+                    className="min-h-10 rounded-xl border border-white/20 px-3 text-xs tabular-nums"
+                    style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const cap = Number(editSlotCap);
+                      if (!Number.isInteger(cap) || cap < 4 || cap > 1024) {
+                        setError('Slot cap must be between 4 and 1024.');
+                        return;
+                      }
+                      void patchCampaign(
+                        { slotCap: cap, competitionFormat: editFormat },
+                        `Updated to ${cap} slots · ${editFormat.replaceAll('_', ' ')}.`,
+                      );
+                    }}
+                    className="min-h-10 rounded-xl border border-[#D9B977]/60 px-3 text-xs font-extrabold disabled:opacity-50"
+                    style={{ color: '#D9B977' }}
+                  >
+                    Save Format / Slots
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -794,6 +1075,49 @@ export default function AdminEventCupPage() {
                 })()}
               </div>
             </div>
+
+            {/* Danger Zone: Safe Delete & Recreate */}
+            <section className="rounded-[20px] border border-rose-400/40 bg-rose-500/5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-rose-700 dark:text-rose-300">
+                    Danger Zone · Mistake Recovery
+                  </p>
+                  <h3 className="mt-0.5 text-sm font-black text-[var(--theme-text)]">
+                    Delete &amp; Recreate Event Cup
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--theme-text-secondary)]">
+                    {selected.canDelete === false
+                      ? selected.deleteBlockReason
+                      : `Permanently removes "${selected.name}", ${selected.slotsFilled} confirmed, ${selected.waitlistCount} waitlisted, and ${selected.fixtureCount ?? 0} unplayed fixture(s). Allowed only before any match is verified.`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selected.canDelete === false ? (
+                    <button
+                      type="button"
+                      disabled={busy || selected.status === 'ARCHIVED'}
+                      onClick={() => void patchCampaign({ status: 'ARCHIVED', popupEnabled: false }, 'Event Cup archived & popup turned OFF.')}
+                      className="min-h-10 rounded-xl border border-amber-500/50 px-4 text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-50"
+                    >
+                      Archive Instead
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setDeleteConfirmText('');
+                        setDeleteModalOpen(true);
+                      }}
+                      className="min-h-10 rounded-xl bg-rose-600 px-4 text-xs font-extrabold text-white shadow-sm disabled:opacity-50"
+                    >
+                      Delete Event Cup
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
           </div>
         ) : null}
 
@@ -898,6 +1222,81 @@ export default function AdminEventCupPage() {
           </div>
         ) : null}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteModalOpen && selected ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-event-cup-title"
+        >
+          <div className="w-full max-w-md rounded-[22px] border border-rose-400/50 bg-[var(--theme-surface)] p-5 shadow-2xl">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-rose-700 dark:text-rose-300">
+              Confirm Permanent Delete
+            </p>
+            <h2 id="delete-event-cup-title" className="mt-1 text-lg font-black text-[var(--theme-text)] [overflow-wrap:anywhere]">
+              Delete &ldquo;{selected.name}&rdquo;?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--theme-text-secondary)]">
+              This will permanently remove this Event Cup and its linked tournament, leaving all normal user/league tournaments untouched. You can create a fresh Event Cup right after.
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-2.5 text-center text-xs tabular-nums">
+              <div>
+                <p className="font-black text-[var(--theme-text)]">{selected.slotsFilled}</p>
+                <p className="text-[10px] text-[var(--theme-text-secondary)]">Confirmed</p>
+              </div>
+              <div>
+                <p className="font-black text-[var(--theme-text)]">{selected.waitlistCount}</p>
+                <p className="text-[10px] text-[var(--theme-text-secondary)]">Waitlist</p>
+              </div>
+              <div>
+                <p className="font-black text-[var(--theme-text)]">{selected.fixtureCount ?? 0}</p>
+                <p className="text-[10px] text-[var(--theme-text-secondary)]">Fixtures</p>
+              </div>
+            </div>
+            {selected.slotsFilled + selected.waitlistCount > 0 ? (
+              <label className="mt-3 block space-y-1">
+                <span className="block text-[11px] font-bold text-[var(--theme-text)]">
+                  Type <span className="font-mono text-rose-600 dark:text-rose-300">DELETE</span> to confirm removing registered players
+                </span>
+                <input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="DELETE"
+                  autoFocus
+                  className="theme-input min-h-11 w-full rounded-xl border px-3 font-mono text-sm"
+                />
+              </label>
+            ) : null}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDeleteModalOpen(false);
+                  setDeleteConfirmText('');
+                }}
+                className="min-h-11 rounded-xl border border-[var(--theme-border)] px-4 text-xs font-bold text-[var(--theme-text)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  (selected.slotsFilled + selected.waitlistCount > 0 &&
+                    deleteConfirmText.trim().toUpperCase() !== 'DELETE')
+                }
+                onClick={() => void handleDeleteCampaign()}
+                className="min-h-11 rounded-xl bg-rose-600 px-5 text-xs font-extrabold text-white disabled:opacity-45"
+              >
+                {busy ? 'Deleting…' : 'Yes, Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </AppShell>
   );
 }

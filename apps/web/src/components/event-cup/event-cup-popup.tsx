@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
 import {
+  formatIstShort,
   resolveEventTheme,
   type EventCampaignSummary,
 } from './event-cup-theme';
@@ -163,6 +164,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
             {campaign.name}
           </h2>
           <p className="mt-0.5 truncate text-[11px] font-medium tabular-nums" style={{ color: '#CBD5E1' }}>
+            {campaign.startAt ? `Starts ${formatIstShort(campaign.startAt)} · ` : ''}
             {statusLabel} · {campaign.prizes.first}
           </p>
         </div>
@@ -265,6 +267,18 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
               <p className="mt-0.5 text-[11px] font-medium" style={{ color: '#CBD5E1' }}>
                 {campaign.editionLabel} · {campaign.slotCap} Slots · {campaign.formatLabel || 'Custom Format'}
               </p>
+              {campaign.startAt || campaign.registrationDeadlineAt ? (
+                <p
+                  className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#D9B977]/35 px-2 py-0.5 text-[10px] font-bold"
+                  style={{ backgroundColor: 'rgba(12,23,34,0.8)', color: '#F0D38F' }}
+                >
+                  {campaign.startAt ? <span>Starts {formatIstShort(campaign.startAt)}</span> : null}
+                  {campaign.startAt && campaign.registrationDeadlineAt ? <span>·</span> : null}
+                  {campaign.registrationDeadlineAt ? (
+                    <span style={{ color: '#CBD5E1' }}>Reg closes {formatIstShort(campaign.registrationDeadlineAt)}</span>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
           </div>
 

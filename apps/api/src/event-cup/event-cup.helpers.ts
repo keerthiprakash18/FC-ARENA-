@@ -163,28 +163,82 @@ export function resolveCompetitionShape(
   };
 }
 
-export function buildEventTimeline(formatLabel: string, competitionFormat: string): EventTimelineStage[] {
+export interface EventScheduleDates {
+  registrationDeadlineAt?: Date | null;
+  startAt?: Date | null;
+  endAt?: Date | null;
+}
+
+export function formatIstCompact(date: Date | null | undefined): string | null {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  try {
+    return `${date.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    })} IST`;
+  } catch {
+    return null;
+  }
+}
+
+export function validateEventScheduleDates(dates: EventScheduleDates): string | null {
+  const reg = dates.registrationDeadlineAt ?? null;
+  const start = dates.startAt ?? null;
+  const end = dates.endAt ?? null;
+  if (reg && Number.isNaN(reg.getTime())) return 'Registration close date is invalid.';
+  if (start && Number.isNaN(start.getTime())) return 'Tournament start date is invalid.';
+  if (end && Number.isNaN(end.getTime())) return 'Tournament end date is invalid.';
+  if (reg && start && reg.getTime() > start.getTime()) {
+    return 'Registration close date must be on or before the tournament start date.';
+  }
+  if (start && end && end.getTime() < start.getTime()) {
+    return 'Tournament end date must be on or after the start date.';
+  }
+  if (reg && end && reg.getTime() > end.getTime()) {
+    return 'Registration close date must be on or before the end date.';
+  }
+  return null;
+}
+
+export function buildEventTimeline(
+  formatLabel: string,
+  competitionFormat: string,
+  dates?: EventScheduleDates,
+): EventTimelineStage[] {
+  const regLabel = formatIstCompact(dates?.registrationDeadlineAt)
+    ? `Closes ${formatIstCompact(dates?.registrationDeadlineAt)}`
+    : 'Open';
+  const startLabel = formatIstCompact(dates?.startAt)
+    ? `Starts ${formatIstCompact(dates?.startAt)}`
+    : null;
+  const endLabel = formatIstCompact(dates?.endAt)
+    ? `Ends ${formatIstCompact(dates?.endAt)}`
+    : null;
+
   if (competitionFormat === 'SINGLE_ELIMINATION') {
     return [
-      { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
-      { key: 'GROUPS', label: '2. Early Rounds', window: 'Knockout', detail: 'Win-or-out bracket on a 24h match window.' },
+      { key: 'REG', label: '1. Registration', window: regLabel, detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+      { key: 'GROUPS', label: '2. Early Rounds', window: startLabel || 'Knockout', detail: 'Win-or-out bracket on a 24h match window.' },
       { key: 'KO', label: '3. Semi-Finals', window: 'Top 4', detail: 'Live bracket updates on /watch/[code].' },
-      { key: 'FINAL', label: '4. Grand Final', window: 'Final', detail: 'Final match + verified prize delivery proof.' },
+      { key: 'FINAL', label: '4. Grand Final', window: endLabel || 'Final', detail: 'Final match + verified prize delivery proof.' },
     ];
   }
   if (competitionFormat === 'LEAGUE_ROUND_ROBIN' || competitionFormat === 'DOUBLE_ROUND_ROBIN') {
     return [
-      { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
-      { key: 'GROUPS', label: '2. League Table', window: 'Matchdays', detail: 'Every player competes on the shared standings table.' },
+      { key: 'REG', label: '1. Registration', window: regLabel, detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+      { key: 'GROUPS', label: '2. League Table', window: startLabel || 'Matchdays', detail: 'Every player competes on the shared standings table.' },
       { key: 'KO', label: '3. Title Race', window: 'Final Weeks', detail: 'Points & GD decide the champion on /watch/[code].' },
-      { key: 'FINAL', label: '4. Prize Proof', window: 'Finish', detail: 'Verified delivery proof & next event alert.' },
+      { key: 'FINAL', label: '4. Prize Proof', window: endLabel || 'Finish', detail: 'Verified delivery proof & next event alert.' },
     ];
   }
   return [
-    { key: 'REG', label: '1. Registration', window: 'Open', detail: 'Free solo entry, UID verification & FIFO waitlist.' },
-    { key: 'GROUPS', label: `2. ${formatLabel}`, window: 'Stage 1', detail: '24h daily window (7 AM – 7 AM IST) with verified OCR.' },
+    { key: 'REG', label: '1. Registration', window: regLabel, detail: 'Free solo entry, UID verification & FIFO waitlist.' },
+    { key: 'GROUPS', label: `2. ${formatLabel}`, window: startLabel || 'Stage 1', detail: '24h daily window (7 AM – 7 AM IST) with verified OCR.' },
     { key: 'KO', label: '3. Knockouts', window: 'Stage 2', detail: 'Top qualifiers advance. Live table on /watch/[code].' },
-    { key: 'FINAL', label: '4. Grand Final', window: 'Final', detail: 'Final match + verified prize delivery proof.' },
+    { key: 'FINAL', label: '4. Grand Final', window: endLabel || 'Final', detail: 'Final match + verified prize delivery proof.' },
   ];
 }
 

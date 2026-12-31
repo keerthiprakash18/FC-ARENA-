@@ -33,6 +33,7 @@ import {
   normalizeGameUid,
   resolveCompetitionShape,
   slugifyCampaign,
+  validateEventScheduleDates,
 } from './event-cup.helpers.js';
 
 interface LockedCampaignRow {
@@ -160,6 +161,8 @@ export class EventCupService {
         status: string;
         mode: string;
         competitionFormat: string;
+        startAt?: Date | null;
+        endAt?: Date | null;
       };
     },
     counts: { confirmed: number; waitlisted: number; optedIn?: number },
@@ -187,6 +190,9 @@ export class EventCupService {
       waitlistCount: counts.waitlisted,
       isFull: counts.confirmed >= campaign.slotCap,
       registrationDeadlineAt: campaign.registrationDeadlineAt?.toISOString() ?? null,
+      startAt: campaign.tournament.startAt?.toISOString() ?? null,
+      endAt: campaign.tournament.endAt?.toISOString() ?? null,
+      shareUrl: `https://fcarena.in/event-cup?slug=${encodeURIComponent(campaign.slug)}`,
       windowStartHourIst: campaign.windowStartHourIst,
       matchWindowHours: campaign.matchWindowHours,
       graceMinutes: campaign.graceMinutes,
@@ -266,6 +272,8 @@ export class EventCupService {
             status: true,
             mode: true,
             competitionFormat: true,
+            startAt: true,
+            endAt: true,
           },
         },
       },
@@ -313,6 +321,8 @@ export class EventCupService {
             status: true,
             mode: true,
             competitionFormat: true,
+            startAt: true,
+            endAt: true,
           },
         },
       },
@@ -989,6 +999,7 @@ export class EventCupService {
           prizeRefId: campaign.prizeRefId || null,
           prizeDeliveredAt: campaign.prizeDeliveredAt?.toISOString() ?? null,
           proofVerified: Boolean(campaign.proofVerifiedAt),
+          startAt: campaign.tournament.startAt?.toISOString() ?? null,
           disclaimerText: campaign.disclaimerText,
           shareUrl: `https://fcarena.in/event-cup?slug=${encodeURIComponent(campaign.slug)}`,
         },
@@ -1055,6 +1066,7 @@ export class EventCupService {
           losses: entry?.registration.standing?.losses ?? 0,
         },
         watchUrl: `https://fcarena.in/watch/${encodeURIComponent(campaign.tournament.code)}`,
+        startAt: campaign.tournament.startAt?.toISOString() ?? null,
         disclaimerText: campaign.disclaimerText,
         shareUrl: `https://fcarena.in/register?ref=${encodeURIComponent(player.playerCode)}&utm_source=event_card&utm_campaign=${encodeURIComponent(campaign.slug)}`,
       },
@@ -1432,6 +1444,8 @@ export class EventCupService {
             status: true,
             mode: true,
             competitionFormat: true,
+            startAt: true,
+            endAt: true,
           },
         },
         _count: {
@@ -1444,10 +1458,27 @@ export class EventCupService {
     });
     const campaigns = await Promise.all(
       rows.map(async (row) => {
-        const counts = await this.entryCounts(row.id);
+        const [counts, fixtureCount, completedMatchesCount, fantasyFixtureRefs, fantasyAssetRefs] =
+          await Promise.all([
+            this.entryCounts(row.id),
+            this.prisma.fixture.count({ where: { tournamentId: row.tournamentId } }),
+            this.prisma.match.count({ where: { tournamentId: row.tournamentId, status: 'COMPLETED' } }),
+            this.prisma.fantasyRoundFixture.count({ where: { fixture: { tournamentId: row.tournamentId } } }),
+            this.prisma.fantasyAsset.count({ where: { registration: { tournamentId: row.tournamentId } } }),
+          ]);
+        let deleteBlockReason: string | null = null;
+        if (completedMatchesCount > 0) {
+          deleteBlockReason = `${completedMatchesCount} verified match(es) already played. Archive instead to protect match history.`;
+        } else if (fantasyFixtureRefs > 0 || fantasyAssetRefs > 0) {
+          deleteBlockReason = 'Linked to a Fantasy contest. Archive instead.';
+        }
         return {
           ...this.serializeCampaignSummary(row, { ...counts, optedIn: row._count.alertOptIns }),
           pendingClaimsCount: row._count.walkoverClaims,
+          fixtureCount,
+          completedMatchesCount,
+          canDelete: deleteBlockReason === null,
+          deleteBlockReason,
         };
       }),
     );
@@ -1472,6 +1503,13 @@ export class EventCupService {
 
     const slotCap = dto.slotCap ?? 32;
     const windowHours = dto.matchWindowHours ?? 24;
+    const registrationDeadlineAt = dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null;
+    const startAt = dto.startAt ? new Date(dto.startAt) : null;
+    const endAt = dto.endAt ? new Date(dto.endAt) : null;
+    const dateError = validateEventScheduleDates({ registrationDeadlineAt, startAt, endAt });
+    if (dateError) {
+      throw new BadRequestException(dateError);
+    }
     const shape = resolveCompetitionShape(
       dto.competitionFormat,
       dto.legType,
@@ -1509,8 +1547,10 @@ export class EventCupService {
           status: tourneyStatus,
           resultDeadlineHours: windowHours,
           registrationOpenedAt: campaignStatus === 'OPEN' ? new Date() : null,
+          startAt,
+          endAt,
         },
-        select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+        select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
       });
 
       const campaign = await tx.eventCampaign.create({
@@ -1523,7 +1563,7 @@ export class EventCupService {
           theme: dto.theme ?? 'TOTS',
           status: campaignStatus,
           slotCap,
-          registrationDeadlineAt: dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null,
+          registrationDeadlineAt,
           windowStartHourIst: dto.windowStartHourIst ?? 7,
           matchWindowHours: windowHours,
           graceMinutes: dto.graceMinutes ?? 15,
@@ -1538,7 +1578,11 @@ export class EventCupService {
           sponsorEnabled: dto.sponsorEnabled ?? false,
           sponsorName: dto.sponsorName?.trim() || null,
           sponsorUrl: dto.sponsorUrl ? isSafeHttpsUrl(dto.sponsorUrl) : null,
-          timelineJson: buildEventTimeline(shape.formatLabel, shape.competitionFormat) as unknown as Prisma.InputJsonValue,
+          timelineJson: buildEventTimeline(shape.formatLabel, shape.competitionFormat, {
+            registrationDeadlineAt,
+            startAt,
+            endAt,
+          }) as unknown as Prisma.InputJsonValue,
           popupEnabled: dto.popupEnabled ?? false,
           bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null,
         },
@@ -1548,7 +1592,15 @@ export class EventCupService {
 
     return {
       success: true,
-      data: { campaign: this.serializeCampaignSummary(created, { confirmed: 0, waitlisted: 0, optedIn: 0 }) },
+      data: {
+        campaign: {
+          ...this.serializeCampaignSummary(created, { confirmed: 0, waitlisted: 0, optedIn: 0 }),
+          fixtureCount: 0,
+          completedMatchesCount: 0,
+          canDelete: true,
+          deleteBlockReason: null,
+        },
+      },
       error: null,
     };
   }
@@ -1577,8 +1629,51 @@ export class EventCupService {
       }
     }
 
+    const nextRegDeadline =
+      dto.registrationDeadlineAt !== undefined
+        ? dto.registrationDeadlineAt
+          ? new Date(dto.registrationDeadlineAt)
+          : null
+        : existing.registrationDeadlineAt;
+    const nextStartAt =
+      dto.startAt !== undefined
+        ? dto.startAt
+          ? new Date(dto.startAt)
+          : null
+        : existing.tournament.startAt;
+    const nextEndAt =
+      dto.endAt !== undefined
+        ? dto.endAt
+          ? new Date(dto.endAt)
+          : null
+        : existing.tournament.endAt;
+    const datesChanged =
+      dto.registrationDeadlineAt !== undefined || dto.startAt !== undefined || dto.endAt !== undefined;
+    if (datesChanged) {
+      const dateError = validateEventScheduleDates({
+        registrationDeadlineAt: nextRegDeadline,
+        startAt: nextStartAt,
+        endAt: nextEndAt,
+      });
+      if (dateError) throw new BadRequestException(dateError);
+    }
+
+    const timelineShape = nextShape ?? resolveCompetitionShape(
+      existing.tournament.competitionFormat,
+      existing.tournament.legType,
+      existing.tournament.qualifiersPerGroup,
+    );
+
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (dto.name || dto.slotCap !== undefined || dto.status || dto.matchWindowHours !== undefined || nextShape) {
+      if (
+        dto.name ||
+        dto.slotCap !== undefined ||
+        dto.status ||
+        dto.matchWindowHours !== undefined ||
+        dto.startAt !== undefined ||
+        dto.endAt !== undefined ||
+        nextShape
+      ) {
         const nextStatus = dto.status
           ? dto.status === 'OPEN'
             ? 'REGISTRATION_OPEN'
@@ -1596,6 +1691,8 @@ export class EventCupService {
             ...(dto.name ? { name: dto.name.trim() } : {}),
             ...(dto.slotCap !== undefined ? { maxEntries: dto.slotCap } : {}),
             ...(dto.matchWindowHours !== undefined ? { resultDeadlineHours: dto.matchWindowHours } : {}),
+            ...(dto.startAt !== undefined ? { startAt: nextStartAt } : {}),
+            ...(dto.endAt !== undefined ? { endAt: nextEndAt } : {}),
             ...(nextStatus ? { status: nextStatus } : {}),
             ...(nextShape
               ? {
@@ -1613,16 +1710,24 @@ export class EventCupService {
       return tx.eventCampaign.update({
         where: { id },
         data: {
-          ...(nextShape
-            ? { timelineJson: buildEventTimeline(nextShape.formatLabel, nextShape.competitionFormat) as unknown as Prisma.InputJsonValue }
+          ...(nextShape || datesChanged
+            ? {
+                timelineJson: buildEventTimeline(
+                  timelineShape.formatLabel,
+                  timelineShape.competitionFormat,
+                  {
+                    registrationDeadlineAt: nextRegDeadline,
+                    startAt: nextStartAt,
+                    endAt: nextEndAt,
+                  },
+                ) as unknown as Prisma.InputJsonValue,
+              }
             : {}),
           ...(dto.editionLabel !== undefined ? { editionLabel: dto.editionLabel.trim() } : {}),
           ...(dto.theme !== undefined ? { theme: dto.theme } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(dto.slotCap !== undefined ? { slotCap: dto.slotCap } : {}),
-          ...(dto.registrationDeadlineAt !== undefined
-            ? { registrationDeadlineAt: dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null }
-            : {}),
+          ...(dto.registrationDeadlineAt !== undefined ? { registrationDeadlineAt: nextRegDeadline } : {}),
           ...(dto.windowStartHourIst !== undefined ? { windowStartHourIst: dto.windowStartHourIst } : {}),
           ...(dto.matchWindowHours !== undefined ? { matchWindowHours: dto.matchWindowHours } : {}),
           ...(dto.graceMinutes !== undefined ? { graceMinutes: dto.graceMinutes } : {}),
@@ -1645,7 +1750,7 @@ export class EventCupService {
         },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
           },
         },
       });
@@ -1653,6 +1758,115 @@ export class EventCupService {
 
     const counts = await this.entryCounts(id);
     return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+  }
+
+  async adminDelete(adminUserId: string, id: string) {
+    await this.assertSuperAdmin(adminUserId);
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<
+        Array<{ id: string; tournamentId: string; slug: string; status: string }>
+      >(Prisma.sql`
+        SELECT id, "tournamentId", slug, status
+        FROM "event_campaigns"
+        WHERE id = ${id}::uuid
+        FOR UPDATE
+      `);
+      const campaign = locked[0];
+      if (!campaign) {
+        throw new NotFoundException('Event Cup campaign not found.');
+      }
+
+      const [
+        tournament,
+        completedMatchesCount,
+        fixtureCount,
+        confirmedCount,
+        waitlistCount,
+        fantasyFixtureRefs,
+        fantasyAssetRefs,
+      ] = await Promise.all([
+        tx.tournament.findUnique({
+          where: { id: campaign.tournamentId },
+          select: { id: true, name: true, code: true },
+        }),
+        tx.match.count({
+          where: { tournamentId: campaign.tournamentId, status: 'COMPLETED' },
+        }),
+        tx.fixture.count({
+          where: { tournamentId: campaign.tournamentId },
+        }),
+        tx.eventCampaignEntry.count({
+          where: { campaignId: campaign.id, status: 'CONFIRMED' },
+        }),
+        tx.eventCampaignEntry.count({
+          where: { campaignId: campaign.id, status: 'WAITLISTED' },
+        }),
+        tx.fantasyRoundFixture.count({
+          where: { fixture: { tournamentId: campaign.tournamentId } },
+        }),
+        tx.fantasyAsset.count({
+          where: { registration: { tournamentId: campaign.tournamentId } },
+        }),
+      ]);
+
+      if (completedMatchesCount > 0) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'EVENT_CUP_HAS_VERIFIED_MATCHES',
+            message: `Cannot delete after ${completedMatchesCount} verified match(es) have been played. Archive this Event Cup instead to keep match history intact.`,
+          },
+        });
+      }
+      if (fantasyFixtureRefs > 0 || fantasyAssetRefs > 0) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'EVENT_CUP_LINKED_TO_FANTASY',
+            message: 'This Event Cup is linked to a Fantasy contest. Archive it instead.',
+          },
+        });
+      }
+
+      await tx.notification.deleteMany({
+        where: { entityType: 'EventCampaign', entityId: campaign.id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: 'EVENT_CUP_DELETED',
+          targetType: 'EVENT_CAMPAIGN',
+          targetId: campaign.id,
+          metadata: {
+            tournamentId: campaign.tournamentId,
+            tournamentCode: tournament?.code ?? null,
+            name: tournament?.name ?? campaign.slug,
+            slug: campaign.slug,
+            previousStatus: campaign.status,
+            removedConfirmedCount: confirmedCount,
+            removedWaitlistCount: waitlistCount,
+            removedFixtureCount: fixtureCount,
+          },
+        },
+      });
+
+      // Cascades event_campaigns, entries, registrations, groups, fixtures & unplayed matches.
+      await tx.tournament.delete({ where: { id: campaign.tournamentId } });
+
+      return {
+        deletedId: campaign.id,
+        slug: campaign.slug,
+        name: tournament?.name ?? campaign.slug,
+        removedConfirmedCount: confirmedCount,
+        removedWaitlistCount: waitlistCount,
+        removedFixtureCount: fixtureCount,
+      };
+    });
+
+    return { success: true, data: outcome, error: null };
   }
 
   async adminCloseRegistration(adminUserId: string, id: string) {
@@ -1674,7 +1888,7 @@ export class EventCupService {
         where: { id },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
           },
         },
       });
@@ -1913,7 +2127,7 @@ export class EventCupService {
         },
         include: {
           tournament: {
-            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true },
+            select: { id: true, name: true, code: true, status: true, mode: true, competitionFormat: true, startAt: true, endAt: true },
           },
         },
       });

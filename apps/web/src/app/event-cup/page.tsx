@@ -7,8 +7,10 @@ import { AppShell } from '@/components/app/app-shell';
 import { BackHeader } from '@/components/app/back-header';
 import { EventCupCardModal } from '@/components/event-cup/event-cup-card-modal';
 import {
+  buildEventShareMessage,
   formatIstShort,
   formatRemaining,
+  getEventCupShareUrl,
   resolveEventTheme,
   type EventCampaignSummary,
 } from '@/components/event-cup/event-cup-theme';
@@ -487,6 +489,26 @@ function EventCupHubInner() {
               <p className="mt-1.5 text-xs font-medium" style={{ color: '#CBD5E1' }}>
                 {campaign.slotCap} Slots · {campaign.formatLabel || 'Custom Format'} · {campaign.windowStartHourIst}:00 AM IST Daily
               </p>
+              {campaign.startAt || campaign.registrationDeadlineAt ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {campaign.startAt ? (
+                    <span
+                      className="rounded-lg border border-[#D9B977]/45 px-2.5 py-0.5 text-[10px] font-bold"
+                      style={{ backgroundColor: 'rgba(12,23,34,0.82)', color: '#F0D38F' }}
+                    >
+                      Starts {formatIstShort(campaign.startAt)}
+                    </span>
+                  ) : null}
+                  {campaign.registrationDeadlineAt ? (
+                    <span
+                      className="rounded-lg border border-white/20 px-2.5 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'rgba(12,23,34,0.72)', color: '#E2E8F0' }}
+                    >
+                      Reg closes {formatIstShort(campaign.registrationDeadlineAt)}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -606,6 +628,33 @@ function EventCupHubInner() {
 
             {/* Slim Action Row */}
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const shareUrl = getEventCupShareUrl(campaign);
+                  const msg = buildEventShareMessage(campaign);
+                  if (typeof navigator !== 'undefined' && navigator.share) {
+                    void navigator.share({ title: campaign.name, text: msg, url: shareUrl }).catch(() => {
+                      void navigator.clipboard.writeText(msg).then(() => setNotice('Invite link & schedule copied!'));
+                    });
+                  } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    void navigator.clipboard.writeText(msg).then(() => setNotice('Invite link & schedule copied!'));
+                  }
+                }}
+                className="inline-flex min-h-10 items-center rounded-full border border-[#D9B977]/55 px-3.5 text-xs font-extrabold"
+                style={{ color: '#F0D38F', backgroundColor: 'rgba(217,185,119,0.14)' }}
+              >
+                Share Link
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(buildEventShareMessage(campaign))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center rounded-full border border-emerald-400/45 px-3.5 text-xs font-bold"
+                style={{ color: '#A7F3D0', backgroundColor: 'rgba(16,185,129,0.14)' }}
+              >
+                WhatsApp
+              </a>
               <Link
                 href={campaign.watchUrl}
                 className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-3.5 text-xs font-bold"
@@ -787,12 +836,31 @@ function EventCupHubInner() {
               </p>
             </section>
 
+            {/* Tournament Schedule Card */}
+            <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
+              <h2 className="text-sm font-black text-[var(--theme-text)]">Tournament Schedule (IST)</h2>
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--theme-text-secondary)]">Registration Closes</p>
+                  <p className="mt-0.5 text-xs font-extrabold text-[var(--theme-text)]">{formatIstShort(campaign.registrationDeadlineAt)}</p>
+                </div>
+                <div className="rounded-xl border border-[#D9B977]/45 bg-[var(--theme-elevated)] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#8A631F] dark:text-[#D9B977]">Tournament Starts</p>
+                  <p className="mt-0.5 text-xs font-extrabold text-[var(--theme-text)]">{formatIstShort(campaign.startAt)}</p>
+                </div>
+                <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-elevated)] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--theme-text-secondary)]">Grand Final / Ends</p>
+                  <p className="mt-0.5 text-xs font-extrabold text-[var(--theme-text)]">{formatIstShort(campaign.endAt)}</p>
+                </div>
+              </div>
+            </section>
+
             {/* 24h Rules Card */}
             <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-black text-[var(--theme-text)]">24-Hour Match Window</h2>
                 <span className="font-mono text-[11px] font-bold text-[#8A631F] dark:text-[#D9B977]">
-                  {formatRemaining(campaign.currentWindow.msRemaining)} left
+                  {formatRemaining(campaign.currentWindow.msRemaining)}
                 </span>
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--theme-text-secondary)]">

@@ -6,6 +6,7 @@ import {
   maskGameUid,
   normalizeGameUid,
   resolveCompetitionShape,
+  validateEventScheduleDates,
 } from './event-cup.helpers.js';
 import { EventCupService } from './event-cup.service.js';
 
@@ -440,5 +441,91 @@ describe('EventCupService invariants', () => {
     expect(removed.data.promotedUserId).toBe('u-wl-1');
     expect(updates.find((u) => u.id === 'e-wl-1')?.data).toMatchObject({ status: 'CONFIRMED', slotNumber: 7 });
     expect(updates.find((u) => u.id === 'e-wl-2')?.data).toMatchObject({ waitlistOrder: 1 });
+  });
+
+  it('validates schedule date order and reflects IST dates in timeline', () => {
+    const reg = new Date('2027-01-02T18:29:00.000Z');
+    const start = new Date('2027-01-03T13:30:00.000Z');
+    const end = new Date('2027-01-14T16:30:00.000Z');
+    expect(validateEventScheduleDates({ registrationDeadlineAt: reg, startAt: start, endAt: end })).toBeNull();
+    expect(validateEventScheduleDates({ registrationDeadlineAt: start, startAt: reg })).toContain('on or before');
+    expect(validateEventScheduleDates({ startAt: end, endAt: start })).toContain('on or after');
+
+    const tl = buildEventTimeline('League Format', 'LEAGUE_ROUND_ROBIN', {
+      registrationDeadlineAt: reg,
+      startAt: start,
+      endAt: end,
+    });
+    expect(tl[0].window).toContain('Closes');
+    expect(tl[1].window).toContain('Starts');
+    expect(tl[3].window).toContain('Ends');
+  });
+
+  it('blocks deleting an Event Cup with verified matches and deletes mistake cups cleanly', async () => {
+    const deletedNotifications: any[] = [];
+    const auditLogs: any[] = [];
+    const deletedTournaments: string[] = [];
+
+    const makePrisma = (completedMatches: number, role = 'SUPER_ADMIN') => ({
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'owner', role, status: 'ACTIVE' }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'camp-del', tournamentId: 'tour-del', slug: 'mistake-cup', status: 'OPEN' },
+          ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ id: 'tour-del', name: 'Mistake Cup', code: 'EC-MIST' }),
+            delete: vi.fn().mockImplementation(async ({ where }: any) => {
+              deletedTournaments.push(where.id);
+              return {};
+            }),
+          },
+          match: { count: vi.fn().mockResolvedValue(completedMatches) },
+          fixture: { count: vi.fn().mockResolvedValue(0) },
+          eventCampaignEntry: {
+            count: vi.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(1),
+          },
+          fantasyRoundFixture: { count: vi.fn().mockResolvedValue(0) },
+          fantasyAsset: { count: vi.fn().mockResolvedValue(0) },
+          notification: {
+            deleteMany: vi.fn().mockImplementation(async (args: any) => {
+              deletedNotifications.push(args);
+              return { count: 2 };
+            }),
+          },
+          auditLog: {
+            create: vi.fn().mockImplementation(async (args: any) => {
+              auditLogs.push(args);
+              return {};
+            }),
+          },
+        }),
+      ),
+    });
+
+    const nonOwnerService = new EventCupService(makePrisma(0, 'USER') as never);
+    await expect(nonOwnerService.adminDelete('owner', 'camp-del')).rejects.toMatchObject({
+      response: { error: { code: 'SUPER_ADMIN_ONLY' } },
+    });
+
+    const playedService = new EventCupService(makePrisma(3) as never);
+    await expect(playedService.adminDelete('owner', 'camp-del')).rejects.toMatchObject({
+      response: { error: { code: 'EVENT_CUP_HAS_VERIFIED_MATCHES' } },
+    });
+    expect(deletedTournaments).toHaveLength(0);
+
+    const cleanService = new EventCupService(makePrisma(0) as never);
+    const res = await cleanService.adminDelete('owner', 'camp-del');
+    expect(res.data).toMatchObject({
+      deletedId: 'camp-del',
+      slug: 'mistake-cup',
+      removedConfirmedCount: 2,
+      removedWaitlistCount: 1,
+    });
+    expect(deletedTournaments).toEqual(['tour-del']);
+    expect(deletedNotifications).toHaveLength(1);
+    expect(auditLogs[0].data.action).toBe('EVENT_CUP_DELETED');
   });
 });

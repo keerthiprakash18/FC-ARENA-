@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -72,6 +73,8 @@ interface CanonicalAggregate {
 
 @Injectable()
 export class ResultsService {
+  private readonly logger = new Logger(ResultsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
 
@@ -309,9 +312,16 @@ export class ResultsService {
             if (currentMatch.tournament.mode !== 'TEAM' && (dto.homeScore > 99 || dto.awayScore > 99)) {
               throw new BadRequestException('Scores must be 99 or fewer goals per side.');
             }
-            if (currentMatch.tournament.duoAggregateEnabled && !canVerifyResult &&
+            if (!canVerifyResult &&
                 ![...homeMembers, ...awayMembers].some(member => member.userId === userId)) {
-              throw new ForbiddenException('Only current participants or an authorized result administrator may submit this fixture.');
+              throw new ForbiddenException({
+                success: false,
+                data: null,
+                error: {
+                  code: 'RESULT_SUBMISSION_FORBIDDEN',
+                  message: 'Only current participants or an authorized result administrator may submit this fixture.',
+                },
+              });
             }
             const saved = currentMatch.tournament.duoAggregateEnabled ? readDuoProgress(currentMatch.duoGameProgress) : readDuoProgress(null);
             const aliases = await this.duoAliases(tx, currentMatch.fixture, saved.games);
@@ -482,9 +492,9 @@ export class ResultsService {
       throw this.matchNotFound();
     }
 
-    await this.assertLeagueMember(
+    await this.assertTournamentVisible(
       userId,
-      match.tournament.leagueId,
+      match.tournament,
     );
 
     const savedProgress = match.tournament.duoAggregateEnabled && !match.confirmedResultSubmissionId ? readDuoProgress(match.duoGameProgress) : null;
@@ -1085,7 +1095,11 @@ export class ResultsService {
     if (this.predictions) {
       void this.predictions
         .settleMatch(initial.match.id, initial.homeScore, initial.awayScore)
-        .catch(() => {});
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Failed to settle match predictions for match ${initial.match.id}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
     }
     if (this.cache) {
       void Promise.all([
@@ -1240,9 +1254,9 @@ export class ResultsService {
       });
     }
 
-    await this.assertLeagueMember(
+    await this.assertTournamentVisible(
       userId,
-      tournament.leagueId,
+      tournament,
     );
 
     const registrations =
@@ -1976,9 +1990,9 @@ export class ResultsService {
       });
     }
 
-    await this.assertLeagueMember(
+    await this.assertTournamentVisible(
       userId,
-      tournament.leagueId,
+      tournament,
     );
 
     const membership =
@@ -2019,7 +2033,12 @@ export class ResultsService {
 
       if (tournament.duoAggregateEnabled) {
         const games = parseDuoGames(result.duoGames);
-        if (!games) throw new ConflictException('This verified Duo result is missing its individual games.');
+        if (!games) {
+          this.logger.warn(
+            `Skipping fixture ${fixture.id} in tournament ${tournamentId} while computing stats for user ${userId}: missing or corrupt duoGames.`,
+          );
+          continue;
+        }
         const homeGoals = duoSideGoals(games, true).get(userId);
         const awayGoals = duoSideGoals(games, false).get(userId);
         if (homeGoals) this.applyAggregate(aggregate, duoPlayerDelta(this.calculateDelta(result.homeScore, result.awayScore), homeGoals.scored, homeGoals.conceded));
@@ -2326,6 +2345,71 @@ export class ResultsService {
   ) {
     return `${current}${outcome}`
       .slice(-5);
+  }
+
+  private async assertTournamentVisible(
+    userId: string,
+    tournament: {
+      id: string;
+      leagueId: string;
+      visibility?: string;
+      createdByUserId?: string | null;
+    },
+  ) {
+    if (tournament.visibility !== 'PRIVATE') {
+      await this.assertLeagueMember(userId, tournament.leagueId);
+      return;
+    }
+
+    if (tournament.createdByUserId === userId) {
+      return;
+    }
+
+    const [user, league, leagueAdmin, tournamentAdmin, regMember] = await Promise.all([
+      typeof this.prisma.user?.findUnique === 'function'
+        ? this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+        : Promise.resolve(null),
+      typeof this.prisma.league?.findUnique === 'function'
+        ? this.prisma.league.findUnique({ where: { id: tournament.leagueId }, select: { creatorUserId: true } })
+        : Promise.resolve(null),
+      typeof this.prisma.leagueAdmin?.findUnique === 'function'
+        ? this.prisma.leagueAdmin.findUnique({
+            where: { leagueId_userId: { leagueId: tournament.leagueId, userId } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      typeof this.prisma.tournamentAdmin?.findUnique === 'function'
+        ? this.prisma.tournamentAdmin.findUnique({
+            where: { tournamentId_userId: { tournamentId: tournament.id, userId } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      typeof this.prisma.tournamentRegistrationMember?.findUnique === 'function'
+        ? this.prisma.tournamentRegistrationMember.findUnique({
+            where: { tournamentId_userId: { tournamentId: tournament.id, userId } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    if (
+      user?.role === 'SUPER_ADMIN' ||
+      league?.creatorUserId === userId ||
+      Boolean(leagueAdmin) ||
+      Boolean(tournamentAdmin) ||
+      Boolean(regMember)
+    ) {
+      return;
+    }
+
+    throw new ForbiddenException({
+      success: false,
+      data: null,
+      error: {
+        code: 'PRIVATE_TOURNAMENT_ACCESS_DENIED',
+        message: 'You do not have access to this private tournament.',
+      },
+    });
   }
 
   private async assertLeagueMember(

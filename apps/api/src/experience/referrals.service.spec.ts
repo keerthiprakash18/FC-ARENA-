@@ -83,6 +83,7 @@ describe('ReferralsService.getMyReferrals', () => {
             createdAt: new Date('2026-01-03T00:00:00Z'),
           },
         ]),
+        count: vi.fn().mockResolvedValue(75),
       },
       arenaCoinEntry: {
         findMany: vi.fn().mockResolvedValue([
@@ -93,6 +94,14 @@ describe('ReferralsService.getMyReferrals', () => {
     };
     const { ReferralsService } = await import('./referrals.service.js');
     const result = await new ReferralsService(prisma as never).getMyReferrals('referrer-1');
+    expect(result.data.totalReferred).toBe(75);
+    expect(prisma.auditLog.count).toHaveBeenCalledWith({
+      where: {
+        action: 'GROWTH_REFERRAL_LINKED',
+        targetType: 'PLAYER_REFERRAL',
+        targetId: 'referrer-1',
+      },
+    });
     expect(result.data.rewardedCount).toBe(2);
     expect(result.data.coinsEarned).toBe(REFERRER_BONUS_COINS * 2);
     expect(result.data.referrals).toEqual([

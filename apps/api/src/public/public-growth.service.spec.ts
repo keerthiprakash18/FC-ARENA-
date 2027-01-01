@@ -379,6 +379,32 @@ describe('PublicGrowthService', () => {
         isVerified: false,
       },
     ]);
+    const searchWhere = findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(searchWhere.OR)).not.toContain('fullName');
+  });
+
+  it('never returns or queries raw legal user.fullName in public player responses', async () => {
+    const findFirst = vi.fn().mockResolvedValue({
+      userId: 'user-no-ign',
+      playerCode: 'FCA-P-000077',
+      profileImageUrl: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      user: { fullName: 'Secret Legal Name', status: 'ACTIVE' },
+      identity: null,
+    });
+    const queryRaw = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    const service = new PublicGrowthService({
+      player: { findFirst },
+      achievement: { findMany: vi.fn().mockResolvedValue([]) },
+      tournamentRegistrationMember: { count: vi.fn().mockResolvedValue(0) },
+      $queryRaw: queryRaw,
+    } as never);
+
+    const profile = await service.getPlayerProfile('FCA-P-000077');
+    expect(profile.data.player.displayName).toBe('FCA-P-000077');
+    expect(JSON.stringify(profile.data)).not.toContain('Secret Legal Name');
+    expect(findFirst.mock.calls[0][0].select.user.select).toEqual({ status: true });
+    expect(queryRaw.mock.calls[1][0].strings.join(' ')).not.toContain('opp_user."fullName"');
   });
 
   it('lists active opponents in getPlayerProfile/opponents while masking inactive DEL players', async () => {

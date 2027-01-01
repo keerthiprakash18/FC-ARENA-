@@ -223,6 +223,7 @@ export class ArenaService {
                 status: 'COMPLETED',
                 fixture: { status: 'COMPLETED' },
                 confirmedResult: { status: 'CONFIRMED' },
+                tournament: { visibility: { not: 'PRIVATE' } },
               },
             },
           ],
@@ -317,7 +318,7 @@ export class ArenaService {
   private async resultPosts(leagueId: string) {
     const matches = await this.prisma.match.findMany({
       where: {
-        tournament: { leagueId },
+        tournament: { leagueId, visibility: { not: 'PRIVATE' } },
         status: 'COMPLETED',
         fixture: { status: 'COMPLETED' },
         confirmedResult: { status: 'CONFIRMED' },

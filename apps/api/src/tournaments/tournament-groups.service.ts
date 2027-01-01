@@ -647,6 +647,8 @@ export class TournamentGroupsService {
         select: {
           id: true,
           leagueId: true,
+          visibility: true,
+          createdByUserId: true,
           name: true,
           groupMode: true,
         },
@@ -659,6 +661,10 @@ export class TournamentGroupsService {
     await this.assertLeagueMember(
       userId,
       tournament.leagueId,
+    );
+    await this.authorization.assertCanAccessTournamentVisibility(
+      userId,
+      tournament,
     );
 
     const canEdit = await Promise.all([

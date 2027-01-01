@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
+import { FANTASY_RULES, MIN_COST_INDETERMINATE, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, performancePoints, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type ScoringFixture } from './fantasy.engine.js';
 
 const asset = (id = 'a', memberIds = [id]) => ({ id, registrationId: id, name: id.toUpperCase(), memberIds });
 function fixture(id: string, home: string, away: string, scored = 3, conceded = 0): ScoringFixture {
@@ -300,5 +300,18 @@ describe('virtual market and selection integrity', () => {
       registrationId: `club-${i % 10}`,
     }));
     expect(minConstrainedSquadCost(large, 7, formation, 1)).toBeNull();
+  });
+
+  it('returns INDETERMINATE when MAX_SEARCH_STEPS is exceeded instead of null', () => {
+    const formation = squadFormation(7);
+    // Construct a pool where every position exists (so suffixPosCount doesn't prune)
+    // and every club cap / position combination fails only after exhausting MAX_SEARCH_STEPS.
+    const pool = [
+      ...Array.from({ length: 40 }, () => ({ price: 6, available: true, position: 'DEF' as const, registrationId: 'club-a' })),
+      ...Array.from({ length: 40 }, () => ({ price: 6, available: true, position: 'MID' as const, registrationId: 'club-b' })),
+      ...Array.from({ length: 40 }, () => ({ price: 6, available: true, position: 'FWD' as const, registrationId: 'club-c' })),
+      ...Array.from({ length: 2 }, () => ({ price: 6, available: true, position: 'GK' as const, registrationId: 'club-a' })),
+    ];
+    expect(minConstrainedSquadCost(pool, 7, formation, 1)).toBe(MIN_COST_INDETERMINATE);
   });
 });

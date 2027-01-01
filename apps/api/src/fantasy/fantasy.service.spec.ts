@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { AuthorizationService } from '../security/authorization.service.js';
-import { FantasyService } from './fantasy.service.js';
+import { FantasyService, computeFantasyTransferWindow } from './fantasy.service.js';
 import { FantasyNotificationsService } from './fantasy-notifications.service.js';
 import { FANTASY_RULES } from './fantasy.engine.js';
 
@@ -1588,5 +1588,104 @@ describe('Fantasy squad save bugfixes (net transfers, skipped round, started fix
       roundId: 'r2', name: 'Relief XI', assetIds: ['b', 'c'], captainAssetId: 'b', viceCaptainAssetId: 'c', expectedRevision: 0,
     }, now);
     expect(saved.penalty).toBe(0);
+  });
+
+  it('excludes forced/emergency replacements (transfersUsed === 0) from resetting WEEKLY / EVERY_5_ROUNDS locks', () => {
+    const now = new Date('2026-12-20T00:00:00.000Z');
+    const r1Locked = new Date('2026-12-10T00:00:00.000Z'); // 10 days ago
+    const r2Emergency = new Date('2026-12-18T00:00:00.000Z'); // 2 days ago (would lock if counted!)
+    const rounds = [
+      { id: 'r1', number: 1, deadlineAt: r1Locked },
+      { id: 'r2', number: 2, deadlineAt: r2Emergency },
+      { id: 'r3', number: 3, deadlineAt: new Date('2026-12-25T00:00:00.000Z') },
+    ];
+    const entry = {
+      squads: [
+        { roundId: 'r1', lockedAt: r1Locked, createdAt: r1Locked, transfersUsed: 0 },
+        { roundId: 'r2', lockedAt: r2Emergency, createdAt: r2Emergency, transfersUsed: 0 },
+      ],
+      transfers: [
+        { roundId: 'r2', outgoingAssetIds: ['gone'], incomingAssetIds: ['sub'], createdAt: r2Emergency },
+      ],
+    };
+    const weekly = computeFantasyTransferWindow(
+      { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7 },
+      rounds,
+      rounds[2],
+      entry,
+      0,
+      now,
+    );
+    expect(weekly.allowed).toBe(true);
+    expect(weekly.lastChangedRoundNumber).toBe(1);
+
+    const fiveRounds = computeFantasyTransferWindow(
+      { ...FANTASY_RULES, transferCadence: 'EVERY_5_ROUNDS', transferIntervalRounds: 5 },
+      rounds,
+      { id: 'r6', number: 6, deadlineAt: new Date('2027-01-01T00:00:00.000Z') },
+      entry,
+      0,
+      now,
+    );
+    expect(fiveRounds.allowed).toBe(true);
+    expect(fiveRounds.lastChangedRoundNumber).toBe(1);
+  });
+
+  it('awards podium coins idempotently when roundAction(FINALIZE) completes a round', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2026-12-20T00:00:00.000Z');
+    const fixture = {
+      id: 'fx-1', status: 'COMPLETED', sequence: 1, homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+      match: {
+        id: 'm-1', status: 'COMPLETED', confirmedResultSubmissionId: 'res-1', disputes: [],
+        confirmedResult: {
+          id: 'res-1', status: 'CONFIRMED', homeScore: 2, awayScore: 0, duoGames: null,
+          statEvents: [{ type: 'APPLY', payload: { home: { registrationId: 'reg-a', userIds: ['u-a'] }, away: { registrationId: 'reg-b', userIds: ['u-b'] } } }],
+        },
+      },
+    };
+    const round = {
+      id: 'r-fin', number: 1, name: 'Round 1', status: 'LOCKED', squadSize: 1,
+      deadlineAt: new Date(now.getTime() - 3600_000), lockedAt: now, finalizedAt: null, sourceHash: null, revision: 0,
+      fixtures: [{ fixtureId: 'fx-1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture }],
+      valuations: [{ assetId: 'asset-a', memberIds: ['u-a'] }, { assetId: 'asset-b', memberIds: ['u-b'] }],
+    };
+    const contest = {
+      id: 'c-fin', tournamentId: 't-1', status: 'OPEN', updatedAt: now, name: 'Fin',
+      budget: 100, squadSize: 1, freeTransfers: 1, transferPenalty: 4,
+      rules: FANTASY_RULES,
+      tournament: { status: 'ACTIVE', mode: 'SOLO', leagueId: 'l-1', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' },
+      assets: [{ id: 'asset-a', registrationId: 'reg-a', name: 'A' }, { id: 'asset-b', registrationId: 'reg-b', name: 'B' }],
+      rounds: [round],
+      entries: [
+        { id: 'e-1', managerUserId: 'mgr-1', name: 'Winner', squads: [{ id: 'sq-1', roundId: 'r-fin', lockedAt: now, points: 3000, transferPenaltyPoints: 0, captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-a', picks: [{ assetId: 'asset-a', name: 'A', price: 10 }], breakdown: [] }], transfers: [] },
+      ],
+    };
+    const tx: any = {
+      fantasyRound: { update: vi.fn().mockResolvedValue({}) },
+      fantasySquad: { update: vi.fn().mockResolvedValue({}) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      arenaCoinEntry: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}) },
+      playerRewardWallet: { update: vi.fn().mockResolvedValue({ balance: 150 }) },
+    };
+    const service = new FantasyService({} as PrismaService, {} as AuthorizationService);
+    const internal = service as any;
+    vi.spyOn(internal, 'access').mockResolvedValue({ tournamentId: 't-1' });
+    vi.spyOn(internal, 'locked').mockImplementation(async (...args: unknown[]) => {
+      const fn = args[1] as (txArg: unknown, cArg: unknown, nArg: Date) => Promise<unknown>;
+      return fn(tx, contest, now);
+    });
+
+    await service.roundAction('admin-1', 'c-fin', 'r-fin', { action: 'FINALIZE' });
+    expect(tx.arenaCoinEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'mgr-1',
+        kind: 'FANTASY_PODIUM',
+        reference: 'fantasy:r-fin:rank:1',
+        delta: 150,
+      }),
+    });
   });
 });

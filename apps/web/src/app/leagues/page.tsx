@@ -424,12 +424,14 @@ export default function LeaguesPage() {
                       Open League
                     </Link>
 
-                    <Link
-                      href={`/leagues/${item.league.id}/settings`}
-                      className="theme-secondary-button inline-flex min-h-11 items-center justify-center border px-4 text-sm"
-                    >
-                      Manage
-                    </Link>
+                    {item.adminRole ? (
+                      <Link
+                        href={`/leagues/${item.league.id}/settings`}
+                        className="theme-secondary-button inline-flex min-h-11 items-center justify-center border px-4 text-sm"
+                      >
+                        Manage
+                      </Link>
+                    ) : null}
 
                     <div className="ml-auto">
                       {item.adminRole === "OWNER" ? (

@@ -145,7 +145,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
   const fallback: Settings = {
     name: '', mode: Object.hasOwn(modes, initialMode) ? initialMode as Settings['mode'] : 'SOLO',
     competitionFormat: Object.hasOwn(formats, initialFormat) ? initialFormat as Format : 'LEAGUE_ROUND_ROBIN',
-    maxEntries: initialMode === 'DUO' ? 16 : 8, teamSize: 4, registrationMode: 'ADMIN_ONLY', description: '',
+    maxEntries: initialMode === 'DUO' ? 16 : 8, teamSize: 4, registrationMode: 'ADMIN_ONLY', visibility: 'LEAGUE', description: '',
   };
 
   useEffect(() => {
@@ -182,6 +182,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
       competitionFormat: response.data.tournament.competitionFormat,
       maxEntries: response.data.tournament.maxEntries,
       registrationMode: response.data.tournament.registrationMode,
+      visibility: response.data.tournament.visibility ?? 'LEAGUE',
       description: response.data.tournament.description ?? '',
       teamSize: response.data.tournament.mode === 'TEAM' ? response.data.tournament.teamSize : 4,
     } } : current);
@@ -267,7 +268,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
       }
       if (editableSetup) {
         await authenticatedRequest(endpoint + '/setup', { method: 'PATCH', body: JSON.stringify(
-          modeLocked ? { name: settings.name.trim(), maxEntries: settings.maxEntries, registrationMode: settings.registrationMode, description: settings.description } : body(settings)
+          modeLocked ? { name: settings.name.trim(), maxEntries: settings.maxEntries, registrationMode: settings.registrationMode, visibility: settings.visibility ?? 'LEAGUE', description: settings.description } : body(settings)
         ) });
         await reload();
         setSaved(current => current && ({ ...current, dirty: false }));
@@ -412,6 +413,30 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
             </label>
           )}
         </fieldset>
+
+        <label>Visibility
+          <select
+            value={settings.visibility ?? 'LEAGUE'}
+            onChange={event => {
+              const nextVis = event.target.value as 'PRIVATE' | 'LEAGUE' | 'PUBLIC';
+              update({
+                visibility: nextVis,
+                ...(nextVis === 'PRIVATE' ? { registrationMode: 'ADMIN_ONLY' } : {}),
+              });
+            }}
+          >
+            <option value="PRIVATE">Private — invite/admin only</option>
+            <option value="LEAGUE">League — league members</option>
+            <option value="PUBLIC">Public — discoverable</option>
+          </select>
+          <span className={styles.muted}>
+            {settings.visibility === 'PRIVATE'
+              ? 'Hidden from ordinary league members and blocks self-registration. Ideal for paid or invite-only cups.'
+              : settings.visibility === 'PUBLIC'
+                ? 'Discoverable outside your league with a shareable public tournament page.'
+                : 'Visible only to members of the selected league.'}
+          </span>
+        </label>
 
         <details>
           <summary>More options (league &amp; description)</summary>

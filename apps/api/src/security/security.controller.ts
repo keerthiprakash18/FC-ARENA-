@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -112,11 +113,7 @@ export class SecurityController {
       scopeType !==
         'TOURNAMENT'
     ) {
-      return Promise.reject(
-        new Error(
-          'Invalid scope type.',
-        ),
-      );
+      throw new BadRequestException('Invalid scope type.');
     }
 
     return this.roleManagement.listScopeRoles(
@@ -151,11 +148,7 @@ export class SecurityController {
       scopeType !==
         'TOURNAMENT'
     ) {
-      return Promise.reject(
-        new Error(
-          'Invalid scope type.',
-        ),
-      );
+      throw new BadRequestException('Invalid scope type.');
     }
 
     return this.roleManagement.getAuditForScope(

@@ -261,4 +261,69 @@ describe('notification inbox, results and history', () => {
     ).rejects.toThrow('Unknown notification view');
     expect(sync).not.toHaveBeenCalled();
   });
+
+  it('skips PRIVATE tournaments for non-participants and skips pre-join TOURNAMENT_COMPLETED alerts', async () => {
+    const joinedAt = new Date('2026-12-10T00:00:00Z');
+    const upserts: any[] = [];
+    const prisma = {
+      ...Object.fromEntries([
+        'leagueApplication', 'tournamentRegistration', 'fixture',
+        'resultSubmission', 'matchDispute', 'achievement', 'seasonalAward',
+      ].map((model) => [model, { findMany: vi.fn().mockResolvedValue([]) }])),
+      leagueAdmin: { findMany: vi.fn().mockResolvedValue([]) },
+      leagueMember: {
+        findMany: vi.fn().mockResolvedValue([
+          { leagueId: 'l-1', joinedAt, league: { name: 'Main League', creatorUserId: 'owner-1' } },
+        ]),
+      },
+      tournament: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 't-private',
+            name: 'Secret Cup',
+            leagueId: 'l-1',
+            visibility: 'PRIVATE',
+            createdByUserId: 'other-creator',
+            status: 'ACTIVE',
+            createdAt: new Date('2026-12-12T00:00:00Z'),
+            registrationOpenedAt: new Date('2026-12-12T00:00:00Z'),
+            completedAt: null,
+          },
+          {
+            id: 't-old-done',
+            name: 'Old Cup',
+            leagueId: 'l-1',
+            visibility: 'PUBLIC',
+            createdByUserId: 'other-creator',
+            status: 'COMPLETED',
+            createdAt: new Date('2026-11-01T00:00:00Z'),
+            registrationOpenedAt: null,
+            completedAt: new Date('2026-12-01T00:00:00Z'),
+          },
+          {
+            id: 't-new-done',
+            name: 'New Cup',
+            leagueId: 'l-1',
+            visibility: 'PUBLIC',
+            createdByUserId: 'other-creator',
+            status: 'COMPLETED',
+            createdAt: new Date('2026-12-11T00:00:00Z'),
+            registrationOpenedAt: null,
+            completedAt: new Date('2026-12-15T00:00:00Z'),
+          },
+        ]),
+      },
+      tournamentAdmin: { findMany: vi.fn().mockResolvedValue([]) },
+      tournamentRegistrationMember: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findUnique: vi.fn().mockResolvedValue({ role: 'USER', notificationPreferences: {} }) },
+      notification: { upsert: vi.fn(async (arg: any) => { upserts.push(arg.create); return {}; }) },
+    };
+    const service = new NotificationsService(prisma as unknown as PrismaService);
+    await service.syncForUser('member-1');
+
+    const keys = upserts.map((item) => item.dedupeKey);
+    expect(keys.some((k: string) => k.includes('t-private'))).toBe(false);
+    expect(keys.some((k: string) => k.includes('t-old-done'))).toBe(false);
+    expect(keys).toContain('member-1:tournament-completed:t-new-done');
+  });
 });

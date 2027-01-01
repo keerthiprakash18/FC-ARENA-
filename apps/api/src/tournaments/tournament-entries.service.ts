@@ -60,6 +60,8 @@ export class TournamentEntriesService {
         select: {
           id: true,
           leagueId: true,
+          visibility: true,
+          createdByUserId: true,
           mode: true,
           teamSize: true,
           maxEntries: true,
@@ -80,6 +82,7 @@ export class TournamentEntriesService {
     if (!canManageTournament) {
       await this.assertLeagueMember(userId, tournament.leagueId);
     }
+    await this.authorization.assertCanAccessTournamentVisibility(userId, tournament);
 
     const entries =
       await this.prisma.tournamentRegistration.findMany({

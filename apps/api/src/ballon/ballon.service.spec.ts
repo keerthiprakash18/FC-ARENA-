@@ -472,4 +472,132 @@ describe('BallonService rules', () => {
       ForbiddenException,
     );
   });
+
+  it('uses explicit eligibleTournamentIds precedence over eligibleLeagueIds and fails closed when both are empty', async () => {
+    const prisma = basePrisma() as any;
+    prisma.ballonRankingSnapshot = {
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue(null),
+    };
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-scoped',
+      status: 'LIVE',
+      startAt: new Date('2026-10-01T00:00:00.000Z'),
+      endAt: new Date('2026-12-31T23:59:59.000Z'),
+      rankingLimit: 20,
+      eligibleLeagueIds: ['global-league'],
+      eligibleTournamentIds: ['event-cup-1'],
+      tournamentRequirements: { SOLO: 0, DUO: 0, TEAM: 0 },
+      scoringConfig: null,
+    });
+    prisma.tournament.findMany.mockResolvedValue([]);
+    const service = new BallonService(prisma);
+
+    await service.getRankings('viewer', 'season-scoped', 'all');
+    const firstCallWhere = prisma.tournament.findMany.mock.calls.at(-1)?.[0]?.where;
+    expect(firstCallWhere.id).toEqual({ in: ['event-cup-1'] });
+    expect(firstCallWhere.OR).toBeUndefined();
+    expect(firstCallWhere.leagueId).toBeUndefined();
+
+    // When both eligibleTournamentIds and eligibleLeagueIds are empty, fail closed (return [] without querying all tournaments).
+    prisma.tournament.findMany.mockClear();
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-empty',
+      status: 'LIVE',
+      startAt: new Date('2026-10-01T00:00:00.000Z'),
+      endAt: new Date('2026-12-31T23:59:59.000Z'),
+      rankingLimit: 20,
+      eligibleLeagueIds: [],
+      eligibleTournamentIds: [],
+      tournamentRequirements: { SOLO: 0, DUO: 0, TEAM: 0 },
+      scoringConfig: null,
+    });
+    const emptyRes = await service.getRankings('viewer', 'season-empty', 'all');
+    expect(emptyRes.data.rows).toEqual([]);
+    expect(emptyRes.data.tournaments).toEqual([]);
+    expect(prisma.tournament.findMany).not.toHaveBeenCalled();
+  });
+
+  it('blocks unauthorized viewers from PRIVATE-only Ballon seasons and PRIVATE tournament drill-down', async () => {
+    const prisma = basePrisma();
+    prisma.user.findUnique.mockResolvedValue({ role: 'USER', status: 'ACTIVE' });
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-private',
+      status: 'LIVE',
+      startAt: new Date('2026-10-01T00:00:00.000Z'),
+      endAt: new Date('2026-12-31T23:59:59.000Z'),
+      rankingLimit: 20,
+      eligibleLeagueIds: ['global-league'],
+      eligibleTournamentIds: ['private-wm'],
+      tournamentRequirements: { SOLO: 0, DUO: 0, TEAM: 0 },
+      scoringConfig: null,
+    });
+    prisma.tournament.findMany.mockResolvedValue([
+      { id: 'private-wm', leagueId: 'global-league', visibility: 'PRIVATE', createdByUserId: 'owner' },
+    ]);
+    const auth = {
+      canAccessTournamentVisibility: vi.fn().mockResolvedValue(false),
+      assertCanAccessTournamentVisibility: vi.fn().mockRejectedValue(new ForbiddenException('private')),
+    };
+    const service = new BallonService(prisma as any, undefined, auth as any);
+    await expect(service.getRankings('ordinary-member', 'season-private', 'all')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+
+    // Mixed season drill-down into a private tournament must also reject unauthorized viewers.
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-mixed',
+      status: 'LIVE',
+      startAt: new Date('2026-10-01T00:00:00.000Z'),
+      endAt: new Date('2026-12-31T23:59:59.000Z'),
+      rankingLimit: 20,
+      eligibleLeagueIds: ['global-league'],
+      eligibleTournamentIds: [],
+      tournamentRequirements: { SOLO: 0, DUO: 0, TEAM: 0 },
+      scoringConfig: null,
+    });
+    (prisma.tournament as any).findUnique = vi.fn().mockResolvedValue({
+      id: 'private-wm',
+      leagueId: 'global-league',
+      visibility: 'PRIVATE',
+      createdByUserId: 'owner',
+    });
+    await expect(
+      service.getRankings('ordinary-member', 'season-mixed', 'all', 'private-wm'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rethrows unexpected database errors from walkover claim filtering instead of swallowing them', async () => {
+    const prisma = basePrisma() as any;
+    prisma.ballonSeason.findUnique.mockResolvedValue({
+      id: 'season-err',
+      status: 'LIVE',
+      startAt: new Date('2026-10-01T00:00:00.000Z'),
+      endAt: new Date('2026-10-31T23:59:59.000Z'),
+      rankingLimit: 20,
+      eligibleLeagueIds: ['league-1'],
+      eligibleTournamentIds: [],
+      tournamentRequirements: { SOLO: 0, DUO: 0, TEAM: 0 },
+      scoringConfig: null,
+    });
+    prisma.tournament.findMany.mockResolvedValue([
+      { id: 'cup-1', name: 'Cup', leagueId: 'league-1', visibility: 'PUBLIC', mode: 'SOLO', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG' },
+    ]);
+    prisma.match = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'match-1',
+          tournamentId: 'cup-1',
+          confirmedResult: { id: 'r1', status: 'CONFIRMED', reviewedAt: new Date('2026-10-10T12:00:00Z'), updatedAt: new Date('2026-10-10T12:00:00Z') },
+          fixture: { homeRegistration: { members: [] }, awayRegistration: { members: [] } },
+        },
+      ]),
+    };
+    prisma.eventCampaignWalkoverClaim = {
+      findMany: vi.fn().mockRejectedValue(new Error('DB connection lost')),
+    };
+    const service = new BallonService(prisma);
+    await expect(service.getRankings('viewer', 'season-err', 'all')).rejects.toThrow('DB connection lost');
+  });
 });

@@ -151,6 +151,10 @@ describe('OCR preprocessing and worker recovery', () => {
     expect(scoreboardRegions([{
       text: '90:00', bbox: { x0: 100, y0: 20, x1: 200, y1: 40 },
     }], 2340, 1080)).toEqual([]);
+    // Clock right near the top edge yields bottom - top < 8 and must be filtered out
+    expect(scoreboardRegions([{
+      text: '90:00', bbox: { x0: 1121, y0: 2, x1: 1223, y1: 12 },
+    }], 2340, 1080)).toEqual([]);
   });
 
   it('anchors scoreboard crops to a clock word even when trailing noise shares the row', () => {

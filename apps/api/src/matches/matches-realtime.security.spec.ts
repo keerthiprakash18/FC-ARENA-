@@ -49,12 +49,19 @@ describe('Long-lived match stream authorization',()=>{
     expect(s.response.writableEnded).toBe(true);expect(s.unsubscribe).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);s.request.emit('aborted');expect(s.unsubscribe).toHaveBeenCalledTimes(1);
   });
-  it('checks membership with a small projection instead of loading all rosters',async()=>{
-    const db={match:{findUnique:vi.fn().mockResolvedValue({tournament:{leagueId:'league'}})},
+  it('checks membership with a small projection instead of loading all rosters and blocks PRIVATE tournaments',async()=>{
+    const db={match:{findUnique:vi.fn().mockResolvedValue({tournament:{id:'t1',leagueId:'league',visibility:'LEAGUE',createdByUserId:'owner'}})},
       leagueMember:{findUnique:vi.fn().mockResolvedValue({id:'member'})}};
     const service=new MatchesService(db as never,{} as never);await service.assertRealtimeAccess('user','match');
-    expect(db.match.findUnique).toHaveBeenCalledWith({where:{id:'match'},select:{tournament:{select:{leagueId:true}}}});
+    expect(db.match.findUnique).toHaveBeenCalledWith({where:{id:'match'},select:{tournament:{select:{id:true,leagueId:true,visibility:true,createdByUserId:true}}}});
     db.leagueMember.findUnique.mockResolvedValue(null as never);
     await expect(service.assertRealtimeAccess('user','match')).rejects.toMatchObject({status:403});
+
+    const auth={assertCanAccessTournamentVisibility:vi.fn().mockRejectedValue(new ForbiddenException('private'))};
+    const privDb={match:{findUnique:vi.fn().mockResolvedValue({tournament:{id:'t-priv',leagueId:'league',visibility:'PRIVATE',createdByUserId:'owner'}})},
+      leagueMember:{findUnique:vi.fn().mockResolvedValue({id:'member'})}};
+    const privService=new MatchesService(privDb as never,{} as never,auth as never);
+    await expect(privService.assertRealtimeAccess('ordinary-member','match')).rejects.toMatchObject({status:403});
+    expect(auth.assertCanAccessTournamentVisibility).toHaveBeenCalledWith('ordinary-member',expect.objectContaining({visibility:'PRIVATE'}));
   });
 });

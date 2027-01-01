@@ -161,25 +161,36 @@ export class LeagueChatService {
     const bucket = Math.floor(Date.now() / CHAT_NOTIFY_BUCKET_MS);
     const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
     void (async () => {
-      const members = await this.prisma.leagueMember.findMany({
-        where: { leagueId, userId: { not: userId } },
-        take: 100,
-        select: { userId: true },
-      });
-      await Promise.allSettled(
-        members.map((m) =>
-          this.notifications.createForUser(m.userId, {
-            type: 'MATCH_REMINDER',
-            title: `${access.league.name} · ${senderName}`,
-            message: preview,
-            href: `/leagues/${leagueId}/chat`,
-            entityType: 'League',
-            entityId: leagueId,
-            dedupeKey: `league-chat:${leagueId}:${bucket}`,
-            eventAt: created.createdAt,
-          }),
-        ),
-      );
+      const batchSize = 100;
+      let cursorId: string | undefined;
+      for (;;) {
+        const members = await this.prisma.leagueMember.findMany({
+          where: { leagueId, userId: { not: userId } },
+          orderBy: { id: 'asc' },
+          take: batchSize,
+          ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+          select: { id: true, userId: true },
+        });
+        if (members.length === 0) break;
+        await Promise.allSettled(
+          members.map((m) =>
+            this.notifications.createForUser(m.userId, {
+              type: 'MATCH_REMINDER',
+              title: `${access.league.name} · ${senderName}`,
+              message: preview,
+              href: `/leagues/${leagueId}/chat`,
+              entityType: 'League',
+              entityId: leagueId,
+              dedupeKey: `league-chat:${leagueId}:${bucket}`,
+              eventAt: created.createdAt,
+            }),
+          ),
+        );
+        if (members.length < batchSize) break;
+        const nextCursorId = members[members.length - 1]?.id;
+        if (!nextCursorId || nextCursorId === cursorId) break;
+        cursorId = nextCursorId;
+      }
     })().catch(() => {});
 
     return {

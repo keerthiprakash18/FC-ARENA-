@@ -101,13 +101,16 @@ export function scoreboardRegions(lines: OcrTextLine[], width: number, height: n
   if (clockHeight < 8 || clockHeight > height * 0.08) return [];
   const top = Math.max(0, Math.floor(clockBox.y0 - clockHeight * 4.5));
   const bottom = Math.min(height, Math.floor(clockBox.y0 - clockHeight * 0.1));
+  if (bottom - top < 8) return [];
   const center = (clockBox.x0 + clockBox.x1) / 2;
-  return [-0.1, 0.025].map((relativeLeft) => ({
-    left: Math.max(0, Math.floor(center + width * relativeLeft)),
-    top,
-    width: Math.floor(width * 0.075),
-    height: bottom - top,
-  }));
+  return [-0.1, 0.025]
+    .map((relativeLeft) => ({
+      left: Math.max(0, Math.floor(center + width * relativeLeft)),
+      top,
+      width: Math.floor(width * 0.075),
+      height: bottom - top,
+    }))
+    .filter((region) => region.height >= 8);
 }
 
 export function scoreboardDigit(data: Page) {

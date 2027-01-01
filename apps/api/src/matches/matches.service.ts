@@ -7,12 +7,14 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 
 import type {
   SetMatchReadyDto,
@@ -33,6 +35,8 @@ export class MatchesService {
 
     private readonly realtime:
       MatchRealtimeService,
+
+    @Optional() private readonly authorization?: AuthorizationService,
   ) {}
 
   async getMatch(
@@ -455,7 +459,7 @@ export class MatchesService {
     // A stream rechecks scope frequently; fetching all rosters/results is not
     // necessary to decide whether this league member still has access.
     const match = await this.prisma.match.findUnique({ where: { id: matchId },
-      select: { tournament: { select: { leagueId: true } } } });
+      select: { tournament: { select: { id: true, leagueId: true, visibility: true, createdByUserId: true } } } });
     if (!match) throw new NotFoundException({ success: false, data: null, error: {
       code: 'MATCH_NOT_FOUND', message: 'Match could not be found.',
     } });
@@ -465,6 +469,10 @@ export class MatchesService {
     if (!member) throw new ForbiddenException({ success: false, data: null, error: {
       code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a League member to access this Match Room.',
     } });
+    if (match.tournament.visibility === 'PRIVATE') {
+      const auth = this.authorization ?? new AuthorizationService(this.prisma);
+      await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
+    }
   }
 
   /**
@@ -828,6 +836,11 @@ export class MatchesService {
             'You must be a League member to access this Match Room.',
         },
       });
+    }
+
+    if (match.tournament.visibility === 'PRIVATE') {
+      const auth = this.authorization ?? new AuthorizationService(this.prisma);
+      await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
     }
 
     const admin =

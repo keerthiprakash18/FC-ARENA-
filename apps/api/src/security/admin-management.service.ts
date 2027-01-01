@@ -106,11 +106,31 @@ export class AdminManagementService {
     await this.assertCanManageAdmins(actorUserId, scopeType, scopeId);
     const normalizedSearch = search?.trim();
     const actorIsSuperAdmin = await this.authorization.isSuperAdmin(actorUserId);
+    let leagueScopeId: string | null = null;
+    if (!actorIsSuperAdmin) {
+      if (scopeType === 'LEAGUE') {
+        leagueScopeId = scopeId;
+      } else {
+        const tournament = await this.prisma.tournament.findUnique({
+          where: { id: scopeId },
+          select: { leagueId: true },
+        });
+        if (!tournament) {
+          throw this.notFound('TOURNAMENT_NOT_FOUND', 'Tournament could not be found.');
+        }
+        leagueScopeId = tournament.leagueId;
+      }
+    }
 
     const users: any[] = await this.prisma.user.findMany({
       where: {
         status: 'ACTIVE',
-        ...(actorIsSuperAdmin ? {} : { role: { not: 'SUPER_ADMIN' } }),
+        ...(actorIsSuperAdmin
+          ? {}
+          : {
+              role: { not: 'SUPER_ADMIN' },
+              leagueMemberships: { some: { leagueId: leagueScopeId! } },
+            }),
         ...(normalizedSearch
           ? {
               OR: [

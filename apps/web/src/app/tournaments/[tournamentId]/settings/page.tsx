@@ -710,11 +710,12 @@ export default function TournamentSettingsPage() {
       const response = await authenticatedRequest<{
         data: { filename: string; csv: string };
       }>(`/tournaments/${tournamentId}/export`);
+      const url = URL.createObjectURL(new Blob([response.data.csv], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([response.data.csv], { type: 'text/csv;charset=utf-8' }));
+      link.href = url;
       link.download = response.data.filename;
       link.click();
-      URL.revokeObjectURL(link.href);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Export could not be created.');
     } finally {

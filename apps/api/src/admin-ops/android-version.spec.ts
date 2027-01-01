@@ -75,13 +75,12 @@ describe('Published Android policy', () => {
     ).toBe(false);
   });
   it.each(['', '-1', 'NaN', '1e1', '1.5', '2147483648', '017'])(
-    'ignores malformed code %s even alongside a name',
+    'falls back to rawVersionName when versionCode %s is malformed and never sets forceUpdate',
     async (code) => {
       const { service } = setup();
-      expect(
-        (await service.androidVersionPolicy(code, '1.0.1')).data
-          .updateAvailable,
-      ).toBe(false);
+      const res = await service.androidVersionPolicy(code, '1.0.1');
+      expect(res.data.updateAvailable).toBe(true);
+      expect(res.data.forceUpdate).toBe(false);
     },
   );
   it('does not advertise unpublished candidates or guess a version for regular browsers', async () => {

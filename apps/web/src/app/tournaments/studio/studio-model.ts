@@ -18,6 +18,7 @@ export type Format = keyof typeof formats;
 export type Settings = {
   name: string; mode: Mode; competitionFormat: Format; maxEntries: number;
   teamSize: number; registrationMode: 'APPROVAL' | 'OPEN' | 'ADMIN_ONLY';
+  visibility?: 'PRIVATE' | 'LEAGUE' | 'PUBLIC';
   description: string;
 };
 export type Tournament = Settings & {

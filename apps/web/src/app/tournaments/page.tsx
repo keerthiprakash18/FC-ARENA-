@@ -7,7 +7,7 @@ import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { confirmNamedDeletion } from "@/components/fc/confirmation-provider";
 import Link from "next/link";
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app/app-shell";
 
@@ -56,6 +56,8 @@ interface Tournament extends RegistrationSummaryData {
   format: string;
   competitionFormat?: string;
   groupMode?: string;
+  visibility?: string;
+  registrationMode?: string;
   status: string;
   maxEntries: number;
   approvedEntries: number;
@@ -113,6 +115,19 @@ function toneForStatus(status: string) {
   return "emerald" as const;
 }
 
+function visibilityBadge(visibility?: string): { label: string; tone: 'amber' | 'cyan' | 'emerald' | 'slate' } {
+  if (visibility === 'PRIVATE') return { label: 'Private', tone: 'amber' };
+  if (visibility === 'PUBLIC') return { label: 'Public', tone: 'emerald' };
+  return { label: 'League', tone: 'cyan' };
+}
+
+function registrationBadge(mode?: string): { label: string; tone: 'amber' | 'cyan' | 'emerald' | 'slate' } | null {
+  if (mode === 'OPEN') return { label: 'Open', tone: 'emerald' };
+  if (mode === 'APPROVAL') return { label: 'Approval', tone: 'cyan' };
+  if (mode === 'ADMIN_ONLY') return { label: 'Admin Only', tone: 'slate' };
+  return null;
+}
+
 function TournamentsPageContent() {
   const searchParams = useSearchParams();
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -122,8 +137,10 @@ function TournamentsPageContent() {
   const [record, setRecord] = useState<{ leagueId: string; tournaments: Tournament[] } | null>(null);
   const [search, setSearch] = useState('');
   const [modeFilter, setModeFilter] = useState<'ALL' | 'SOLO' | 'DUO' | 'TEAM'>('ALL');
+  const [visibilityFilter, setVisibilityFilter] = useState<'ALL' | 'PRIVATE' | 'LEAGUE' | 'PUBLIC'>('ALL');
   const [openOnly, setOpenOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'DEFAULT' | 'SPOTS' | 'NAME'>('DEFAULT');
+  const [activeEventCup, setActiveEventCup] = useState<{ slug: string; name: string; status: string } | null>(null);
   const searchTerm = search.trim().toLowerCase();
   const tournaments = useMemo(() => record?.leagueId === selectedLeagueId ? record.tournaments : [], [record, selectedLeagueId]);
   const requestedView = searchParams.get('view');
@@ -174,6 +191,26 @@ function TournamentsPageContent() {
     } finally { if (!signal.aborted) setLoading(false); }
   }, selectedLeagueId);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void authenticatedRequest<{
+      data: { campaign: { slug: string; name: string; status: string } | null };
+    }>('/event-cup/active/me', { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const c = res.data?.campaign;
+        if (c && ['OPEN', 'LIVE'].includes(c.status)) {
+          setActiveEventCup(c);
+        } else {
+          setActiveEventCup(null);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setActiveEventCup(null);
+      });
+    return () => controller.abort();
+  }, []);
+
   const selectedMembership = useMemo(
     () =>
       memberships.find((item) => item.league.id === selectedLeagueId) ?? null,
@@ -195,6 +232,10 @@ function TournamentsPageContent() {
           return false;
         }
 
+        if (visibilityFilter !== 'ALL' && (tournament.visibility || 'LEAGUE') !== visibilityFilter) {
+          return false;
+        }
+
         if (openOnly && tournament.status !== 'REGISTRATION_OPEN') {
           return false;
         }
@@ -209,7 +250,7 @@ function TournamentsPageContent() {
       }
       return list;
     },
-    [tournaments, filter, formatFilter, modeFilter, openOnly, sortBy, searchTerm],
+    [tournaments, filter, formatFilter, modeFilter, visibilityFilter, openOnly, sortBy, searchTerm],
   );
 
   const counts = useMemo(
@@ -295,31 +336,33 @@ function TournamentsPageContent() {
           <div className={styles.heroTrophy} aria-hidden="true"><FcIcon name="trophy" /></div>
         </header>
 
-        <Link
-          href="/event-cup"
-          className="relative flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl border border-[#D9B977]/45 px-3.5 py-2.5 text-sm shadow-md transition hover:border-[#D9B977]/80"
-          style={{ backgroundColor: '#070C12', color: '#F3F6F5' }}
-        >
-          <img
-            src="/brand/event-cup-crest-v1.webp"
-            alt=""
-            className="h-11 w-11 shrink-0 rounded-xl border border-[#D9B977]/45 object-cover"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#D9B977' }}>
-              Official Event · Free Entry
-            </span>
-            <span className="block truncate font-black" style={{ color: '#FFFFFF' }}>
-              Monthly Event Cup
-            </span>
-          </span>
-          <span
-            className="inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-[11px] font-extrabold"
-            style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+        {activeEventCup ? (
+          <Link
+            href={`/event-cup?slug=${encodeURIComponent(activeEventCup.slug)}`}
+            className="relative flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl border border-[#D9B977]/45 px-3.5 py-2.5 text-sm shadow-md transition hover:border-[#D9B977]/80"
+            style={{ backgroundColor: '#070C12', color: '#F3F6F5' }}
           >
-            Open →
-          </span>
-        </Link>
+            <img
+              src="/brand/event-cup-crest-v1.webp"
+              alt=""
+              className="h-11 w-11 shrink-0 rounded-xl border border-[#D9B977]/45 object-cover"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#D9B977' }}>
+                Official Event · Free Entry
+              </span>
+              <span className="block truncate font-black" style={{ color: '#FFFFFF' }}>
+                {activeEventCup.name}
+              </span>
+            </span>
+            <span
+              className="inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-[11px] font-extrabold"
+              style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}
+            >
+              Open →
+            </span>
+          </Link>
+        ) : null}
 
         <FcNotice>{message}</FcNotice>
         <FcNotice tone="error">{error}</FcNotice>
@@ -375,6 +418,18 @@ function TournamentsPageContent() {
                       { value: 'GROUP_STAGE_KNOCKOUT', label: 'Group Stage + Knockout' },
                     ],
                   },
+                  {
+                    id: 'tournament-visibility-filter',
+                    label: 'Visibility',
+                    value: visibilityFilter,
+                    onChange: (value) => setVisibilityFilter(value as 'ALL' | 'PRIVATE' | 'LEAGUE' | 'PUBLIC'),
+                    options: [
+                      { value: 'ALL', label: 'All access' },
+                      { value: 'PRIVATE', label: 'Private' },
+                      { value: 'LEAGUE', label: 'League' },
+                      { value: 'PUBLIC', label: 'Public' },
+                    ],
+                  },
                 ]}
                 sort={{
                   label: 'Sort',
@@ -407,11 +462,12 @@ function TournamentsPageContent() {
                     Open reg only
                   </button>
                 }
-                hasActiveFilters={Boolean(searchTerm) || Boolean(formatFilter) || modeFilter !== 'ALL' || openOnly || sortBy !== 'DEFAULT'}
+                hasActiveFilters={Boolean(searchTerm) || Boolean(formatFilter) || modeFilter !== 'ALL' || visibilityFilter !== 'ALL' || openOnly || sortBy !== 'DEFAULT'}
                 onReset={() => {
                   setSearch('');
                   setFormatFilter(null);
                   setModeFilter('ALL');
+                  setVisibilityFilter('ALL');
                   setOpenOnly(false);
                   setSortBy('DEFAULT');
                 }}
@@ -441,6 +497,16 @@ function TournamentsPageContent() {
                       </Link>
                       <div className={styles.cardActions}>
                         <FcStatusBadge label={competitionLabel(tournament.status)} tone={toneForStatus(tournament.status)} />
+                        <FcStatusBadge
+                          label={visibilityBadge(tournament.visibility).label}
+                          tone={visibilityBadge(tournament.visibility).tone}
+                        />
+                        {registrationBadge(tournament.registrationMode) ? (
+                          <FcStatusBadge
+                            label={registrationBadge(tournament.registrationMode)!.label}
+                            tone={registrationBadge(tournament.registrationMode)!.tone}
+                          />
+                        ) : null}
                         {tournament.status === 'DRAFT' && (tournament.canManageSettings ?? canCreate) && (
                           <Link href={studioHref + '&draft=' + tournament.id}>Resume draft</Link>
                         )}

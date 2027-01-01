@@ -9,7 +9,7 @@ import { fixturePairKey } from '../tournaments/fixture-deduplication.js';
 import { awardFantasyPodiumCoins } from '../experience/coin-economy.js';
 import type { FantasyContestDetail, FantasyContestCard, FantasyEntrySquadPick, FantasyEntrySquadView, FantasyPosition, FantasyRoundView, FantasySquadView, FantasyLeaderboard, FantasyRules, FantasyTransferWindow } from './fantasy.contract.js';
 import type { CreateFantasyContestDto, CreateFantasyRoundDto, DeleteFantasyDto, ExtendFantasyRoundDeadlineDto, ForceDeleteFantasyDto, UpdateFantasyContestDto, UpdateFantasyLiveRulesDto, UpdateFantasyPlayerPositionsDto, UpdateFantasyRoundDto, SaveFantasySquadDto, FantasyContestActionDto, FantasyRoundActionDto, AttachFantasyRoundFixturesDto } from './fantasy.dto.js';
-import { FANTASY_RULES, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, hash, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type LiveScoringFixture, type PlayerValuationSnapshot } from './fantasy.engine.js';
+import { FANTASY_RULES, MIN_COST_INDETERMINATE, assignClubPositions, calibratePlayerPrices, canonicalFantasyFixtures, fixtureAssetPoints, hash, liveFixtureAssetPoints, minClubCapCost, minConstrainedSquadCost, minFormationCost, picksFrom, playerSnapshotsFrom, record, resolveFantasyRules, scoreSquad, squadFormation, validateSelection, valueAsset, valuePlayer, type AssetRound, type HistoryGame, type LiveScoringFixture, type PlayerValuationSnapshot } from './fantasy.engine.js';
 
 const person = { id: true, fullName: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } as const;
 const registrationInclude = { members: { include: { user: { select: person } } } } as const;
@@ -45,7 +45,7 @@ export function computeFantasyTransferWindow(
   rounds: Array<{ id: string; number: number; deadlineAt: Date }>,
   round: { id: string; number: number; deadlineAt: Date } | undefined,
   entry: {
-    squads?: Array<{ roundId: string; lockedAt: Date | null; createdAt: Date }>;
+    squads?: Array<{ roundId: string; lockedAt: Date | null; createdAt: Date; transfersUsed?: number }>;
     transfers?: Array<{ roundId: string; outgoingAssetIds: string[]; incomingAssetIds: string[]; createdAt: Date }>;
   } | undefined,
   unavailableCount: number,
@@ -63,8 +63,16 @@ export function computeFantasyTransferWindow(
   if (!priorSquads.length) {
     return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
   }
-  const priorTransfers = (entry.transfers ?? []).filter(tr => (roundNumberById.get(tr.roundId) ?? Infinity) < round.number && (tr.outgoingAssetIds.length > 0 || tr.incomingAssetIds.length > 0))
-    .sort((a, b) => (roundNumberById.get(b.roundId) ?? 0) - (roundNumberById.get(a.roundId) ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+  const priorSquadByRoundId = new Map(priorSquads.map(sq => [sq.roundId, sq]));
+  // Forced/emergency-only replacement rounds record transfersUsed === 0 on FantasySquad
+  // and must not reset the WEEKLY / EVERY_5_ROUNDS transfer lock.
+  const priorTransfers = (entry.transfers ?? []).filter(tr => {
+    if ((roundNumberById.get(tr.roundId) ?? Infinity) >= round.number) return false;
+    if (tr.outgoingAssetIds.length === 0 && tr.incomingAssetIds.length === 0) return false;
+    const sq = priorSquadByRoundId.get(tr.roundId);
+    if (sq && sq.transfersUsed === 0) return false;
+    return true;
+  }).sort((a, b) => (roundNumberById.get(b.roundId) ?? 0) - (roundNumberById.get(a.roundId) ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   const anchorSquad = priorTransfers.length ? (priorSquads.find(sq => sq.roundId === priorTransfers[0].roundId) ?? priorSquads[0]) : priorSquads[0];
   const anchorRound = roundById.get(anchorSquad.roundId);
   const anchorRoundNumber = anchorRound?.number ?? 1;
@@ -475,9 +483,10 @@ export class FantasyService {
     const rawFormation = rules.selectionMode === 'PLAYERS' && rules.enforcePositions === true ? squadFormation(activeSquadSize) : null;
     const feasibleMarket = market.filter(item => item.available && item.selectable);
     const configuredClubCap = rules.selectionMode === 'PLAYERS' ? (rules.maxPlayersPerClub ?? 2) : 0;
-    const jointBothOk = rawFormation && configuredClubCap > 0
-      ? minConstrainedSquadCost(feasibleMarket, activeSquadSize, rawFormation, configuredClubCap) !== null
-      : false;
+    const jointCost = rawFormation && configuredClubCap > 0
+      ? minConstrainedSquadCost(feasibleMarket, activeSquadSize, rawFormation, configuredClubCap)
+      : null;
+    const jointBothOk = jointCost !== null;
     const formation = rawFormation && (jointBothOk || minFormationCost(feasibleMarket, activeSquadSize, rawFormation) !== null) ? rawFormation : null;
     const maxPlayersPerClub = configuredClubCap > 0 && (
       jointBothOk ||
@@ -1426,24 +1435,30 @@ export class FantasyService {
       }
       const rawOpenFormation = rules.enforcePositions === true ? squadFormation(round.squadSize) : undefined;
       const clubCap = rules.maxPlayersPerClub ?? 2;
-      const jointOpenMin = rawOpenFormation && clubCap > 0
+      const jointOpenCost = rawOpenFormation && clubCap > 0
         ? minConstrainedSquadCost(playerSelectionPool, round.squadSize, rawOpenFormation, clubCap)
         : null;
-      const useFormation = rawOpenFormation && (jointOpenMin !== null || minFormationCost(playerSelectionPool, round.squadSize, rawOpenFormation) !== null)
+      const jointOpenOk = jointOpenCost !== null;
+      const useFormation = rawOpenFormation && (jointOpenOk || minFormationCost(playerSelectionPool, round.squadSize, rawOpenFormation) !== null)
         ? rawOpenFormation
         : undefined;
       const clubMinCost = clubCap > 0 ? minClubCapCost(playerSelectionPool, round.squadSize, clubCap) : null;
-      const useClubCap = clubCap > 0 && (jointOpenMin !== null || (!useFormation && clubMinCost !== null)) ? clubCap : undefined;
-      const minCost = jointOpenMin !== null
-        ? jointOpenMin
-        : useFormation
-          ? minFormationCost(playerSelectionPool, round.squadSize, useFormation)
-          : useClubCap
-            ? clubMinCost
-            : (() => {
-                const elig = playerSelectionPool.filter(item => item.available).sort((a, b) => a.price - b.price);
-                return elig.length >= round.squadSize ? elig.slice(0, round.squadSize).reduce((sum, value) => sum + value.price, 0) : null;
-              })();
+      const useClubCap = clubCap > 0 && (jointOpenOk || (!useFormation && clubMinCost !== null)) ? clubCap : undefined;
+      const minCost = jointOpenCost === MIN_COST_INDETERMINATE
+        ? (() => {
+            const formMin = rawOpenFormation ? minFormationCost(playerSelectionPool, round.squadSize, rawOpenFormation) : null;
+            return formMin !== null && clubMinCost !== null ? Math.max(formMin, clubMinCost) : null;
+          })()
+        : jointOpenCost !== null
+          ? jointOpenCost
+          : useFormation
+            ? minFormationCost(playerSelectionPool, round.squadSize, useFormation)
+            : useClubCap
+              ? clubMinCost
+              : (() => {
+                  const elig = playerSelectionPool.filter(item => item.available).sort((a, b) => a.price - b.price);
+                  return elig.length >= round.squadSize ? elig.slice(0, round.squadSize).reduce((sum, value) => sum + value.price, 0) : null;
+                })();
       if (minCost === null || minCost > contest.budget) throw new BadRequestException('This round cannot fit a valid squad. Reduce the draft squad size or combine more fixtures before opening.');
     } else {
       const eligible = values.filter(value => value.available).sort((a, b) => a.price - b.price);
@@ -1523,6 +1538,16 @@ export class FantasyService {
           round.status = 'FINALIZED';
         } else if (!['LOCKED', 'FINALIZED'].includes(round.status)) throw new ConflictException('Only locked or finalized rounds can be recalculated.');
         await this.recalculate(tx, contest, round, now, userId);
+        if (dto.action === 'FINALIZE') {
+          const scored = contest.entries
+            .map(entry => ({ entryId: entry.id, userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === round.id)?.points ?? 0 }))
+            .filter(row => row.points > 0);
+          const roundRanks = computeFantasyRankMap(scored);
+          const roundPodium = scored
+            .map(row => ({ userId: row.userId, rank: roundRanks.get(row.entryId) ?? 999 }))
+            .filter(row => row.rank <= 3);
+          await awardFantasyPodiumCoins(tx, round.id, roundPodium);
+        }
       }
       await this.log(tx, contest, `ROUND_${dto.action}`, userId, { roundId, reason: dto.reason ?? null });
       return ok({ roundId });
@@ -1815,19 +1840,25 @@ export class FantasyService {
     const feasible = selection.filter(item => item.available && !item.memberIds.includes(userId)).sort((a, b) => a.price - b.price);
     const rawFormation = contestRules.selectionMode === 'PLAYERS' && contestRules.enforcePositions === true ? squadFormation(round.squadSize) : undefined;
     const rawClubCap = contestRules.selectionMode === 'PLAYERS' ? (contestRules.maxPlayersPerClub ?? 2) : 0;
-    const jointMinBudget = rawFormation && rawClubCap > 0
+    const jointMinCost = rawFormation && rawClubCap > 0
       ? minConstrainedSquadCost(feasible, round.squadSize, rawFormation, rawClubCap)
       : null;
-    const useFormation = rawFormation && (jointMinBudget !== null || minFormationCost(feasible, round.squadSize, rawFormation) !== null) ? rawFormation : undefined;
+    const jointOk = jointMinCost !== null;
+    const useFormation = rawFormation && (jointOk || minFormationCost(feasible, round.squadSize, rawFormation) !== null) ? rawFormation : undefined;
     const clubCapMin = rawClubCap > 0 ? minClubCapCost(feasible, round.squadSize, rawClubCap) : null;
-    const useClubCap = rawClubCap > 0 && (jointMinBudget !== null || (!useFormation && clubCapMin !== null)) ? rawClubCap : undefined;
-    const minBudget = jointMinBudget !== null
-      ? jointMinBudget
-      : useFormation
-        ? minFormationCost(feasible, round.squadSize, useFormation)
-        : useClubCap
-          ? clubCapMin
-          : (feasible.length >= round.squadSize ? feasible.slice(0, round.squadSize).reduce((sum, item) => sum + item.price, 0) : null);
+    const useClubCap = rawClubCap > 0 && (jointOk || (!useFormation && clubCapMin !== null)) ? rawClubCap : undefined;
+    const minBudget = jointMinCost === MIN_COST_INDETERMINATE
+      ? (() => {
+          const formMin = rawFormation ? minFormationCost(feasible, round.squadSize, rawFormation) : null;
+          return formMin !== null && clubCapMin !== null ? Math.max(formMin, clubCapMin) : null;
+        })()
+      : jointMinCost !== null
+        ? jointMinCost
+        : useFormation
+          ? minFormationCost(feasible, round.squadSize, useFormation)
+          : useClubCap
+            ? clubCapMin
+            : (feasible.length >= round.squadSize ? feasible.slice(0, round.squadSize).reduce((sum, item) => sum + item.price, 0) : null);
     if (minBudget === null || minBudget > contest.budget) throw new BadRequestException('A valid squad excluding your own registration cannot be built for this round.');
     const ownedPrices = this.ownedPurchasePrices(entry, contest.rounds, round.number);
     const effectiveSelection = selection.map(item => ownedPrices.has(item.id) ? { ...item, price: Math.min(item.price, ownedPrices.get(item.id)!) } : item);
@@ -1881,7 +1912,8 @@ export class FantasyService {
                 registrationId: item.registrationId,
               })),
             ];
-            return minConstrainedSquadCost(combined, round.squadSize, useFormation, useClubCap);
+            const cost = minConstrainedSquadCost(combined, round.squadSize, useFormation, useClubCap);
+            return typeof cost === 'number' ? cost : null;
           })()
         : (candidateReplacements.length >= neededSlots ? candidateReplacements.slice(0, neededSlots).reduce((sum, item) => sum + item.price, 0) : null);
       const needsBudgetRelief = unavailableBaselineIds.size > 0 && (

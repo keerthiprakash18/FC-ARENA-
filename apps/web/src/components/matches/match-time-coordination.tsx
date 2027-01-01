@@ -55,8 +55,14 @@ export function MatchTimeCoordination({
     return () => controller.abort();
   }, [load]);
 
-  if (!data?.enabled) return null;
   if (!['UNSCHEDULED', 'SCHEDULED', 'POSTPONED'].includes(status)) return null;
+  if (!data?.enabled) {
+    return error ? (
+      <section aria-label="Match time coordination" className="theme-panel mt-5 rounded-2xl border border-[var(--theme-border)] p-4 sm:p-5">
+        <p role="alert" className="theme-danger text-sm">{error}</p>
+      </section>
+    ) : null;
+  }
 
   async function mutate(action: 'create' | 'accept' | 'cancel', proposalId?: string) {
     if (busy) return;

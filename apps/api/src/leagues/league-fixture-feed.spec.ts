@@ -25,7 +25,9 @@ describe('League fixture feed', () => {
     expect(response.data.fixtures).toHaveLength(count); expect(Object.keys(response.data.entries!)).toHaveLength(count * 2);
     expect(response.data.entries!['home-0'].entryLogoUrl).toContain('club.png');
     expect(JSON.stringify(response)).not.toContain('private@example.invalid'); expect(JSON.stringify(response)).not.toContain('private-id');
-    expect(f.prisma.fixture.findMany.mock.calls[0][0].where).toEqual({ tournament: { leagueId: 'league' } });
+    expect(f.prisma.fixture.findMany.mock.calls[0][0].where).toEqual({
+      tournament: { AND: [{ leagueId: 'league' }, { visibility: { not: 'PRIVATE' } }] },
+    });
   });
 
   it('returns only a small version envelope when the schedule has not changed', async () => {

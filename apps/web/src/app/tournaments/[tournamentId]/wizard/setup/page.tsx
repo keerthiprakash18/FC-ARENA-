@@ -27,6 +27,10 @@ import {
 import {
   TournamentLogoUpload,
 } from '@/components/tournaments/tournament-logo-upload';
+import {
+  fromIstDateTimeLocal,
+  toIstDateTimeLocal,
+} from '@/components/event-cup/event-cup-theme';
 
 import {
   authenticatedRequest,
@@ -115,22 +119,6 @@ interface WizardData {
 
   steps:
     TournamentWizardStep[];
-}
-
-
-function inputDate(
-  value: string | null,
-) {
-  if (!value) {
-    return '';
-  }
-
-  return new Date(value)
-    .toISOString()
-    .slice(
-      0,
-      16,
-    );
 }
 
 
@@ -456,16 +444,16 @@ export default function TournamentSetupPage() {
 
               startAt:
                 startAt
-                  ? new Date(
+                  ? fromIstDateTimeLocal(
                       startAt,
-                    ).toISOString()
+                    ) ?? undefined
                   : undefined,
 
               endAt:
                 endAt
-                  ? new Date(
+                  ? fromIstDateTimeLocal(
                       endAt,
-                    ).toISOString()
+                    ) ?? undefined
                   : undefined,
             }),
         },
@@ -916,6 +904,9 @@ export default function TournamentSetupPage() {
                   Public
                 </option>
               </select>
+              <p className="theme-muted mt-2 text-xs leading-5">
+                Private keeps paid or invite-only cups hidden from ordinary league members and blocks self-registration. League shares with league members; Public enables public links and discovery.
+              </p>
             </div>
 
 
@@ -959,7 +950,11 @@ export default function TournamentSetupPage() {
                  <p className="theme-muted mt-2 text-xs leading-5">
                    Elite Cup is managed by admins. UCL Cup supports Open, Approval Required and Admin Only registration.
                  </p>
-               ) : null}
+               ) : (
+                 <p className="theme-muted mt-2 text-xs leading-5">
+                   For Private cups, self-registration is blocked — use Admin Only and add confirmed players manually.
+                 </p>
+               )}
             </div>
 
           </div>
@@ -969,7 +964,7 @@ export default function TournamentSetupPage() {
 
             <div className="field">
               <label htmlFor="tournament-start">
-                Start Date
+                Start Date (IST)
               </label>
 
               <input
@@ -977,7 +972,7 @@ export default function TournamentSetupPage() {
                 name="startAt"
                 type="datetime-local"
                 defaultValue={
-                  inputDate(
+                  toIstDateTimeLocal(
                     tournament.startAt,
                   )
                 }
@@ -987,7 +982,7 @@ export default function TournamentSetupPage() {
 
             <div className="field">
               <label htmlFor="tournament-end">
-                End Date
+                End Date (IST)
               </label>
 
               <input
@@ -995,7 +990,7 @@ export default function TournamentSetupPage() {
                 name="endAt"
                 type="datetime-local"
                 defaultValue={
-                  inputDate(
+                  toIstDateTimeLocal(
                     tournament.endAt,
                   )
                 }

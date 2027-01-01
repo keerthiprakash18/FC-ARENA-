@@ -11,6 +11,7 @@ import {
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
 import { awardBallonPodiumCoins } from '../experience/coin-economy.js';
 
@@ -92,7 +93,14 @@ export class BallonService {
     private readonly prisma:
       PrismaService,
     @Optional() private readonly cache?: RedisCacheService,
+    @Optional() private readonly authorization?: AuthorizationService,
   ) {}
+
+  private isMissingTableError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const record = error as { code?: unknown; meta?: { code?: unknown } };
+    return record.code === 'P2021' || record.meta?.code === '42P01';
+  }
 
   private async invalidateBallonCache() {
     if (!this.cache) return;
@@ -1179,10 +1187,26 @@ export class BallonService {
       };
     }
 
+    const canView = await this.assertSeasonVisible(userId, season).then(() => true).catch((error) => {
+      if (error instanceof ForbiddenException) return false;
+      throw error;
+    });
+    if (!canView) {
+      return {
+        success: true,
+        data: {
+          season: null,
+        },
+        error: null,
+      };
+    }
+
     const rankings =
       await this.getRankingsData(
         season,
         season.rankingLimit,
+        undefined,
+        userId,
       );
 
     return {
@@ -1217,6 +1241,8 @@ export class BallonService {
       await this.getRankingsData(
         season,
         season.rankingLimit,
+        undefined,
+        userId,
       );
 
     return {
@@ -1270,6 +1296,7 @@ export class BallonService {
         season,
         limit,
         tournamentId,
+        userId,
       );
 
     return {
@@ -1303,6 +1330,9 @@ export class BallonService {
     const rankings =
       await this.getRankingsData(
         season,
+        undefined,
+        undefined,
+        userId,
       );
 
     return {
@@ -1343,6 +1373,9 @@ export class BallonService {
     const rankings =
       await this.getRankingsData(
         season,
+        undefined,
+        undefined,
+        requesterUserId,
       );
 
     const ranking =
@@ -1532,14 +1565,23 @@ export class BallonService {
         {},
       );
 
+    const visibleCurrentSeason = season
+      ? await this.assertSeasonVisible(userId, season).then(() => season).catch((error) => {
+          if (error instanceof ForbiddenException) return null;
+          throw error;
+        })
+      : null;
+
     const currentRankings =
-      season
+      visibleCurrentSeason
         ? await this.getRankingsData(
-            season,
+            visibleCurrentSeason,
             Math.min(
               10,
-              season.rankingLimit,
+              visibleCurrentSeason.rankingLimit,
             ),
+            undefined,
+            userId,
           )
         : null;
 
@@ -1560,30 +1602,23 @@ export class BallonService {
           membership.leagueId,
       );
 
+    const visibilityWhere = memberLeagueIds.length > 0
+      ? this.authorization
+        ? await this.authorization.visibleTournamentWhere(userId, memberLeagueIds)
+        : { visibility: { not: 'PRIVATE' as const } }
+      : null;
+
     const activeAwardTournaments =
       memberLeagueIds.length >
       0
         ? await this.prisma.tournament.findMany({
             where: {
-              leagueId: {
-                in:
-                  memberLeagueIds,
-              },
-
-              mode: {
-                in: [
-                  'SOLO',
-                  'DUO',
-                  'TEAM',
-                ],
-              },
-
-              status: {
-                in: [
-                  'REGISTRATION_CLOSED',
-                  'ACTIVE',
-                ],
-              },
+              AND: [
+                { leagueId: { in: memberLeagueIds } },
+                ...(visibilityWhere ? [visibilityWhere] : []),
+                { mode: { in: ['SOLO', 'DUO', 'TEAM'] } },
+                { status: { in: ['REGISTRATION_CLOSED', 'ACTIVE'] } },
+              ],
             },
 
             select: {
@@ -1615,9 +1650,9 @@ export class BallonService {
 
       data: {
         currentBallon:
-          season
+          visibleCurrentSeason
             ? {
-                season: this.presentSeason(season),
+                season: this.presentSeason(visibleCurrentSeason),
                 rankings:
                   currentRankings,
               }
@@ -1677,24 +1712,31 @@ export class BallonService {
     };
   }
 
-  /** Season scope is authoritative: never expose an unrelated tournament. */
-  private async ballonTournaments(season: any) {
+  /** Season scope is authoritative with explicit precedence; fails closed when empty. */
+  private async ballonTournaments(season: any, viewerUserId?: string) {
     const leagues = this.jsonStringArray(season.eligibleLeagueIds);
     const tournaments = this.jsonStringArray(season.eligibleTournamentIds);
-    const scope: Record<string, unknown>[] = [];
-    if (leagues.length) scope.push({ leagueId: { in: leagues } });
-    if (tournaments.length) scope.push({ id: { in: tournaments } });
+    let scopeWhere: Record<string, unknown>;
+    if (tournaments.length > 0) {
+      scopeWhere = { id: { in: tournaments } };
+    } else if (leagues.length > 0) {
+      scopeWhere = { leagueId: { in: leagues } };
+    } else {
+      return [];
+    }
 
-    return this.prisma.tournament.findMany({
+    const rows = await this.prisma.tournament.findMany({
       where: {
         mode: { in: ['SOLO', 'DUO', 'TEAM'] },
         status: { not: 'CANCELLED' },
-        ...(scope.length ? { OR: scope } : {}),
+        ...scopeWhere,
       },
       select: {
         id: true,
         name: true,
         leagueId: true,
+        visibility: true,
+        createdByUserId: true,
         mode: true,
         teamSize: true,
         competitionFormat: true,
@@ -1703,32 +1745,57 @@ export class BallonService {
         duoGamesPerFixture: true,
       },
     });
+
+    if (!viewerUserId) return rows;
+    const auth = this.authorization ?? new AuthorizationService(this.prisma);
+    const visibilityChecks = await Promise.all(
+      rows.map(async (row) =>
+        row.visibility !== 'PRIVATE' || (await auth.canAccessTournamentVisibility(viewerUserId, row)),
+      ),
+    );
+    return rows.filter((_, index) => visibilityChecks[index]);
   }
 
   private async getRankingsData(
     season: any,
     limit?: number,
     tournamentId?: string,
+    viewerUserId?: string,
   ) {
+    if (viewerUserId && tournamentId && typeof this.prisma.tournament?.findUnique === 'function') {
+      const target = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { id: true, leagueId: true, visibility: true, createdByUserId: true },
+      });
+      if (target?.visibility === 'PRIVATE') {
+        const auth = this.authorization ?? new AuthorizationService(this.prisma);
+        await auth.assertCanAccessTournamentVisibility(viewerUserId, target);
+      }
+    }
     if (this.cache) {
-      const cacheKey = `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}`;
+      const scoped = await this.ballonTournaments(season);
+      const hasPrivate = scoped.some((row) => row.visibility === 'PRIVATE');
+      const cacheKey = hasPrivate && viewerUserId
+        ? `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}:u:${viewerUserId}`
+        : `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}`;
       return this.cache.getOrSetJson(cacheKey, 45, () =>
-        this.computeRankingsData(season, limit, tournamentId),
+        this.computeRankingsData(season, limit, tournamentId, viewerUserId),
       );
     }
-    return this.computeRankingsData(season, limit, tournamentId);
+    return this.computeRankingsData(season, limit, tournamentId, viewerUserId);
   }
 
   private async computeRankingsData(
     season: any,
     limit?: number,
     tournamentId?: string,
+    viewerUserId?: string,
   ) {
     if (
       !tournamentId &&
       (season.status === 'LOCKED' || season.status === 'ARCHIVED')
     ) {
-      const availableTournaments = await this.ballonTournaments(season);
+      const availableTournaments = await this.ballonTournaments(season, viewerUserId);
       const finalRows =
         await this.prisma.ballonFinalRanking.findMany({
           where: {
@@ -1793,6 +1860,7 @@ export class BallonService {
       await this.computeRankings(
         season,
         tournamentId,
+        viewerUserId,
       );
 
     // Tournament drill-down is informational; it must never alter the
@@ -1843,8 +1911,9 @@ export class BallonService {
   private async computeRankings(
     season: any,
     tournamentId?: string,
+    viewerUserId?: string,
   ) {
-    const allTournaments = await this.ballonTournaments(season);
+    const allTournaments = await this.ballonTournaments(season, viewerUserId);
     if (tournamentId && !allTournaments.some((tournament) => tournament.id === tournamentId)) {
       throw new NotFoundException({
         success: false,
@@ -2026,8 +2095,11 @@ export class BallonService {
           select: { matchId: true },
         });
         walkoverMatchIds = new Set(claims.map((c) => c.matchId));
-      } catch {
-        // Safe fallback for pre-migration / test mocks.
+      } catch (error) {
+        if (!this.isMissingTableError(error)) {
+          throw error;
+        }
+        // Safe fallback for pre-migration / missing event_campaign_walkover_claims table.
       }
     }
     const inWindow = walkoverMatchIds.size > 0
@@ -3514,6 +3586,29 @@ export class BallonService {
         season.status,
       )
     ) {
+      const eligibleTournamentIds = this.jsonStringArray(season.eligibleTournamentIds);
+      if (eligibleTournamentIds.length > 0 && typeof this.prisma.tournament?.findMany === 'function') {
+        const scoped = await this.prisma.tournament.findMany({
+          where: { id: { in: eligibleTournamentIds } },
+          select: { id: true, leagueId: true, visibility: true, createdByUserId: true },
+        });
+        if (scoped.length > 0 && scoped.every((t) => t.visibility === 'PRIVATE')) {
+          const auth = this.authorization ?? new AuthorizationService(this.prisma);
+          const checks = await Promise.all(
+            scoped.map((t) => auth.canAccessTournamentVisibility(userId, t)),
+          );
+          if (!checks.some(Boolean)) {
+            throw new ForbiddenException({
+              success: false,
+              data: null,
+              error: {
+                code: 'PRIVATE_BALLON_SEASON',
+                message: 'This Ballon season is restricted to private tournament participants and organizers.',
+              },
+            });
+          }
+        }
+      }
       return;
     }
 

@@ -93,6 +93,50 @@ function replaceWholeToken(text: string, needle: string, replacement: string): s
   return text.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'g'), replacement);
 }
 
+const INTEGRITY_AUDIT_PII_KEYS = new Set([
+  'fullName',
+  'inGameName',
+  'email',
+  'phoneNumber',
+  'username',
+  'entryName',
+  'playerName',
+  'actorName',
+  'reason',
+  'revocationNote',
+  'note',
+]);
+
+function redactIntegrityAuditJson(
+  value: Prisma.JsonValue,
+  piiNeedles: ReadonlyArray<{ needle: string; replacement: string }>,
+): Prisma.JsonValue {
+  if (typeof value === 'string') {
+    let next = value;
+    for (const { needle, replacement } of piiNeedles) {
+      if (needle && next.includes(needle)) {
+        next = replaceWholeToken(next, needle, replacement);
+      }
+    }
+    return next;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactIntegrityAuditJson(item, piiNeedles));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, Prisma.JsonValue> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (INTEGRITY_AUDIT_PII_KEYS.has(key) && typeof item === 'string') {
+        out[key] = '[redacted]';
+      } else {
+        out[key] = redactIntegrityAuditJson(item as Prisma.JsonValue, piiNeedles);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -715,22 +759,55 @@ export class AuthService {
           ],
         },
         select: {
-          imagePath:
-            true,
+          id: true,
+          imagePath: true,
+          submittedByUserId: true,
+          homeMatchedUserId: true,
+          awayMatchedUserId: true,
+          rawText: true,
+          failureReason: true,
+          resultSubmission: {
+            select: {
+              id: true,
+              status: true,
+            },
+          },
         },
       });
 
     /*
      * Remote profile-image deletion stays fail-closed BEFORE the database
      * transaction commits so account deletion aborts cleanly with 503 if the
-     * media provider does not confirm erasure. Local OCR files are still
-     * removed only after DB commit so a failed/aborted transaction never
-     * destroys local evidence while the account remains active.
+     * media provider does not confirm erasure. Only unlink OCR screenshots
+     * owned by the deleted user when they are not referenced by
+     * pending/confirmed ResultSubmissions; never destroy an opponent's
+     * evidence file when deleting a matched user. Local OCR unlinking runs
+     * strictly AFTER the database transaction commits so a failed/aborted
+     * transaction never destroys local evidence while the account remains active.
      */
-    const ocrArtifactPaths = ocrArtifacts.map((artifact) => artifact.imagePath);
+    const protectedOcrStatuses = new Set(['PENDING_VERIFICATION', 'CONFIRMED']);
+    const unlinkableOcrArtifacts = ocrArtifacts.filter(
+      (artifact) =>
+        artifact.submittedByUserId === userId &&
+        !protectedOcrStatuses.has(artifact.resultSubmission?.status ?? ''),
+    );
+    const retainedOcrArtifacts = ocrArtifacts.filter(
+      (artifact) =>
+        artifact.submittedByUserId !== userId ||
+        protectedOcrStatuses.has(artifact.resultSubmission?.status ?? ''),
+    );
+    const unlinkableOcrIds = unlinkableOcrArtifacts.map((artifact) => artifact.id);
+    const ocrArtifactPaths = unlinkableOcrArtifacts.map((artifact) => artifact.imagePath);
     if (user.player?.profileImageUrl && user.player.id) {
       await this.removeDeletedAccountProfileImage(user.player.id);
     }
+    const piiNeedles = [
+      { needle: user.email, replacement: anonymousEmail },
+      { needle: user.fullName, replacement: anonymousName },
+      ...(oldInGameName ? [{ needle: oldInGameName, replacement: anonymousInGameName }] : []),
+      ...(oldPlayerCode ? [{ needle: oldPlayerCode, replacement: anonymousPlayerCode }] : []),
+      ...(user.phoneNumber ? [{ needle: user.phoneNumber, replacement: '[redacted]' }] : []),
+    ].filter((entry) => entry.needle && entry.needle.trim().length > 0);
 
     const randomPassword =
       await bcrypt.hash(
@@ -929,40 +1006,61 @@ export class AuthService {
           },
         });
 
-        await tx.ocrExtraction.updateMany({
-          where: {
-            OR: [
-              {
-                submittedByUserId:
-                  userId,
-              },
-              {
-                homeMatchedUserId:
-                  userId,
-              },
-              {
-                awayMatchedUserId:
-                  userId,
-              },
-            ],
-          },
-          data: {
-            imagePath:
-              'redacted://account-deletion',
-            rawText:
-              null,
-            detectedHomeName:
-              null,
-            detectedAwayName:
-              null,
-            homeMatchedUserId:
-              null,
-            awayMatchedUserId:
-              null,
-            failureReason:
-              null,
-          },
-        });
+        if (unlinkableOcrIds.length > 0) {
+          await tx.ocrExtraction.updateMany({
+            where: {
+              id: { in: unlinkableOcrIds },
+            },
+            data: {
+              imagePath:
+                'redacted://account-deletion',
+              rawText:
+                null,
+              detectedHomeName:
+                null,
+              detectedAwayName:
+                null,
+              homeMatchedUserId:
+                null,
+              awayMatchedUserId:
+                null,
+              failureReason:
+                null,
+            },
+          });
+        }
+
+        for (const artifact of retainedOcrArtifacts) {
+          const data: Prisma.OcrExtractionUpdateInput = {};
+          if (artifact.homeMatchedUserId === userId) {
+            data.homeMatchedUser = { disconnect: true };
+            data.detectedHomeName = null;
+          }
+          if (artifact.awayMatchedUserId === userId) {
+            data.awayMatchedUser = { disconnect: true };
+            data.detectedAwayName = null;
+          }
+          if (artifact.rawText) {
+            let nextRaw = artifact.rawText;
+            for (const { needle, replacement } of piiNeedles) {
+              nextRaw = replaceWholeToken(nextRaw, needle, replacement);
+            }
+            if (nextRaw !== artifact.rawText) data.rawText = nextRaw;
+          }
+          if (artifact.failureReason) {
+            let nextReason = artifact.failureReason;
+            for (const { needle, replacement } of piiNeedles) {
+              nextReason = replaceWholeToken(nextReason, needle, replacement);
+            }
+            if (nextReason !== artifact.failureReason) data.failureReason = nextReason;
+          }
+          if (Object.keys(data).length > 0) {
+            await tx.ocrExtraction.update({
+              where: { id: artifact.id },
+              data,
+            });
+          }
+        }
 
         await tx.achievement.updateMany({
           where: {
@@ -999,10 +1097,18 @@ export class AuthService {
             'ACCOUNT_DELETION',
         };
 
+        const integrityActionFilter: Prisma.AuditLogWhereInput = {
+          OR: [
+            { action: { in: ['TOURNAMENT_PLAYER_REPLACED', 'FANTASY_ROUND_DEADLINE_EXTENDED'] } },
+            { action: { startsWith: 'TOURNAMENT_STANDING_ADJUSTMENT_' } },
+          ],
+        };
+
         await tx.auditLog.updateMany({
           where: {
             actorUserId:
               userId,
+            NOT: integrityActionFilter,
           },
           data: {
             actorUserId:
@@ -1015,6 +1121,42 @@ export class AuthService {
               redactedMetadata,
           },
         });
+
+        const integrityAuditRows = await tx.auditLog.findMany({
+          where: {
+            actorUserId: userId,
+            ...integrityActionFilter,
+          },
+          select: {
+            id: true,
+            action: true,
+            metadata: true,
+            beforeData: true,
+            afterData: true,
+          },
+        });
+
+        for (const row of integrityAuditRows) {
+          const nextBefore = row.beforeData !== null
+            ? (redactIntegrityAuditJson(row.beforeData, piiNeedles) as Prisma.InputJsonValue)
+            : Prisma.DbNull;
+          const nextAfter = row.afterData !== null
+            ? (redactIntegrityAuditJson(row.afterData, piiNeedles) as Prisma.InputJsonValue)
+            : Prisma.DbNull;
+          const nextMetadata =
+            row.action === 'FANTASY_ROUND_DEADLINE_EXTENDED' && row.metadata !== null
+              ? (redactIntegrityAuditJson(row.metadata, piiNeedles) as Prisma.InputJsonValue)
+              : redactedMetadata;
+          await tx.auditLog.update({
+            where: { id: row.id },
+            data: {
+              actorUserId: null,
+              metadata: nextMetadata,
+              beforeData: nextBefore,
+              afterData: nextAfter,
+            },
+          });
+        }
 
         await tx.auditLog.updateMany({
           where: {

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { FcDialog } from '@/components/fc/fc-dialog';
 import { authenticatedRequest } from '@/lib/auth-client';
+import { claimAutoPopupSlot } from '@/lib/popup-coordinator';
 import { adjacentMonth, cosmeticGlyph, ledgerKindLabel, monthCells, type DailyRewardsData } from '@/lib/daily-rewards';
 import { errorMessage, type ApiData } from '@/lib/player-experience';
 
@@ -12,6 +13,7 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
   const [month,setMonth]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState('');
   const [busy,setBusy]=useState(false),[refreshing,setRefreshing]=useState(false),[earned,setEarned]=useState(false);
   const [promptDay,setPromptDay]=useState(''),[dismissedDay,setDismissedDay]=useState('');
+  const [canAutoOpen,setCanAutoOpen]=useState(false);
   const actionPending=useRef(false),reload=useRef<((force?:boolean)=>Promise<void>)|null>(null),activeOwner=useRef('');
   const revision=useRef(0),scope=useRef(0);
   useEffect(()=>{
@@ -49,12 +51,18 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
     return()=>window.clearTimeout(timer);
   },[data]);
   const today=data?.today;
+  const claimedToday=data?.claimedToday;
   useEffect(()=>{
     if(full||!today)return;
     let dismissed='';
     try{dismissed=sessionStorage.getItem(`fc-arena:daily-prompt:${userId}`)??'';}catch{}
     setDismissedDay(dismissed);setPromptDay(today);
-  },[full,userId,today]);
+    if(!claimedToday&&dismissed!==today){
+      setCanAutoOpen(claimAutoPopupSlot('daily-rewards'));
+    }else{
+      setCanAutoOpen(false);
+    }
+  },[full,userId,today,claimedToday]);
   function dismissPrompt(){
     if(!data)return;
     setDismissedDay(data.today);
@@ -86,7 +94,7 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
   const label=data?new Date(data.calendar.month+'-01T12:00:00Z').toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'}):'';
   const cells=data?monthCells(data.calendar.month):[];
   if(!full)return <FcDialog
-    open={!!data&&!data.claimedToday&&promptDay===data.today&&dismissedDay!==data.today}
+    open={!!data&&canAutoOpen&&!data.claimedToday&&promptDay===data.today&&dismissedDay!==data.today}
     title="Daily check-in" description="Your daily reward is ready. Collect coins and make your player card yours."
     className="daily-rewards daily-check-in-dialog" busy={busy}
     confirmLabel={`Collect today · +${data?.todayReward.totalCoins??10}`} cancelLabel="Not now"
@@ -122,10 +130,13 @@ export function DailyRewards({userId,full=false}:{userId:string;full?:boolean}){
         </div>
         <div className="daily-studio"><span className="daily-eyebrow">ARENA STORE</span><h3>Earn it. Style it.</h3><p className="daily-note">Spend Arena Coins on original card themes and badges. Trophies and 24K Arena Gold can only be earned by winning.</p>
           <Link href="/store" className="daily-store-cta">Open Arena Store · {data.catalog.length} items →</Link>
-          {data.catalog.slice(0, 4).map(item=><article className="daily-cosmetic" key={item.id}><div className={`daily-swatch cosmetic-${item.id}`} aria-hidden="true">{item.kind==='BADGE'?cosmeticGlyph(item.id):'FC'}</div><div><h4>{item.name}</h4><p>{item.description}</p>
-            <button type="button" aria-label={item.equipped?`${item.name} equipped`:item.owned?`Use ${item.name}`:`Unlock ${item.name} for ${item.price} coins`}
-              disabled={busy||item.equipped||(!item.owned&&data.balance<item.price)} onClick={()=>void act(item.owned?'equip':'purchase',item.id)}>
-              {item.equipped?'Equipped ✓':item.owned?'Use':`Unlock · ${item.price} coins`}</button></div></article>)}
+          {data.catalog.slice(0, 4).map(item=>{
+            const price=item.effectivePrice??item.price;
+            return <article className="daily-cosmetic" key={item.id}><div className={`daily-swatch cosmetic-${item.id}`} aria-hidden="true">{item.kind==='BADGE'?cosmeticGlyph(item.id):'FC'}</div><div><h4>{item.name}</h4><p>{item.description}</p>
+            <button type="button" aria-label={item.equipped?`${item.name} equipped`:item.owned?`Use ${item.name}`:`Unlock ${item.name} for ${price} coins`}
+              disabled={busy||item.equipped||(!item.owned&&data.balance<price)} onClick={()=>void act(item.owned?'equip':'purchase',item.id)}>
+              {item.equipped?'Equipped ✓':item.owned?'Use':`Unlock · ${price} coins`}</button></div></article>;
+          })}
           <div className="daily-reset-actions">{data.cosmetics.background!=='CLASSIC'&&<button type="button" disabled={busy} onClick={()=>void act('equip','CLASSIC')}>Use classic background</button>}
             {data.cosmetics.badge&&<button type="button" disabled={busy} onClick={()=>void act('equip','NONE_BADGE')}>Remove cosmetic badge</button>}</div>
         </div>

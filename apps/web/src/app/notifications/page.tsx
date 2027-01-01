@@ -138,6 +138,10 @@ function formatEventTime(value: string) {
   return date.toLocaleString();
 }
 
+function safeHref(href: string | null) {
+  return href?.startsWith('/') && !href.startsWith('//') && !href.includes('\\') ? href : '/notifications';
+}
+
 function notifyBellChanged() {
   window.dispatchEvent(new Event("fc-arena:notifications-changed"));
 }
@@ -565,7 +569,7 @@ export default function NotificationsPage() {
                       <h2 className="theme-text fc-display text-[15px] font-semibold [overflow-wrap:anywhere] sm:text-base">
                         {notification.href ? (
                           <Link
-                            href={notification.href}
+                            href={safeHref(notification.href)}
                             onClick={() => {
                               if (unread) void markAsRead(notification.id);
                             }}

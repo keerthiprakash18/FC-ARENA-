@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
+import { claimAutoPopupSlot } from '@/lib/popup-coordinator';
 import {
   formatIstShort,
   resolveEventTheme,
@@ -54,13 +55,33 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
         } catch {
           // Ignore storage errors in restricted WebViews.
         }
-        setOpen(true);
+        setOpen(claimAutoPopupSlot('event-cup'));
       })
       .catch(() => {
         // Silent fail: popup/banner must never disrupt normal dashboard usage.
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!open || !campaign) return;
+    const storageKey = `fcarena:event-popup:${campaign.id}:v${campaign.popup.version}`;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      try {
+        if (dontShowToday) {
+          window.localStorage.setItem(storageKey, todayKeyIst());
+        } else {
+          window.sessionStorage.setItem(storageKey, 'SESSION');
+        }
+      } catch {
+        // Ignore storage errors.
+      }
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, campaign, dontShowToday]);
 
   if (!campaign) return null;
 
@@ -206,13 +227,16 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
     <>
       {banner}
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-cup-popup-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dismiss(dontShowToday);
+        }}
       >
         <div
-          className="relative w-full max-w-[360px] overflow-hidden rounded-[24px] border border-[#D9B977]/50 shadow-2xl"
+          className="relative my-auto max-h-[92dvh] w-full max-w-[360px] overflow-y-auto rounded-[24px] border border-[#D9B977]/50 shadow-2xl"
           style={{ backgroundColor: '#070C12', color: '#F3F6F5' }}
         >
           {/* Full-bleed Event Poster Header */}
@@ -285,9 +309,19 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
           <div className="px-4 pb-4 pt-2">
             {/* Compact Slot Gauge */}
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold" style={{ color: '#CBD5E1' }}>Slots Filled</span>
+              <span className="font-semibold" style={{ color: '#CBD5E1' }}>
+                {campaign.status === 'LIVE'
+                  ? 'Tournament Status'
+                  : campaign.isFull
+                    ? 'Registration Full'
+                    : 'Slots Filled'}
+              </span>
               <span className="font-extrabold tabular-nums" style={{ color: '#D9B977' }}>
-                {campaign.slotsFilled} / {campaign.slotCap} · {campaign.slotsLeft} left
+                {campaign.status === 'LIVE'
+                  ? `Live · ${campaign.slotsFilled} / ${campaign.slotCap}`
+                  : campaign.isFull
+                    ? `Waitlist · ${campaign.waitlistCount} waiting`
+                    : `${campaign.slotsFilled} / ${campaign.slotCap} · ${campaign.slotsLeft} left`}
               </span>
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/12">
@@ -335,7 +369,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
 
             <Link
               href={`/event-cup?slug=${encodeURIComponent(campaign.slug)}`}
-              onClick={() => dismiss(true)}
+              onClick={() => dismiss(dontShowToday)}
               className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl px-4 text-sm font-extrabold shadow-md transition hover:brightness-105"
               style={{
                 background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)',
@@ -361,7 +395,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
               </label>
               <button
                 type="button"
-                onClick={() => dismiss(true)}
+                onClick={() => dismiss(dontShowToday)}
                 className="min-h-9 px-2 font-semibold underline-offset-2 hover:underline"
                 style={{ color: '#E2E8F0' }}
               >

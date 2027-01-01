@@ -80,6 +80,8 @@ export default function BallonSeasonsPage() {
   ] =
     useState('');
 
+  const [retryCount, setRetryCount] = useState(0);
+
   const [
     filter,
     setFilter,
@@ -144,13 +146,29 @@ export default function BallonSeasonsPage() {
   useEffect(() => {
     let active = true;
     let inFlight = false;
+    let interval: number | undefined;
+    const stopPolling = () => {
+      if (interval !== undefined) {
+        window.clearInterval(interval);
+        interval = undefined;
+      }
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
+    };
     async function loadSeasons() {
       if (!active || inFlight) return;
       inFlight = true;
       try {
         const response = await authenticatedRequest<any>('/ballon/seasons');
         if (active) {
-          setSeasons(response.data.seasons ?? []);
+          const next: Season[] = response.data.seasons ?? [];
+          setSeasons(next);
+          if (
+            next.length > 0 &&
+            next.every((season) => season.status === 'LOCKED' || season.status === 'ARCHIVED')
+          ) {
+            stopPolling();
+          }
           setError('');
         }
       } catch (err) {
@@ -163,16 +181,14 @@ export default function BallonSeasonsPage() {
       if (document.visibilityState === 'visible') void loadSeasons();
     };
     void loadSeasons();
-    const interval = window.setInterval(refreshOnFocus, 10_000);
+    interval = window.setInterval(refreshOnFocus, 10_000);
     window.addEventListener('focus', refreshOnFocus);
     document.addEventListener('visibilitychange', refreshOnFocus);
     return () => {
       active = false;
-      window.clearInterval(interval);
-      window.removeEventListener('focus', refreshOnFocus);
-      document.removeEventListener('visibilitychange', refreshOnFocus);
+      stopPolling();
     };
-  }, []);
+  }, [retryCount]);
 
   const latestWinner = seasons.find(season => season.winner && ['LOCKED', 'ARCHIVED'].includes(season.status));
 
@@ -380,10 +396,15 @@ export default function BallonSeasonsPage() {
       </section>
 
       {error ? (
-        <FcPanel className="border-[var(--theme-danger)]/40 bg-[var(--theme-danger-soft)] p-5 text-sm font-medium text-[var(--theme-danger)]">
-          {
-            error
-          }
+        <FcPanel className="flex flex-wrap items-center justify-between gap-3 border-[var(--theme-danger)]/40 bg-[var(--theme-danger-soft)] p-5 text-sm font-medium text-[var(--theme-danger)]">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="theme-secondary-button min-h-10 rounded-xl border px-4 text-xs font-bold"
+          >
+            Retry
+          </button>
         </FcPanel>
       ) : null}
     </SecondaryFeaturePage>

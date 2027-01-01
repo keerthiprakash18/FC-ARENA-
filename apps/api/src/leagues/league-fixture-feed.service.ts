@@ -1,7 +1,8 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { deduplicateVisibleFixtureRecords } from '../tournaments/fixture-deduplication.js';
 import { groupAdjustmentsByMatch, resolveOfficialMatchScore } from '../results/standing-adjustments.js';
 
@@ -19,7 +20,10 @@ export interface FeedEntry {
 
 @Injectable()
 export class LeagueFixtureFeedService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly authorization?: AuthorizationService,
+  ) {}
 
   async getFeed(userId: string, leagueId: string, knownVersion?: string) {
     if (knownVersion !== undefined && (typeof knownVersion !== 'string' || !/^[a-f0-9]{24}$/.test(knownVersion))) {
@@ -32,10 +36,16 @@ export class LeagueFixtureFeedService {
     if (!member) throw new ForbiddenException({ success: false, data: null, error: {
       code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a member of this League.',
     } });
+    const visibilityWhere: Prisma.TournamentWhereInput = this.authorization
+      ? await this.authorization.visibleTournamentWhere(userId, [leagueId])
+      : typeof this.prisma.user?.findUnique === 'function'
+        ? await new AuthorizationService(this.prisma).visibleTournamentWhere(userId, [leagueId])
+        : { visibility: { not: 'PRIVATE' } };
+    const tournamentWhere: Prisma.TournamentWhereInput = { AND: [{ leagueId }, visibilityWhere] };
     const [tournaments, records, adjustmentRows] = await Promise.all([
-      this.prisma.tournament.findMany({ where: { leagueId }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      this.prisma.tournament.findMany({ where: tournamentWhere, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         select: { id: true, name: true, status: true, competitionFormat: true, legType: true } }),
-      this.prisma.fixture.findMany({ where: { tournament: { leagueId } }, orderBy: [{ tournamentId: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],
+      this.prisma.fixture.findMany({ where: { tournament: tournamentWhere }, orderBy: [{ tournamentId: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],
         select: {
           id: true, tournamentId: true, fixtureCode: true, sequence: true, roundNumber: true, roundName: true,
           matchday: true, phase: true, status: true, scheduledAt: true, venue: true, groupId: true,
@@ -47,7 +57,7 @@ export class LeagueFixtureFeedService {
         } }),
       this.prisma.tournamentStandingAdjustment?.findMany
         ? this.prisma.tournamentStandingAdjustment.findMany({
-            where: { tournament: { leagueId }, revokedAt: null },
+            where: { tournament: tournamentWhere, revokedAt: null },
             select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
           })
         : Promise.resolve([]),

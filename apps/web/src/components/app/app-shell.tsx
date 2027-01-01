@@ -28,6 +28,7 @@ import {
   logoutCurrentUser,
   type CurrentUser,
 } from '@/lib/auth-client';
+import { resetAutoPopupSlot } from '@/lib/popup-coordinator';
 
 import {
   FC_ARENA_LOGO_DATA_URI,
@@ -691,6 +692,7 @@ export function AppShell({
       // The local access session is cleared by logoutCurrentUser even when
       // the remote cookie request fails, so still leave the protected UI.
     } finally {
+      resetAutoPopupSlot();
       router.replace('/login');
       router.refresh();
       setLoggingOut(

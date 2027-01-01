@@ -14,9 +14,11 @@ import {
   resolveEventTheme,
   type EventCampaignSummary,
 } from '@/components/event-cup/event-cup-theme';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 import { apiRequest } from '@/lib/api';
+import { copyToClipboard } from '@/lib/clipboard';
 import type { EventCupCardData, EventCupCardKind } from '@/lib/event-cup-cards';
 
 interface HubPayload {
@@ -117,6 +119,7 @@ function EventCupHubInner() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [hub, setHub] = useState<HubPayload | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
+  const [leaderboardError, setLeaderboardError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -165,7 +168,7 @@ function EventCupHubInner() {
         targetSlug = activeRes.data.campaign.slug;
       }
 
-      const [hubRes, lbRes] = await Promise.all([
+      const [hubRes, lbSettled] = await Promise.all([
         current
           ? authenticatedRequest<{ data: HubPayload }>(
               `/event-cup/campaigns/${encodeURIComponent(targetSlug)}/me`,
@@ -178,11 +181,22 @@ function EventCupHubInner() {
         apiRequest<{ data: LeaderboardPayload }>(
           `/event-cup/campaigns/${encodeURIComponent(targetSlug)}/leaderboard`,
           { signal },
-        ).catch(() => null),
+        )
+          .then((r) => ({ ok: true as const, data: r.data }))
+          .catch((err) => ({
+            ok: false as const,
+            error: err instanceof Error ? err.message : 'Unable to load referral leaderboard.',
+          })),
       ]);
       if (signal?.aborted) return;
       setHub(hubRes.data);
-      setLeaderboard(lbRes?.data ?? null);
+      if (lbSettled.ok) {
+        setLeaderboard(lbSettled.data);
+        setLeaderboardError('');
+      } else {
+        setLeaderboard(null);
+        setLeaderboardError(lbSettled.error);
+      }
     } catch (err) {
       if (!signal?.aborted) {
         setError(err instanceof Error ? err.message : 'Unable to load Event Cup.');
@@ -239,6 +253,13 @@ function EventCupHubInner() {
 
   async function handleWithdraw() {
     if (!campaign || busy) return;
+    const confirmed = await confirmAction({
+      title: 'Withdraw from Event Cup?',
+      description: `Leave "${campaign.name}"? Your slot will be released immediately and given to the waitlist if applicable.`,
+      confirmLabel: 'Withdraw',
+      destructive: true,
+    });
+    if (!confirmed) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -260,6 +281,7 @@ function EventCupHubInner() {
     if (!campaign || busy) return;
     setBusy(true);
     setNotice('');
+    setError('');
     try {
       await authenticatedRequest(
         `/event-cup/campaigns/${encodeURIComponent(campaign.slug)}/alert-opt-in`,
@@ -293,6 +315,11 @@ function EventCupHubInner() {
   async function submitMatchClaim(e: FormEvent) {
     e.preventDefault();
     if (!campaign || !claimMatchId || busy) return;
+    const trimmedShot = claimScreenshot.trim();
+    if (claimKind === 'WALKOVER' && trimmedShot && !/^https:\/\/\S+/i.test(trimmedShot)) {
+      setError('Screenshot proof link must start with https://');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -305,9 +332,7 @@ function EventCupHubInner() {
         method: 'POST',
         body: JSON.stringify({
           reason: claimReason.trim(),
-          ...(claimKind === 'WALKOVER' && claimScreenshot.trim()
-            ? { screenshotUrl: claimScreenshot.trim() }
-            : {}),
+          ...(claimKind === 'WALKOVER' && trimmedShot ? { screenshotUrl: trimmedShot } : {}),
         }),
       });
       setNotice(
@@ -318,6 +343,7 @@ function EventCupHubInner() {
       setClaimMatchId(null);
       setClaimReason('');
       setClaimScreenshot('');
+      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit request.');
     } finally {
@@ -357,11 +383,13 @@ function EventCupHubInner() {
     campaign.slotCap > 0
       ? Math.min(100, Math.round((campaign.slotsFilled / campaign.slotCap) * 100))
       : 0;
+  const isDraft = campaign.status === 'DRAFT';
+  const isArchived = campaign.status === 'ARCHIVED';
   const isOpen = campaign.status === 'OPEN' && !hub?.registrationClosed;
   const isDrawing = campaign.status === 'OPEN' && Boolean(hub?.registrationClosed);
   const isLive = campaign.status === 'LIVE';
   const isDone = campaign.status === 'COMPLETED';
-  const activeStageIndex = isOpen || isDrawing ? 0 : isLive ? 1 : 3;
+  const activeStageIndex = isDraft || isArchived ? -1 : isOpen || isDrawing ? 0 : isLive ? 1 : 3;
   const stages =
     campaign.competitionFormat === 'SINGLE_ELIMINATION'
       ? [
@@ -458,15 +486,19 @@ function EventCupHubInner() {
                 style={{ backgroundColor: 'rgba(6,78,59,0.58)', color: '#A7F3D0' }}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                {isOpen
-                  ? campaign.isFull
-                    ? 'Full · Waitlist'
-                    : 'Open Now'
-                  : isDrawing
-                    ? 'Draw Soon'
-                    : isLive
-                      ? 'Live'
-                      : 'Completed'}
+                {isDraft
+                  ? 'Draft'
+                  : isArchived
+                    ? 'Archived'
+                    : isOpen
+                      ? campaign.isFull
+                        ? 'Full · Waitlist'
+                        : 'Open Now'
+                      : isDrawing
+                        ? 'Draw Soon'
+                        : isLive
+                          ? 'Live'
+                          : 'Completed'}
               </span>
               <span
                 className="rounded-full border border-[#D9B977]/50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] backdrop-blur-sm"
@@ -635,10 +667,18 @@ function EventCupHubInner() {
                   const msg = buildEventShareMessage(campaign);
                   if (typeof navigator !== 'undefined' && navigator.share) {
                     void navigator.share({ title: campaign.name, text: msg, url: shareUrl }).catch(() => {
-                      void navigator.clipboard.writeText(msg).then(() => setNotice('Invite link & schedule copied!'));
+                      void copyToClipboard(msg).then((ok) =>
+                        ok
+                          ? setNotice('Invite link & schedule copied!')
+                          : setError('Could not copy automatically.'),
+                      );
                     });
-                  } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    void navigator.clipboard.writeText(msg).then(() => setNotice('Invite link & schedule copied!'));
+                  } else {
+                    void copyToClipboard(msg).then((ok) =>
+                      ok
+                        ? setNotice('Invite link & schedule copied!')
+                        : setError('Could not copy automatically.'),
+                    );
                   }
                 }}
                 className="inline-flex min-h-10 items-center rounded-full border border-[#D9B977]/55 px-3.5 text-xs font-extrabold"
@@ -699,8 +739,8 @@ function EventCupHubInner() {
           className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] p-2"
         >
           {stages.map((st, idx) => {
-            const active = idx === activeStageIndex;
-            const past = idx < activeStageIndex;
+            const active = activeStageIndex >= 0 && idx === activeStageIndex;
+            const past = activeStageIndex >= 0 && idx < activeStageIndex;
             return (
               <div
                 key={st.key}
@@ -742,7 +782,7 @@ function EventCupHubInner() {
                 type="button"
                 aria-selected={selected}
                 onClick={() => setActiveTab(t.key)}
-                className={`min-h-10 rounded-xl px-1.5 text-[11px] font-extrabold transition sm:text-xs ${
+                className={`flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-extrabold transition sm:flex-row sm:gap-1 sm:px-1.5 sm:text-xs ${
                   selected ? '' : 'text-[var(--theme-text-secondary)] hover:text-[var(--theme-text)]'
                 }`}
                 style={
@@ -751,9 +791,17 @@ function EventCupHubInner() {
                     : undefined
                 }
               >
-                {t.label}
+                <span className="truncate">{t.label}</span>
                 {t.count !== undefined && t.count > 0 ? (
-                  <span className="ml-1 hidden tabular-nums opacity-80 sm:inline">({t.count})</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none tabular-nums ${
+                      selected
+                        ? 'bg-black/15 text-[#0B141E]'
+                        : 'bg-[var(--theme-elevated)] text-[var(--theme-text-secondary)]'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
                 ) : null}
               </button>
             );
@@ -945,6 +993,10 @@ function EventCupHubInner() {
                               <button
                                 type="button"
                                 onClick={() => {
+                                  if (claimMatchId !== m.matchId || claimKind !== 'WALKOVER') {
+                                    setClaimReason('');
+                                    setClaimScreenshot('');
+                                  }
                                   setClaimMatchId(m.matchId);
                                   setClaimKind('WALKOVER');
                                 }}
@@ -955,6 +1007,10 @@ function EventCupHubInner() {
                               <button
                                 type="button"
                                 onClick={() => {
+                                  if (claimMatchId !== m.matchId || claimKind !== 'EXTENSION') {
+                                    setClaimReason('');
+                                    setClaimScreenshot('');
+                                  }
                                   setClaimMatchId(m.matchId);
                                   setClaimKind('EXTENSION');
                                 }}
@@ -980,7 +1036,16 @@ function EventCupHubInner() {
                       <h3 className="text-sm font-bold" style={{ color: '#D9B977' }}>
                         {claimKind === 'WALKOVER' ? 'Submit No-Show Walkover Claim' : 'Request +6h Extension'}
                       </h3>
-                      <button type="button" onClick={() => setClaimMatchId(null)} className="min-h-9 px-2 text-xs" style={{ color: '#CBD5E1' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClaimMatchId(null);
+                          setClaimReason('');
+                          setClaimScreenshot('');
+                        }}
+                        className="min-h-9 px-2 text-xs"
+                        style={{ color: '#CBD5E1' }}
+                      >
                         Cancel
                       </button>
                     </div>
@@ -1184,6 +1249,14 @@ function EventCupHubInner() {
         ) : null}
 
         {/* TAB 4: REFERRALS */}
+        {activeTab === 'REFERRALS' && !leaderboard ? (
+          <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-5 text-center">
+            <FcErrorState
+              message={leaderboardError || 'Referral leaderboard is currently unavailable.'}
+              onRetry={() => void loadAll()}
+            />
+          </section>
+        ) : null}
         {activeTab === 'REFERRALS' && leaderboard ? (
           <section className="rounded-[20px] border border-[var(--theme-border)] bg-[var(--theme-surface)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1250,7 +1323,11 @@ function EventCupHubInner() {
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(trackedLink).then(() => setNotice('Tracked referral link copied!'));
+                      void copyToClipboard(trackedLink).then((ok) =>
+                        ok
+                          ? setNotice('Tracked referral link copied!')
+                          : setError('Could not copy automatically.'),
+                      );
                     }}
                     className="min-h-10 rounded-xl px-4 text-xs font-extrabold"
                     style={{ background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)', color: '#0B141E' }}

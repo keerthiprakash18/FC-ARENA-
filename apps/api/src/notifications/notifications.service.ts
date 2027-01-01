@@ -423,6 +423,7 @@ export class NotificationsService {
         ? this.prisma.user.findUnique({
             where: { id: userId },
             select: {
+              role: true,
               notificationPreferences: true,
               dateOfBirth: true,
               fullName: true,
@@ -634,6 +635,7 @@ export class NotificationsService {
           league: {
             select: {
               name: true,
+              creatorUserId: true,
             },
           },
         },
@@ -668,6 +670,30 @@ export class NotificationsService {
           },
         });
 
+      const privateTournamentIds = tournaments
+        .filter((tournament) => tournament.visibility === 'PRIVATE')
+        .map((tournament) => tournament.id);
+      const isSuperAdmin = userRow?.role === 'SUPER_ADMIN';
+      const [myTournamentAdminRows, myRegistrationRows] =
+        privateTournamentIds.length > 0 && !isSuperAdmin
+          ? await Promise.all([
+              typeof this.prisma.tournamentAdmin?.findMany === 'function'
+                ? this.prisma.tournamentAdmin.findMany({
+                    where: { userId, tournamentId: { in: privateTournamentIds } },
+                    select: { tournamentId: true },
+                  })
+                : Promise.resolve([]),
+              typeof this.prisma.tournamentRegistrationMember?.findMany === 'function'
+                ? this.prisma.tournamentRegistrationMember.findMany({
+                    where: { userId, tournamentId: { in: privateTournamentIds } },
+                    select: { tournamentId: true },
+                  })
+                : Promise.resolve([]),
+            ])
+          : [[], []];
+      const myTournamentAdminIds = new Set(myTournamentAdminRows.map((row) => row.tournamentId));
+      const myRegisteredTournamentIds = new Set(myRegistrationRows.map((row) => row.tournamentId));
+
       for (
         const tournament
         of tournaments
@@ -679,6 +705,19 @@ export class NotificationsService {
 
         if (!membership) {
           continue;
+        }
+
+        if (tournament.visibility === 'PRIVATE') {
+          const canViewPrivate =
+            isSuperAdmin ||
+            tournament.createdByUserId === userId ||
+            adminLeagueIds.includes(tournament.leagueId) ||
+            membership.league?.creatorUserId === userId ||
+            myTournamentAdminIds.has(tournament.id) ||
+            myRegisteredTournamentIds.has(tournament.id);
+          if (!canViewPrivate) {
+            continue;
+          }
         }
 
         if (
@@ -751,7 +790,9 @@ export class NotificationsService {
         if (
           tournament.status ===
             'COMPLETED' &&
-          tournament.completedAt
+          tournament.completedAt &&
+          tournament.completedAt >=
+            membership.joinedAt
         ) {
           pendingInputs.push(
             {

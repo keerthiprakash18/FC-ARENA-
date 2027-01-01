@@ -521,6 +521,7 @@ function MatchRoom() {
     const timer = window.setInterval(() => {
       if (pending || navigator.onLine === false || document.visibilityState === 'hidden') return;
       pending = true;
+      setChatRefreshKey((k) => k + 1);
       void refreshMatchCenter(controller.signal).catch(() => {}).finally(() => { pending = false; });
     }, 15_000);
     return () => { controller.abort(); window.clearInterval(timer); };
@@ -641,8 +642,6 @@ function MatchRoom() {
         body: JSON.stringify({ ...payload, ...readPenaltyScores(data) }),
       });
 
-      draft.clear();
-      setMessage("Result received. Waiting for admin verification.");
       if (isLeagueAdmin) {
         const confirmedResponse = await authenticatedRequest<{
           success: true;
@@ -656,6 +655,7 @@ function MatchRoom() {
           method: "POST",
         });
 
+        draft.clear();
         setMessage(
           `${confirmedResponse.data.message} Player career stats and standings are now updated.`,
         );
@@ -664,6 +664,7 @@ function MatchRoom() {
 
         await refreshMatchCenter();
       } else {
+        draft.clear();
         setMessage(response.data.message);
 
         formElement.reset();
@@ -795,8 +796,6 @@ function MatchRoom() {
         }),
       });
 
-      draft.clear();
-      setMessage("Result received. Waiting for admin verification.");
       if (isLeagueAdmin) {
         const confirmedResponse = await authenticatedRequest<{
           success: true;
@@ -810,12 +809,14 @@ function MatchRoom() {
           method: "POST",
         });
 
+        draft.clear();
         setMessage(
           `${confirmedResponse.data.message} The reviewed scores are now reflected in standings and player career statistics.`,
         );
 
         await refreshMatchCenter();
       } else {
+        draft.clear();
         setMessage(response.data.message);
 
         await Promise.all([loadLatestOcr(), loadResults()]);

@@ -391,16 +391,20 @@ export function minClubCapCost(
   return picked === size ? total : null;
 }
 
+export const MIN_COST_INDETERMINATE = 'INDETERMINATE' as const;
+
 /**
  * Jointly computes the minimum valid squad cost respecting both formation limits
  * and max-players-per-club caps (used to prevent impossible rounds from opening).
+ * Returns 'INDETERMINATE' if MAX_SEARCH_STEPS is exceeded without finding a valid
+ * squad, so callers do not silently drop maxPlayersPerClub.
  */
 export function minConstrainedSquadCost(
   assets: Array<{ price: number; available: boolean; position?: FantasyPosition; registrationId?: string }>,
   size: number,
   formation?: FantasyFormation,
   maxPerClub?: number,
-): number | null {
+): number | null | typeof MIN_COST_INDETERMINATE {
   const usable = assets
     .filter(a => a.available && (!formation || Boolean(a.position)))
     .sort((a, b) => a.price - b.price);
@@ -424,10 +428,14 @@ export function minConstrainedSquadCost(
   }
   const MAX_SEARCH_STEPS = 50_000;
   let steps = 0;
+  let hitStepLimit = false;
   let best = Infinity;
   const search = (idx: number, picked: number, cost: number) => {
     if (cost >= best) return;
-    if (++steps > MAX_SEARCH_STEPS) return;
+    if (++steps > MAX_SEARCH_STEPS) {
+      hitStepLimit = true;
+      return;
+    }
     const need = size - picked;
     if (need === 0) {
       if (FANTASY_POSITIONS.every(p => posCounts[p] >= formation[p].min)) best = cost;
@@ -470,7 +478,7 @@ export function minConstrainedSquadCost(
     search(idx + 1, picked, cost);
   };
   search(0, 0, 0);
-  return Number.isFinite(best) ? best : null;
+  return Number.isFinite(best) ? best : hitStepLimit ? MIN_COST_INDETERMINATE : null;
 }
 
 export function validateSelection(assetIds: string[], captain: string, vice: string, size: number,

@@ -477,5 +477,78 @@ describe(
       expect(payload.android.notification.color).toBe('#D9B977');
       expect(payload.android.notification.visibility).toBe('public');
     });
+
+    it('marks DM and Match Chat alerts private, respects quiet hours, and advances lastSyncedAt after sync', async () => {
+      send.mockClear();
+      const order: string[] = [];
+      const dmNotification = {
+        id: 'notif-dm-1',
+        userId: 'user-1',
+        type: 'MATCH_REMINDER',
+        title: 'Message from Rival',
+        message: 'Private text',
+        href: '/messages?peer=rival',
+        entityType: 'DirectMessage',
+        entityId: 'dm-1',
+        dedupeKey: 'user-1:dm:rival:user-1:1',
+        createdAt: new Date(),
+      };
+      const chatNotification = {
+        id: 'notif-chat-1',
+        userId: 'user-1',
+        type: 'MATCH_REMINDER',
+        title: 'Match chat · Rival',
+        message: 'Ready?',
+        href: '/matches/m-1',
+        entityType: 'MatchChatMessage',
+        entityId: 'chat-1',
+        dedupeKey: 'user-1:match-chat:m-1:1',
+        createdAt: new Date(),
+      };
+      const device = { id: 'dev-1', userId: 'user-1', sessionId: 'sess-1', token: 'fcm-token-12345678901234567890', enabledAt: new Date(Date.now() - 60_000) };
+      const prisma: any = {
+        pushDevice: {
+          findMany: vi.fn().mockResolvedValue([device]),
+          findFirst: vi.fn().mockResolvedValue(device),
+          updateMany: vi.fn(async () => { order.push('update-lastSyncedAt'); return { count: 1 }; }),
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        user: {
+          findMany: vi.fn().mockResolvedValue([{ id: 'user-1', notificationPreferences: { quietHours: { enabled: false, startHour: 22, endHour: 7 } } }]),
+        },
+        notification: {
+          findMany: vi.fn().mockResolvedValue([dmNotification, chatNotification]),
+        },
+        pushDelivery: {
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+      const syncForUser = vi.fn(async () => { order.push('syncForUser'); });
+      const service = new PushService(prisma, { syncForUser } as any);
+      (service as any).app = {};
+      await service.tick();
+
+      expect(order).toEqual(['syncForUser', 'update-lastSyncedAt']);
+      expect(send).toHaveBeenCalledTimes(2);
+      for (const call of send.mock.calls) {
+        expect(call[0].android.priority).toBe('normal');
+        expect(call[0].android.notification.visibility).toBe('private');
+      }
+
+      // Now verify quiet hours suppress DM/MatchChat notifications
+      send.mockClear();
+      prisma.user.findMany.mockResolvedValueOnce([
+        { id: 'user-1', notificationPreferences: { quietHours: { enabled: true, startHour: 0, endHour: 0 } } },
+      ]);
+      // Active quiet hours for the full day using a 0..24 wrap? startHour === endHour isn't active in all impls; pick always-active window around current IST hour
+      const istHour = (new Date().getUTCHours() + 5 + Math.floor((new Date().getUTCMinutes() + 30) / 60)) % 24;
+      prisma.user.findMany.mockReset();
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'user-1', notificationPreferences: { quietHours: { enabled: true, startHour: istHour, endHour: (istHour + 2) % 24 } } },
+      ]);
+      await service.tick();
+      expect(send).not.toHaveBeenCalled();
+    });
   },
 );

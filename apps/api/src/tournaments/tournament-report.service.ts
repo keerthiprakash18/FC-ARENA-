@@ -1,5 +1,6 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { AchievementsService } from '../achievements/achievements.service.js';
 import { ResultsService } from '../results/results.service.js';
 import { calculateResultDelta } from '../results/result-outcome.js';
@@ -34,17 +35,26 @@ const player = (user: PublicUser): ReportPlayer => ({ id: user.id, name: user.pl
 
 @Injectable()
 export class TournamentReportService {
-  constructor(private readonly prisma: PrismaService, private readonly achievements: AchievementsService, private readonly results: ResultsService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly achievements: AchievementsService,
+    private readonly results: ResultsService,
+    @Optional() private readonly authorization?: AuthorizationService,
+  ) {}
 
   private async metadata(userId: string, tournamentId: string, requireComplete = true) {
     const tournament = await this.prisma.tournament.findUnique({ where: { id: tournamentId }, select: {
-      id: true, leagueId: true, name: true, code: true, description: true, logoUrl: true, mode: true, format: true,
+      id: true, leagueId: true, visibility: true, createdByUserId: true, name: true, code: true, description: true, logoUrl: true, mode: true, format: true,
       competitionFormat: true, groupMode: true, legType: true, teamSize: true, duoAggregateEnabled: true, status: true, startAt: true, endAt: true,
       completedAt: true, league: { select: { id: true, name: true, code: true, logoUrl: true } },
     } });
     if (!tournament) throw new NotFoundException({ success: false, data: null, error: { code: 'TOURNAMENT_NOT_FOUND', message: 'Tournament could not be found.' } });
     const membership = await this.prisma.leagueMember.findUnique({ where: { leagueId_userId: { leagueId: tournament.leagueId, userId } }, select: { id: true } });
     if (!membership) throw new ForbiddenException({ success: false, data: null, error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a member of this League to view its report.' } });
+    if (tournament.visibility === 'PRIVATE') {
+      const auth = this.authorization ?? new AuthorizationService(this.prisma);
+      await auth.assertCanAccessTournamentVisibility(userId, tournament);
+    }
     if (requireComplete && tournament.status !== 'COMPLETED') throw new ConflictException({ success: false, data: null, error: { code: 'TOURNAMENT_REPORT_NOT_READY', message: 'The full report is available after this tournament is completed.' } });
     return tournament;
   }

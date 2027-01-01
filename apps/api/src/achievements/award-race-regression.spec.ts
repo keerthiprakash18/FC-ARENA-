@@ -36,7 +36,8 @@ describe('consistent live award race positions', () => {
       playerTournamentStatistic: { findMany: vi.fn().mockResolvedValue(rows.map(row => ({ ...row,
         user: { fullName: row.userId, player: null } }))) },
     };
-    const service = new AchievementsService(prisma, {} as any);
+    const authz: any = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+    const service = new AchievementsService(prisma, authz);
     vi.spyOn(service as any, 'buildTournamentAwardMetrics').mockResolvedValue(rows);
     const response = await service.getTournamentAwardRaces('a', 'cup');
     expect(response.data.goldenBoot.map(row => [row.userId, row.position])).toEqual([['a', 1], ['b', 1], ['c', 3]]);
@@ -54,7 +55,8 @@ describe('consistent live award race positions', () => {
         ...row, user: { fullName: row.userId, player: null },
       }))) },
     };
-    const service = new AchievementsService(prisma, {} as any);
+    const authz: any = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+    const service = new AchievementsService(prisma, authz);
     vi.spyOn(service as any, 'buildTournamentAwardMetrics').mockResolvedValue(rows);
     const response = await service.getTournamentAwardRaces('member', 'cup');
     for (const race of [response.data.goldenBoot, response.data.goldenGlove, response.data.playerOfTournament]) {

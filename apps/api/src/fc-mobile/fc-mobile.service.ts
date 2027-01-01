@@ -160,13 +160,18 @@ export class FcMobileService {
 
   async listPlayers(filters: { q?: string; program?: string; position?: string; sort?: 'ovr' | 'name' } = {}) {
     const now = Date.now();
-    if (!this.playersCache || this.playersCache.expiresAt <= now) {
+    const isStale = !this.playersCache || this.playersCache.expiresAt <= now;
+    if (isStale) {
       if (!this.playersRefreshPromise) {
         this.playersRefreshPromise = this.refreshPlayersCache().finally(() => {
           this.playersRefreshPromise = null;
         });
       }
-      await this.playersRefreshPromise;
+      if (!this.playersCache) {
+        await this.playersRefreshPromise;
+      } else {
+        void this.playersRefreshPromise.catch(() => {});
+      }
     }
     const cache = this.playersCache ?? {
       expiresAt: now,
@@ -386,7 +391,7 @@ export class FcMobileService {
     const response = await this.prisma.$transactionWithRetry(
       async (tx) => {
         const item = await tx.fcMobileItem.findUnique({ where: { id: itemId } });
-        if (!item || item.status === 'HIDDEN') {
+        if (!item || item.status !== 'PUBLISHED') {
           throw new NotFoundException('FC Mobile item could not be found.');
         }
         const existing = await tx.fcMobileItemVote.findUnique({
@@ -433,7 +438,9 @@ export class FcMobileService {
           },
           select: { votesWorked: true, votesExpired: true },
         });
-        const shouldHide = shouldAutoHideByVotes(updated.votesWorked, updated.votesExpired);
+        const shouldHide =
+          item.type === 'REDEEM_CODE' &&
+          shouldAutoHideByVotes(updated.votesWorked, updated.votesExpired);
         if (shouldHide) {
           await tx.fcMobileItem.update({
             where: { id: itemId },
@@ -643,11 +650,19 @@ export class FcMobileService {
       !rawSummary.toLowerCase().includes(rawTitle.toLowerCase())
         ? `${rawTitle} — ${rawSummary}`.slice(0, 280)
         : rawSummary;
-    const parseDate = (raw?: string | null) => {
-      if (!raw) return null;
+    const parseDate = (raw?: string | null, label = 'Date') => {
+      if (raw === undefined || raw === null || raw === '') return null;
       const d = new Date(raw);
-      return Number.isNaN(d.getTime()) ? null : d;
+      if (Number.isNaN(d.getTime())) {
+        throw new BadRequestException(`${label} must be a valid ISO date string.`);
+      }
+      return d;
     };
+    const parsedStartsAt = parseDate(input.startsAt, 'Start date');
+    const parsedEndsAt = parseDate(input.endsAt, 'End date');
+    if (parsedStartsAt && parsedEndsAt && parsedStartsAt.getTime() > parsedEndsAt.getTime()) {
+      throw new BadRequestException('Start date must be on or before end date.');
+    }
     const sourceHash = computeSourceHash(safeUrl, title, redeemCode);
     const keyRewards = (input.keyRewards ?? []).map((r) => sanitizeSummary(r).slice(0, 60)).filter(Boolean).slice(0, 5);
     const now = new Date();
@@ -667,8 +682,8 @@ export class FcMobileService {
           summary,
           keyRewards,
           redeemCode,
-          startsAt: parseDate(input.startsAt) ?? existing.startsAt ?? now,
-          endsAt: parseDate(input.endsAt),
+          startsAt: parsedStartsAt ?? existing.startsAt ?? now,
+          endsAt: parsedEndsAt,
           sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
           sourceUrl: safeUrl,
         },
@@ -685,8 +700,8 @@ export class FcMobileService {
             summary,
             keyRewards,
             redeemCode,
-            startsAt: parseDate(input.startsAt) ?? now,
-            endsAt: parseDate(input.endsAt),
+            startsAt: parsedStartsAt ?? now,
+            endsAt: parsedEndsAt,
             sourceLabel: sanitizeSummary(input.sourceLabel).slice(0, 80) || 'Official Source',
             sourceUrl: safeUrl,
           },
@@ -739,7 +754,7 @@ export class FcMobileService {
                   href,
                   entityType: 'FC_MOBILE_ITEM',
                   entityId: item.id,
-                  dedupeKey: `fc-mobile-alert:${item.id}`,
+                  dedupeKey: `fc-mobile-code:${item.id}`,
                   eventAt: now,
                 })
                 .then(() => {

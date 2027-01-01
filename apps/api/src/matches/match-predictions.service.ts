@@ -5,9 +5,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { COIN_ECONOMY, creditArenaCoinsIdempotent } from '../experience/coin-economy.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import type { CreateMatchPredictionDto, PredictionPick } from './dto/match-prediction.dto.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,7 +53,10 @@ function resolveSideName(registration: SideRegistrationLike, fallback: string): 
 export class MatchPredictionsService {
   private readonly logger = new Logger(MatchPredictionsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly authorization?: AuthorizationService,
+  ) {}
 
   private async getAccessibleTournamentWhere(userId: string, db = this.prisma) {
     const memberships = await db.leagueMember.findMany({
@@ -62,14 +67,16 @@ export class MatchPredictionsService {
     return {
       OR: [
         { visibility: 'PUBLIC' as const },
-        ...(leagueIds.length > 0 ? [{ leagueId: { in: leagueIds } }] : []),
+        ...(leagueIds.length > 0
+          ? [{ leagueId: { in: leagueIds }, visibility: { not: 'PRIVATE' as const } }]
+          : []),
       ],
     };
   }
 
   private async assertTournamentAccess(
     userId: string,
-    tournament: { leagueId: string; visibility: string },
+    tournament: { id: string; leagueId: string; visibility: string; createdByUserId?: string | null },
     db: Pick<PrismaService, 'leagueMember'> = this.prisma,
   ) {
     if (tournament.visibility === 'PUBLIC') return;
@@ -79,6 +86,12 @@ export class MatchPredictionsService {
     });
     if (!membership) {
       throw new ForbiddenException('You must be a member of this league to access match predictions.');
+    }
+    if (tournament.visibility === 'PRIVATE') {
+      const auth = db === this.prisma && this.authorization
+        ? this.authorization
+        : new AuthorizationService(db as unknown as PrismaService);
+      await auth.assertCanAccessTournamentVisibility(userId, tournament);
     }
   }
 
@@ -95,7 +108,7 @@ export class MatchPredictionsService {
         id: true,
         status: true,
         confirmedResultSubmissionId: true,
-        tournament: { select: { id: true, name: true, leagueId: true, visibility: true } },
+        tournament: { select: { id: true, name: true, leagueId: true, visibility: true, createdByUserId: true } },
         fixture: {
           select: {
             scheduledAt: true,

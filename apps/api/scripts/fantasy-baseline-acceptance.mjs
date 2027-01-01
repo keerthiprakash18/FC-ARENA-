@@ -88,7 +88,7 @@ try {
   const tournament = await db.tournament.create({ data: { leagueId: owned.league, createdByUserId: admin,
     name: `Baseline ${run}`, code: `BT${run}`, mode: 'SOLO', format: 'ROUND_ROBIN', competitionFormat: 'CUSTOM_MANUAL',
     status: 'REGISTRATION_CLOSED', maxEntries: 2, teamSize: 1,
-  } });
+  }, select: { id: true, name: true } });
   owned.tournament = tournament.id;
   const registrations = [];
   for (const userId of [home, away]) registrations.push(await db.tournamentRegistration.create({ data: {
@@ -117,7 +117,7 @@ try {
 } catch (error) { failure = error; }
 finally {
   try {
-    if (owned.tournament) await db.tournament.delete({ where: { id: owned.tournament } });
+    if (owned.tournament) await db.tournament.delete({ where: { id: owned.tournament }, select: { id: true } });
     if (owned.league) await db.league.delete({ where: { id: owned.league } });
     await db.auditLog.deleteMany({ where: { actorUserId: { in: owned.users } } });
     await db.user.deleteMany({ where: { id: { in: owned.users } } });

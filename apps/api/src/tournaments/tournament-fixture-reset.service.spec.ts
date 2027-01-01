@@ -84,6 +84,7 @@ describe('tournament fixture reset safety', () => {
     expect(tx.fixture.deleteMany).toHaveBeenCalledWith({ where: { tournamentId: 't-1' } });
     expect(tx.tournament.update).toHaveBeenCalledWith({
       where: { id: 't-1' },
+      select: { id: true },
       data: { status: 'REGISTRATION_CLOSED', fixturesGeneratedAt: null, fixturesPublishedAt: null, wizardStep: 'GROUPS' },
     });
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
@@ -100,6 +101,7 @@ describe('tournament fixture reset safety', () => {
     await service.reset('admin', 't-1', 'INTERNATIONAL FRIENDLIES');
     expect(tx.tournament.update).toHaveBeenCalledWith({
       where: { id: 't-1' },
+      select: { id: true },
       data: { status: 'REGISTRATION_CLOSED', fixturesGeneratedAt: null, fixturesPublishedAt: null, wizardStep: 'FIXTURE_SETTINGS' },
     });
   });
@@ -157,7 +159,7 @@ describe('tournament fixture reset safety', () => {
     expect(tx.tournamentGroup.deleteMany).toHaveBeenCalledWith({ where: { tournamentId: 't-1' } });
     expect(tx.tournamentStanding.deleteMany).toHaveBeenCalledWith({ where: { tournamentId: 't-1' } });
     expect(tx.tournament.update).toHaveBeenCalledWith({
-      where: { id: 't-1' }, data: {
+      where: { id: 't-1' }, select: { id: true }, data: {
         status: 'REGISTRATION_CLOSED', fixturesGeneratedAt: null,
         fixturesPublishedAt: null, qualifiersPerGroup: null,
         playoffQualifiersTotal: null, wizardStep: 'GROUPS',

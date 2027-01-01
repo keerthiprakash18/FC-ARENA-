@@ -32,6 +32,7 @@ import {
 import { TournamentNavigation } from "@/components/tournaments/tournament-navigation";
 import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixture-start';
 import { AdminPromoKit } from '@/components/share/admin-promo-kit';
+import { WhatsappGroupCard } from '@/components/tournaments/whatsapp-group-card';
 import type { EntryLimitTournament } from '@/components/tournaments/tournament-entry-limit';
 
 import {
@@ -46,6 +47,7 @@ interface Tournament extends EntryLimitTournament {
   name: string;
   code: string;
   logoUrl?: string | null;
+  whatsappGroupUrl?: string | null;
   description: string | null;
   mode: string;
   format: string;
@@ -276,6 +278,14 @@ export default function TournamentOverviewPage() {
         ><div className="premium-hero-tags"><span>{competitionLabel(tournament.status)}</span><span>{tournament.visibility === 'PRIVATE' ? 'Private' : tournament.visibility === 'PUBLIC' ? 'Public' : 'League'}</span><span>{tournament.registrationMode === 'OPEN' ? 'Open' : tournament.registrationMode === 'APPROVAL' ? 'Approval' : 'Admin Only'}</span><span>{tournament.competitionFormat === 'GROUP_STAGE_KNOCKOUT' && groups.length === 0 && tournament.playoffSource === 'OVERALL_STANDINGS' ? 'League + Playoffs' : competitionLabel(tournament.competitionFormat || tournament.format)}</span><span>{tournament.mode}</span><span>{tournament.registeredEntries ?? tournament.approvedEntries} registered · {tournament.pendingEntries ?? 0} pending</span>{tournament.startAt ? <span>{new Date(tournament.startAt).toLocaleDateString()}</span> : null}</div></PremiumHero>
 
         <TournamentNavigation tournamentId={tournamentId} />
+        {tournament.whatsappGroupUrl ? (
+          <WhatsappGroupCard
+            url={tournament.whatsappGroupUrl}
+            title={`Join ${tournament.name} WhatsApp Group`}
+            subtitle="Only approved players and admins see this invite link. Please keep it inside the tournament."
+            compact
+          />
+        ) : null}
         <TournamentRegistrationSummary tournament={tournament} />
         {supportError ? <div role="status" className="theme-panel rounded-xl border p-4 text-sm">{supportError} <button type="button" className="font-bold underline" onClick={initialLoad.retry}>Retry details</button></div> : null}
         <TournamentFormatOverview

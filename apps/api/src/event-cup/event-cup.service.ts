@@ -35,6 +35,7 @@ import {
   slugifyCampaign,
   validateEventScheduleDates,
 } from './event-cup.helpers.js';
+import { normalizeWhatsappGroupUrl, safeWhatsappGroupUrl } from '../security/whatsapp-group-url.js';
 
 interface LockedCampaignRow {
   id: string;
@@ -43,6 +44,7 @@ interface LockedCampaignRow {
   status: string;
   slotCap: number;
   registrationDeadlineAt: Date | null;
+  whatsappGroupUrl?: string | null;
 }
 
 @Injectable()
@@ -415,6 +417,10 @@ export class EventCupService {
       data: {
         campaign: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
         myEntry,
+        myWhatsappGroupUrl:
+          myEntry?.status === 'CONFIRMED'
+            ? safeWhatsappGroupUrl(campaign.whatsappGroupUrl)
+            : null,
       },
       error: null,
     };
@@ -451,7 +457,7 @@ export class EventCupService {
 
   async getCampaignHub(slug: string, viewerUserId?: string) {
     const campaign = await this.getCampaignBySlug(slug, false);
-    const [counts, ballonSeason, myEntry, optIn, myMatches, pendingMatchesCount, verifiedMatchesCount, confirmedEntries] =
+    const [counts, ballonSeason, myEntry, viewerAccount, optIn, myMatches, pendingMatchesCount, verifiedMatchesCount, confirmedEntries] =
       await Promise.all([
         this.entryCounts(campaign.id),
         this.findLinkedBallonSeason(campaign.tournament.leagueId, campaign.tournament.id),
@@ -467,6 +473,12 @@ export class EventCupService {
                   },
                 },
               },
+            })
+          : null,
+        viewerUserId
+          ? this.prisma.user.findUnique({
+              where: { id: viewerUserId },
+              select: { role: true, status: true },
             })
           : null,
         viewerUserId
@@ -632,11 +644,21 @@ export class EventCupService {
       };
     });
 
+    const isSuperAdmin =
+      viewerAccount?.status === 'ACTIVE' && viewerAccount.role === 'SUPER_ADMIN';
+    const isConfirmed = myEntry?.status === 'CONFIRMED';
+    const whatsappGroupUrl =
+      isSuperAdmin || isConfirmed
+        ? safeWhatsappGroupUrl(campaign.whatsappGroupUrl)
+        : null;
+
     return {
       success: true,
       data: {
         campaign: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
         registrationClosed: campaign.status === 'OPEN' && campaign.tournament.status !== 'REGISTRATION_OPEN',
+        whatsappGroupUrl,
+        whatsappGroupAdminPreview: Boolean(whatsappGroupUrl && isSuperAdmin && !isConfirmed),
         progress: {
           matchesVerified: verifiedMatchesCount,
           matchesPending: pendingMatchesCount,
@@ -718,7 +740,7 @@ export class EventCupService {
     try {
       const result = await this.prisma.$transaction(async (tx) => {
         const lockedRows = await tx.$queryRaw<LockedCampaignRow[]>(Prisma.sql`
-          SELECT id, "tournamentId", slug, status, "slotCap", "registrationDeadlineAt"
+          SELECT id, "tournamentId", slug, status, "slotCap", "registrationDeadlineAt", "whatsappGroupUrl"
           FROM "event_campaigns"
           WHERE slug = ${cleanedSlug}
           FOR UPDATE
@@ -766,7 +788,12 @@ export class EventCupService {
             where: { campaignId_idempotencyKey: { campaignId: campaign.id, idempotencyKey } },
           });
           if (sameKey) {
-            return { entry: sameKey, idempotent: true, tournamentId: campaign.tournamentId };
+            return {
+              entry: sameKey,
+              idempotent: true,
+              tournamentId: campaign.tournamentId,
+              whatsappGroupUrl: campaign.whatsappGroupUrl ?? null,
+            };
           }
         }
 
@@ -783,7 +810,12 @@ export class EventCupService {
             });
           }
           if (existingEntry.status === 'CONFIRMED' || existingEntry.status === 'WAITLISTED') {
-            return { entry: existingEntry, idempotent: true, tournamentId: campaign.tournamentId };
+            return {
+              entry: existingEntry,
+              idempotent: true,
+              tournamentId: campaign.tournamentId,
+              whatsappGroupUrl: campaign.whatsappGroupUrl ?? null,
+            };
           }
         }
 
@@ -946,7 +978,12 @@ export class EventCupService {
           update: {},
         });
 
-        return { entry, idempotent: false, tournamentId: campaign.tournamentId };
+        return {
+          entry,
+          idempotent: false,
+          tournamentId: campaign.tournamentId,
+          whatsappGroupUrl: campaign.whatsappGroupUrl ?? null,
+        };
       });
 
       const counts = await this.entryCounts(result.entry.campaignId);
@@ -954,6 +991,10 @@ export class EventCupService {
         success: true,
         data: {
           idempotent: result.idempotent,
+          whatsappGroupUrl:
+            result.entry.status === 'CONFIRMED'
+              ? safeWhatsappGroupUrl(result.whatsappGroupUrl)
+              : null,
           entry: {
             status: result.entry.status,
             slotNumber: result.entry.slotNumber,
@@ -1700,6 +1741,7 @@ export class EventCupService {
         }
         return {
           ...this.serializeCampaignSummary(row, { ...counts, optedIn: row._count.alertOptIns, ballonSeason }),
+          whatsappGroupUrl: safeWhatsappGroupUrl(row.whatsappGroupUrl),
           pendingClaimsCount: row._count.walkoverClaims,
           fixtureCount,
           completedMatchesCount,
@@ -1725,6 +1767,7 @@ export class EventCupService {
     const slug = slugTaken ? `${baseSlug}-${Date.now().toString(36).slice(-4)}` : baseSlug;
     const tCode = `EC-${slug.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10)}-${Math.floor(100 + Math.random() * 899)}`;
 
+    const whatsappGroupUrl = normalizeWhatsappGroupUrl(dto.whatsappGroupUrl);
     const slotCap = dto.slotCap ?? 32;
     const windowHours = dto.matchWindowHours ?? 24;
     const registrationDeadlineAt = dto.registrationDeadlineAt ? new Date(dto.registrationDeadlineAt) : null;
@@ -1809,6 +1852,7 @@ export class EventCupService {
           }) as unknown as Prisma.InputJsonValue,
           popupEnabled: dto.popupEnabled ?? false,
           bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null,
+          whatsappGroupUrl,
         },
       });
       return { ...campaign, tournament };
@@ -1819,6 +1863,7 @@ export class EventCupService {
       data: {
         campaign: {
           ...this.serializeCampaignSummary(created, { confirmed: 0, waitlisted: 0, optedIn: 0 }),
+          whatsappGroupUrl: safeWhatsappGroupUrl(created.whatsappGroupUrl),
           fixtureCount: 0,
           completedMatchesCount: 0,
           canDelete: true,
@@ -1857,6 +1902,11 @@ export class EventCupService {
         });
       }
     }
+
+    const nextWhatsappGroupUrl =
+      dto.whatsappGroupUrl !== undefined
+        ? normalizeWhatsappGroupUrl(dto.whatsappGroupUrl)
+        : undefined;
 
     if (dto.slotCap !== undefined) {
       const confirmedCount = await this.prisma.eventCampaignEntry.count({
@@ -2008,6 +2058,9 @@ export class EventCupService {
           ...(dto.bannerImageUrl !== undefined
             ? { bannerImageUrl: dto.bannerImageUrl ? isSafeHttpsUrl(dto.bannerImageUrl) : null }
             : {}),
+          ...(nextWhatsappGroupUrl !== undefined
+            ? { whatsappGroupUrl: nextWhatsappGroupUrl }
+            : {}),
         },
         include: {
           tournament: {
@@ -2018,7 +2071,16 @@ export class EventCupService {
     });
 
     const counts = await this.entryCounts(id);
-    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+    return {
+      success: true,
+      data: {
+        campaign: {
+          ...this.serializeCampaignSummary(updated, counts),
+          whatsappGroupUrl: safeWhatsappGroupUrl(updated.whatsappGroupUrl),
+        },
+      },
+      error: null,
+    };
   }
 
   async adminDelete(adminUserId: string, id: string) {
@@ -2193,7 +2255,16 @@ export class EventCupService {
       });
     });
     const counts = await this.entryCounts(id);
-    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+    return {
+      success: true,
+      data: {
+        campaign: {
+          ...this.serializeCampaignSummary(updated, counts),
+          whatsappGroupUrl: safeWhatsappGroupUrl(updated.whatsappGroupUrl),
+        },
+      },
+      error: null,
+    };
   }
 
   async adminListEntries(adminUserId: string, id: string, status?: string, q?: string) {
@@ -2443,7 +2514,16 @@ export class EventCupService {
       });
     });
     const counts = await this.entryCounts(id);
-    return { success: true, data: { campaign: this.serializeCampaignSummary(updated, counts) }, error: null };
+    return {
+      success: true,
+      data: {
+        campaign: {
+          ...this.serializeCampaignSummary(updated, counts),
+          whatsappGroupUrl: safeWhatsappGroupUrl(updated.whatsappGroupUrl),
+        },
+      },
+      error: null,
+    };
   }
 
   async adminBroadcastAlert(adminUserId: string, id: string, dto: BroadcastEventAlertDto) {

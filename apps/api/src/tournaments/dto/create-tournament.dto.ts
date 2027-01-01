@@ -117,6 +117,11 @@ export class CreateTournamentDto {
   rules?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  whatsappGroupUrl?: string | null;
+
+  @IsOptional()
   @IsUrl({
     require_protocol: true,
   })

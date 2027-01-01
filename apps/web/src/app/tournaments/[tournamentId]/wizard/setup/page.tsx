@@ -31,6 +31,7 @@ import {
   fromIstDateTimeLocal,
   toIstDateTimeLocal,
 } from '@/components/event-cup/event-cup-theme';
+import { validateWhatsappGroupUrlInput } from '@/lib/whatsapp-group-url';
 
 import {
   authenticatedRequest,
@@ -110,6 +111,7 @@ interface Tournament {
 
   startAt: string | null;
   endAt: string | null;
+  whatsappGroupUrl?: string | null;
 }
 
 
@@ -367,6 +369,18 @@ export default function TournamentSetupPage() {
           ) ?? '',
         );
 
+      const whatsappGroupUrlRaw =
+        String(
+          form.get(
+            'whatsappGroupUrl',
+          ) ?? '',
+        ).trim();
+      const waError = validateWhatsappGroupUrlInput(whatsappGroupUrlRaw);
+      if (waError) {
+        setError(waError);
+        setBusy(false);
+        return;
+      }
 
       await authenticatedRequest(
         `/tournaments/${tournamentId}/setup`,
@@ -455,6 +469,9 @@ export default function TournamentSetupPage() {
                       endAt,
                     ) ?? undefined
                   : undefined,
+
+              whatsappGroupUrl:
+                whatsappGroupUrlRaw || null,
             }),
         },
       );
@@ -999,6 +1016,28 @@ export default function TournamentSetupPage() {
 
           </div>
 
+
+          <div className="field">
+            <label htmlFor="tournament-whatsapp-group">
+              WhatsApp Group / Channel Link (optional)
+            </label>
+
+            <input
+              id="tournament-whatsapp-group"
+              name="whatsappGroupUrl"
+              type="url"
+              maxLength={300}
+              defaultValue={
+                tournament.whatsappGroupUrl ??
+                ''
+              }
+              placeholder="https://chat.whatsapp.com/..."
+              className="rounded-xl border border-[var(--theme-border)] theme-input px-4 py-3 outline-none"
+            />
+            <p className="theme-muted mt-1 text-xs leading-5">
+              Hidden from non-members and pending entries. Only approved players and tournament admins see the 1-tap Join button.
+            </p>
+          </div>
 
           <TournamentLogoUpload
             tournamentId={

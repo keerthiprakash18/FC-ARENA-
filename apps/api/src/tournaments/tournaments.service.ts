@@ -21,6 +21,8 @@ import { assertUniqueEntryName, normalizeEntryName } from './entry-name.js';
 import { memberSlotTimestamp, resolveSquadSlots, squadSlotLabel } from './team-slots.js';
 import { RegistrationNotificationsService } from '../notifications/registration-notifications.service.js';
 import { teamLogoLock } from './team-logo-permission.js';
+import { normalizeWhatsappGroupUrl, safeWhatsappGroupUrl } from '../security/whatsapp-group-url.js';
+import type { UpdateWhatsappGroupDto } from './dto/update-whatsapp-group.dto.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -68,6 +70,8 @@ export class TournamentsService {
           : dto.teamSize ?? 4;
 
     if (studioRequestId && dto.name.trim().length < 3) throw new BadRequestException('Enter a tournament name of at least three characters.');
+
+    const whatsappGroupUrl = normalizeWhatsappGroupUrl(dto.whatsappGroupUrl);
 
     if (dto.mode === 'TEAM' && !dto.teamSize) {
       throw new BadRequestException({
@@ -179,6 +183,8 @@ export class TournamentsService {
           (dto.competitionFormat === 'UCL_CUP'
             ? '/branding/ucl-cup.svg'
             : null),
+
+        whatsappGroupUrl,
 
         startAt:
           dto.startAt
@@ -357,7 +363,7 @@ export class TournamentsService {
       data: {
         tournaments: tournaments.map((tournament) => {
           const total = totals.get(tournament.id) ?? { approved: 0, pending: 0 };
-          return { ...tournament, approvedEntries: total.approved, pendingEntries: total.pending,
+          return { ...tournament, whatsappGroupUrl: undefined, approvedEntries: total.approved, pendingEntries: total.pending,
             registeredEntries: total.approved + total.pending, canManageParticipants: reviewIds.has(tournament.id),
             canManageSettings: editIds.has(tournament.id) };
         }),
@@ -457,12 +463,31 @@ export class TournamentsService {
     );
     const pendingEntries = await this.prisma.tournamentRegistration.count({ where: { tournamentId, status: 'PENDING' } });
     const entryLimitLockedReason = entryLimitLockReason(tournament.status, tournament._count.fixtures);
+    let whatsappGroupUrl: string | null = null;
+    if (tournament.whatsappGroupUrl) {
+      if (canManageTournament) {
+        whatsappGroupUrl = safeWhatsappGroupUrl(tournament.whatsappGroupUrl);
+      } else {
+        const approvedMember = await this.prisma.tournamentRegistrationMember.findFirst({
+          where: {
+            tournamentId,
+            userId,
+            registration: { status: 'APPROVED' },
+          },
+          select: { id: true },
+        });
+        if (approvedMember) {
+          whatsappGroupUrl = safeWhatsappGroupUrl(tournament.whatsappGroupUrl);
+        }
+      }
+    }
 
     return {
       success: true,
       data: {
         tournament: {
           ...tournament,
+          whatsappGroupUrl,
           formatGuide: await loadTournamentFormatGuide(this.prisma, tournamentId),
           approvedEntries:
             tournament._count.registrations,
@@ -964,6 +989,10 @@ export class TournamentsService {
             ? 'Tournament registration approved automatically.'
             : 'Tournament registration submitted for admin approval.',
         registration,
+        whatsappGroupUrl:
+          registration.status === 'APPROVED'
+            ? safeWhatsappGroupUrl(tournament.whatsappGroupUrl)
+            : null,
       },
       error: null,
     };
@@ -1309,6 +1338,9 @@ export class TournamentsService {
       data: {
         message,
         registration: outcome.registration,
+        whatsappGroupUrl: outcome.autoApproved
+          ? safeWhatsappGroupUrl(tournament.whatsappGroupUrl)
+          : null,
         memberCount: outcome.memberCount,
         teamSize: tournament.teamSize,
         isComplete: outcome.isComplete,
@@ -2015,6 +2047,56 @@ export class TournamentsService {
     return { success: true, data: { allowActiveTeamLogoEdits }, error: null };
   }
 
+  async updateWhatsappGroupUrl(
+    userId: string,
+    tournamentId: string,
+    dto: UpdateWhatsappGroupDto,
+  ) {
+    const tournament = await this.getTournamentForAdmin(userId, tournamentId, 'MANAGE_SETTINGS');
+    if (tournament.status === 'CANCELLED') {
+      throw new ConflictException('Cancelled tournaments are read-only.');
+    }
+    const whatsappGroupUrl = normalizeWhatsappGroupUrl(dto.whatsappGroupUrl);
+    await this.prisma.$transactionWithRetry(async (tx) => {
+      const current = await tx.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { status: true, whatsappGroupUrl: true },
+      });
+      if (!current) throw this.tournamentNotFound();
+      if (current.status === 'CANCELLED') {
+        throw new ConflictException('Cancelled tournaments are read-only.');
+      }
+      if (current.whatsappGroupUrl === whatsappGroupUrl) return;
+      await tx.tournament.update({
+        where: { id: tournamentId },
+        data: { whatsappGroupUrl },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: userId,
+          action: 'TOURNAMENT_WHATSAPP_GROUP_UPDATED',
+          targetType: 'Tournament',
+          targetId: tournamentId,
+          scopeType: 'TOURNAMENT',
+          scopeId: tournamentId,
+          beforeData: { configured: Boolean(current.whatsappGroupUrl) },
+          afterData: { configured: Boolean(whatsappGroupUrl) },
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
+
+    return {
+      success: true,
+      data: {
+        whatsappGroupUrl,
+        message: whatsappGroupUrl
+          ? 'WhatsApp group link saved.'
+          : 'WhatsApp group link removed.',
+      },
+      error: null,
+    };
+  }
+
   async prepareFixtures(userId: string, tournamentId: string) {
     await this.getTournamentForAdmin(userId, tournamentId, 'MANAGE_SETTINGS');
     await this.authorizationService.assertCanManageTournamentPermission(userId, tournamentId, 'MANAGE_PARTICIPANTS');
@@ -2163,6 +2245,11 @@ export class TournamentsService {
       });
     }
 
+    const whatsappGroupUrl =
+      dto.whatsappGroupUrl !== undefined
+        ? normalizeWhatsappGroupUrl(dto.whatsappGroupUrl)
+        : undefined;
+
     const updated =
       await this.prisma.$transactionWithRetry(async tx => {
         const current = await tx.tournament.findUnique({ where: { id: tournamentId } });
@@ -2217,6 +2304,8 @@ export class TournamentsService {
                 : undefined
               : dto.logoUrl.trim() ||
                 null,
+
+          ...(whatsappGroupUrl !== undefined ? { whatsappGroupUrl } : {}),
 
           mode:
             dto.mode,

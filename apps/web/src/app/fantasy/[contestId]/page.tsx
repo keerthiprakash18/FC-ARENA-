@@ -51,15 +51,16 @@ export default function FantasyContestPage() {
   const squad = detail.myEntry?.squads.find(item => item.roundId === round?.id);
   const closed = ['COMPLETED', 'CANCELLED'].includes(detail.contest.status);
   return <div className={styles.stack}>
-    <Link href="/fantasy" className={styles.textButton} style={{ justifySelf: 'start' }}>← All fantasy contests</Link>
-    <FcPageHeader eyebrow={`${detail.contest.mode} FANTASY · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={detail.contest.tournamentName}
-      action={<div className={styles.actions}><FcStatusBadge label={detail.contest.status} tone={detail.contest.status === 'OPEN' ? 'emerald' : detail.contest.status === 'PAUSED' ? 'amber' : 'slate'} /><Link href={`/tournaments/${detail.contest.tournamentId}`} className={styles.secondary}>Official tournament →</Link></div>} />
-    <div className={styles.row}><p className={styles.muted}>{detail.contest.managerCount} managers · {detail.contest.budget}M virtual budget · Free to play</p>
-      {detail.rounds.length > 0 && ['squad', 'points', 'leaderboard'].includes(tab) && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={(tab === 'points' || tab === 'leaderboard' ? statsRound?.id : round?.id) ?? ''} onChange={event => { setRoundId(event.target.value); setSavedRound(''); }}>{detail.rounds.map(item => {
-        const label = item.status === 'OPEN' ? 'open for picks' : item.status === 'LOCKED' ? 'live · scoring' : item.status === 'FINALIZED' ? 'completed' : 'draft';
-        return <option key={item.id} value={item.id}>{item.name} · {label}</option>;
-      })}</select></label>}
+    <div className={styles.row} style={{ gap: 8 }}>
+      <Link href="/fantasy" className={styles.textButton}>← All fantasy contests</Link>
+      <Link href={`/tournaments/${detail.contest.tournamentId}`} className={styles.textButton}>Official tournament →</Link>
     </div>
+    <FcPageHeader eyebrow={`${detail.contest.mode} · ${detail.contest.leagueName}`} title={detail.contest.name} subtitle={`${detail.contest.tournamentName} · ${detail.contest.managerCount} managers · ${detail.contest.budget}M`}
+      action={<FcStatusBadge label={detail.contest.status} tone={detail.contest.status === 'OPEN' ? 'emerald' : detail.contest.status === 'PAUSED' ? 'amber' : 'slate'} />} />
+    {detail.rounds.length > 1 && ['squad', 'points', 'leaderboard'].includes(tab) && <label className={styles.field}><span className="sr-only">Fantasy round</span><select aria-label="Fantasy round" value={(tab === 'points' || tab === 'leaderboard' ? statsRound?.id : round?.id) ?? ''} onChange={event => { setRoundId(event.target.value); setSavedRound(''); }}>{detail.rounds.map(item => {
+      const label = item.status === 'OPEN' ? 'open for picks' : item.status === 'LOCKED' ? 'live · scoring' : item.status === 'FINALIZED' ? 'completed' : 'draft';
+      return <option key={item.id} value={item.id}>{item.name} · {label}</option>;
+    })}</select></label>}
     <nav className={styles.tabs} aria-label="Contest views">{tabs.filter(value => value !== 'admin' || detail.permissions.canManage).map(value => <a key={value} href={`#${value}`} aria-current={tab === value ? 'page' : undefined}>{labels[value]}</a>)}</nav>
     {load.refreshError && <p className={styles.notice} role="status">{load.refreshError} <button type="button" className={styles.textButton} onClick={() => void load.reload()}>Retry refresh</button></p>}
     {savedRound && <p className={styles.notice} data-tone="success" role="status">Squad saved for {savedRound}. Your selections can be edited until the round deadline.</p>}

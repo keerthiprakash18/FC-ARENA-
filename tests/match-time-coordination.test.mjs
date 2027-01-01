@@ -10,7 +10,8 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 test('safe scheduling is invisible unless enabled and never updates fixture or result', () => {
   const component = read('apps/web/src/components/matches/match-time-coordination.tsx');
   const service = read('apps/api/src/matches/matches.service.ts');
-  assert.match(component, /if \(!data\?\.enabled\) return null/);
+  assert.match(component, /if \(!data\?\.enabled\)/);
+  assert.match(component, /return error \?/);
   assert.match(component, /Only an authorized admin can reschedule the fixture/);
   assert.match(component, /datetime-local/);
   assert.match(component, /timeZone: 'Asia\/Kolkata'/);

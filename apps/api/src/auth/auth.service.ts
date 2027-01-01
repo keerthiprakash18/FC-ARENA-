@@ -776,12 +776,14 @@ export class AuthService {
       });
 
     /*
-     * Only unlink OCR screenshots owned by the deleted user when they are not
-     * referenced by pending/confirmed ResultSubmissions; never destroy an
-     * opponent's evidence file when deleting a matched user. Both remote
-     * profile-image deletion and local OCR unlinking run strictly AFTER the
-     * database transaction commits so a failed/aborted transaction never
-     * destroys media while the account remains active.
+     * Remote profile-image deletion stays fail-closed BEFORE the database
+     * transaction commits so account deletion aborts cleanly with 503 if the
+     * media provider does not confirm erasure. Only unlink OCR screenshots
+     * owned by the deleted user when they are not referenced by
+     * pending/confirmed ResultSubmissions; never destroy an opponent's
+     * evidence file when deleting a matched user. Local OCR unlinking runs
+     * strictly AFTER the database transaction commits so a failed/aborted
+     * transaction never destroys local evidence while the account remains active.
      */
     const protectedOcrStatuses = new Set(['PENDING_VERIFICATION', 'CONFIRMED']);
     const unlinkableOcrArtifacts = ocrArtifacts.filter(
@@ -796,8 +798,9 @@ export class AuthService {
     );
     const unlinkableOcrIds = unlinkableOcrArtifacts.map((artifact) => artifact.id);
     const ocrArtifactPaths = unlinkableOcrArtifacts.map((artifact) => artifact.imagePath);
-    const deletedPlayerIdToCleanup =
-      user.player?.profileImageUrl && user.player.id ? user.player.id : null;
+    if (user.player?.profileImageUrl && user.player.id) {
+      await this.removeDeletedAccountProfileImage(user.player.id);
+    }
     const piiNeedles = [
       { needle: user.email, replacement: anonymousEmail },
       { needle: user.fullName, replacement: anonymousName },
@@ -1371,16 +1374,6 @@ export class AuthService {
           'Serializable',
       },
     );
-
-    if (deletedPlayerIdToCleanup) {
-      try {
-        await this.removeDeletedAccountProfileImage(deletedPlayerIdToCleanup);
-      } catch (error) {
-        this.logger.warn(
-          `Post-commit profile-image cleanup failed for deleted account ${anonymousTargetId}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
 
     try {
       await this.removeDeletedAccountOcrArtifacts(ocrArtifactPaths);

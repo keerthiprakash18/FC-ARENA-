@@ -369,6 +369,16 @@ def event_cup_baseline_schema(schema):
     prefix,tail=schema.split(EVENT_CUP_MODELS_MARKER,1)
     assert hashlib.sha256(EVENT_CUP_MODELS_MARKER+tail).hexdigest()==EVENT_CUP_MODELS_SHA256,'Event Cup models differ from review'
     return prefix.replace(EVENT_CUP_USER_LINES,b'',1).replace(EVENT_CUP_TOURNAMENT_LINE,b'',1).replace(EVENT_CUP_REGISTRATION_LINE,b'',1).replace(EVENT_CUP_MATCH_LINE,b'',1)
+WHATSAPP_GROUP_URL_MIGRATION='migrations/20270101193000_whatsapp_group_url/migration.sql'
+WHATSAPP_GROUP_URL_MIGRATION_HASH='6729c578f6e0b7929a4351d0ca9333759662d8e9e446cbca4c5ed2291d8e10e5'
+WHATSAPP_GROUP_URL_BASELINE_SCHEMA_HASH=EVENT_CUP_SCHEMA_HASH
+WHATSAPP_GROUP_URL_SCHEMA_HASH='1df9783619b77e5c1a26ba74228578479fd458ec4e5d6898437f43d8104d1388'
+WHATSAPP_GROUP_URL_TOURNAMENT_LINE=b'  whatsappGroupUrl            String?                     @db.VarChar(300)\n'
+WHATSAPP_GROUP_URL_EVENT_LINE=b'  whatsappGroupUrl       String?   @db.VarChar(300)\n'
+def whatsapp_group_url_baseline_schema(schema):
+    assert schema.count(WHATSAPP_GROUP_URL_TOURNAMENT_LINE)==1,'WhatsApp group URL tournament column differs from review'
+    assert schema.count(WHATSAPP_GROUP_URL_EVENT_LINE)==1,'WhatsApp group URL event campaign column differs from review'
+    return schema.replace(WHATSAPP_GROUP_URL_TOURNAMENT_LINE,b'',1).replace(WHATSAPP_GROUP_URL_EVENT_LINE,b'',1)
 STANDING_ADJ_MATCH_LINES=[
  b'  standingAdjustments TournamentStandingAdjustment[]\n',
  b'  matchId           String?   @db.Uuid\n',
@@ -414,7 +424,8 @@ REVIEWED_MIGRATIONS={FANTASY_MIGRATION:FANTASY_MIGRATION_HASH,SOCIAL_MIGRATION:S
  FC_MOBILE_MIGRATION:FC_MOBILE_MIGRATION_HASH,MATCH_CHAT_MIGRATION:MATCH_CHAT_MIGRATION_HASH,
  PREDICTIONS_BOUNTIES_MIGRATION:PREDICTIONS_BOUNTIES_MIGRATION_HASH,
  LEAGUE_CHAT_DM_MIGRATION:LEAGUE_CHAT_DM_MIGRATION_HASH,
- EVENT_CUP_MIGRATION:EVENT_CUP_MIGRATION_HASH}
+ EVENT_CUP_MIGRATION:EVENT_CUP_MIGRATION_HASH,
+ WHATSAPP_GROUP_URL_MIGRATION:WHATSAPP_GROUP_URL_MIGRATION_HASH}
 
 def standing_adjustment_match_baseline_schema(schema):
     adj_marker=b'model TournamentStandingAdjustment {\n'
@@ -519,6 +530,10 @@ def require_schema_parity(previous,runtime,approval=None):
         assert hashlib.sha256(old['schema.prisma']).hexdigest()==EVENT_CUP_BASELINE_SCHEMA_HASH,'Event Cup baseline schema differs from review'
         assert hashlib.sha256(new['schema.prisma']).hexdigest()==EVENT_CUP_SCHEMA_HASH,'Event Cup changed unrelated schema'
         assert event_cup_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'Event Cup migration changed unrelated schema'
+    if migration==WHATSAPP_GROUP_URL_MIGRATION:
+        assert hashlib.sha256(old['schema.prisma']).hexdigest()==WHATSAPP_GROUP_URL_BASELINE_SCHEMA_HASH,'WhatsApp group URL baseline schema differs from review'
+        assert hashlib.sha256(new['schema.prisma']).hexdigest()==WHATSAPP_GROUP_URL_SCHEMA_HASH,'WhatsApp group URL changed unrelated schema'
+        assert whatsapp_group_url_baseline_schema(new['schema.prisma'])==old['schema.prisma'],'WhatsApp group URL migration changed unrelated schema'
     assert approval['status']=='APPLIED_AND_VERIFIED' and approval['approvedBy']=='owner'
     assert approval['baselineRuntime']==str(previous.resolve()) and approval['candidateRuntime']==str(runtime.resolve())
     assert approval['baselineSchemaSha256']==hashlib.sha256(old['schema.prisma']).hexdigest()

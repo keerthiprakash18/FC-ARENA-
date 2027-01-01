@@ -34,6 +34,7 @@ import { UpdateSchedulingSettingsDto } from './dto/update-scheduling-settings.dt
 import { UpdateTournamentSetupDto } from './dto/update-tournament-setup.dto.js';
 import { UpdateEntryLimitDto } from './dto/update-entry-limit.dto.js';
 import { UpdateTeamLogoPermissionDto } from './dto/update-team-logo-permission.dto.js';
+import { UpdateWhatsappGroupDto } from './dto/update-whatsapp-group.dto.js';
 import { UpdateTournamentWizardStepDto } from './dto/update-tournament-wizard-step.dto.js';
 import {
   CloneTournamentDto,
@@ -336,6 +337,15 @@ export class TournamentsController {
     @Body() dto: UpdateTeamLogoPermissionDto,
   ) {
     return this.tournamentsService.updateTeamLogoPermission(request.user.sub, tournamentId, dto.allowActiveTeamLogoEdits);
+  }
+
+  @Patch('tournaments/:tournamentId/whatsapp-group')
+  updateWhatsappGroupUrl(
+    @Req() request: AuthenticatedRequest,
+    @Param('tournamentId') tournamentId: string,
+    @Body() dto: UpdateWhatsappGroupDto,
+  ) {
+    return this.tournamentsService.updateWhatsappGroupUrl(request.user.sub, tournamentId, dto);
   }
 
   @Patch(

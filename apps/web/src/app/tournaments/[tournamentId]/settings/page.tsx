@@ -38,6 +38,7 @@ import {
 import { TournamentEntryLimit, type EntryLimitTournament } from '@/components/tournaments/tournament-entry-limit';
 import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixture-start';
 import { TournamentLogoUpload } from '@/components/tournaments/tournament-logo-upload';
+import { validateWhatsappGroupUrlInput } from '@/lib/whatsapp-group-url';
 
 import {
   authenticatedRequest,
@@ -51,6 +52,7 @@ interface Tournament extends EntryLimitTournament {
   leagueId?: string;
   name: string;
   logoUrl?: string | null;
+  whatsappGroupUrl?: string | null;
   status: string;
   isLeagueAdmin: boolean;
   canManageParticipants?: boolean;
@@ -189,6 +191,8 @@ export default function TournamentSettingsPage() {
     setDeadlineCases,
   ] = useState<DeadlineCase[]>([]);
 
+  const [whatsappUrlInput, setWhatsappUrlInput] = useState('');
+
   useRouteLeague(user?.id, tournament?.leagueId);
 
   async function confirmTournamentName(name: string, title: string) {
@@ -213,6 +217,7 @@ export default function TournamentSettingsPage() {
     setTournament(
       value,
     );
+    setWhatsappUrlInput(value.whatsappGroupUrl ?? '');
 
     if (
       value.canManageParticipants ?? value.isLeagueAdmin
@@ -230,6 +235,37 @@ export default function TournamentSettingsPage() {
     }
 
     return value;
+  }
+
+  async function saveWhatsappGroupUrl(nextRaw: string) {
+    if (!tournament?.canManageSettings || busy) return;
+    const validationError = validateWhatsappGroupUrlInput(nextRaw);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const response = await authenticatedRequest<{
+        data: { whatsappGroupUrl: string | null; message: string };
+      }>(`/tournaments/${tournamentId}/whatsapp-group`, {
+        method: 'PATCH',
+        body: JSON.stringify({ whatsappGroupUrl: nextRaw.trim() || null }),
+      });
+      setTournament((current) =>
+        current?.id === tournamentId
+          ? { ...current, whatsappGroupUrl: response.data.whatsappGroupUrl }
+          : current,
+      );
+      setWhatsappUrlInput(response.data.whatsappGroupUrl ?? '');
+      setMessage(response.data.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save WhatsApp group link.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function changeTeamLogoPermission() {
@@ -863,6 +899,50 @@ export default function TournamentSettingsPage() {
                  setTournament((prev) => (prev ? { ...prev, logoUrl: nextUrl } : prev))
                }
              />
+           )}
+         </FcPanel> : null}
+
+         {tournament.canManageSettings ? <FcPanel className="p-5 sm:p-6">
+           <div className="mb-3">
+             <h2 id="whatsapp-group-link" className="scroll-mt-24 text-base font-bold">WhatsApp group / channel link</h2>
+             <p className="theme-muted mt-1 max-w-xl text-sm leading-6">
+               Optional invite link shown only to approved players and tournament admins. Leave blank to hide.
+             </p>
+           </div>
+           {tournament.status === 'CANCELLED' ? (
+             <p className="theme-muted text-sm">Cancelled tournaments cannot change their WhatsApp link.</p>
+           ) : (
+             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+               <input
+                 type="url"
+                 maxLength={300}
+                 aria-label="WhatsApp group or channel link"
+                 value={whatsappUrlInput}
+                 onChange={(event) => setWhatsappUrlInput(event.target.value)}
+                 placeholder="https://chat.whatsapp.com/..."
+                 className="theme-input min-h-11 flex-1 rounded-xl border px-4 text-sm"
+               />
+               <div className="flex flex-wrap gap-2">
+                 <button
+                   type="button"
+                   disabled={busy}
+                   onClick={() => void saveWhatsappGroupUrl(whatsappUrlInput)}
+                   className="theme-primary-button min-h-11 rounded-xl px-4 text-sm font-bold disabled:opacity-50"
+                 >
+                   Save Link
+                 </button>
+                 {tournament.whatsappGroupUrl || whatsappUrlInput.trim() ? (
+                   <button
+                     type="button"
+                     disabled={busy}
+                     onClick={() => void saveWhatsappGroupUrl('')}
+                     className="theme-secondary-button min-h-11 rounded-xl border px-4 text-sm font-bold disabled:opacity-50"
+                   >
+                     Clear
+                   </button>
+                 ) : null}
+               </div>
+             </div>
            )}
          </FcPanel> : null}
 

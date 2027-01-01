@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } f
 import { AppShell } from '@/components/app/app-shell';
 import { BackHeader } from '@/components/app/back-header';
 import { EventCupCardModal } from '@/components/event-cup/event-cup-card-modal';
+import { WhatsappGroupCard } from '@/components/tournaments/whatsapp-group-card';
 import {
   buildEventShareMessage,
   formatIstShort,
@@ -19,11 +20,14 @@ import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 import { apiRequest } from '@/lib/api';
 import { copyToClipboard } from '@/lib/clipboard';
+import { safeWhatsappGroupUrl } from '@/lib/whatsapp-group-url';
 import type { EventCupCardData, EventCupCardKind } from '@/lib/event-cup-cards';
 
 interface HubPayload {
   campaign: EventCampaignSummary;
   registrationClosed?: boolean;
+  whatsappGroupUrl?: string | null;
+  whatsappGroupAdminPreview?: boolean;
   progress: {
     matchesVerified: number;
     matchesPending: number;
@@ -130,6 +134,10 @@ function EventCupHubInner() {
   const [refTab, setRefTab] = useState<'PLAYERS' | 'CREATORS'>('PLAYERS');
   const [utmSource, setUtmSource] = useState('whatsapp');
   const [cardData, setCardData] = useState<EventCupCardData | null>(null);
+  const [joinedWhatsappModal, setJoinedWhatsappModal] = useState<{
+    slotNumber: number | null;
+    url: string;
+  } | null>(null);
 
   const [claimMatchId, setClaimMatchId] = useState<string | null>(null);
   const [claimKind, setClaimKind] = useState<'WALKOVER' | 'EXTENSION'>('WALKOVER');
@@ -229,7 +237,10 @@ function EventCupHubInner() {
     try {
       const idempotencyKey = `web-${campaign.id}-${user?.id ?? 'anon'}-${Date.now().toString(36)}`;
       const res = await authenticatedRequest<{
-        data: { entry: { status: string; slotNumber: number | null; waitlistOrder: number | null } };
+        data: {
+          entry: { status: string; slotNumber: number | null; waitlistOrder: number | null };
+          whatsappGroupUrl?: string | null;
+        };
       }>(`/event-cup/campaigns/${encodeURIComponent(campaign.slug)}/register`, {
         method: 'POST',
         body: JSON.stringify({
@@ -237,11 +248,17 @@ function EventCupHubInner() {
           idempotencyKey,
         }),
       });
+      const safeWa = safeWhatsappGroupUrl(res.data.whatsappGroupUrl);
       setNotice(
         res.data.entry.status === 'CONFIRMED'
-          ? `Slot #${res.data.entry.slotNumber} confirmed! Save your Entry Pass PNG below.`
+          ? safeWa
+            ? `Slot #${res.data.entry.slotNumber} confirmed! Join the official WhatsApp group or save your Entry Pass PNG.`
+            : `Slot #${res.data.entry.slotNumber} confirmed! Save your Entry Pass PNG below.`
           : `Cup is full — you are Waitlist #${res.data.entry.waitlistOrder}. You will auto-promote FIFO if a slot opens.`,
       );
+      if (res.data.entry.status === 'CONFIRMED' && safeWa) {
+        setJoinedWhatsappModal({ slotNumber: res.data.entry.slotNumber, url: safeWa });
+      }
       setUidInput('');
       await loadAll();
     } catch (err) {
@@ -811,6 +828,16 @@ function EventCupHubInner() {
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'OVERVIEW' ? (
           <div className="space-y-4">
+            {/* Persistent Confirmed-Player WhatsApp Group Join Card */}
+            {hub?.whatsappGroupUrl ? (
+              <WhatsappGroupCard
+                url={hub.whatsappGroupUrl}
+                title={`Join ${campaign.name} WhatsApp Group`}
+                subtitle="Only confirmed players can see this link. Please do not forward it outside the tournament."
+                adminPreview={Boolean(hub.whatsappGroupAdminPreview)}
+              />
+            ) : null}
+
             {/* Winner Prize Delivery Proof */}
             {campaign.proof ? (
               <section className="rounded-[20px] border border-emerald-500/40 bg-[var(--theme-surface)] p-4">
@@ -1410,6 +1437,70 @@ function EventCupHubInner() {
       </div>
 
       {cardData ? <EventCupCardModal card={cardData} onClose={() => setCardData(null)} /> : null}
+      {joinedWhatsappModal ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="joined-wa-title"
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            className="w-full max-w-sm rounded-[24px] border border-[#D9B977]/55 p-5 shadow-2xl"
+            style={{
+              background: 'linear-gradient(165deg, #0C1722 0%, #070C12 100%)',
+              color: '#F3F6F5',
+            }}
+          >
+            <p
+              className="text-[10px] font-extrabold uppercase tracking-[0.16em]"
+              style={{ color: '#6EE7B7' }}
+            >
+              Confirmed Entry
+            </p>
+            <h2
+              id="joined-wa-title"
+              className="mt-1 text-2xl font-black tracking-tight"
+              style={{ color: '#FFFFFF' }}
+            >
+              Slot #{joinedWhatsappModal.slotNumber ?? '—'} Confirmed!
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed" style={{ color: '#CBD5E1' }}>
+              Tap below to join the official WhatsApp group for match schedules, opponent pings, and live updates.
+            </p>
+            <p
+              className="mt-2.5 rounded-xl border border-[#D9B977]/35 px-3 py-2 text-[11px] font-semibold"
+              style={{ backgroundColor: 'rgba(217,185,119,0.1)', color: '#F0D38F' }}
+            >
+              Only for confirmed players — don&apos;t forward outside.
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <a
+                href={joinedWhatsappModal.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setJoinedWhatsappModal(null)}
+                className="flex min-h-11 w-full items-center justify-center rounded-xl px-4 text-sm font-extrabold shadow-md"
+                style={{
+                  background: 'linear-gradient(135deg, #34D399 0%, #10B981 100%)',
+                  color: '#052E16',
+                }}
+              >
+                {joinedWhatsappModal.url.includes('/channel/')
+                  ? 'Open WhatsApp Channel ↗'
+                  : 'Join WhatsApp Group ↗'}
+              </a>
+              <button
+                type="button"
+                onClick={() => setJoinedWhatsappModal(null)}
+                className="min-h-11 w-full rounded-xl border border-white/20 text-xs font-bold"
+                style={{ color: '#CBD5E1' }}
+              >
+                I&apos;ll join later
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </AppShell>
   );
 }

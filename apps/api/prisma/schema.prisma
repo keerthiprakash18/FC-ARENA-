@@ -924,6 +924,7 @@ model Tournament {
   completedAt                 DateTime?
   resultDeadlineHours         Int                         @default(48)
   maxAdmins                   Int?
+  whatsappGroupUrl            String?                     @db.VarChar(300)
 
   league              League                         @relation(fields: [leagueId], references: [id], onDelete: Cascade)
   createdBy           User                           @relation("TournamentCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
@@ -2315,6 +2316,7 @@ model EventCampaign {
   popupEnabled           Boolean   @default(false)
   popupVersion           Int       @default(1)
   bannerImageUrl         String?   @db.VarChar(300)
+  whatsappGroupUrl       String?   @db.VarChar(300)
   winnerName             String?   @db.VarChar(120)
   winnerPlayerCode       String?   @db.VarChar(20)
   finalScoreLabel        String?   @db.VarChar(40)

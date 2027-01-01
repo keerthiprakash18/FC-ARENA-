@@ -16,6 +16,7 @@ import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 import { copyToClipboard } from '@/lib/clipboard';
+import { validateWhatsappGroupUrlInput } from '@/lib/whatsapp-group-url';
 
 interface WalkoverClaimRow {
   id: string;
@@ -122,6 +123,8 @@ export default function AdminEventCupPage() {
   const [editRegCloseIst, setEditRegCloseIst] = useState('');
   const [editStartIst, setEditStartIst] = useState('');
   const [editEndIst, setEditEndIst] = useState('');
+  const [createWhatsappUrl, setCreateWhatsappUrl] = useState('');
+  const [editWhatsappUrl, setEditWhatsappUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -168,6 +171,7 @@ export default function AdminEventCupPage() {
     setEditRegCloseIst(toIstDateTimeLocal(cur.registrationDeadlineAt));
     setEditStartIst(toIstDateTimeLocal(cur.startAt));
     setEditEndIst(toIstDateTimeLocal(cur.endAt));
+    setEditWhatsappUrl(cur.whatsappGroupUrl ?? '');
     lastHydratedIdRef.current = cur.id;
   }, []);
 
@@ -269,6 +273,12 @@ export default function AdminEventCupPage() {
       setBusy(false);
       return;
     }
+    const waError = validateWhatsappGroupUrlInput(createWhatsappUrl);
+    if (waError) {
+      setError(waError);
+      setBusy(false);
+      return;
+    }
     try {
       const createdRes = await authenticatedRequest<{ data: { campaign: EventCampaignSummary } }>('/admin/event-cup', {
         method: 'POST',
@@ -285,6 +295,7 @@ export default function AdminEventCupPage() {
           ...(startIso ? { startAt: startIso } : {}),
           ...(endIso ? { endAt: endIso } : {}),
           ...(selectedLeagueId ? { leagueId: selectedLeagueId } : {}),
+          ...(createWhatsappUrl.trim() ? { whatsappGroupUrl: createWhatsappUrl.trim() } : {}),
           firstPrize: firstPrize.trim(),
           secondPrize: secondPrize.trim(),
           topReferrerPrize: topReferrerPrize.trim(),
@@ -296,6 +307,7 @@ export default function AdminEventCupPage() {
       setCreateRegCloseIst('');
       setCreateStartIst('');
       setCreateEndIst('');
+      setCreateWhatsappUrl('');
       setSelectedId(createdId);
       setNotice('Event Cup created! Copy & share the invite link below, or toggle Show Popup when ready.');
       setStudioTab('ROSTER');
@@ -827,6 +839,17 @@ export default function AdminEventCupPage() {
                   <input value={topReferrerPrize} onChange={(e) => setTopReferrerPrize(e.target.value)} className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm" />
                 </Field>
               </div>
+              <div className="mt-3.5">
+                <Field label="WhatsApp Group / Channel Link (Optional)" hint="Shown ONLY to confirmed players right after joining. Use https://chat.whatsapp.com/... or https://whatsapp.com/channel/...">
+                  <input
+                    type="url"
+                    value={createWhatsappUrl}
+                    onChange={(e) => setCreateWhatsappUrl(e.target.value)}
+                    placeholder="https://chat.whatsapp.com/..."
+                    className="theme-input min-h-11 w-full rounded-xl border px-3 text-sm"
+                  />
+                </Field>
+              </div>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-[var(--theme-text-secondary)]">
                   Starts with Popup OFF so you can check the link &amp; dates before broadcasting to all users.
@@ -1121,6 +1144,69 @@ export default function AdminEventCupPage() {
                   >
                     Save Format / Slots
                   </button>
+                </div>
+              </div>
+
+              {/* Inline WhatsApp Group / Channel Link (Confirmed Players Only) */}
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.14em]" style={{ color: '#6EE7B7' }}>
+                  Confirmed-Player WhatsApp Group / Channel Link
+                </p>
+                <p className="mb-2 text-[11px]" style={{ color: '#94A3B8' }}>
+                  Hidden from public pages &amp; waitlisted users. Only confirmed players see a 1-tap Join button after registration.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="url"
+                    aria-label="WhatsApp group or channel link"
+                    value={editWhatsappUrl}
+                    onChange={(e) => setEditWhatsappUrl(e.target.value)}
+                    placeholder="https://chat.whatsapp.com/..."
+                    className="min-h-10 flex-1 rounded-xl border border-white/20 px-3 text-xs"
+                    style={{ backgroundColor: '#132334', color: '#FFFFFF' }}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        const waError = validateWhatsappGroupUrlInput(editWhatsappUrl);
+                        if (waError) {
+                          setError(waError);
+                          return;
+                        }
+                        void patchCampaign(
+                          { whatsappGroupUrl: editWhatsappUrl.trim() || null },
+                          editWhatsappUrl.trim()
+                            ? 'WhatsApp group link saved for confirmed players.'
+                            : 'WhatsApp group link cleared.',
+                          true,
+                        );
+                      }}
+                      className="min-h-10 rounded-xl px-4 text-xs font-extrabold disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #34D399 0%, #10B981 100%)', color: '#052E16' }}
+                    >
+                      Save Link
+                    </button>
+                    {selected.whatsappGroupUrl || editWhatsappUrl.trim() ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setEditWhatsappUrl('');
+                          void patchCampaign(
+                            { whatsappGroupUrl: null },
+                            'WhatsApp group link cleared.',
+                            true,
+                          );
+                        }}
+                        className="min-h-10 rounded-xl border border-white/25 px-3 text-xs font-bold disabled:opacity-50"
+                        style={{ color: '#FFFFFF' }}
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </div>

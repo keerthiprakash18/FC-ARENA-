@@ -118,6 +118,7 @@ export interface EventCampaignSummary {
   timeline: Array<{ key: string; label: string; window: string; detail: string }>;
   popup: { enabled: boolean; version: number };
   bannerImageUrl: string | null;
+  whatsappGroupUrl?: string | null;
   watchUrl: string;
   proof: {
     winnerName: string | null;

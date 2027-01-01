@@ -44,6 +44,8 @@ import { TournamentFixtureStart } from '@/components/tournaments/tournament-fixt
 import {
   EntryLogoUpload,
 } from '@/components/tournaments/entry-logo-upload';
+import { WhatsappGroupCard } from '@/components/tournaments/whatsapp-group-card';
+import { safeWhatsappGroupUrl } from '@/lib/whatsapp-group-url';
 
 import {
   authenticatedRequest,
@@ -57,6 +59,7 @@ interface Tournament extends EntryLimitTournament {
   id: string;
   name: string;
   code: string;
+  whatsappGroupUrl?: string | null;
   mode: string;
   status: string;
   registrationMode: string;
@@ -148,6 +151,7 @@ interface EntriesResponse {
 interface MutationResponse {
   data: {
     message: string;
+    whatsappGroupUrl?: string | null;
   };
 }
 
@@ -305,6 +309,7 @@ function TournamentRegistrationPageContent() {
 
   const [registrationSaved, setRegistrationSaved] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [approvedWhatsappUrl, setApprovedWhatsappUrl] = useState<string | null>(null);
 
   const [
     busy,
@@ -538,6 +543,8 @@ function TournamentRegistrationPageContent() {
         },
       );
       setMessage(response.data.message);
+      const safeWa = safeWhatsappGroupUrl(response.data.whatsappGroupUrl);
+      if (safeWa) setApprovedWhatsappUrl(safeWa);
       setRegistrationSaved(true);
       setSquadTeamName('');
       setChosenSlotIndex(null);
@@ -671,6 +678,8 @@ function TournamentRegistrationPageContent() {
           .data
           .message,
       );
+      const safeWa = safeWhatsappGroupUrl(response.data.whatsappGroupUrl);
+      if (safeWa) setApprovedWhatsappUrl(safeWa);
       setRegistrationSaved(true);
 
       try {
@@ -1484,9 +1493,19 @@ function TournamentRegistrationPageContent() {
 
             {myRegistration.status ===
             'APPROVED' ? (
-              <p className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-4 text-sm leading-6 text-emerald-800 dark:border-emerald-400/20 dark:text-emerald-300">
-                Approved. Your entry is now eligible for Tournament groups, fixtures, standings and verified match statistics.
-              </p>
+              <div className="mt-4 space-y-3">
+                <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-4 text-sm leading-6 text-emerald-800 dark:border-emerald-400/20 dark:text-emerald-300">
+                  Approved. Your entry is now eligible for Tournament groups, fixtures, standings and verified match statistics.
+                </p>
+                {approvedWhatsappUrl || tournament.whatsappGroupUrl ? (
+                  <WhatsappGroupCard
+                    url={approvedWhatsappUrl || tournament.whatsappGroupUrl}
+                    title={`Join ${tournament.name} WhatsApp Group`}
+                    subtitle="Your spot is approved! Join the tournament group for match coordination and alerts."
+                    compact
+                  />
+                ) : null}
+              </div>
             ) : null}
 
             {editingMyRegistration ? (

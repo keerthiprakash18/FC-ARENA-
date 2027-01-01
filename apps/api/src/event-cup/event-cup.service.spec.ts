@@ -967,4 +967,99 @@ describe('EventCupService invariants', () => {
     expect(JSON.stringify(hub.data.participants)).not.toContain('Secret Legal Name');
     expect(JSON.stringify(hub.data.participants)).not.toContain('RealLegalName');
   });
+
+  it('exposes Event Cup whatsappGroupUrl only to CONFIRMED players and SUPER_ADMIN, never public/waitlisted', async () => {
+    const waUrl = 'https://chat.whatsapp.com/AbCdEfGh123456';
+    const baseCampaign = {
+      id: 'c1',
+      tournamentId: 't1',
+      slug: 's1',
+      editionLabel: 'S1',
+      theme: 'TOTS',
+      status: 'OPEN',
+      slotCap: 64,
+      registrationDeadlineAt: null,
+      windowStartHourIst: 7,
+      matchWindowHours: 24,
+      graceMinutes: 15,
+      walkoverScore: 3,
+      maxExtensionsPerPlayer: 1,
+      firstPrize: 'Pass',
+      secondPrize: 'Code',
+      topReferrerPrize: 'Mini',
+      semiFinalistPerk: null,
+      safetyNotice: 'safe',
+      disclaimerText: 'disc',
+      sponsorEnabled: false,
+      sponsorName: null,
+      sponsorUrl: null,
+      timelineJson: [],
+      popupEnabled: false,
+      popupVersion: 1,
+      bannerImageUrl: null,
+      whatsappGroupUrl: waUrl,
+      winnerName: null,
+      winnerPlayerCode: null,
+      finalScoreLabel: null,
+      prizeRefId: null,
+      prizeDeliveredAt: null,
+      proofVerifiedAt: null,
+      proofNote: null,
+      tournament: {
+        id: 't1',
+        name: 'Cup',
+        code: 'EC1',
+        status: 'REGISTRATION_OPEN',
+        mode: 'SOLO',
+        competitionFormat: 'GROUP_STAGE_KNOCKOUT',
+        leagueId: 'l1',
+        groups: [],
+      },
+    };
+    const makeHubPrisma = (entryStatus: string | null, role = 'USER') => ({
+      eventCampaign: { findUnique: vi.fn().mockResolvedValue(baseCampaign), findFirst: vi.fn().mockResolvedValue(baseCampaign) },
+      eventCampaignEntry: {
+        groupBy: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(
+          entryStatus
+            ? {
+                status: entryStatus,
+                slotNumber: entryStatus === 'CONFIRMED' ? 4 : null,
+                waitlistOrder: entryStatus === 'WAITLISTED' ? 1 : null,
+                maskedGameUid: '••••1234',
+                noShowCount: 0,
+                extensionsUsed: 0,
+                joinedAt: new Date('2027-01-01T00:00:00.000Z'),
+                registration: { id: 'r1', status: 'APPROVED', group: null },
+              }
+            : null,
+        ),
+      },
+      eventCampaignAlertOptIn: { findUnique: vi.fn().mockResolvedValue(null) },
+      user: { findUnique: vi.fn().mockResolvedValue({ role, status: 'ACTIVE' }) },
+      player: { findUnique: vi.fn().mockResolvedValue(null) },
+      match: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
+    });
+
+    const anonHub = await new EventCupService(makeHubPrisma(null) as never).getCampaignHub('s1', undefined);
+    expect(anonHub.data.whatsappGroupUrl).toBeNull();
+    expect(JSON.stringify(anonHub.data.campaign)).not.toContain(waUrl);
+
+    const waitlistHub = await new EventCupService(makeHubPrisma('WAITLISTED') as never).getCampaignHub('s1', 'u-wl');
+    expect(waitlistHub.data.whatsappGroupUrl).toBeNull();
+    const waitlistActive = await new EventCupService(makeHubPrisma('WAITLISTED') as never).getActiveCampaign('u-wl');
+    expect(waitlistActive.data.myWhatsappGroupUrl).toBeNull();
+    expect(JSON.stringify(waitlistActive.data.campaign)).not.toContain(waUrl);
+
+    const confirmedHub = await new EventCupService(makeHubPrisma('CONFIRMED') as never).getCampaignHub('s1', 'u-ok');
+    expect(confirmedHub.data.whatsappGroupUrl).toBe(waUrl);
+    expect(confirmedHub.data.whatsappGroupAdminPreview).toBe(false);
+    const confirmedActive = await new EventCupService(makeHubPrisma('CONFIRMED') as never).getActiveCampaign('u-ok');
+    expect(confirmedActive.data.myWhatsappGroupUrl).toBe(waUrl);
+
+    const adminHub = await new EventCupService(makeHubPrisma(null, 'SUPER_ADMIN') as never).getCampaignHub('s1', 'u-admin');
+    expect(adminHub.data.whatsappGroupUrl).toBe(waUrl);
+    expect(adminHub.data.whatsappGroupAdminPreview).toBe(true);
+  });
 });

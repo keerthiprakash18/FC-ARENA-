@@ -178,6 +178,11 @@ export class CreateEventCampaignDto {
   bannerImageUrl?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  whatsappGroupUrl?: string | null;
+
+  @IsOptional()
   @IsUUID()
   leagueId?: string;
 }
@@ -320,6 +325,11 @@ export class UpdateEventCampaignDto {
   @IsString()
   @MaxLength(300)
   bannerImageUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  whatsappGroupUrl?: string | null;
 }
 
 export class RegisterEventCupDto {

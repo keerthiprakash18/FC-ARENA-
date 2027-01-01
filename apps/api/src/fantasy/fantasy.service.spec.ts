@@ -1689,3 +1689,172 @@ describe('Fantasy squad save bugfixes (net transfers, skipped round, started fix
     });
   });
 });
+
+describe('Fantasy continuous weekly auto-scoring until tournament completes', () => {
+  const applyEvent = {
+    type: 'APPLY',
+    payload: { home: { registrationId: 'reg-a', userIds: ['a1'] }, away: { registrationId: 'reg-b', userIds: ['b1'] } },
+  };
+  const mkFx = (id: string, status: string, roundNumber: number, scheduledAt: Date | null, homeScore = 2, awayScore = 0) => ({
+    id, roundNumber, roundName: `Matchday ${roundNumber}`, sequence: roundNumber, publishedAt: new Date('2027-01-01T00:00:00Z'),
+    scheduledAt, status, homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b',
+    match: status === 'COMPLETED'
+      ? {
+          id: `m-${id}`, status: 'COMPLETED', confirmedResultSubmissionId: `res-${id}`, disputes: [], resultSubmissions: [], duoGameProgress: null,
+          confirmedResult: { id: `res-${id}`, status: 'CONFIRMED', homeScore, awayScore, duoGames: null, statEvents: [applyEvent] },
+        }
+      : { id: `m-${id}`, status: 'UNSCHEDULED', confirmedResultSubmissionId: null, disputes: [], resultSubmissions: [], duoGameProgress: null, confirmedResult: null },
+  });
+  const mkContest = (now: Date, openedAt: Date, tournamentStatus: string, r1Fixtures: Array<Record<string, unknown>>, r1Status = 'LOCKED') => {
+    const r1 = {
+      id: 'r1', number: 1, name: 'Week 1', status: r1Status, squadSize: 2,
+      deadlineAt: openedAt, openedAt, lockedAt: r1Status === 'LOCKED' ? openedAt : null, finalizedAt: null, lastScoredAt: null,
+      sourceHash: null, revision: 1, fixtures: r1Fixtures,
+      valuations: [{ assetId: 'asset-a', price: 18, available: true, memberIds: ['a1'] }, { assetId: 'asset-b', price: 18, available: true, memberIds: ['b1'] }],
+    };
+    return {
+      id: 'c-cw', tournamentId: 't-cw', name: 'Continuous Weekly Fantasy', status: 'OPEN',
+      budget: 100, squadSize: 2, freeTransfers: 1, transferPenalty: 4, updatedAt: now,
+      rules: { ...FANTASY_RULES, transferCadence: 'WEEKLY', transferIntervalDays: 7, autoCreateRounds: 'CONTINUOUS_WEEKLY', allowAdminParticipation: true, allowLateJoin: true },
+      tournament: { status: tournamentStatus, mode: 'SOLO', leagueId: 'l-1', competitionFormat: 'CUSTOM_MANUAL', legType: 'SINGLE_LEG', teamSize: 1, createdByUserId: 'admin-1' },
+      assets: [
+        { id: 'asset-a', registrationId: 'reg-a', name: 'Club A', initialMemberIds: ['a1'], registration: { id: 'reg-a', status: 'APPROVED', entryName: 'Club A', members: [{ userId: 'a1', user: { fullName: 'A1', player: null } }] } },
+        { id: 'asset-b', registrationId: 'reg-b', name: 'Club B', initialMemberIds: ['b1'], registration: { id: 'reg-b', status: 'APPROVED', entryName: 'Club B', members: [{ userId: 'b1', user: { fullName: 'B1', player: null } }] } },
+      ],
+      rounds: [r1] as Array<Record<string, unknown>>,
+      entries: [{
+        id: 'e1', managerUserId: 'mgr1', name: 'Weekly XI',
+        squads: [{
+          id: 'sq1', entryId: 'e1', roundId: 'r1',
+          picks: [{ assetId: 'asset-a', name: 'Club A', price: 18 }, { assetId: 'asset-b', name: 'Club B', price: 18 }],
+          captainAssetId: 'asset-a', viceCaptainAssetId: 'asset-b', budgetUsed: 36,
+          lockedAt: r1Status === 'LOCKED' ? openedAt : null, transferPenaltyPoints: 0, points: 0, breakdown: [],
+        }] as Array<Record<string, unknown>>,
+        transfers: [],
+      }],
+    };
+  };
+  const mkPrisma = (contest: ReturnType<typeof mkContest>, now: Date, allFixtures: Array<Record<string, unknown>>) => {
+    let roundSeq = 1;
+    let squadSeq = 1;
+    const createdRounds: Array<{ id: string; number: number; name: string; status: string }> = [];
+    const moved: Array<Record<string, unknown>> = [];
+    const prisma: Record<string, any> = {
+      fantasyContest: {
+        findUnique: vi.fn().mockResolvedValue(contest),
+        findFirst: vi.fn().mockResolvedValue({ tournamentId: contest.tournamentId }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => Object.assign(contest, data)),
+      },
+      tournamentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
+      tournament: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findMany: vi.fn().mockResolvedValue([]) },
+      fixture: { findMany: vi.fn().mockResolvedValue(allFixtures) },
+      fantasyRound: {
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const rec = { id: `r${++roundSeq}`, revision: 0, lastScoredAt: null, finalizedAt: null, sourceHash: null, ...data };
+          createdRounds.push({ id: rec.id, number: rec.number as number, name: rec.name as string, status: rec.status as string });
+          return rec;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({ id: where.id, ...data })),
+      },
+      fantasyValuation: { create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => data), update: vi.fn().mockResolvedValue({}) },
+      fantasyRoundFixture: {
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockImplementation(async (args: Record<string, unknown>) => { moved.push(args); return { count: 1 }; }),
+      },
+      fantasySquad: {
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: `sq${++squadSeq}`, transferPenaltyPoints: 0, points: 0, ...data })),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const sq = contest.entries[0].squads.find(s => s.id === where.id);
+          if (sq) Object.assign(sq, data);
+          return { id: where.id, ...data };
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      fantasyAsset: { update: vi.fn().mockResolvedValue({}) },
+      resultSubmission: { count: vi.fn().mockResolvedValue(0) },
+      notification: { upsert: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]) },
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      arenaCoinEntry: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}) },
+      playerRewardWallet: { update: vi.fn().mockResolvedValue({ balance: 150 }) },
+      $queryRaw: vi.fn().mockResolvedValue([{ now }]),
+    };
+    prisma.$transactionWithRetry = vi.fn().mockImplementation(async (fn: (client: unknown) => Promise<unknown>) => fn(prisma));
+    return { prisma, createdRounds, moved };
+  };
+
+  it('auto-attaches new fixtures and keeps updating points inside the current 7-day cycle', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const openedAt = new Date('2027-01-01T10:00:00Z');
+    const now = new Date('2027-01-03T10:00:00Z');
+    const fx1 = mkFx('fx-1', 'COMPLETED', 1, new Date('2027-01-01T12:00:00Z'));
+    const fx2 = mkFx('fx-2', 'COMPLETED', 2, new Date('2027-01-02T12:00:00Z'));
+    const contest = mkContest(now, openedAt, 'ACTIVE', [{ contestId: 'c-cw', roundId: 'r1', fixtureId: 'fx-1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: fx1 }]);
+    const { prisma, createdRounds } = mkPrisma(contest, now, [fx1, fx2]);
+    const service = new FantasyService(prisma as unknown as PrismaService, { isSuperAdmin: vi.fn().mockResolvedValue(true) } as unknown as AuthorizationService);
+
+    await service.resultsChanged('t-cw');
+    expect(createdRounds).toHaveLength(0);
+    expect(prisma.fantasyRoundFixture.createMany).toHaveBeenCalledWith({
+      data: [{ contestId: 'c-cw', roundId: 'r1', fixtureId: 'fx-2', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b' }],
+      skipDuplicates: true,
+    });
+    expect((contest.entries[0].squads[0] as { points: number }).points).toBeGreaterThan(0);
+  });
+
+  it('rolls unstarted fixtures into Week 2 (OPEN), carries squads over, and finalizes resolved Week 1 after 7 days', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const openedAt = new Date('2027-01-01T10:00:00Z');
+    const now = new Date('2027-01-09T10:00:00Z');
+    const fx1 = mkFx('fx-1', 'COMPLETED', 1, new Date('2027-01-02T12:00:00Z'));
+    const fx2 = mkFx('fx-2', 'SCHEDULED', 2, new Date('2027-01-10T12:00:00Z'));
+    const fx3 = mkFx('fx-3', 'SCHEDULED', 3, new Date('2027-01-11T12:00:00Z'));
+    const contest = mkContest(now, openedAt, 'ACTIVE', [
+      { contestId: 'c-cw', roundId: 'r1', fixtureId: 'fx-1', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: fx1 },
+      { contestId: 'c-cw', roundId: 'r1', fixtureId: 'fx-2', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b', fixture: fx2 },
+    ]);
+    const { prisma, createdRounds, moved } = mkPrisma(contest, now, [fx1, fx2, fx3]);
+    const service = new FantasyService(prisma as unknown as PrismaService, { isSuperAdmin: vi.fn().mockResolvedValue(true) } as unknown as AuthorizationService);
+
+    await service.resultsChanged('t-cw');
+    expect(createdRounds).toEqual([{ id: 'r2', number: 2, name: 'Week 2', status: 'OPEN' }]);
+    expect(moved).toEqual([{ where: { contestId: 'c-cw', roundId: 'r1', fixtureId: { in: ['fx-2'] } }, data: { roundId: 'r2' } }]);
+    expect(prisma.fantasySquad.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ entryId: 'e1', roundId: 'r2' }) }));
+    expect(contest.rounds[0].status).toBe('FINALIZED');
+  });
+
+  it('attaches final completed fixtures and finalizes open rounds when tournament completes', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const openedAt = new Date('2027-01-01T10:00:00Z');
+    const now = new Date('2027-01-15T10:00:00Z');
+    const fxFinal = mkFx('fx-final', 'COMPLETED', 5, new Date('2027-01-14T18:00:00Z'), 3, 1);
+    const contest = mkContest(now, openedAt, 'COMPLETED', [], 'OPEN');
+    const { prisma } = mkPrisma(contest, now, [fxFinal]);
+    const service = new FantasyService(prisma as unknown as PrismaService, { isSuperAdmin: vi.fn().mockResolvedValue(true) } as unknown as AuthorizationService);
+
+    await service.resultsChanged('t-cw');
+    expect(contest.rounds[0].status).toBe('FINALIZED');
+    expect(prisma.fantasyRoundFixture.createMany).toHaveBeenCalledWith({
+      data: [{ contestId: 'c-cw', roundId: 'r1', fixtureId: 'fx-final', homeRegistrationId: 'reg-a', awayRegistrationId: 'reg-b' }],
+      skipDuplicates: true,
+    });
+    expect((contest.entries[0].squads[0] as { points: number }).points).toBeGreaterThan(0);
+  });
+
+  it('allows enabling CONTINUOUS_WEEKLY via updateLiveRules even when a round is already LOCKED', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2027-01-03T10:00:00Z');
+    const contest = mkContest(now, new Date('2027-01-01T10:00:00Z'), 'ACTIVE', []);
+    contest.rules.autoCreateRounds = 'MANUAL';
+    const { prisma } = mkPrisma(contest, now, []);
+    const authorization = {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+
+    const updated = await service.updateLiveRules('admin-1', 'c-cw', { autoCreateRounds: 'CONTINUOUS_WEEKLY' });
+    expect(updated.data.rules.autoCreateRounds).toBe('CONTINUOUS_WEEKLY');
+  });
+});

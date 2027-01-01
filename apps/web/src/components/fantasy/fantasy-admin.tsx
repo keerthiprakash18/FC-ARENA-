@@ -7,7 +7,7 @@ import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyDraftSettings } from './fantasy-settings';
-import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, type FantasyContestDetail, type FantasyPosition, type FantasyRoundView } from './fantasy-api';
+import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, roundModeLabel, type FantasyContestDetail, type FantasyPosition, type FantasyRoundMode, type FantasyRoundView } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
@@ -214,6 +214,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     allowAdminParticipation: detail.rules.allowAdminParticipation === true,
     allowLateJoin: detail.rules.allowLateJoin === true,
     allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
+    autoCreateRounds: (detail.rules.autoCreateRounds ?? 'MANUAL') as FantasyRoundMode,
     transferCadence: detail.rules.transferCadence,
     enforcePositions: detail.rules.enforcePositions === true,
     maxPlayersPerClub: detail.rules.maxPlayersPerClub ?? 2,
@@ -223,11 +224,12 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       allowAdminParticipation: detail.rules.allowAdminParticipation === true,
       allowLateJoin: detail.rules.allowLateJoin === true,
       allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
+      autoCreateRounds: (detail.rules.autoCreateRounds ?? 'MANUAL') as FantasyRoundMode,
       transferCadence: detail.rules.transferCadence,
       enforcePositions: detail.rules.enforcePositions === true,
       maxPlayersPerClub: detail.rules.maxPlayersPerClub ?? 2,
     });
-  }, [detail.contest.id, detail.rules.allowAdminParticipation, detail.rules.allowLateJoin, detail.rules.allowPreFixtureRounds, detail.rules.transferCadence, detail.rules.enforcePositions, detail.rules.maxPlayersPerClub]);
+  }, [detail.contest.id, detail.rules.allowAdminParticipation, detail.rules.allowLateJoin, detail.rules.allowPreFixtureRounds, detail.rules.autoCreateRounds, detail.rules.transferCadence, detail.rules.enforcePositions, detail.rules.maxPlayersPerClub]);
   const editing = settings || edit !== null || attach !== null || extendRound !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
@@ -258,6 +260,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         allowAdminParticipation: liveRules.allowAdminParticipation,
         allowLateJoin: liveRules.allowLateJoin,
         allowPreFixtureRounds: liveRules.allowPreFixtureRounds,
+        autoCreateRounds: liveRules.autoCreateRounds,
         ...(detail.rules.selectionMode === 'PLAYERS' ? { enforcePositions: liveRules.enforcePositions } : {}),
         ...(noLockedRounds ? {
           transferCadence: liveRules.transferCadence,
@@ -329,7 +332,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
   return <div className={styles.stack}>
     <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Authorised organisers</p><h2 className={styles.sectionTitle}>Fantasy control room</h2></div><FcStatusBadge label={detail.contest.status} /></div>
       <p className={styles.sectionCopy}>Fantasy uses official tournament entries and verified results. Review the market and round feasibility before opening. Settings and scoring rules freeze when the contest opens.</p>
-      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Pick mode</dt><dd>{detail.rules.selectionMode === 'PLAYERS' ? 'Individual players' : 'Clubs / entries'}</dd></div><div className={styles.stat}><dt>Team change rule</dt><dd>{cadenceLabel(detail.rules.transferCadence)}</dd></div><div className={styles.stat}><dt>Free transfers</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
+      <dl className={styles.statGrid}><div className={styles.stat}><dt>Budget</dt><dd>{detail.contest.budget}M</dd></div><div className={styles.stat}><dt>Default squad</dt><dd>{detail.contest.squadSize}</dd></div><div className={styles.stat}><dt>Pick mode</dt><dd>{detail.rules.selectionMode === 'PLAYERS' ? 'Individual players' : 'Clubs / entries'}</dd></div><div className={styles.stat}><dt>Team change rule</dt><dd>{cadenceLabel(detail.rules.transferCadence)}</dd></div><div className={styles.stat}><dt>Round scoring</dt><dd>{roundModeLabel(detail.rules.autoCreateRounds)}</dd></div><div className={styles.stat}><dt>Free transfers</dt><dd>{detail.freeTransfers}</dd></div><div className={styles.stat}><dt>Extra transfer cost</dt><dd>{detail.transferPenalty} pts</dd></div><div className={styles.stat}><dt>Market entries</dt><dd>{detail.market.length}</dd></div></dl>
       {detail.management?.publishBlockedReason && ['DRAFT', 'PAUSED'].includes(detail.contest.status) && <div className={styles.notice} style={{ marginBlock: 16 }}><p>{detail.management.publishBlockedReason}</p><Link className={styles.textButton} href={`/tournaments/${detail.contest.tournamentId}`} style={{ marginTop: 6, paddingInline: 0 }}>Open tournament setup →</Link></div>}
       {error && !action && !confirmForceDelete && !confirmSwitchPlayers && <p role="alert" className={styles.notice} data-tone="error" style={{ marginBlock: 12 }}>{error}</p>}
       {editing && <p className={styles.finePrint}>Save or close the editor before changing the contest or its rounds.</p>}
@@ -344,7 +347,15 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         <div className={styles.stack} style={{ gap: 10, marginTop: 10 }}>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowAdminParticipation} onChange={e => setLiveRules(prev => ({ ...prev, allowAdminParticipation: e.target.checked }))} /><span><strong>Allow admins &amp; officials to play</strong><small>Let organisers and match officials build squads in this contest.</small></span></label>
           <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowLateJoin} onChange={e => setLiveRules(prev => ({ ...prev, allowLateJoin: e.target.checked }))} /><span><strong>Allow joining after kickoff</strong><small>Let new managers join later rounds if they missed Round 1.</small></span></label>
-          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow opening Week 1 before fixtures</strong><small>Let managers save squads before fixtures are drawn. You still control when to add fixtures and publish Week 2 — no extra rounds are auto-created.</small></span></label>
+          <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.allowPreFixtureRounds} onChange={e => setLiveRules(prev => ({ ...prev, allowPreFixtureRounds: e.target.checked }))} /><span><strong>Allow opening Week 1 before fixtures</strong><small>Let managers save squads before fixtures are drawn. Toggle Weekly auto-scoring below to attach new fixtures and open weekly transfer windows automatically.</small></span></label>
+          <label className={styles.field}><span>Scoring &amp; round mode</span>
+            <select value={liveRules.autoCreateRounds} onChange={e => setLiveRules(prev => ({ ...prev, autoCreateRounds: e.target.value as FantasyRoundMode }))}>
+              <option value="CONTINUOUS_WEEKLY">Weekly auto-scoring until tournament ends</option>
+              <option value="MANUAL">Manual rounds (organiser creates each week)</option>
+              <option value="PER_MATCHDAY">Auto-split every matchday</option>
+            </select>
+            <small className={styles.finePrint}>Weekly auto-scoring attaches published matches automatically and opens a new weekly transfer window every 7 days while points keep updating until the tournament completes.</small>
+          </label>
           {detail.rules.selectionMode === 'PLAYERS' && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{liveRules.enforcePositions ? 'Enforces GK / DEF / MID / FWD formation limits (e.g. 1-2-2-2). Uncheck to switch back to Normal Players.' : 'Normal Players (free pick). Check to re-enable GK / DEF / MID / FWD formations — open-round squads outside the formation will need to adjust on their next save.'}</small></span></label>}
           {noLockedRounds && <div className={styles.toolbar}>
             <label className={styles.field}><span>Team change cadence</span>
@@ -370,7 +381,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     </FcPanel>
     {settings && detail.management?.canEditSettings && <FantasyDraftSettings key={detail.contest.id} detail={detail} onChanged={async () => { setSuccess('Draft settings saved.'); return refresh(); }} onClose={() => setSettings(false)} />}
     {success && <p role="status" className={styles.notice} data-tone="success">{success}</p>}
-    {unassignedPlayed.length > 0 && <p role="status" className={styles.notice}>
+    {unassignedPlayed.length > 0 && detail.rules.autoCreateRounds !== 'CONTINUOUS_WEEKLY' && <p role="status" className={styles.notice}>
       <strong>{unassignedPlayed.length} live/completed match{unassignedPlayed.length === 1 ? '' : 'es'} ({unassignedRange}) not in any Fantasy round yet.</strong>{' '}
       To score {unassignedPlayed.length === 1 ? 'it' : 'them'} fairly, attach to a locked round below via <strong>Add more fixtures</strong> (or finalize the current round first).
     </p>}
@@ -406,7 +417,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       const canAddFixtures = ['OPEN', 'LOCKED'].includes(round.status) && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status);
       return <FcPanel key={round.id} className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>Round {round.number}</p><h3 className={styles.sectionTitle}>{round.name}</h3></div><FcStatusBadge label={badge.label} tone={badge.tone} /></div>
         <p className={styles.sectionCopy}>Deadline {fantasyDate(round.deadlineAt)} · {round.squadSize} selections · {round.fixtureCount} fixtures{round.fixtureCount > 0 ? ` (${verifiedCount} verified · ${liveCount} live · ${upcomingCount} upcoming)` : ''}</p>
-        <p className={styles.finePrint}>{round.lastScoredAt ? `Updated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Draft only — edit name, deadline & fixtures before opening.' : round.status === 'OPEN' ? 'Players can edit squads until the deadline. Add all Week fixtures here so points score together.' : round.status === 'LOCKED' ? 'Squads locked — points auto-update from live & verified matches. Finalize when this week finishes, then prepare Week ' + (round.number + 1) + '.' : 'Finalized and verified. Create the next week above when ready.'}</p>
+        <p className={styles.finePrint}>{round.lastScoredAt ? `Updated ${fantasyDate(round.lastScoredAt)}. ` : ''}{round.status === 'DRAFT' ? 'Draft only — edit name, deadline & fixtures before opening.' : round.status === 'OPEN' ? 'Players can edit squads until the deadline. Add all Week fixtures here so points score together.' : round.status === 'LOCKED' ? detail.rules.autoCreateRounds === 'CONTINUOUS_WEEKLY' ? 'Weekly auto-scoring active — points update automatically from live & verified matches, and the next weekly transfer window opens every 7 days until the tournament finishes.' : 'Squads locked — points auto-update from live & verified matches. Finalize when this week finishes, then prepare Week ' + (round.number + 1) + '.' : 'Finalized and verified. Create the next week above when ready.'}</p>
         {round.status === 'OPEN' && beforeDeadline && activeContest && <p id={`lock-deadline-${round.id}`} className={styles.finePrint}>Lock becomes available after the published selection deadline.</p>}
         <div className={styles.actions} style={{ marginTop: 16 }}>{round.status === 'DRAFT' && !['COMPLETED', 'CANCELLED'].includes(detail.contest.status) && <button type="button" disabled={editing || busy} className={styles.secondary} onClick={() => setEdit(round)}>Edit draft</button>}
           {canAddFixtures && <button type="button" disabled={editing || busy} className={round.fixtureCount === 0 ? styles.button : styles.secondary} onClick={() => setAttach(round)}>{round.fixtureCount === 0 ? 'Attach fixtures' : 'Add more fixtures'}</button>}

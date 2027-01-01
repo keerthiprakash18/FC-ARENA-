@@ -35,7 +35,9 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
     allowAdminParticipation: stored.allowAdminParticipation === true,
     allowLateJoin: stored.allowLateJoin === true,
     allowPreFixtureRounds: stored.allowPreFixtureRounds === true,
-    autoCreateRounds: stored.autoCreateRounds === 'PER_MATCHDAY' ? 'PER_MATCHDAY' : 'MANUAL',
+    autoCreateRounds: stored.autoCreateRounds === 'PER_MATCHDAY' || stored.autoCreateRounds === 'CONTINUOUS_WEEKLY'
+      ? stored.autoCreateRounds
+      : 'MANUAL',
     selectionMode,
     enforcePositions: selectionMode === 'PLAYERS' ? stored.enforcePositions === true : false,
     maxPlayersPerClub,

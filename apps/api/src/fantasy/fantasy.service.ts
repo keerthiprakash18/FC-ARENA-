@@ -156,7 +156,8 @@ export class FantasyService {
       tournamentName: contest.tournament.name, tournamentLogoUrl: contest.tournament.logoUrl, leagueName: contest.tournament.league.name,
       budget: contest.budget, squadSize: contest.squadSize, managerCount: contest.entries.length,
       currentRound: current ? this.roundView(current) : null, joined: contest.entries.some(entry => entry.managerUserId === userId),
-      transferCadence: rules.transferCadence, selectionMode: rules.selectionMode };
+      transferCadence: rules.transferCadence, selectionMode: rules.selectionMode,
+      autoCreateRounds: rules.autoCreateRounds };
   }
   private transferWindowOf(contest: Pick<Contest, 'rules' | 'rounds'>, round: Round | undefined, entry: Contest['entries'][number] | undefined,
     unavailableIds: Set<string>, now: Date): FantasyTransferWindow {
@@ -256,11 +257,12 @@ export class FantasyService {
         ...(dto.allowAdminParticipation !== undefined ? { allowAdminParticipation: dto.allowAdminParticipation } : {}),
         ...(dto.allowLateJoin !== undefined ? { allowLateJoin: dto.allowLateJoin } : {}),
         ...(dto.allowPreFixtureRounds !== undefined ? { allowPreFixtureRounds: dto.allowPreFixtureRounds } : {}),
+        ...(dto.autoCreateRounds !== undefined ? { autoCreateRounds: dto.autoCreateRounds } : {}),
         ...(dto.selectionMode !== undefined ? { selectionMode: dto.selectionMode } : {}),
         ...(dto.enforcePositions !== undefined ? { enforcePositions: dto.enforcePositions } : {}),
         ...(dto.maxPlayersPerClub !== undefined ? { maxPlayersPerClub: dto.maxPlayersPerClub } : {}),
       };
-      const rulesChanged = Boolean(dto.transferCadence || dto.allowAdminParticipation !== undefined || dto.allowLateJoin !== undefined || dto.allowPreFixtureRounds !== undefined || dto.selectionMode !== undefined || dto.enforcePositions !== undefined || dto.maxPlayersPerClub !== undefined);
+      const rulesChanged = Boolean(dto.transferCadence || dto.allowAdminParticipation !== undefined || dto.allowLateJoin !== undefined || dto.allowPreFixtureRounds !== undefined || dto.autoCreateRounds !== undefined || dto.selectionMode !== undefined || dto.enforcePositions !== undefined || dto.maxPlayersPerClub !== undefined);
       const after = { name: name ?? contest.name, budget: dto.budget ?? contest.budget, squadSize: dto.squadSize ?? contest.squadSize,
         freeTransfers: dto.freeTransfers ?? contest.freeTransfers, transferPenalty: dto.transferPenalty ?? contest.transferPenalty,
         ...(rulesChanged ? { rules: json(nextRules) } : {}) };
@@ -343,6 +345,7 @@ export class FantasyService {
         tournamentName: contest.tournament.name, tournamentLogoUrl: contest.tournament.logoUrl, leagueName: contest.tournament.league.name,
         budget: contest.budget, squadSize: contest.squadSize, managerCount: contest._count.entries, joined: contest.entries.length > 0,
         transferCadence: contestRules.transferCadence, selectionMode: contestRules.selectionMode,
+        autoCreateRounds: contestRules.autoCreateRounds,
         currentRound: round ? { id: round.id, number: round.number, name: round.name, deadlineAt: round.deadlineAt.toISOString(),
           status: round.status, squadSize: round.squadSize, fixtureIds: round.fixtures.map(item => item.fixtureId), fixtureCount: round.fixtures.length,
           revision: round.revision, lastScoredAt: round.lastScoredAt?.toISOString() ?? null, lockedAt: round.lockedAt?.toISOString() ?? null } : null });
@@ -1073,13 +1076,303 @@ export class FantasyService {
       await createAutoRound(nextFuture.roundNumber, nextFuture.uniqueBatch, histories, rules, false);
     }
   }
+  private async finalizeIfAllResolved(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date) {
+    if (round.status !== 'LOCKED' || !round.fixtures.length) return;
+    const scoring = this.scoringData(contest, round);
+    const canonicalIds = new Set(scoring.canonical.map(fx => fx.id));
+    const unresolved = round.fixtures.some(item => item.fixture.status !== 'CANCELLED' && !canonicalIds.has(item.fixtureId));
+    if (unresolved) return;
+    await this.recalculate(tx, contest, round, now, null);
+    await tx.fantasyRound.update({ where: { id: round.id }, data: { status: 'FINALIZED', finalizedAt: now } });
+    round.status = 'FINALIZED';
+    round.finalizedAt = now;
+    const scored = contest.entries
+      .map(entry => ({ entryId: entry.id, userId: entry.managerUserId, points: entry.squads.find(s => s.roundId === round.id)?.points ?? 0 }))
+      .filter(row => row.points > 0);
+    const roundRanks = computeFantasyRankMap(scored);
+    const roundPodium = scored
+      .map(row => ({ userId: row.userId, rank: roundRanks.get(row.entryId) ?? 999 }))
+      .filter(row => row.rank <= 3);
+    await awardFantasyPodiumCoins(tx, round.id, roundPodium);
+  }
+  private async autoProgressContinuousWeekly(tx: Prisma.TransactionClient, contest: Contest, now: Date) {
+    if (contest.status === 'DRAFT' || contest.status === 'CANCELLED') return;
+    const rules = resolveFantasyRules(contest.rules);
+    if (rules.autoCreateRounds !== 'CONTINUOUS_WEEKLY') return;
+    const tournamentCompleted = contest.tournament.status === 'COMPLETED';
+    if (contest.status === 'PAUSED' && !tournamentCompleted) return;
+    const publishedRounds = contest.rounds.filter(r => r.status !== 'DRAFT');
+    if (!publishedRounds.length) return;
+
+    const fixtureFindMany = (tx as unknown as { fixture?: { findMany?: typeof tx.fixture.findMany } }).fixture?.findMany;
+    const joinCreateMany = (tx as unknown as { fantasyRoundFixture?: { createMany?: typeof tx.fantasyRoundFixture.createMany } }).fantasyRoundFixture?.createMany;
+    const joinUpdateMany = (tx as unknown as { fantasyRoundFixture?: { updateMany?: typeof tx.fantasyRoundFixture.updateMany } }).fantasyRoundFixture?.updateMany;
+    const roundCreate = (tx as unknown as { fantasyRound?: { create?: typeof tx.fantasyRound.create } }).fantasyRound?.create;
+    const roundUpdate = (tx as unknown as { fantasyRound?: { update?: typeof tx.fantasyRound.update } }).fantasyRound?.update;
+    const valCreate = (tx as unknown as { fantasyValuation?: { create?: typeof tx.fantasyValuation.create } }).fantasyValuation?.create;
+    const squadCreate = (tx as unknown as { fantasySquad?: { create?: typeof tx.fantasySquad.create } }).fantasySquad?.create;
+    const submissionCount = (tx as unknown as { resultSubmission?: { count?: typeof tx.resultSubmission.count } }).resultSubmission?.count;
+    if (typeof fixtureFindMany !== 'function' || typeof joinCreateMany !== 'function' || typeof roundUpdate !== 'function') return;
+
+    const occupied = new Set(contest.rounds.flatMap(item => item.fixtures.map(f => f.fixtureId)));
+    const candidates = await fixtureFindMany({
+      where: {
+        tournamentId: contest.tournamentId,
+        publishedAt: { not: null },
+        status: { not: 'CANCELLED' },
+        homeRegistrationId: { not: null },
+        awayRegistrationId: { not: null },
+      },
+      include: fixtureInclude,
+      orderBy: [{ roundNumber: 'asc' }, { sequence: 'asc' }],
+      take: 1000,
+    });
+    const unassigned = candidates.filter(f => !occupied.has(f.id) && f.homeRegistrationId && f.awayRegistrationId && f.homeRegistrationId !== f.awayRegistrationId);
+
+    const attachBatch = async (round: Round, batch: typeof unassigned) => {
+      if (!batch.length) return 0;
+      const existingPairs = new Set(round.fixtures.map(item =>
+        fixturePairKey(item.fixture, contest.tournament.competitionFormat, contest.tournament.legType),
+      ));
+      const uniqueBatch = batch.filter(f => {
+        const key = fixturePairKey(f, contest.tournament.competitionFormat, contest.tournament.legType);
+        if (existingPairs.has(key)) return false;
+        existingPairs.add(key);
+        return true;
+      });
+      if (!uniqueBatch.length) return 0;
+      await joinCreateMany({
+        data: uniqueBatch.map(f => ({
+          contestId: contest.id,
+          roundId: round.id,
+          fixtureId: f.id,
+          homeRegistrationId: f.homeRegistrationId,
+          awayRegistrationId: f.awayRegistrationId,
+        })),
+        skipDuplicates: true,
+      });
+      round.fixtures.push(...uniqueBatch.map(f => ({
+        contestId: contest.id,
+        roundId: round.id,
+        fixtureId: f.id,
+        homeRegistrationId: f.homeRegistrationId,
+        awayRegistrationId: f.awayRegistrationId,
+        fixture: f,
+      } as unknown as Round['fixtures'][number])));
+      await this.log(tx, contest, 'ROUND_FIXTURES_AUTO_ATTACHED', null, {
+        roundId: round.id,
+        mode: 'CONTINUOUS_WEEKLY',
+        attachedCount: uniqueBatch.length,
+        fixtureIds: uniqueBatch.map(f => f.id),
+      });
+      return uniqueBatch.length;
+    };
+
+    const createWeeklyRound = async (
+      initialFixtures: typeof unassigned,
+      movedFixtureRows: Array<Round['fixtures'][number]>,
+      sourceRound: Round | undefined,
+      locked: boolean,
+      deadlineAt: Date,
+    ) => {
+      if (typeof roundCreate !== 'function' || typeof valCreate !== 'function') return null;
+      await this.initializeAssets(tx, contest);
+      const reloaded = await this.load(tx, contest.id);
+      contest.assets = reloaded.assets;
+      const histories = await this.history(tx, contest);
+      const nextNumber = Math.max(0, ...contest.rounds.map(r => r.number)) + 1;
+      const created = await roundCreate({
+        data: {
+          contestId: contest.id,
+          number: nextNumber,
+          name: `Week ${nextNumber}`,
+          deadlineAt,
+          squadSize: contest.squadSize,
+          status: locked ? 'LOCKED' : 'OPEN',
+          openedAt: now,
+          ...(locked ? { lockedAt: now } : {}),
+        },
+      });
+      const values: Round['valuations'] = [];
+      const playerSelectionPool: Array<{ id: string; price: number; rating: number; available: boolean; memberIds: string[]; position?: FantasyPosition; registrationId: string; clubName: string }> = [];
+      for (const asset of contest.assets) {
+        const memberIds = asset.registration.members.map(member => member.userId);
+        const validRoster = contest.tournament.mode === 'SOLO' ? memberIds.length === 1 : contest.tournament.mode === 'DUO' ? memberIds.length === 2 : memberIds.length === contest.tournament.teamSize;
+        const available = asset.registration.status === 'APPROVED' && validRoster;
+        const previous = [...contest.rounds].reverse().find(item => item.number < nextNumber && item.valuations.some(value => value.assetId === asset.id));
+        const valuation = valueAsset(histories.get([...memberIds].sort((a, b) => a.localeCompare(b)).join(',')) ?? [], previous?.valuations.find(value => value.assetId === asset.id)?.price);
+        const prevPlayers = playerSnapshotsFrom(previous?.valuations.find(value => value.assetId === asset.id)?.stats);
+        const playerSnapshots = rules.selectionMode === 'PLAYERS'
+          ? this.buildPlayerSnapshots(memberIds, histories, prevPlayers, rules.playerPositions, available)
+          : [];
+        for (const snap of playerSnapshots) {
+          playerSelectionPool.push({ id: snap.userId, price: snap.price, rating: snap.rating, available, memberIds: [snap.userId], position: snap.position, registrationId: asset.registrationId, clubName: asset.name });
+        }
+        const rowStats = rules.selectionMode === 'PLAYERS' ? { ...valuation.stats, players: playerSnapshots } : valuation.stats;
+        const row = await valCreate({ data: { roundId: created.id, assetId: asset.id, memberIds, available, price: valuation.price, rating: valuation.rating, stats: json(rowStats) } });
+        values.push(row as unknown as Round['valuations'][number]);
+      }
+      if (rules.selectionMode === 'PLAYERS') {
+        const calibrated = calibratePlayerPrices(playerSelectionPool, contest.budget, created.squadSize);
+        const priceByUserId = new Map(calibrated.map(p => [p.id, p.price]));
+        for (const item of playerSelectionPool) item.price = priceByUserId.get(item.id) ?? item.price;
+        for (const val of values) {
+          const s = record(val.stats);
+          const snaps = Array.isArray(s.players) ? (s.players as PlayerValuationSnapshot[]) : [];
+          if (!snaps.length) continue;
+          const nextSnaps = snaps.map(snap => ({ ...snap, price: priceByUserId.get(snap.userId) ?? snap.price }));
+          const nextStats = json({ ...s, players: nextSnaps });
+          if (typeof (tx as unknown as { fantasyValuation?: { update?: typeof tx.fantasyValuation.update } }).fantasyValuation?.update === 'function') {
+            await tx.fantasyValuation.update({ where: { id: val.id }, data: { stats: nextStats } });
+          }
+          val.stats = nextStats as never;
+        }
+      }
+      const roundObj: Round = {
+        ...created,
+        valuations: values,
+        fixtures: [],
+      } as unknown as Round;
+      if (movedFixtureRows.length && sourceRound && typeof joinUpdateMany === 'function') {
+        const movedIds = movedFixtureRows.map(item => item.fixtureId);
+        await joinUpdateMany({
+          where: { contestId: contest.id, roundId: sourceRound.id, fixtureId: { in: movedIds } },
+          data: { roundId: created.id },
+        });
+        const movedSet = new Set(movedIds);
+        sourceRound.fixtures = sourceRound.fixtures.filter(item => !movedSet.has(item.fixtureId));
+        roundObj.fixtures.push(...movedFixtureRows.map(item => ({ ...item, roundId: created.id })));
+      }
+      await attachBatch(roundObj, initialFixtures);
+      const selection = rules.selectionMode === 'PLAYERS'
+        ? playerSelectionPool
+        : values.map(value => ({ id: value.assetId, price: value.price, available: value.available,
+            memberIds: [...value.memberIds, ...(contest.assets.find(asset => asset.id === value.assetId)?.initialMemberIds ?? [])] }));
+      const latestWithSquads = [...contest.rounds].reverse().find(r => contest.entries.some(e => e.squads.some(s => s.roundId === r.id)));
+      contest.rounds.push(roundObj);
+      if (typeof squadCreate === 'function') {
+        await this.carryoverRoundSquads(tx, contest, roundObj, latestWithSquads, selection, playerSelectionPool, rules, now, null, locked);
+      }
+      return roundObj;
+    };
+
+    if (tournamentCompleted) {
+      let target = [...publishedRounds].reverse().find(r => r.status === 'LOCKED')
+        ?? [...publishedRounds].reverse().find(r => r.status === 'OPEN')
+        ?? publishedRounds[publishedRounds.length - 1];
+      if (target.status === 'OPEN') {
+        await this.lockRound(tx, contest, target, now, null);
+      }
+      if (unassigned.length > 0) {
+        if (target.status === 'FINALIZED') {
+          const created = await createWeeklyRound(unassigned, [], undefined, true, now);
+          if (created) target = created;
+        } else {
+          await attachBatch(target, unassigned);
+        }
+      }
+      for (const round of contest.rounds.filter(r => r.status === 'LOCKED')) {
+        await this.recalculate(tx, contest, round, now, null);
+        await this.finalizeIfAllResolved(tx, contest, round, now);
+      }
+      return;
+    }
+
+    if (contest.status !== 'OPEN') return;
+
+    const intervalDays = rules.transferIntervalDays ?? 7;
+    const isStarted = (f: typeof unassigned[number]) => this.isFixtureStarted(f as unknown as Round['fixtures'][number]['fixture']) || Boolean(f.scheduledAt && f.scheduledAt <= now);
+    const startedUnassigned = unassigned.filter(isStarted);
+    const startedIds = new Set(startedUnassigned.map(f => f.id));
+    const upcomingUnassigned = unassigned.filter(f => !startedIds.has(f.id));
+
+    const latestRound = publishedRounds[publishedRounds.length - 1];
+    const cycleAnchor = latestRound.openedAt ?? latestRound.lockedAt ?? latestRound.deadlineAt ?? now;
+    const weekEndMs = cycleAnchor.getTime() + intervalDays * 86_400_000;
+    const weekDue = now.getTime() >= weekEndMs;
+
+    if (startedUnassigned.length > 0) {
+      let scoreTarget = [...publishedRounds].reverse().find(r => r.status === 'LOCKED')
+        ?? [...publishedRounds].reverse().find(r => r.status === 'OPEN');
+      if (scoreTarget) {
+        if (scoreTarget.status === 'OPEN' && !(await this.hasActiveDeadlineExtension(tx, contest.id, scoreTarget))) {
+          await this.lockRound(tx, contest, scoreTarget, now, null);
+        }
+        const attached = await attachBatch(scoreTarget, startedUnassigned);
+        if (attached > 0) await this.recalculate(tx, contest, scoreTarget, now, null);
+      } else {
+        scoreTarget = (await createWeeklyRound(startedUnassigned, [], undefined, true, now)) ?? undefined;
+        if (scoreTarget) await this.recalculate(tx, contest, scoreTarget, now, null);
+      }
+    }
+
+    if (!weekDue) {
+      const currentTarget = [...contest.rounds].reverse().find(r => r.status === 'LOCKED')
+        ?? [...contest.rounds].reverse().find(r => r.status === 'OPEN');
+      if (currentTarget && upcomingUnassigned.length > 0) {
+        const withinWeek = upcomingUnassigned.filter(f => !f.scheduledAt || f.scheduledAt.getTime() < weekEndMs);
+        const attached = await attachBatch(currentTarget, withinWeek);
+        if (attached > 0 && currentTarget.fixtures.length > 0) {
+          await this.recalculate(tx, contest, currentTarget, now, null);
+        }
+      }
+      for (const round of contest.rounds.filter(r => r.status === 'LOCKED' && r.id !== currentTarget?.id)) {
+        await this.finalizeIfAllResolved(tx, contest, round, now);
+      }
+      return;
+    }
+
+    if (contest.rounds.some(r => r.status === 'OPEN' || r.status === 'DRAFT')) return;
+    if (latestRound.status !== 'LOCKED' && latestRound.status !== 'FINALIZED') return;
+    if (latestRound.fixtures.length === 0 && upcomingUnassigned.length === 0) return;
+
+    let movableRows: Array<Round['fixtures'][number]> = [];
+    if (latestRound.status === 'LOCKED' && latestRound.fixtures.length > 0 && typeof joinUpdateMany === 'function') {
+      const candidateRows = latestRound.fixtures.filter(item =>
+        !this.isFixtureStarted(item.fixture) &&
+        item.fixture.status !== 'CANCELLED' &&
+        (!item.fixture.scheduledAt || item.fixture.scheduledAt > now) &&
+        (item.fixture.match?.resultSubmissions?.length ?? 0) === 0,
+      );
+      const stayingCount = latestRound.fixtures.length - candidateRows.length;
+      if (candidateRows.length > 0 && stayingCount > 0) {
+        let hasPendingSubs = false;
+        if (typeof submissionCount === 'function') {
+          hasPendingSubs = (await submissionCount({ where: { match: { fixtureId: { in: candidateRows.map(r => r.fixtureId) } } } })) > 0;
+        }
+        if (!hasPendingSubs) movableRows = candidateRows;
+      }
+    }
+
+    const futureDates = [...movableRows.map(item => item.fixture.scheduledAt), ...upcomingUnassigned.map(f => f.scheduledAt)]
+      .filter((d): d is Date => Boolean(d && d.getTime() >= now.getTime() + 6 * 3_600_000))
+      .sort((a, b) => a.getTime() - b.getTime());
+    const nextDeadline = futureDates[0] ?? new Date(now.getTime() + intervalDays * 86_400_000);
+    const created = await createWeeklyRound(upcomingUnassigned, movableRows, latestRound, false, nextDeadline);
+    if (!created) return;
+
+    if (movableRows.length > 0) {
+      await this.recalculate(tx, contest, latestRound, now, null);
+    }
+    for (const round of contest.rounds.filter(r => r.status === 'LOCKED')) {
+      await this.finalizeIfAllResolved(tx, contest, round, now);
+    }
+    await this.log(tx, contest, 'WEEKLY_ROUND_AUTO_OPENED', null, {
+      roundId: created.id,
+      number: created.number,
+      attachedFixtures: upcomingUnassigned.length,
+      movedUnstartedFixtures: movableRows.length,
+      deadlineAt: nextDeadline.toISOString(),
+    });
+  }
   private async reconcile(id: string) {
     await this.locked(id, async (tx, contest, now) => {
       if (contest.status === 'DRAFT' || contest.status === 'CANCELLED') return;
       const contestRules = resolveFantasyRules(contest.rules);
       const autoMode = contestRules.allowPreFixtureRounds === true && contestRules.autoCreateRounds === 'PER_MATCHDAY';
+      const continuousWeekly = contestRules.autoCreateRounds === 'CONTINUOUS_WEEKLY';
       for (const round of contest.rounds) {
-        const startedOpen = autoMode && round.status === 'OPEN' && round.fixtures.some(item => this.isFixtureStarted(item.fixture)) && !(await this.hasActiveDeadlineExtension(tx, contest.id, round));
+        const startedOpen = (autoMode || continuousWeekly) && round.status === 'OPEN' && round.fixtures.some(item => this.isFixtureStarted(item.fixture)) && !(await this.hasActiveDeadlineExtension(tx, contest.id, round));
         if (round.status === 'OPEN' && (round.deadlineAt <= now || startedOpen)) await this.lockRound(tx, contest, round, now, null);
         if (autoMode && round.status === 'LOCKED' && !round.fixtures.length) await this.autoAttachPreFixtureRound(tx, contest, round);
         if (['LOCKED', 'FINALIZED'].includes(round.status) || (round.status === 'OPEN' && round.fixtures.length > 0)) {
@@ -1087,6 +1380,7 @@ export class FantasyService {
         }
       }
       await this.autoAdvancePreFixtureRounds(tx, contest, now);
+      if (continuousWeekly) await this.autoProgressContinuousWeekly(tx, contest, now);
     });
   }
   private async recalculate(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string | null = null) {
@@ -1269,7 +1563,7 @@ export class FantasyService {
       if (await tx.fantasyContest.findUnique({ where: { tournamentId } })) throw new ConflictException('This tournament already has a Fantasy contest.');
       const selectionMode = dto.selectionMode ?? 'REGISTRATIONS';
       const maxPlayersPerClub = selectionMode === 'PLAYERS' ? (dto.maxPlayersPerClub ?? 2) : 0;
-      const contestRules = { ...FANTASY_RULES, transferCadence: dto.transferCadence ?? 'WEEKLY', allowAdminParticipation: dto.allowAdminParticipation ?? false, allowLateJoin: dto.allowLateJoin ?? false, allowPreFixtureRounds: dto.allowPreFixtureRounds ?? false, selectionMode, enforcePositions: selectionMode === 'PLAYERS' && tournament.mode !== 'SOLO' && dto.enforcePositions === true, maxPlayersPerClub };
+      const contestRules = { ...FANTASY_RULES, transferCadence: dto.transferCadence ?? 'WEEKLY', allowAdminParticipation: dto.allowAdminParticipation ?? false, allowLateJoin: dto.allowLateJoin ?? false, allowPreFixtureRounds: dto.allowPreFixtureRounds ?? false, autoCreateRounds: dto.autoCreateRounds ?? 'MANUAL', selectionMode, enforcePositions: selectionMode === 'PLAYERS' && tournament.mode !== 'SOLO' && dto.enforcePositions === true, maxPlayersPerClub };
       const contest = await tx.fantasyContest.create({ data: { tournamentId, createdByUserId: userId, name: dto.name?.trim() || `${tournament.name} Fantasy`,
         budget: dto.budget ?? 100, squadSize: dto.squadSize ?? (selectionMode === 'PLAYERS' && tournament.mode !== 'SOLO' ? 7 : tournament.mode === 'SOLO' ? 5 : 3), freeTransfers: dto.freeTransfers ?? 2,
         transferPenalty: dto.transferPenalty ?? 4, rules: json(contestRules) } });
@@ -1745,6 +2039,7 @@ export class FantasyService {
         ...(dto.allowAdminParticipation !== undefined ? { allowAdminParticipation: dto.allowAdminParticipation } : {}),
         ...(dto.allowLateJoin !== undefined ? { allowLateJoin: dto.allowLateJoin } : {}),
         ...(dto.allowPreFixtureRounds !== undefined ? { allowPreFixtureRounds: dto.allowPreFixtureRounds } : {}),
+        ...(dto.autoCreateRounds !== undefined ? { autoCreateRounds: dto.autoCreateRounds } : {}),
         ...(dto.enforcePositions !== undefined ? { enforcePositions: current.selectionMode === 'PLAYERS' ? dto.enforcePositions : false } : {}),
         ...(dto.maxPlayersPerClub !== undefined ? { maxPlayersPerClub: current.selectionMode === 'PLAYERS' ? dto.maxPlayersPerClub : 0 } : {}),
       };

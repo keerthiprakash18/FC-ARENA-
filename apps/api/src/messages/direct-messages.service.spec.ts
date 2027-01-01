@@ -64,4 +64,65 @@ describe('DirectMessagesService', () => {
     const rep = await service.reportMessage('u1', MSG_ID, { reason: 'spam' });
     expect(rep.data.reported).toBe(true);
   });
+
+  it('respects arenaPlayerMute in notifications, unread counts, and scopes searchPlayers by league', async () => {
+    const { service, prisma, notifications } = makeMocks();
+    Object.assign(prisma, {
+      arenaPlayerMute: {
+        findMany: vi.fn().mockResolvedValue([{ mutedUserId: 'muted-1' }]),
+        findFirst: vi.fn().mockResolvedValue({ mutedUserId: 'u1' }),
+      },
+      leagueMember: {
+        findMany: vi.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+      },
+      directMessage: {
+        ...prisma.directMessage,
+        groupBy: vi.fn().mockResolvedValue([]),
+      },
+    });
+    const prismaAny = prisma as any;
+    prismaAny.user.findMany = vi.fn().mockResolvedValue([]);
+    prismaAny.user.findUnique.mockResolvedValueOnce({ id: PEER_ID, fullName: 'Peer', status: 'ACTIVE', player: null });
+
+    await service.sendMessage('u1', PEER_ID, { body: 'Muted alert' });
+    expect(notifications.createForUser).not.toHaveBeenCalled();
+
+    await service.getUnreadCount('u1');
+    expect(prisma.directMessage.count).toHaveBeenCalledWith({
+      where: {
+        recipientUserId: 'u1',
+        deletedAt: null,
+        readAt: null,
+        senderUserId: { notIn: ['muted-1'] },
+      },
+    });
+
+    // listThreads also excludes muted senders from totalUnread
+    await service.listThreads('u1');
+    expect(prisma.directMessage.count).toHaveBeenLastCalledWith({
+      where: {
+        recipientUserId: 'u1',
+        deletedAt: null,
+        readAt: null,
+        senderUserId: { notIn: ['muted-1'] },
+      },
+    });
+
+    // searchPlayers keeps league filter when query q is passed
+    prismaAny.user.findUnique.mockResolvedValueOnce({ role: 'USER' });
+    await service.searchPlayers('u1', 'abc');
+    expect(prismaAny.user.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        leagueMemberships: { some: { leagueId: { in: ['league-1'] } } },
+      }),
+    }));
+
+    // non-SUPER_ADMIN with 0 leagues receives empty list even with query q
+    prismaAny.user.findMany.mockClear();
+    prismaAny.user.findUnique.mockResolvedValueOnce({ role: 'USER' });
+    prismaAny.leagueMember.findMany.mockResolvedValueOnce([]);
+    const empty = await service.searchPlayers('loner', 'abc');
+    expect(empty.data.players).toEqual([]);
+    expect(prismaAny.user.findMany).not.toHaveBeenCalled();
+  });
 });

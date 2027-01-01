@@ -415,6 +415,9 @@ describe('EventCupService invariants', () => {
           $queryRaw: vi.fn().mockResolvedValue([
             { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
           ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN', leagueId: 'global-league-id' }),
+          },
           eventCampaignEntry: {
             findFirst: vi.fn()
               .mockResolvedValueOnce({ id: 'e-1', registrationId: 'r-1', userId: 'u-1', status: 'CONFIRMED', slotNumber: 7 })
@@ -619,5 +622,349 @@ describe('EventCupService invariants', () => {
     const atCapRes = await new EventCupService(makeRegPrisma(4) as never).register('s1', 'u-join', {});
     expect(atCapRes.data.entry.status).toBe('CONFIRMED');
     expect(createdMemberships).toHaveLength(1);
+  });
+
+  it('auto-enrolls waitlist promotions into host league and blocks adminRemoveEntry promotion once closed', async () => {
+    const promotedLeagueJoins: any[] = [];
+    const makeWithdrawPrisma = () => ({
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
+          ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN', leagueId: 'global-league-id' }),
+          },
+          eventCampaignEntry: {
+            findUnique: vi.fn().mockResolvedValue({
+              id: 'e-withdraw',
+              registrationId: 'r-withdraw',
+              status: 'CONFIRMED',
+              slotNumber: 3,
+            }),
+            update: vi.fn().mockResolvedValue({}),
+            findFirst: vi.fn().mockResolvedValue({
+              id: 'e-wl-1',
+              registrationId: 'r-wl-1',
+              userId: 'u-promoted',
+            }),
+            findMany: vi.fn().mockResolvedValue([]),
+          },
+          tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+          leagueMember: {
+            findUnique: vi.fn().mockResolvedValue(null),
+            count: vi.fn().mockResolvedValue(0),
+            create: vi.fn().mockImplementation(async ({ data }: any) => {
+              promotedLeagueJoins.push(data);
+              return data;
+            }),
+          },
+          league: {
+            findUnique: vi.fn().mockResolvedValue({ maxMembers: 1000, _count: { members: 5 } }),
+          },
+          notification: { upsert: vi.fn().mockResolvedValue({}) },
+        }),
+      ),
+      eventCampaignEntry: { groupBy: vi.fn().mockResolvedValue([]) },
+    });
+
+    await new EventCupService(makeWithdrawPrisma() as never).withdraw('s1', 'u-leaving');
+    expect(promotedLeagueJoins).toHaveLength(1);
+    expect(promotedLeagueJoins[0]).toMatchObject({
+      leagueId: 'global-league-id',
+      userId: 'u-promoted',
+      type: 'PRIMARY',
+    });
+
+    // adminRemoveEntry must NOT auto-promote when linked tournament is REGISTRATION_CLOSED.
+    const adminPrisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 64, registrationDeadlineAt: null },
+          ]),
+          tournament: {
+            findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_CLOSED', leagueId: 'global-league-id' }),
+          },
+          eventCampaignEntry: {
+            findFirst: vi.fn().mockResolvedValueOnce({ id: 'e-1', registrationId: 'r-1', userId: 'u-1', status: 'CONFIRMED', slotNumber: 7 }),
+            update: vi.fn().mockResolvedValue({}),
+            findMany: vi.fn().mockResolvedValue([]),
+          },
+          tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+          auditLog: { create: vi.fn().mockResolvedValue({}) },
+        }),
+      ),
+      eventCampaignEntry: { groupBy: vi.fn().mockResolvedValue([]) },
+    };
+    const removed = await new EventCupService(adminPrisma as never).adminRemoveEntry('owner', 'c1', 'e-1', { status: 'WITHDRAWN' });
+    expect(removed.data.promotedUserId).toBeNull();
+  });
+
+  it('guards adminDecideWalkoverClaim against race conditions, completed matches, missing resultsService, and applies DOUBLE_FORFEIT -1 pt adjustment + auto-DQ registration withdrawal', async () => {
+    const baseClaim = {
+      id: 'claim-1',
+      campaignId: 'c1',
+      matchId: 'm1',
+      claimantUserId: 'u-home',
+      opponentUserId: 'u-away',
+      status: 'PENDING',
+      match: {
+        id: 'm1',
+        status: 'SCHEDULED',
+        fixtureId: 'f1',
+        fixture: {
+          scheduledAt: null,
+          homeRegistrationId: 'reg-home',
+          awayRegistrationId: 'reg-away',
+          homeRegistration: { members: [{ userId: 'u-home' }] },
+          awayRegistration: { members: [{ userId: 'u-away' }] },
+        },
+      },
+    };
+    const makePrisma = (opts: { claimCount?: number; matchStatus?: string; noShowCount?: number } = {}) => ({
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      eventCampaign: { findUnique: vi.fn().mockResolvedValue({ id: 'c1', tournamentId: 't1', walkoverScore: 3 }) },
+      eventCampaignWalkoverClaim: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...baseClaim,
+          match: { ...baseClaim.match, status: opts.matchStatus ?? 'SCHEDULED' },
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: opts.claimCount ?? 1 }),
+        update: vi.fn().mockImplementation(async ({ data }: any) => ({ id: 'claim-1', ...data })),
+      },
+      eventCampaignEntry: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'e-away', registrationId: 'reg-away', noShowCount: opts.noShowCount ?? 1 }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+      tournamentStandingAdjustment: { createMany: vi.fn().mockResolvedValue({ count: 2 }) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    });
+
+    // Race guard: another worker already claimed it (count=0).
+    const racedPrisma = makePrisma({ claimCount: 0 });
+    await expect(
+      new EventCupService(racedPrisma as never, {} as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', {
+        decision: 'REJECT',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Completed match must fail closed.
+    const completedPrisma = makePrisma({ matchStatus: 'COMPLETED' });
+    const mockResults = {
+      submitResult: vi.fn().mockResolvedValue({ data: { submission: { id: 'sub-1' } } }),
+      confirmResult: vi.fn().mockResolvedValue({}),
+    };
+    await expect(
+      new EventCupService(completedPrisma as never, mockResults as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', {
+        decision: 'AWARD_WALKOVER',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(mockResults.submitResult).not.toHaveBeenCalled();
+
+    // Missing resultsService must fail closed.
+    const noResPrisma = makePrisma();
+    await expect(
+      new EventCupService(noResPrisma as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', {
+        decision: 'AWARD_WALKOVER',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // DOUBLE_FORFEIT creates -1 pt adjustment per side.
+    const forfeitPrisma = makePrisma();
+    await new EventCupService(forfeitPrisma as never, mockResults as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', {
+      decision: 'DOUBLE_FORFEIT',
+    });
+    expect(forfeitPrisma.tournamentStandingAdjustment.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ registrationId: 'reg-home', matchId: 'm1', pointsDelta: -1 }),
+        expect.objectContaining({ registrationId: 'reg-away', matchId: 'm1', pointsDelta: -1 }),
+      ],
+    });
+
+    // Auto-DQ at noShowCount >= 2 also withdraws the TournamentRegistration.
+    const dqPrisma = makePrisma({ noShowCount: 1 });
+    await new EventCupService(dqPrisma as never, mockResults as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', {
+      decision: 'AWARD_WALKOVER',
+    });
+    expect(dqPrisma.tournamentRegistration.update).toHaveBeenCalledWith({
+      where: { id: 'reg-away' },
+      data: { status: 'WITHDRAWN' },
+    });
+  });
+
+  it('rejects slotCap < confirmedCount and LIVE -> OPEN in adminUpdate, and rejects LIVE deletion', async () => {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      eventCampaign: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'c-live',
+          status: 'LIVE',
+          tournamentId: 't-live',
+          tournament: { competitionFormat: 'GROUP_STAGE_KNOCKOUT', legType: 'SINGLE_LEG', qualifiersPerGroup: 2 },
+        }),
+      },
+      eventCampaignEntry: { count: vi.fn().mockResolvedValue(16) },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c-live', tournamentId: 't-live', slug: 'live-cup', status: 'LIVE' },
+          ]),
+          tournament: { findUnique: vi.fn().mockResolvedValue({ id: 't-live', name: 'Live Cup', code: 'LC' }) },
+          match: { count: vi.fn().mockResolvedValue(0) },
+          fixture: { count: vi.fn().mockResolvedValue(0) },
+          eventCampaignEntry: { count: vi.fn().mockResolvedValue(16) },
+          fantasyRoundFixture: { count: vi.fn().mockResolvedValue(0) },
+          fantasyAsset: { count: vi.fn().mockResolvedValue(0) },
+        }),
+      ),
+    };
+    const service = new EventCupService(prisma as never);
+    await expect(service.adminUpdate('owner', 'c-live', { status: 'OPEN' })).rejects.toMatchObject({
+      response: { error: { code: 'INVALID_EVENT_STATUS_TRANSITION' } },
+    });
+    await expect(service.adminUpdate('owner', 'c-live', { slotCap: 8 })).rejects.toMatchObject({
+      response: { error: { code: 'SLOT_CAP_BELOW_CONFIRMED_COUNT' } },
+    });
+    await expect(service.adminDelete('owner', 'c-live')).rejects.toMatchObject({
+      response: { error: { code: 'EVENT_CUP_LIVE_CANNOT_DELETE' } },
+    });
+  });
+
+  it('enforces grace period after agreed kickoff time on submitWalkoverClaim and blocks duplicate extension requests', async () => {
+    const futureStartsAt = new Date(Date.now() + 60 * 60_000);
+    const prisma = {
+      eventCampaign: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'c1',
+          slug: 's1',
+          status: 'LIVE',
+          tournamentId: 't1',
+          graceMinutes: 15,
+          maxExtensionsPerPlayer: 2,
+          tournament: { groups: [] },
+        }),
+      },
+      match: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'm1',
+          tournamentId: 't1',
+          status: 'SCHEDULED',
+          homeReadyAt: new Date(Date.now() - 60 * 60_000),
+          awayReadyAt: null,
+          fixture: {
+            homeRegistration: { members: [{ userId: 'u-home' }] },
+            awayRegistration: { members: [{ userId: 'u-away' }] },
+          },
+          chatMessages: [{ createdAt: new Date(Date.now() - 60 * 60_000) }],
+          timeProposals: [{ status: 'ACCEPTED', startsAt: futureStartsAt, createdAt: new Date(Date.now() - 60 * 60_000) }],
+        }),
+      },
+      eventCampaignEntry: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'e-home', extensionsUsed: 0 }),
+      },
+      eventCampaignWalkoverClaim: {
+        findFirst: vi.fn().mockResolvedValue({ id: 'pending-ext' }),
+      },
+    };
+    const service = new EventCupService(prisma as never);
+    await expect(
+      service.submitWalkoverClaim('s1', 'm1', 'u-home', { reason: 'No show claimed early' }),
+    ).rejects.toMatchObject({
+      response: { error: { code: 'GRACE_PERIOD_ACTIVE' } },
+    });
+    await expect(
+      service.submitExtensionRequest('s1', 'm1', 'u-home', { reason: 'Need more time please' }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Completed match extension must also be rejected.
+    prisma.match.findUnique.mockResolvedValueOnce({
+      id: 'm1',
+      tournamentId: 't1',
+      status: 'COMPLETED',
+      fixture: { homeRegistration: { members: [{ userId: 'u-home' }] }, awayRegistration: { members: [{ userId: 'u-away' }] } },
+    });
+    await expect(
+      service.submitExtensionRequest('s1', 'm1', 'u-home', { reason: 'Too late extension' }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('includes privateTournamentsCount in adminListHostLeagues and hides legal fullName when unauthenticated', async () => {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      league: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'l-global', name: 'FC ARENA GLOBAL', code: 'GLOBAL', maxMembers: 1000, _count: { members: 50, tournaments: 2 } },
+        ]),
+      },
+    };
+    const res = await new EventCupService(prisma as never).adminListHostLeagues('owner');
+    expect(res.data.leagues[0].privateTournamentsCount).toBe(2);
+
+    const hubPrisma = {
+      eventCampaign: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'c1',
+          slug: 's1',
+          editionLabel: 'S1',
+          theme: 'TOTS',
+          status: 'OPEN',
+          slotCap: 64,
+          registrationDeadlineAt: null,
+          windowStartHourIst: 7,
+          matchWindowHours: 24,
+          graceMinutes: 15,
+          walkoverScore: 3,
+          maxExtensionsPerPlayer: 1,
+          firstPrize: 'Pass',
+          secondPrize: 'Code',
+          topReferrerPrize: 'Mini',
+          semiFinalistPerk: null,
+          safetyNotice: 'safe',
+          disclaimerText: 'disc',
+          sponsorEnabled: false,
+          sponsorName: null,
+          sponsorUrl: null,
+          timelineJson: [],
+          popupEnabled: false,
+          popupVersion: 1,
+          bannerImageUrl: null,
+          winnerName: null,
+          winnerPlayerCode: null,
+          finalScoreLabel: null,
+          prizeRefId: null,
+          prizeDeliveredAt: null,
+          proofVerifiedAt: null,
+          proofNote: null,
+          tournament: {
+            id: 't1',
+            name: 'Cup',
+            code: 'EC1',
+            status: 'REGISTRATION_OPEN',
+            mode: 'SOLO',
+            competitionFormat: 'GROUP_STAGE_KNOCKOUT',
+            leagueId: 'l1',
+            groups: [],
+          },
+        }),
+      },
+      eventCampaignEntry: {
+        groupBy: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            slotNumber: 9,
+            registration: { entryName: 'RealLegalName', group: null },
+            user: { fullName: 'Secret Legal Name', player: { playerCode: 'FCA-P-000009', identity: { inGameName: null, isVerified: false } } },
+          },
+        ]),
+      },
+      match: { count: vi.fn().mockResolvedValue(0) },
+    };
+    const hub = await new EventCupService(hubPrisma as never).getCampaignHub('s1', undefined);
+    expect(hub.data.participants[0].displayName).toBe('Player #9');
+    expect(JSON.stringify(hub.data.participants)).not.toContain('Secret Legal Name');
+    expect(JSON.stringify(hub.data.participants)).not.toContain('RealLegalName');
   });
 });

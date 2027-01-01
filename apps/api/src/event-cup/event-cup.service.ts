@@ -252,6 +252,51 @@ export class EventCupService {
     };
   }
 
+  private isMissingTableError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const record = error as { code?: unknown; meta?: { code?: unknown } };
+    return record.code === 'P2021' || record.meta?.code === '42P01';
+  }
+
+  private async ensureHostLeagueMembership(
+    tx: Pick<Prisma.TransactionClient, 'leagueMember' | 'league'>,
+    leagueId: string | null | undefined,
+    userId: string,
+  ) {
+    if (
+      !leagueId ||
+      typeof tx.leagueMember?.findUnique !== 'function' ||
+      typeof tx.league?.findUnique !== 'function'
+    ) {
+      return;
+    }
+    const existingMember = await tx.leagueMember.findUnique({
+      where: { leagueId_userId: { leagueId, userId } },
+      select: { id: true },
+    });
+    if (existingMember) return;
+    const [userLeagueCount, hostLeague] = await Promise.all([
+      tx.leagueMember.count({ where: { userId } }),
+      tx.league.findUnique({
+        where: { id: leagueId },
+        select: { maxMembers: true, _count: { select: { members: true } } },
+      }),
+    ]);
+    if (
+      hostLeague &&
+      userLeagueCount < 4 &&
+      hostLeague._count.members < hostLeague.maxMembers
+    ) {
+      await tx.leagueMember.create({
+        data: {
+          leagueId,
+          userId,
+          type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
+        },
+      });
+    }
+  }
+
   private async findLinkedBallonSeason(leagueId: string | undefined, tournamentId: string) {
     if (typeof this.prisma.ballonSeason?.findMany !== 'function') return null;
     try {
@@ -277,8 +322,9 @@ export class EventCupService {
       return match
         ? { id: match.id, name: match.name, status: match.status, minimumMatches: match.minimumMatches }
         : null;
-    } catch {
-      return null;
+    } catch (error) {
+      if (this.isMissingTableError(error)) return null;
+      throw error;
     }
   }
 
@@ -572,16 +618,19 @@ export class EventCupService {
       };
     });
 
-    const participants = confirmedEntries.map((entry, idx) => ({
-      slotNumber: entry.slotNumber ?? idx + 1,
-      displayName:
-        entry.registration.entryName ||
-        entry.user.player?.identity?.inGameName ||
-        entry.user.fullName,
-      playerCode: entry.user.player?.playerCode ?? null,
-      groupName: entry.registration.group?.name ?? null,
-      isVerified: entry.user.player?.identity?.isVerified ?? false,
-    }));
+    const participants = confirmedEntries.map((entry, idx) => {
+      const slotNumber = entry.slotNumber ?? idx + 1;
+      const inGameName = entry.user.player?.identity?.inGameName?.trim() || null;
+      return {
+        slotNumber,
+        displayName: viewerUserId
+          ? entry.registration.entryName || inGameName || entry.user.fullName
+          : inGameName || `Player #${slotNumber}`,
+        playerCode: entry.user.player?.playerCode ?? null,
+        groupName: entry.registration.group?.name ?? null,
+        isVerified: entry.user.player?.identity?.isVerified ?? false,
+      };
+    });
 
     return {
       success: true,
@@ -872,38 +921,8 @@ export class EventCupService {
 
         // Auto-enroll player into the Event Cup host league (e.g. FC ARENA GLOBAL, cap 1000)
         // when they have a free league slot (< 4). Never block Event Cup registration if already in 4 leagues.
-        if (
-          assignedStatus === 'CONFIRMED' &&
-          linkedTournament.leagueId &&
-          typeof tx.leagueMember?.findUnique === 'function' &&
-          typeof tx.league?.findUnique === 'function'
-        ) {
-          const existingMember = await tx.leagueMember.findUnique({
-            where: { leagueId_userId: { leagueId: linkedTournament.leagueId, userId } },
-            select: { id: true },
-          });
-          if (!existingMember) {
-            const [userLeagueCount, hostLeague] = await Promise.all([
-              tx.leagueMember.count({ where: { userId } }),
-              tx.league.findUnique({
-                where: { id: linkedTournament.leagueId },
-                select: { maxMembers: true, _count: { select: { members: true } } },
-              }),
-            ]);
-            if (
-              hostLeague &&
-              userLeagueCount < 4 &&
-              hostLeague._count.members < hostLeague.maxMembers
-            ) {
-              await tx.leagueMember.create({
-                data: {
-                  leagueId: linkedTournament.leagueId,
-                  userId,
-                  type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
-                },
-              });
-            }
-          }
+        if (assignedStatus === 'CONFIRMED') {
+          await this.ensureHostLeagueMembership(tx, linkedTournament.leagueId, userId);
         }
 
         const regDedupeKey = `event-cup:reg:${campaign.id}:${userId}:${entry.status}:${entry.slotNumber ?? entry.waitlistOrder}`;
@@ -978,7 +997,7 @@ export class EventCupService {
       }
       const linkedTournament = await tx.tournament.findUnique({
         where: { id: campaign.tournamentId },
-        select: { status: true },
+        select: { status: true, leagueId: true },
       });
       if (!linkedTournament || linkedTournament.status !== 'REGISTRATION_OPEN') {
         throw new BadRequestException('Cannot withdraw after registration closes for the draw.');
@@ -1026,6 +1045,7 @@ export class EventCupService {
             where: { id: nextWaitlisted.registrationId },
             data: { status: 'APPROVED', sortOrder: freedSlot },
           });
+          await this.ensureHostLeagueMembership(tx, linkedTournament.leagueId, nextWaitlisted.userId);
           promotedUserId = nextWaitlisted.userId;
 
           const promotedDedupeKey = `event-cup:promoted:${campaign.id}:${nextWaitlisted.userId}:${nextWaitlisted.id}`;
@@ -1180,15 +1200,24 @@ export class EventCupService {
 
   async getReferralLeaderboard(slug: string, viewerUserId?: string) {
     const campaign = await this.getCampaignBySlug(slug, false);
-    const [referralLogs, signupLogs, manualFlags, walkoverMatches, entries] = await Promise.all([
+    const createdAtFilter = campaign.createdAt ? { createdAt: { gte: campaign.createdAt } } : {};
+    const [rawReferralLogs, rawSignupLogs, manualFlags, walkoverMatches, entries] = await Promise.all([
       this.prisma.auditLog.findMany({
-        where: { action: 'GROWTH_REFERRAL_LINKED', targetType: 'PLAYER_REFERRAL' },
+        where: {
+          action: 'GROWTH_REFERRAL_LINKED',
+          targetType: 'PLAYER_REFERRAL',
+          ...createdAtFilter,
+        },
         select: { actorUserId: true, targetId: true, metadata: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 1000,
       }),
       this.prisma.auditLog.findMany({
-        where: { action: 'GROWTH_SIGNUP_ATTRIBUTION', targetType: 'USER' },
+        where: {
+          action: 'GROWTH_SIGNUP_ATTRIBUTION',
+          targetType: 'USER',
+          ...createdAtFilter,
+        },
         select: { actorUserId: true, metadata: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 1000,
@@ -1209,6 +1238,21 @@ export class EventCupService {
       }),
     ]);
 
+    const campaignSlugLower = campaign.slug.toLowerCase();
+    const matchesCampaignMeta = (metadata: unknown): boolean => {
+      if (!metadata || typeof metadata !== 'object') return true;
+      const meta = metadata as Record<string, unknown>;
+      const metaCampaign =
+        typeof meta.campaign === 'string' && meta.campaign.trim()
+          ? meta.campaign.trim().toLowerCase()
+          : typeof meta.utm_campaign === 'string' && meta.utm_campaign.trim()
+            ? meta.utm_campaign.trim().toLowerCase()
+            : null;
+      return metaCampaign === null || metaCampaign === campaignSlugLower;
+    };
+    const referralLogs = rawReferralLogs.filter((log) => matchesCampaignMeta(log.metadata));
+    const signupLogs = rawSignupLogs.filter((log) => matchesCampaignMeta(log.metadata));
+
     const walkoverMatchIds = new Set(walkoverMatches.map((w) => w.matchId));
     const flagByReferred = new Map(manualFlags.map((f) => [f.referredUserId, f]));
     const entryByUser = new Map(entries.map((e) => [e.userId, e]));
@@ -1226,6 +1270,7 @@ export class EventCupService {
     const completedRealMatches = referredIds.length
       ? await this.prisma.match.findMany({
           where: {
+            tournamentId: campaign.tournamentId,
             status: 'COMPLETED',
             ...(walkoverMatchIds.size ? { id: { notIn: [...walkoverMatchIds] } } : {}),
             fixture: {
@@ -1328,7 +1373,18 @@ export class EventCupService {
         })
       : [];
     const nameMap = new Map(
-      referrerUsers.map((u) => [u.id, { name: u.player?.identity?.inGameName || u.fullName, code: u.player?.playerCode ?? '' }]),
+      referrerUsers.map((u) => {
+        const ign = u.player?.identity?.inGameName?.trim() || null;
+        const code = u.player?.playerCode ?? '';
+        const maskedCode = code ? `Player ••••${code.slice(-4)}` : 'Player';
+        return [
+          u.id,
+          {
+            name: viewerUserId ? (ign || u.fullName) : (ign || maskedCode),
+            code,
+          },
+        ];
+      }),
     );
 
     const playersLeaderboard = [...referrerStats.values()]
@@ -1336,7 +1392,9 @@ export class EventCupService {
       .slice(0, 25)
       .map((row, idx) => ({
         rank: idx + 1,
-        displayName: nameMap.get(row.referrerUserId)?.name || row.code,
+        displayName:
+          nameMap.get(row.referrerUserId)?.name ||
+          (viewerUserId ? row.code : `Player ••••${row.code.slice(-4)}`),
         playerCode: nameMap.get(row.referrerUserId)?.code || row.code,
         verified: row.verified,
         pending: row.pending,
@@ -1399,7 +1457,7 @@ export class EventCupService {
           where: { OR: [{ proposedByUserId: userId }, { confirmedByUserId: userId }] },
           orderBy: { createdAt: 'asc' },
           take: 5,
-          select: { status: true, createdAt: true, confirmedAt: true },
+          select: { status: true, startsAt: true, createdAt: true, confirmedAt: true },
         },
       },
     });
@@ -1426,7 +1484,7 @@ export class EventCupService {
     const readyAt = isHome ? match.homeReadyAt : match.awayReadyAt;
     const chatAt = match.chatMessages[0]?.createdAt ?? null;
     const proposalAt = match.timeProposals[0]?.createdAt ?? null;
-    const acceptedProposal = match.timeProposals.some((p) => p.status === 'ACCEPTED');
+    const acceptedProposals = match.timeProposals.filter((p) => p.status === 'ACCEPTED');
     const candidates = [readyAt, chatAt, proposalAt].filter((d): d is Date => Boolean(d));
     if (candidates.length === 0) {
       throw new BadRequestException({
@@ -1440,7 +1498,19 @@ export class EventCupService {
     }
     const earliestAttempt = Math.min(...candidates.map((d) => d.getTime()));
     const graceMs = Math.max(campaign.graceMinutes, 5) * 60_000;
-    if (!acceptedProposal && Date.now() - earliestAttempt < graceMs) {
+    if (acceptedProposals.length > 0) {
+      const earliestAgreed = Math.min(...acceptedProposals.map((p) => p.startsAt.getTime()));
+      if (Date.now() < earliestAgreed + graceMs) {
+        throw new BadRequestException({
+          success: false,
+          data: null,
+          error: {
+            code: 'GRACE_PERIOD_ACTIVE',
+            message: `Please wait until ${campaign.graceMinutes} minutes after the agreed match time before requesting a walkover.`,
+          },
+        });
+      }
+    } else if (Date.now() - earliestAttempt < graceMs) {
       throw new BadRequestException({
         success: false,
         data: null,
@@ -1508,6 +1578,9 @@ export class EventCupService {
     if (!match || match.tournamentId !== campaign.tournamentId) {
       throw new NotFoundException('Match not found in this Event Cup.');
     }
+    if (['COMPLETED', 'CANCELLED'].includes(match.status)) {
+      throw new BadRequestException('This match is already completed or cancelled.');
+    }
     const homeIds = match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
     const awayIds = match.fixture.awayRegistration?.members.map((m) => m.userId) ?? [];
     const isHome = homeIds.includes(userId);
@@ -1517,6 +1590,14 @@ export class EventCupService {
     }
     const opponentUserId = isHome ? awayIds[0] : homeIds[0];
     if (!opponentUserId) throw new BadRequestException('Opponent not assigned yet.');
+
+    const existingPending = await this.prisma.eventCampaignWalkoverClaim.findFirst({
+      where: { campaignId: campaign.id, matchId, claimantUserId: userId, status: 'PENDING' },
+      select: { id: true },
+    });
+    if (existingPending) {
+      throw new ConflictException('You already have a pending extension request for this match.');
+    }
 
     const claim = await this.prisma.eventCampaignWalkoverClaim.create({
       data: {
@@ -1544,7 +1625,17 @@ export class EventCupService {
         name: true,
         code: true,
         maxMembers: true,
-        _count: { select: { members: true } },
+        _count: {
+          select: {
+            members: true,
+            tournaments: {
+              where: {
+                visibility: 'PRIVATE',
+                status: { not: 'CANCELLED' },
+              },
+            },
+          },
+        },
       },
     });
     const leagues = rows
@@ -1554,6 +1645,7 @@ export class EventCupService {
         code: row.code,
         maxMembers: row.maxMembers,
         memberCount: row._count.members,
+        privateTournamentsCount: row._count.tournaments ?? 0,
         isGlobal: row.name.trim().toUpperCase() === 'FC ARENA GLOBAL' || row.name.toUpperCase().includes('GLOBAL'),
       }))
       .sort((a, b) => Number(b.isGlobal) - Number(a.isGlobal) || a.name.localeCompare(b.name));
@@ -1599,7 +1691,9 @@ export class EventCupService {
             this.prisma.fantasyAsset.count({ where: { registration: { tournamentId: row.tournamentId } } }),
           ]);
         let deleteBlockReason: string | null = null;
-        if (completedMatchesCount > 0) {
+        if (row.status === 'LIVE') {
+          deleteBlockReason = 'Cannot delete a LIVE Event Cup. Complete or archive it instead.';
+        } else if (completedMatchesCount > 0) {
           deleteBlockReason = `${completedMatchesCount} verified match(es) already played. Archive instead to protect match history.`;
         } else if (fantasyFixtureRefs > 0 || fantasyAssetRefs > 0) {
           deleteBlockReason = 'Linked to a Fantasy contest. Archive instead.';
@@ -1742,6 +1836,43 @@ export class EventCupService {
       include: { tournament: true },
     });
     if (!existing) throw new NotFoundException('Event Cup campaign not found.');
+
+    if (dto.status !== undefined) {
+      const allowedTransitions: Record<string, string[]> = {
+        DRAFT: ['DRAFT', 'OPEN', 'LIVE', 'COMPLETED', 'ARCHIVED'],
+        OPEN: ['OPEN', 'DRAFT', 'LIVE', 'COMPLETED', 'ARCHIVED'],
+        LIVE: ['LIVE', 'COMPLETED', 'ARCHIVED'],
+        COMPLETED: ['COMPLETED', 'ARCHIVED'],
+        ARCHIVED: ['ARCHIVED'],
+      };
+      const allowed = allowedTransitions[existing.status] ?? [];
+      if (!allowed.includes(dto.status)) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVALID_EVENT_STATUS_TRANSITION',
+            message: `Cannot move Event Cup from ${existing.status} to ${dto.status}.`,
+          },
+        });
+      }
+    }
+
+    if (dto.slotCap !== undefined) {
+      const confirmedCount = await this.prisma.eventCampaignEntry.count({
+        where: { campaignId: id, status: 'CONFIRMED' },
+      });
+      if (dto.slotCap < confirmedCount) {
+        throw new BadRequestException({
+          success: false,
+          data: null,
+          error: {
+            code: 'SLOT_CAP_BELOW_CONFIRMED_COUNT',
+            message: `Slot cap (${dto.slotCap}) cannot be lower than confirmed players (${confirmedCount}).`,
+          },
+        });
+      }
+    }
 
     const nextShape =
       dto.competitionFormat !== undefined || dto.legType !== undefined || dto.qualifiersPerGroup !== undefined
@@ -1939,6 +2070,16 @@ export class EventCupService {
         }),
       ]);
 
+      if (campaign.status === 'LIVE') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'EVENT_CUP_LIVE_CANNOT_DELETE',
+            message: 'Cannot delete a LIVE Event Cup. Complete or archive it instead.',
+          },
+        });
+      }
       if (completedMatchesCount > 0) {
         throw new ConflictException({
           success: false,
@@ -1960,8 +2101,36 @@ export class EventCupService {
         });
       }
 
+      const [registrationRows, fixtureRows] = await Promise.all([
+        typeof tx.tournamentRegistration?.findMany === 'function'
+          ? tx.tournamentRegistration.findMany({
+              where: { tournamentId: campaign.tournamentId },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+        typeof tx.fixture?.findMany === 'function'
+          ? tx.fixture.findMany({
+              where: { tournamentId: campaign.tournamentId },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+      ]);
+      const registrationIds = registrationRows.map((row) => row.id);
+      const fixtureIds = fixtureRows.map((row) => row.id);
+
       await tx.notification.deleteMany({
-        where: { entityType: 'EventCampaign', entityId: campaign.id },
+        where: {
+          OR: [
+            { entityType: 'EventCampaign', entityId: campaign.id },
+            { entityType: 'Tournament', entityId: campaign.tournamentId },
+            ...(registrationIds.length > 0
+              ? [{ entityType: 'TournamentRegistration', entityId: { in: registrationIds } }]
+              : []),
+            ...(fixtureIds.length > 0
+              ? [{ entityType: 'Fixture', entityId: { in: fixtureIds } }]
+              : []),
+          ],
+        },
       });
 
       await tx.auditLog.create({
@@ -2158,7 +2327,17 @@ export class EventCupService {
       });
 
       let promotedUserId: string | null = null;
-      if (freedSlot !== null && campaign.status === 'OPEN') {
+      const linkedTournament = typeof tx.tournament?.findUnique === 'function'
+        ? await tx.tournament.findUnique({
+            where: { id: campaign.tournamentId },
+            select: { status: true, leagueId: true },
+          })
+        : null;
+      if (
+        freedSlot !== null &&
+        campaign.status === 'OPEN' &&
+        linkedTournament?.status === 'REGISTRATION_OPEN'
+      ) {
         const nextWaitlisted = await tx.eventCampaignEntry.findFirst({
           where: { campaignId, status: 'WAITLISTED' },
           orderBy: [{ waitlistOrder: 'asc' }, { joinedAt: 'asc' }],
@@ -2177,6 +2356,7 @@ export class EventCupService {
             where: { id: nextWaitlisted.registrationId },
             data: { status: 'APPROVED', sortOrder: freedSlot },
           });
+          await this.ensureHostLeagueMembership(tx, linkedTournament.leagueId, nextWaitlisted.userId);
           promotedUserId = nextWaitlisted.userId;
 
           const promotedDedupeKey = `event-cup:promoted:${campaignId}:${nextWaitlisted.userId}:${nextWaitlisted.id}`;
@@ -2407,85 +2587,135 @@ export class EventCupService {
     if (!claim) throw new NotFoundException('Claim not found.');
     if (claim.status !== 'PENDING') throw new ConflictException('This claim has already been decided.');
 
-    if (dto.decision === 'AWARD_WALKOVER' || dto.decision === 'DOUBLE_FORFEIT') {
-      const homeIds = claim.match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
-      const claimantIsHome = homeIds.includes(claim.claimantUserId);
-      const homeScore =
-        dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? campaign.walkoverScore : 0;
-      const awayScore =
-        dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? 0 : campaign.walkoverScore;
+    // Atomically claim the PENDING row before running side effects to prevent TOCTOU races.
+    const claimed = await this.prisma.eventCampaignWalkoverClaim.updateMany({
+      where: { id: claim.id, campaignId, status: 'PENDING' },
+      data: { status: 'PROCESSING', decidedByUserId: adminUserId },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException('This claim has already been decided or is currently being processed.');
+    }
 
-      if (this.resultsService && claim.match.status !== 'COMPLETED') {
+    try {
+      if (dto.decision === 'AWARD_WALKOVER' || dto.decision === 'DOUBLE_FORFEIT') {
+        if (claim.match.status === 'COMPLETED') {
+          throw new ConflictException('This match is already completed.');
+        }
+        if (!this.resultsService) {
+          throw new ConflictException('Result processing service is unavailable.');
+        }
+        const homeIds = claim.match.fixture.homeRegistration?.members.map((m) => m.userId) ?? [];
+        const claimantIsHome = homeIds.includes(claim.claimantUserId);
+        const homeScore =
+          dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? campaign.walkoverScore : 0;
+        const awayScore =
+          dto.decision === 'DOUBLE_FORFEIT' ? 0 : claimantIsHome ? 0 : campaign.walkoverScore;
+
         const submitted = await this.resultsService.submitResult(adminUserId, claim.matchId, {
           homeScore,
           awayScore,
         });
         const subId = submitted.data.submission.id;
         await this.resultsService.confirmResult(adminUserId, subId);
-      }
 
-      if (dto.decision === 'AWARD_WALKOVER') {
-        const oppEntry = await this.prisma.eventCampaignEntry.findUnique({
-          where: { campaignId_userId: { campaignId, userId: claim.opponentUserId } },
-        });
-        if (oppEntry) {
-          const nextNoShow = oppEntry.noShowCount + 1;
-          await this.prisma.eventCampaignEntry.update({
-            where: { id: oppEntry.id },
-            data: {
-              noShowCount: nextNoShow,
-              ...(nextNoShow >= 2 ? { status: 'DISQUALIFIED' } : {}),
-            },
-          });
+        if (dto.decision === 'DOUBLE_FORFEIT') {
+          const sideRegistrationIds = [
+            claim.match.fixture.homeRegistrationId,
+            claim.match.fixture.awayRegistrationId,
+          ].filter((regId): regId is string => Boolean(regId));
+          if (sideRegistrationIds.length > 0 && typeof this.prisma.tournamentStandingAdjustment?.createMany === 'function') {
+            await this.prisma.tournamentStandingAdjustment.createMany({
+              data: sideRegistrationIds.map((registrationId) => ({
+                tournamentId: campaign.tournamentId,
+                registrationId,
+                matchId: claim.matchId,
+                pointsDelta: -1,
+                goalsForDelta: 0,
+                goalsAgainstDelta: 0,
+                reason: 'Event Cup double forfeit (-1 pt draw reversal)',
+                issuedByUserId: adminUserId,
+              })),
+            });
+          }
         }
+
+        if (dto.decision === 'AWARD_WALKOVER') {
+          const oppEntry = await this.prisma.eventCampaignEntry.findUnique({
+            where: { campaignId_userId: { campaignId, userId: claim.opponentUserId } },
+          });
+          if (oppEntry) {
+            const nextNoShow = oppEntry.noShowCount + 1;
+            await this.prisma.eventCampaignEntry.update({
+              where: { id: oppEntry.id },
+              data: {
+                noShowCount: nextNoShow,
+                ...(nextNoShow >= 2 ? { status: 'DISQUALIFIED', withdrawnAt: new Date() } : {}),
+              },
+            });
+            if (nextNoShow >= 2 && oppEntry.registrationId) {
+              await this.prisma.tournamentRegistration.update({
+                where: { id: oppEntry.registrationId },
+                data: { status: 'WITHDRAWN' },
+              });
+            }
+          }
+        }
+      } else if (dto.decision === 'EXTEND') {
+        const hours = dto.extensionHours ?? 6;
+        const baseTime = claim.match.fixture.scheduledAt?.getTime() ?? Date.now();
+        await this.prisma.fixture.update({
+          where: { id: claim.match.fixtureId },
+          data: { scheduledAt: new Date(Math.max(baseTime, Date.now()) + hours * 3_600_000) },
+        });
+        await this.prisma.eventCampaignEntry.updateMany({
+          where: { campaignId, userId: claim.claimantUserId },
+          data: { extensionsUsed: { increment: 1 } },
+        });
       }
-    } else if (dto.decision === 'EXTEND') {
-      const hours = dto.extensionHours ?? 6;
-      const baseTime = claim.match.fixture.scheduledAt?.getTime() ?? Date.now();
-      await this.prisma.fixture.update({
-        where: { id: claim.match.fixtureId },
-        data: { scheduledAt: new Date(Math.max(baseTime, Date.now()) + hours * 3_600_000) },
-      });
-      await this.prisma.eventCampaignEntry.updateMany({
-        where: { campaignId, userId: claim.claimantUserId },
-        data: { extensionsUsed: { increment: 1 } },
-      });
-    }
 
-    const nextStatus =
-      dto.decision === 'AWARD_WALKOVER'
-        ? 'AWARDED_WALKOVER'
-        : dto.decision === 'DOUBLE_FORFEIT'
-          ? 'DOUBLE_FORFEIT'
-          : dto.decision === 'EXTEND'
-            ? 'EXTENDED'
-            : 'REJECTED';
+      const nextStatus =
+        dto.decision === 'AWARD_WALKOVER'
+          ? 'AWARDED_WALKOVER'
+          : dto.decision === 'DOUBLE_FORFEIT'
+            ? 'DOUBLE_FORFEIT'
+            : dto.decision === 'EXTEND'
+              ? 'EXTENDED'
+              : 'REJECTED';
 
-    const updated = await this.prisma.eventCampaignWalkoverClaim.update({
-      where: { id: claim.id },
-      data: {
-        status: nextStatus,
-        decidedByUserId: adminUserId,
-        decisionNote: dto.decisionNote?.trim() || null,
-        decidedAt: new Date(),
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        actorUserId: adminUserId,
-        action: `EVENT_CUP_${nextStatus}`,
-        targetType: 'EVENT_CAMPAIGN_CLAIM',
-        targetId: claim.id,
-        metadata: {
-          campaignId,
-          matchId: claim.matchId,
-          claimantUserId: claim.claimantUserId,
-          opponentUserId: claim.opponentUserId,
-          decisionNote: dto.decisionNote ?? null,
+      const updated = await this.prisma.eventCampaignWalkoverClaim.update({
+        where: { id: claim.id },
+        data: {
+          status: nextStatus,
+          decidedByUserId: adminUserId,
+          decisionNote: dto.decisionNote?.trim() || null,
+          decidedAt: new Date(),
         },
-      },
-    });
-    return { success: true, data: { claim: updated }, error: null };
+      });
+      await this.prisma.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: `EVENT_CUP_${nextStatus}`,
+          targetType: 'EVENT_CAMPAIGN_CLAIM',
+          targetId: claim.id,
+          metadata: {
+            campaignId,
+            matchId: claim.matchId,
+            claimantUserId: claim.claimantUserId,
+            opponentUserId: claim.opponentUserId,
+            decisionNote: dto.decisionNote ?? null,
+          },
+        },
+      });
+      return { success: true, data: { claim: updated }, error: null };
+    } catch (error) {
+      await this.prisma.eventCampaignWalkoverClaim
+        .updateMany({
+          where: { id: claim.id, campaignId, status: 'PROCESSING' },
+          data: { status: 'PENDING', decidedByUserId: null },
+        })
+        .catch(() => {});
+      throw error;
+    }
   }
 
   async adminReviewReferral(

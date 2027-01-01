@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { FcPanel } from '@/components/fc/fc-ui';
+import { copyToClipboard } from '@/lib/clipboard';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
 
 export function AdminPromoKit({
@@ -25,23 +26,30 @@ export function AdminPromoKit({
   visibility: string;
 }) {
   const [notice, setNotice] = useState('');
+  const isPublic = visibility === 'PUBLIC';
   const publicUrl = `https://fcarena.in/public/tournaments/${encodeURIComponent(tournamentCode)}`;
 
-  const announcementText = [
-    `🏆 ${tournamentName} — ${leagueName}`,
-    `Format: ${mode} · Slots: ${approvedEntries}/${maxEntries}`,
-    `Verified results, live standings & playoff brackets on FC ARENA.`,
-    `Follow or join: ${publicUrl}`,
-    `Play on Android: https://play.google.com/store/apps/details?id=in.fcarena.app`,
-  ].join('\n');
+  const announcementText = isPublic
+    ? [
+        `🏆 ${tournamentName} — ${leagueName}`,
+        `Format: ${mode} · Slots: ${approvedEntries}/${maxEntries}`,
+        `Verified results, live standings & playoff brackets on FC ARENA.`,
+        `Follow or join: ${publicUrl}`,
+        `Play on Android: https://play.google.com/store/apps/details?id=in.fcarena.app`,
+      ].join('\n')
+    : [
+        `🏆 ${tournamentName} — ${leagueName}`,
+        `Format: ${mode} · Slots: ${approvedEntries}/${maxEntries}`,
+        `Visibility: ${visibility === 'PRIVATE' ? 'Private (invite/admin only)' : 'League members only'}.`,
+      ].join('\n');
 
   async function copyText(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyToClipboard(text);
+    if (ok) {
       trackGrowthEvent('PROMO_COPY', `/tournaments/${tournamentId}`);
       setNotice(label);
       window.setTimeout(() => setNotice(''), 2200);
-    } catch {
+    } else {
       setNotice('Could not copy automatically. Please copy manually.');
     }
   }
@@ -55,27 +63,31 @@ export function AdminPromoKit({
           </p>
           <h2 className="theme-text mt-1 text-lg font-bold">Share this tournament</h2>
           <p className="theme-secondary-text mt-1 text-sm">
-            {visibility === 'PUBLIC'
+            {isPublic
               ? 'Copy a ready-made announcement for Discord, WhatsApp, or Telegram, or download matchday posters.'
-              : 'Set tournament visibility to Public in Settings so anyone can view the live link without signing in.'}
+              : visibility === 'PRIVATE'
+                ? 'This tournament is Private. Public links are disabled until you change Visibility to Public in Setup.'
+                : 'This tournament is League-only. Public links are disabled until you change Visibility to Public in Setup.'}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => void copyText(announcementText, 'Announcement copied for Discord / WhatsApp / Telegram.')}
+            onClick={() => void copyText(announcementText, 'Announcement copied.')}
             className="min-h-10 rounded-xl bg-[#38bdf8] px-4 text-xs font-bold text-[#050c14] hover:bg-[#7dd3fc]"
           >
             Copy Announcement
           </button>
-          <button
-            type="button"
-            onClick={() => void copyText(publicUrl, 'Public tournament link copied.')}
-            className="theme-secondary-button min-h-10 rounded-xl border px-4 text-xs font-bold"
-          >
-            Copy Public Link
-          </button>
+          {isPublic ? (
+            <button
+              type="button"
+              onClick={() => void copyText(publicUrl, 'Public tournament link copied.')}
+              className="theme-secondary-button min-h-10 rounded-xl border px-4 text-xs font-bold"
+            >
+              Copy Public Link
+            </button>
+          ) : null}
           <Link
             href={`/tournaments/${tournamentId}/poster`}
             className="theme-secondary-button inline-flex min-h-10 items-center rounded-xl border px-4 text-xs font-bold"

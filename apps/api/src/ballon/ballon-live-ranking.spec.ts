@@ -66,7 +66,8 @@ describe('Ballon live ranking calculation', () => {
     const pending = fixture(6, 8, 0); pending.confirmedResult.status = 'PENDING'; matches.push(pending);
     const data = await read();
     expect((data.rows.find((row: any) => row.userId === 'home-player') as any)).toMatchObject({ matches: 2, goalsFor: 9 });
-    expect(prisma.tournament.findMany.mock.calls[0][0].where.OR).toEqual([{ leagueId: { in: ['league'] } }]);
+    expect(prisma.tournament.findMany.mock.calls[0][0].where.leagueId).toEqual({ in: ['league'] });
+    expect(prisma.tournament.findMany.mock.calls[0][0].where.OR).toBeUndefined();
   });
   it('keeps insufficient-match players visible and honors custom caps and locked season snapshots', async () => {
     const { season, matches, prisma, read } = setup();

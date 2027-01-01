@@ -119,6 +119,11 @@ const quickSearchItems = [
     href: '/store',
   },
   {
+    label: 'Official Event Cup',
+    keywords: 'official event cup free monthly prize tournament',
+    href: '/event-cup',
+  },
+  {
     label: 'FC Mobile Hub',
     keywords: 'fc mobile events leaks rumors redeem codes promos',
     href: '/events',

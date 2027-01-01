@@ -401,6 +401,8 @@ export class FixturesService {
         select: {
           id: true,
           leagueId: true,
+          visibility: true,
+          createdByUserId: true,
           format: true,
           competitionFormat: true,
           legType: true,
@@ -414,6 +416,7 @@ export class FixturesService {
     if (!(await this.authorization.canManageTournament(userId, tournamentId))) {
       await this.assertLeagueMember(userId, tournament.leagueId);
     }
+    await this.authorization.assertCanAccessTournamentVisibility(userId, tournament);
 
     await this.ensureMatchesExist(
       tournamentId,

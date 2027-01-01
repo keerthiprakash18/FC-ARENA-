@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CardDownloadReady } from '@/components/experience/card-download-ready';
 import { prepareCardDownload, type CardDownload } from '@/lib/card-download';
+import { copyToClipboard } from '@/lib/clipboard';
 import {
   renderEventCupCardBlob,
   type EventCupCardData,
@@ -50,6 +51,14 @@ export function EventCupCardModal({
       if (url) URL.revokeObjectURL(url);
     };
   }, [card]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   async function handleSavePng() {
     if (!blob || !previewUrl || downloadBusy) return;
@@ -99,20 +108,19 @@ export function EventCupCardModal({
   }
 
   async function handleCopyInvite() {
-    try {
-      await navigator.clipboard.writeText(card.shareUrl);
-      setStatus('Invite link copied.');
-    } catch {
-      setStatus('Could not copy automatically.');
-    }
+    const ok = await copyToClipboard(card.shareUrl);
+    setStatus(ok ? 'Invite link copied.' : 'Could not copy automatically.');
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Event Cup 4:5 PNG card preview"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="my-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[20px] border border-[#D9B977]/35 bg-[#0C1722] p-5 text-[#F3F6F5] shadow-2xl">
         <div className="flex items-start justify-between gap-3">

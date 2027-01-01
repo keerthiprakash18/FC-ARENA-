@@ -106,4 +106,11 @@ describe('MatchChatService', () => {
       data: expect.objectContaining({ action: 'MATCH_CHAT_MESSAGE_REPORTED', targetId: 'msg-1' }),
     }));
   });
+
+  it('skips Match Chat notification for recipients who muted the sender', async () => {
+    const { service, prisma, notifications } = createMocks();
+    prisma.arenaPlayerMute.findMany.mockResolvedValueOnce([{ userId: 'away-1' }]);
+    await service.sendMessage('home-1', 'm1', { body: 'Ping' });
+    expect(notifications.createForUser).not.toHaveBeenCalled();
+  });
 });

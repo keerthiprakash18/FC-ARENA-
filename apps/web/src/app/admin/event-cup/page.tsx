@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app/app-shell';
 import {
   buildEventShareMessage,
@@ -12,8 +12,10 @@ import {
   type EventCampaignSummary,
   type EventCupThemeKey,
 } from '@/components/event-cup/event-cup-theme';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
+import { copyToClipboard } from '@/lib/clipboard';
 
 interface WalkoverClaimRow {
   id: string;
@@ -75,7 +77,15 @@ export default function AdminEventCupPage() {
   const [claims, setClaims] = useState<WalkoverClaimRow[]>([]);
   const [roster, setRoster] = useState<EventRosterRow[]>([]);
   const [hostLeagues, setHostLeagues] = useState<
-    Array<{ id: string; name: string; code: string; maxMembers: number; memberCount: number; isGlobal: boolean }>
+    Array<{
+      id: string;
+      name: string;
+      code: string;
+      maxMembers: number;
+      memberCount: number;
+      isGlobal: boolean;
+      privateTournamentsCount?: number;
+    }>
   >([]);
   const [selectedLeagueId, setSelectedLeagueId] = useState('');
   const [rosterFilter, setRosterFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITLISTED' | 'DISQUALIFIED' | 'WITHDRAWN'>('ALL');
@@ -84,6 +94,14 @@ export default function AdminEventCupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [claimsError, setClaimsError] = useState('');
+  const [rosterError, setRosterError] = useState('');
+  const [hostLeaguesError, setHostLeaguesError] = useState('');
+  const selectedIdRef = useRef('');
+  const rosterFilterRef = useRef<'ALL' | 'CONFIRMED' | 'WAITLISTED' | 'DISQUALIFIED' | 'WITHDRAWN'>('ALL');
+  const lastHydratedIdRef = useRef('');
+  selectedIdRef.current = selectedId;
+  rosterFilterRef.current = rosterFilter;
 
   // Create form (owner picks format + ANY slot count 4..1024 — zero forced 64!)
   const [name, setName] = useState('');
@@ -125,8 +143,9 @@ export default function AdminEventCupPage() {
         `/admin/event-cup/${encodeURIComponent(campaignId)}/walkover-claims`,
       );
       setClaims(res.data.claims ?? []);
-    } catch {
-      setClaims([]);
+      setClaimsError('');
+    } catch (err) {
+      setClaimsError(err instanceof Error ? err.message : 'Unable to load walkover claims.');
     }
   }, []);
 
@@ -137,57 +156,88 @@ export default function AdminEventCupPage() {
         `/admin/event-cup/${encodeURIComponent(campaignId)}/entries${qs}`,
       );
       setRoster(res.data.entries ?? []);
-    } catch {
-      setRoster([]);
+      setRosterError('');
+    } catch (err) {
+      setRosterError(err instanceof Error ? err.message : 'Unable to load player roster.');
     }
   }, []);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const current = await getCurrentUser();
-      setUser(current);
-      if (current.role !== 'SUPER_ADMIN') {
-        setError('Only FC ARENA owners (Super Admin) can access Event Cup Studio.');
-        return;
-      }
-      const [res, leaguesRes] = await Promise.all([
-        authenticatedRequest<{ data: { campaigns: EventCampaignSummary[] } }>('/admin/event-cup'),
-        authenticatedRequest<{
-          data: {
-            leagues: Array<{ id: string; name: string; code: string; maxMembers: number; memberCount: number; isGlobal: boolean }>;
-          };
-        }>('/admin/event-cup/host-leagues').catch(() => ({ data: { leagues: [] } })),
-      ]);
-      const leagueList = leaguesRes.data.leagues ?? [];
-      setHostLeagues(leagueList);
-      if (leagueList.length > 0) {
-        setSelectedLeagueId((prev) => prev || leagueList[0].id);
-      }
-      const list = res.data.campaigns ?? [];
-      setCampaigns(list);
-      if (list.length === 0) {
-        setSelectedId('');
-        setStudioTab('CREATE');
-      } else {
-        const cur = list.find((c) => c.id === selectedId) ?? list[0];
-        if (cur) {
-          setSelectedId(cur.id);
-          setEditSlotCap(String(cur.slotCap));
-          setEditFormat(cur.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
-          setEditRegCloseIst(toIstDateTimeLocal(cur.registrationDeadlineAt));
-          setEditStartIst(toIstDateTimeLocal(cur.startAt));
-          setEditEndIst(toIstDateTimeLocal(cur.endAt));
-          await Promise.all([loadClaims(cur.id), loadRoster(cur.id, rosterFilter)]);
+  const hydrateEditFields = useCallback((cur: EventCampaignSummary) => {
+    setEditSlotCap(String(cur.slotCap));
+    setEditFormat(cur.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
+    setEditRegCloseIst(toIstDateTimeLocal(cur.registrationDeadlineAt));
+    setEditStartIst(toIstDateTimeLocal(cur.startAt));
+    setEditEndIst(toIstDateTimeLocal(cur.endAt));
+    lastHydratedIdRef.current = cur.id;
+  }, []);
+
+  const loadAll = useCallback(
+    async (preferredId?: string, options?: { silent?: boolean; hydrate?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (!silent) setLoading(true);
+      setError('');
+      try {
+        const current = await getCurrentUser();
+        setUser(current);
+        if (current.role !== 'SUPER_ADMIN') {
+          setError('Only FC ARENA owners (Super Admin) can access Event Cup Studio.');
+          return;
         }
+        const [res, leaguesSettled] = await Promise.all([
+          authenticatedRequest<{ data: { campaigns: EventCampaignSummary[] } }>('/admin/event-cup'),
+          authenticatedRequest<{
+            data: {
+              leagues: Array<{
+                id: string;
+                name: string;
+                code: string;
+                maxMembers: number;
+                memberCount: number;
+                isGlobal: boolean;
+                privateTournamentsCount?: number;
+              }>;
+            };
+          }>('/admin/event-cup/host-leagues')
+            .then((r) => ({ ok: true as const, leagues: r.data.leagues ?? [] }))
+            .catch((err) => ({
+              ok: false as const,
+              error: err instanceof Error ? err.message : 'Unable to load host leagues.',
+            })),
+        ]);
+        if (leaguesSettled.ok) {
+          setHostLeagues(leaguesSettled.leagues);
+          setHostLeaguesError('');
+          if (leaguesSettled.leagues.length > 0) {
+            setSelectedLeagueId((prev) => prev || leaguesSettled.leagues[0].id);
+          }
+        } else {
+          setHostLeaguesError(leaguesSettled.error);
+        }
+        const list = res.data.campaigns ?? [];
+        setCampaigns(list);
+        if (list.length === 0) {
+          setSelectedId('');
+          lastHydratedIdRef.current = '';
+          setStudioTab('CREATE');
+        } else {
+          const targetId = preferredId ?? selectedIdRef.current;
+          const cur = list.find((c) => c.id === targetId) ?? list[0];
+          if (cur) {
+            setSelectedId(cur.id);
+            if (options?.hydrate || lastHydratedIdRef.current !== cur.id) {
+              hydrateEditFields(cur);
+            }
+            await Promise.all([loadClaims(cur.id), loadRoster(cur.id, rosterFilterRef.current)]);
+          }
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load Event Cup Studio.');
+      } finally {
+        if (!silent) setLoading(false);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load Event Cup Studio.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedId, loadClaims, loadRoster, rosterFilter]);
+    },
+    [loadClaims, loadRoster, hydrateEditFields],
+  );
 
   useEffect(() => {
     void loadAll();
@@ -241,14 +291,15 @@ export default function AdminEventCupPage() {
           popupEnabled: false,
         }),
       });
+      const createdId = createdRes.data.campaign.id;
       setName('');
       setCreateRegCloseIst('');
       setCreateStartIst('');
       setCreateEndIst('');
-      setSelectedId(createdRes.data.campaign.id);
+      setSelectedId(createdId);
       setNotice('Event Cup created! Copy & share the invite link below, or toggle Show Popup when ready.');
       setStudioTab('ROSTER');
-      await loadAll();
+      await loadAll(createdId, { silent: true, hydrate: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create Event Cup.');
     } finally {
@@ -297,8 +348,9 @@ export default function AdminEventCupPage() {
       setDeleteModalOpen(false);
       setDeleteConfirmText('');
       setSelectedId('');
+      lastHydratedIdRef.current = '';
       setNotice(`"${removedName}" deleted permanently. You can now create a fresh Event Cup.`);
-      await loadAll();
+      await loadAll(undefined, { silent: true, hydrate: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete Event Cup.');
     } finally {
@@ -307,15 +359,18 @@ export default function AdminEventCupPage() {
   }
 
   function copyShare(text: string, label: string) {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopiedLink(true);
-      setNotice(label);
-      window.setTimeout(() => setCopiedLink(false), 2000);
+    void copyToClipboard(text).then((ok) => {
+      if (ok) {
+        setCopiedLink(true);
+        setNotice(label);
+        window.setTimeout(() => setCopiedLink(false), 2000);
+      } else {
+        setError('Could not copy automatically. Please copy the link manually.');
+      }
     });
   }
 
-  async function patchCampaign(patch: Record<string, unknown>, msg: string) {
+  async function patchCampaign(patch: Record<string, unknown>, msg: string, hydrate = false) {
     if (!selected) return;
     setBusy(true);
     setError('');
@@ -326,7 +381,7 @@ export default function AdminEventCupPage() {
         body: JSON.stringify(patch),
       });
       setNotice(msg);
-      await loadAll();
+      await loadAll(selected.id, { silent: true, hydrate });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed.');
     } finally {
@@ -344,7 +399,7 @@ export default function AdminEventCupPage() {
         method: 'POST',
       });
       setNotice('Registration closed! Open Manage Groups & Fixtures to run the draw.');
-      await loadAll();
+      await loadAll(selected.id, { silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not close registration.');
     } finally {
@@ -378,7 +433,7 @@ export default function AdminEventCupPage() {
           ? `${entry.displayName} marked ${status}. Waitlist #1 promoted to Slot #${res.data.freedSlot}!`
           : `${entry.displayName} marked ${status}.`,
       );
-      await loadAll();
+      await loadAll(selected.id, { silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update player entry.');
     } finally {
@@ -404,7 +459,7 @@ export default function AdminEventCupPage() {
       });
       setNotice('Champion Proof published & Event Cup marked Completed.');
       setPrizeRefId('');
-      await loadAll();
+      await loadAll(selected.id, { silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish proof.');
     } finally {
@@ -415,6 +470,19 @@ export default function AdminEventCupPage() {
   async function sendBroadcast(e: FormEvent) {
     e.preventDefault();
     if (!selected) return;
+    const audienceLabel =
+      alertAudience === 'ALL_ACTIVE'
+        ? 'ALL active FC ARENA users'
+        : alertAudience === 'REGISTERED_ONLY'
+          ? `registered players (${selected.slotsFilled + selected.waitlistCount})`
+          : `opted-in players (${selected.alertOptInCount ?? 0})`;
+    const ok = await confirmAction({
+      title: alertAudience === 'ALL_ACTIVE' ? 'Send global broadcast alert?' : 'Send Event Cup alert?',
+      description: `Send "${alertTitle.trim()}" to ${audienceLabel}? This cannot be undone.`,
+      confirmLabel: alertAudience === 'ALL_ACTIVE' ? 'Send to All Users' : 'Send Alert',
+      destructive: alertAudience === 'ALL_ACTIVE',
+    });
+    if (!ok) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -448,7 +516,7 @@ export default function AdminEventCupPage() {
         },
       );
       setNotice(`Decision recorded: ${decision.replaceAll('_', ' ')}.`);
-      await loadClaims(selected.id);
+      await loadAll(selected.id, { silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Decision failed.');
     } finally {
@@ -473,6 +541,10 @@ export default function AdminEventCupPage() {
   }
 
   const pendingClaimsCount = claims.filter((c) => c.status === 'PENDING').length;
+  const selectedCreateLeague = hostLeagues.find((lg) => lg.id === selectedLeagueId) ?? null;
+  const selectedCampaignLeague = selected?.leagueId
+    ? hostLeagues.find((lg) => lg.id === selected.leagueId) ?? null
+    : null;
 
   return (
     <AppShell currentUser={user}>
@@ -530,7 +602,28 @@ export default function AdminEventCupPage() {
         </section>
 
         {error ? (
-          <p role="alert" className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">{error}</p>
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void loadAll(selectedId || undefined, { silent: Boolean(selected) })}
+              className="min-h-9 rounded-lg border border-rose-400/45 px-3 text-xs font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {hostLeaguesError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+            <span>Host leagues failed to load: {hostLeaguesError}</span>
+            <button
+              type="button"
+              onClick={() => void loadAll(selectedId || undefined, { silent: true })}
+              className="min-h-9 rounded-lg border border-amber-500/45 px-3 text-xs font-bold"
+            >
+              Retry
+            </button>
+          </div>
         ) : null}
         {notice ? (
           <p role="status" className="rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200">{notice}</p>
@@ -545,11 +638,7 @@ export default function AdminEventCupPage() {
                 type="button"
                 onClick={() => {
                   setSelectedId(c.id);
-                  setEditSlotCap(String(c.slotCap));
-                  setEditFormat(c.competitionFormat || 'GROUP_STAGE_KNOCKOUT');
-                  setEditRegCloseIst(toIstDateTimeLocal(c.registrationDeadlineAt));
-                  setEditStartIst(toIstDateTimeLocal(c.startAt));
-                  setEditEndIst(toIstDateTimeLocal(c.endAt));
+                  hydrateEditFields(c);
                   void Promise.all([loadClaims(c.id), loadRoster(c.id, rosterFilter)]);
                 }}
                 className={`min-h-10 rounded-full border px-4 text-xs font-bold transition ${
@@ -635,6 +724,16 @@ export default function AdminEventCupPage() {
                   </select>
                 </Field>
               </div>
+              {(selectedCreateLeague?.privateTournamentsCount ?? 0) > 0 ? (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-amber-500/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  <strong>Warning:</strong> {selectedCreateLeague!.name} currently has{' '}
+                  {selectedCreateLeague!.privateTournamentsCount} private tournament
+                  {selectedCreateLeague!.privateTournamentsCount === 1 ? '' : 's'}. Hosting a public Event Cup here auto-joins registrants into this league — prefer a dedicated public host league (e.g. FC ARENA GLOBAL) if you want private tournaments isolated.
+                </div>
+              ) : null}
             </section>
 
             {/* Step 2: Format & Slots */}
@@ -752,6 +851,16 @@ export default function AdminEventCupPage() {
         {/* ROSTER & LIVE CONTROL TAB */}
         {studioTab === 'ROSTER' && selected ? (
           <div className="space-y-4">
+            {(selectedCampaignLeague?.privateTournamentsCount ?? 0) > 0 ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+              >
+                <strong>Isolation warning:</strong> Host league <strong>{selectedCampaignLeague!.name}</strong> has{' '}
+                {selectedCampaignLeague!.privateTournamentsCount} private tournament
+                {selectedCampaignLeague!.privateTournamentsCount === 1 ? '' : 's'}. Keep private cups set to <strong>Private + Admin Only</strong> so public Event Cup joiners cannot see or register for them.
+              </div>
+            ) : null}
             {/* Share Invite Link Card (Always Prominent!) */}
             <section
               className="rounded-[20px] border border-[#D9B977]/50 p-4 shadow-md"
@@ -995,9 +1104,16 @@ export default function AdminEventCupPage() {
                         setError('Slot cap must be between 4 and 1024.');
                         return;
                       }
+                      if (cap < selected.slotsFilled) {
+                        setError(
+                          `Slot cap (${cap}) cannot be lower than confirmed players (${selected.slotsFilled}). Remove players first or enter at least ${selected.slotsFilled}.`,
+                        );
+                        return;
+                      }
                       void patchCampaign(
                         { slotCap: cap, competitionFormat: editFormat },
                         `Updated to ${cap} slots · ${editFormat.replaceAll('_', ' ')}.`,
+                        true,
                       );
                     }}
                     className="min-h-10 rounded-xl border border-[#D9B977]/60 px-3 text-xs font-extrabold disabled:opacity-50"
@@ -1043,6 +1159,18 @@ export default function AdminEventCupPage() {
                   </button>
                 ))}
               </div>
+              {rosterError ? (
+                <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                  <span>{rosterError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void loadRoster(selected.id, rosterFilter)}
+                    className="min-h-8 rounded-lg border border-rose-400/45 px-2.5 text-xs font-bold"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : null}
               <div className="mt-3 overflow-x-auto">
                 {(() => {
                   const q = rosterSearch.trim().toLowerCase();
@@ -1176,7 +1304,18 @@ export default function AdminEventCupPage() {
             <h2 className="text-base font-black text-[var(--theme-text)]">
               Walkover &amp; Extension Queue ({pendingClaimsCount} pending)
             </h2>
-            {claims.length === 0 ? (
+            {claimsError ? (
+              <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                <span>{claimsError}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadClaims(selected.id)}
+                  className="min-h-8 rounded-lg border border-rose-400/45 px-2.5 text-xs font-bold"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : claims.length === 0 ? (
               <p className="py-6 text-center text-sm text-[var(--theme-text-secondary)]">No no-show claims or extension requests yet.</p>
             ) : (
               <div className="mt-3 space-y-3">

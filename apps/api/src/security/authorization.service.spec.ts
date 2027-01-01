@@ -428,5 +428,71 @@ describe(
         await expect(service.canManageTournament('league-owner', 'event-tour-1')).resolves.toBe(true);
       },
     );
+
+    it('restricts PRIVATE tournaments inside leagues strictly to authorized roles and registered participants', async () => {
+      const privateTournament = {
+        id: 'winter-masters-id',
+        leagueId: 'fc-arena-global-id',
+        visibility: 'PRIVATE',
+        createdByUserId: 'wm-creator',
+      };
+      prisma.tournamentRegistrationMember = { findFirst: vi.fn().mockResolvedValue(null) };
+      prisma.tournamentRegistration = { findFirst: vi.fn().mockResolvedValue(null) };
+      prisma.user.findUnique.mockResolvedValue({ role: 'USER' });
+      prisma.leagueAdmin.findUnique.mockResolvedValue(null);
+      prisma.tournamentAdmin.findUnique.mockResolvedValue(null);
+      prisma.roleAssignment.findUnique.mockResolvedValue(null);
+
+      // Ordinary FC ARENA GLOBAL member is blocked.
+      await expect(
+        service.canAccessTournamentVisibility('ordinary-global-member', privateTournament),
+      ).resolves.toBe(false);
+      await expect(
+        service.assertCanAccessTournamentVisibility('ordinary-global-member', privateTournament),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      // Creator is allowed.
+      await expect(
+        service.canAccessTournamentVisibility('wm-creator', privateTournament),
+      ).resolves.toBe(true);
+
+      // Tournament admin is allowed.
+      prisma.tournamentAdmin.findUnique.mockResolvedValueOnce({ role: 'ADMIN' });
+      await expect(
+        service.canAccessTournamentVisibility('wm-admin', privateTournament),
+      ).resolves.toBe(true);
+
+      // League admin is allowed.
+      prisma.leagueAdmin.findUnique.mockResolvedValueOnce({ id: 'la-1' });
+      await expect(
+        service.canAccessTournamentVisibility('global-admin', privateTournament),
+      ).resolves.toBe(true);
+
+      // SUPER_ADMIN is allowed.
+      prisma.user.findUnique.mockResolvedValueOnce({ role: 'SUPER_ADMIN' });
+      await expect(
+        service.canAccessTournamentVisibility('super-1', privateTournament),
+      ).resolves.toBe(true);
+
+      // Registered participant (member row) is allowed.
+      prisma.tournamentRegistrationMember.findFirst.mockResolvedValueOnce({ id: 'reg-mem-1' });
+      await expect(
+        service.canAccessTournamentVisibility('wm-player', privateTournament),
+      ).resolves.toBe(true);
+
+      // Registered captain (registeredByUserId) is allowed.
+      prisma.tournamentRegistration.findFirst.mockResolvedValueOnce({ id: 'reg-1' });
+      await expect(
+        service.canAccessTournamentVisibility('wm-captain', privateTournament),
+      ).resolves.toBe(true);
+
+      // Non-PRIVATE tournaments remain accessible.
+      await expect(
+        service.canAccessTournamentVisibility('ordinary-global-member', {
+          ...privateTournament,
+          visibility: 'LEAGUE',
+        }),
+      ).resolves.toBe(true);
+    });
   },
 );

@@ -95,4 +95,37 @@ describe('AdminManagementService', () => {
     expect(tx.leagueAdmin.update).toHaveBeenCalledWith(expect.objectContaining({ data: { userId: 'incoming' } }));
     expect(prisma.$transactionWithRetry).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
   });
+
+  it('scopes listCandidates to league members for both LEAGUE and TOURNAMENT scopes unless SUPER_ADMIN', async () => {
+    const prisma: any = {
+      user: { findMany: vi.fn().mockResolvedValue([]) },
+      tournament: { findUnique: vi.fn().mockResolvedValue({ leagueId: 'league-from-t' }) },
+    };
+    const authorization: any = {
+      canManageLeagueAdmins: vi.fn().mockResolvedValue(true),
+      canManageTournamentAdmins: vi.fn().mockResolvedValue(true),
+      isSuperAdmin: vi.fn().mockResolvedValue(false),
+    };
+    const service = new AdminManagementService(prisma, authorization);
+
+    await service.listCandidates('owner-1', 'LEAGUE', 'league-1', 'ali');
+    expect(prisma.user.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        role: { not: 'SUPER_ADMIN' },
+        leagueMemberships: { some: { leagueId: 'league-1' } },
+      }),
+    }));
+
+    await service.listCandidates('owner-1', 'TOURNAMENT', 't-1');
+    expect(prisma.user.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        role: { not: 'SUPER_ADMIN' },
+        leagueMemberships: { some: { leagueId: 'league-from-t' } },
+      }),
+    }));
+
+    authorization.isSuperAdmin.mockResolvedValueOnce(true);
+    await service.listCandidates('super-1', 'LEAGUE', 'league-1', 'ali');
+    expect(prisma.user.findMany.mock.calls.at(-1)[0].where.leagueMemberships).toBeUndefined();
+  });
 });

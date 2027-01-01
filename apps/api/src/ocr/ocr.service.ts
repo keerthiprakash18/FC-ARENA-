@@ -190,6 +190,17 @@ export class OcrService
       });
     }
 
+    if (match.status === 'CANCELLED') {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'MATCH_NOT_OPEN_FOR_RESULT',
+          message: 'Cancelled matches cannot accept result screenshots.',
+        },
+      });
+    }
+
     if (
       !file ||
       !file.buffer ||
@@ -368,9 +379,10 @@ export class OcrService
         if (match.tournament?.competitionFormat === 'UCL_CUP') {
           return await this.prisma.$transactionWithRetry(async tx => {
             const current = await tx.match.findUnique({ where: { id: matchId }, include: { fixture: true } });
-            if (!current || current.confirmedResultSubmissionId) {
+            if (!current || current.confirmedResultSubmissionId || current.status === 'CANCELLED') {
               throw new ConflictException({ success: false, data: null, error: {
-                code: 'RESULT_ALREADY_RECORDED', message: 'This match is no longer open for a screenshot.',
+                code: current?.status === 'CANCELLED' ? 'MATCH_NOT_OPEN_FOR_RESULT' : 'RESULT_ALREADY_RECORDED',
+                message: 'This match is no longer open for a screenshot.',
               } });
             }
             await assertUclReturnLegReady(tx, current.fixture);
@@ -496,11 +508,15 @@ export class OcrService
         },
       });
 
+    const safeExtraction = extraction
+      ? (({ imagePath: _imagePath, ...rest }) => rest)(extraction)
+      : null;
+
     return {
       success: true,
 
       data: {
-        extraction,
+        extraction: safeExtraction,
       },
 
       error: null,

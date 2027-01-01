@@ -195,7 +195,6 @@ export class PublicGrowthService {
       createdAt: true,
       user: {
         select: {
-          fullName: true,
           status: true,
         },
       },
@@ -277,7 +276,6 @@ export class PublicGrowthService {
     const orFilters: Prisma.PlayerWhereInput[] = [
       { playerCode: { contains: query, mode: 'insensitive' } },
       { identity: { is: { inGameName: { contains: query, mode: 'insensitive' } } } },
-      { user: { fullName: { contains: query, mode: 'insensitive' } } },
     ];
     if (shorthand) {
       orFilters.push({ playerCode: shorthand });
@@ -294,7 +292,6 @@ export class PublicGrowthService {
       select: {
         playerCode: true,
         profileImageUrl: true,
-        user: { select: { fullName: true } },
         identity: { select: { inGameName: true, isVerified: true } },
       },
     });
@@ -305,7 +302,7 @@ export class PublicGrowthService {
         query,
         players: rows.map((row) => ({
           playerCode: row.playerCode,
-          displayName: row.identity?.inGameName || row.user.fullName,
+          displayName: row.identity?.inGameName || row.playerCode,
           profileImageUrl: row.profileImageUrl,
           isVerified: row.identity?.isVerified ?? false,
         })),
@@ -414,7 +411,7 @@ export class PublicGrowthService {
       )
       SELECT
         opp_player."playerCode" AS "playerCode",
-        COALESCE(opp_id."inGameName", opp_user."fullName") AS "displayName",
+        COALESCE(NULLIF(BTRIM(opp_id."inGameName"), ''), opp_player."playerCode") AS "displayName",
         opp_player."profileImageUrl" AS "profileImageUrl",
         opp_id."isVerified" AS "isVerified",
         COUNT(*)::int AS matches,
@@ -430,7 +427,7 @@ export class PublicGrowthService {
       LEFT JOIN player_identities opp_id ON opp_id."playerId" = opp_player.id
       WHERE opp_player."userId" <> ${userId}::uuid
         AND opp_player."playerCode" NOT ILIKE 'DEL-%'
-      GROUP BY opp_player."playerCode", opp_id."inGameName", opp_user."fullName", opp_player."profileImageUrl", opp_id."isVerified"
+      GROUP BY opp_player."playerCode", opp_id."inGameName", opp_player."profileImageUrl", opp_id."isVerified"
       ORDER BY COUNT(*) DESC, MAX(pm.confirmed_at) DESC
     `);
 
@@ -582,7 +579,7 @@ export class PublicGrowthService {
             ELSE result."homeScore"
           END AS "opponentScore",
           CASE
-            WHEN opp_user.status = 'ACTIVE' THEN COALESCE(opp_id."inGameName", opp_user."fullName")
+            WHEN opp_user.status = 'ACTIVE' THEN COALESCE(NULLIF(BTRIM(opp_id."inGameName"), ''), opp_player."playerCode")
             WHEN opp_player.id IS NOT NULL THEN 'Former Player'
             ELSE NULL
           END AS "opponentName",
@@ -664,7 +661,7 @@ export class PublicGrowthService {
       data: {
         player: {
           playerCode: player.playerCode,
-          displayName: player.identity?.inGameName || player.user.fullName,
+          displayName: player.identity?.inGameName || player.playerCode,
           profileImageUrl: player.profileImageUrl,
           isVerified: player.identity?.isVerified ?? false,
           joinedAt: player.createdAt.toISOString(),
@@ -918,13 +915,13 @@ export class PublicGrowthService {
       data: {
         playerA: {
           playerCode: playerA.playerCode,
-          displayName: playerA.identity?.inGameName || playerA.user.fullName,
+          displayName: playerA.identity?.inGameName || playerA.playerCode,
           profileImageUrl: playerA.profileImageUrl,
           isVerified: playerA.identity?.isVerified ?? false,
         },
         playerB: {
           playerCode: playerB.playerCode,
-          displayName: playerB.identity?.inGameName || playerB.user.fullName,
+          displayName: playerB.identity?.inGameName || playerB.playerCode,
           profileImageUrl: playerB.profileImageUrl,
           isVerified: playerB.identity?.isVerified ?? false,
         },

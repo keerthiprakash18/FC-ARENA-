@@ -335,17 +335,22 @@ function EventArtGlyph({ theme, title }: { theme: BannerTheme; title?: string })
 
 export default function FcMobileEventsPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [tab, setTab] = useState<EventsTab>(() => {
-    if (typeof window === "undefined") return "LIVE";
+  const [tab, setTab] = useState<EventsTab>("LIVE");
+  const [tabReady, setTabReady] = useState(false);
+
+  useEffect(() => {
     const param = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
-    return param === "LIVE" ||
+    if (
+      param === "LIVE" ||
       param === "UPCOMING" ||
       param === "LEAKS" ||
       param === "CODES" ||
       param === "PLAYERS"
-      ? param
-      : "LIVE";
-  });
+    ) {
+      setTab(param);
+    }
+    setTabReady(true);
+  }, []);
   const [data, setData] = useState<EventsPayload | null>(null);
   const [playersData, setPlayersData] = useState<PlayersPayload | null>(null);
   const [playersError, setPlayersError] = useState("");
@@ -430,7 +435,6 @@ export default function FcMobileEventsPage() {
       return;
     }
     setError("");
-    setData(null);
     try {
       const [u, res] = await Promise.all([
         getCurrentUser(),
@@ -446,10 +450,11 @@ export default function FcMobileEventsPage() {
   }, []);
 
   useEffect(() => {
+    if (!tabReady) return;
     const controller = new AbortController();
     void load(tab, controller.signal);
     return () => controller.abort();
-  }, [load, tab]);
+  }, [load, tab, tabReady]);
 
   const filteredPlayers = useMemo(() => {
     const all = playersData?.players ?? [];
@@ -856,7 +861,7 @@ export default function FcMobileEventsPage() {
                         ? "No upcoming drops scheduled yet"
                         : "No live events posted yet"}
                 </strong>
-                <span>Check back after the next 6-hour sync, or submit a tip below.</span>
+                <span>Check back after the next 15-min sync, or submit a tip below.</span>
               </div>
             ) : tab === "CODES" ? (
               <div className={styles.codeGrid}>

@@ -52,6 +52,20 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function segmentGraphemes(input: string): string[] {
+  const SegmenterCtor = (
+    Intl as unknown as {
+      Segmenter?: new (
+        locales?: string | string[],
+        options?: { granularity: 'grapheme' },
+      ) => { segment: (input: string) => Iterable<{ segment: string }> };
+    }
+  ).Segmenter;
+  return SegmenterCtor
+    ? [...new SegmenterCtor(undefined, { granularity: 'grapheme' }).segment(input)].map((p) => p.segment)
+    : [...input];
+}
+
 function wrapGraphemes(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -71,17 +85,7 @@ function wrapGraphemes(
     }
     if (current) lines.push(current);
     // Split oversized single Tamil/English word by grapheme cluster
-    const SegmenterCtor = (
-      Intl as unknown as {
-        Segmenter?: new (
-          locales?: string | string[],
-          options?: { granularity: 'grapheme' },
-        ) => { segment: (input: string) => Iterable<{ segment: string }> };
-      }
-    ).Segmenter;
-    const units = SegmenterCtor
-      ? [...new SegmenterCtor(undefined, { granularity: 'grapheme' }).segment(word)].map((p) => p.segment)
-      : [...word];
+    const units = segmentGraphemes(word);
     if (ctx.measureText(word).width <= maxWidth) {
       current = word;
       return;
@@ -106,9 +110,11 @@ function wrapGraphemes(
   if (current && lines.length < maxLines) lines.push(current);
 
   if (lines.length === maxLines) {
+    const units = segmentGraphemes(lines[maxLines - 1]);
     let last = lines[maxLines - 1];
-    while (ctx.measureText(`${last}…`).width > maxWidth && last.length > 2) {
-      last = last.slice(0, -1).trimEnd();
+    while (ctx.measureText(`${last}…`).width > maxWidth && units.length > 2) {
+      units.pop();
+      last = units.join('').trimEnd();
     }
     if (last !== lines[maxLines - 1]) lines[maxLines - 1] = `${last}…`;
   }

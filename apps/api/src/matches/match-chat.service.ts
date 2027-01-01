@@ -219,6 +219,15 @@ export class MatchChatService {
       for (const id of [...access.homeIds, ...access.awayIds]) targets.add(id);
     }
     targets.delete(userId);
+    if (targets.size > 0 && typeof this.prisma.arenaPlayerMute?.findMany === 'function') {
+      const muters = await this.prisma.arenaPlayerMute.findMany({
+        where: { userId: { in: [...targets] }, mutedUserId: userId },
+        select: { userId: true },
+      });
+      for (const muter of muters) {
+        if (muter.userId) targets.delete(muter.userId);
+      }
+    }
     const bucket = Math.floor(Date.now() / NOTIFY_BUCKET_MS);
     const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
     void Promise.allSettled(
@@ -228,8 +237,8 @@ export class MatchChatService {
           title: `Match chat · ${senderName}`,
           message: preview,
           href: `/matches/${matchId}`,
-          entityType: 'Match',
-          entityId: matchId,
+          entityType: 'MatchChatMessage',
+          entityId: created.id,
           dedupeKey: `match-chat:${matchId}:${bucket}`,
           eventAt: created.createdAt,
         }),

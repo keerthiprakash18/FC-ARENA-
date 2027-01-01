@@ -78,16 +78,34 @@ export class DirectMessagesService {
     return peer;
   }
 
+  private async getMutedSenderIds(userId: string): Promise<string[]> {
+    if (typeof this.prisma.arenaPlayerMute?.findMany !== 'function') return [];
+    const mutes = await this.prisma.arenaPlayerMute.findMany({
+      where: { userId },
+      select: { mutedUserId: true },
+    });
+    return mutes.map((m) => m.mutedUserId).filter(Boolean);
+  }
+
   async getUnreadCount(userId: string) {
+    const mutedIds = await this.getMutedSenderIds(userId);
     const count = await this.prisma.directMessage.count({
-      where: { recipientUserId: userId, deletedAt: null, readAt: null },
+      where: {
+        recipientUserId: userId,
+        deletedAt: null,
+        readAt: null,
+        ...(mutedIds.length > 0 ? { senderUserId: { notIn: mutedIds } } : {}),
+      },
     });
     return { success: true, data: { unreadCount: count }, error: null };
   }
 
   async searchPlayers(userId: string, q?: string) {
     const query = (q ?? '').trim();
-    const [myLeagues, blockLogs, mutes] = await Promise.all([
+    const [caller, myLeagues, blockLogs, mutes] = await Promise.all([
+      typeof this.prisma.user?.findUnique === 'function'
+        ? this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+        : Promise.resolve(null),
       this.prisma.leagueMember.findMany({
         where: { userId },
         select: { leagueId: true },
@@ -107,6 +125,11 @@ export class DirectMessagesService {
         select: { mutedUserId: true },
       }),
     ]);
+    const isSuperAdmin = caller?.role === 'SUPER_ADMIN';
+    const leagueIds = myLeagues.map((l) => l.leagueId);
+    if (!isSuperAdmin && leagueIds.length === 0) {
+      return { success: true, data: { players: [] }, error: null };
+    }
     const excludedIds = new Set<string>([userId]);
     const seenPairs = new Set<string>();
     for (const log of blockLogs) {
@@ -121,11 +144,13 @@ export class DirectMessagesService {
     for (const m of mutes) {
       excludedIds.add(m.mutedUserId);
     }
-    const leagueIds = myLeagues.map((l) => l.leagueId);
     const peers = await this.prisma.user.findMany({
       where: {
         id: { notIn: [...excludedIds] },
         status: 'ACTIVE',
+        ...(isSuperAdmin
+          ? {}
+          : { leagueMemberships: { some: { leagueId: { in: leagueIds } } } }),
         ...(query
           ? {
               OR: [
@@ -134,9 +159,7 @@ export class DirectMessagesService {
                 { player: { identity: { inGameName: { contains: query, mode: 'insensitive' } } } },
               ],
             }
-          : leagueIds.length
-            ? { leagueMemberships: { some: { leagueId: { in: leagueIds } } } }
-            : {}),
+          : {}),
       },
       take: 20,
       orderBy: { fullName: 'asc' },
@@ -254,7 +277,12 @@ export class DirectMessagesService {
     }
 
     const totalUnread = await this.prisma.directMessage.count({
-      where: { recipientUserId: userId, deletedAt: null, readAt: null },
+      where: {
+        recipientUserId: userId,
+        deletedAt: null,
+        readAt: null,
+        ...(mutedIds.size > 0 ? { senderUserId: { notIn: [...mutedIds] } } : {}),
+      },
     });
     return {
       success: true,
@@ -390,20 +418,29 @@ export class DirectMessagesService {
       messageId: created.id,
       peerUserId: peer.id,
     });
-    const bucket = Math.floor(Date.now() / CHAT_NOTIFY_BUCKET_MS);
-    const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
-    void this.notifications
-      .createForUser(peer.id, {
-        type: 'MATCH_REMINDER',
-        title: `Message from ${senderName}`,
-        message: preview,
-        href: `/messages?peer=${userId}`,
-        entityType: 'DirectMessage',
-        entityId: created.id,
-        dedupeKey: `dm:${userId}:${peer.id}:${bucket}`,
-        eventAt: created.createdAt,
-      })
-      .catch(() => {});
+    const recipientMutedSender =
+      typeof this.prisma.arenaPlayerMute?.findFirst === 'function'
+        ? await this.prisma.arenaPlayerMute.findFirst({
+            where: { userId: peer.id, mutedUserId: userId },
+            select: { mutedUserId: true },
+          })
+        : null;
+    if (!recipientMutedSender) {
+      const bucket = Math.floor(Date.now() / CHAT_NOTIFY_BUCKET_MS);
+      const preview = body.length > 90 ? `${body.slice(0, 87)}...` : body;
+      void this.notifications
+        .createForUser(peer.id, {
+          type: 'MATCH_REMINDER',
+          title: `Message from ${senderName}`,
+          message: preview,
+          href: `/messages?peer=${userId}`,
+          entityType: 'DirectMessage',
+          entityId: created.id,
+          dedupeKey: `dm:${userId}:${peer.id}:${bucket}`,
+          eventAt: created.createdAt,
+        })
+        .catch(() => {});
+    }
 
     return {
       success: true,

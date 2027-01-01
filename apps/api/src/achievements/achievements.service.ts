@@ -41,6 +41,7 @@ export class AchievementsService {
   async getLiveAwardRaces(userId: string, offset = 0, limit = 6) {
     const memberships = await this.prisma.leagueMember.findMany({ where: { userId }, select: { leagueId: true } });
     const where = { leagueId: { in: memberships.map(row => row.leagueId) },
+      visibility: { not: 'PRIVATE' as const },
       mode: { in: ['SOLO','DUO','TEAM'] as Array<'SOLO'|'DUO'|'TEAM'> },
       status: { in: ['REGISTRATION_CLOSED','ACTIVE'] as Array<'REGISTRATION_CLOSED'|'ACTIVE'> },
     };
@@ -732,6 +733,8 @@ export class AchievementsService {
         select: {
           id: true,
           leagueId: true,
+          visibility: true,
+          createdByUserId: true,
           name: true,
           code: true,
           mode: true,
@@ -750,6 +753,10 @@ export class AchievementsService {
     await this.assertLeagueMember(
       userId,
       tournament.leagueId,
+    );
+    await this.authorization.assertCanAccessTournamentVisibility(
+      userId,
+      tournament,
     );
 
     if (
@@ -1057,6 +1064,8 @@ export class AchievementsService {
           name: true,
           code: true,
           leagueId: true,
+          visibility: true,
+          createdByUserId: true,
           mode: true,
           format: true,
           status: true,
@@ -1074,6 +1083,10 @@ export class AchievementsService {
         tournament.leagueId,
       );
     }
+    await this.authorization.assertCanAccessTournamentVisibility(
+      userId,
+      tournament,
+    );
 
     const admin =
       await this.prisma.leagueAdmin.findUnique({
@@ -1165,6 +1178,10 @@ export class AchievementsService {
     await this.assertLeagueMember(
       userId,
       tournament.leagueId,
+    );
+    await this.authorization.assertCanAccessTournamentVisibility(
+      userId,
+      tournament,
     );
 
     if (
@@ -1305,18 +1322,26 @@ export class AchievementsService {
   async getTournamentSummaryHistory(
     userId: string,
   ) {
+    const memberships = await this.prisma.leagueMember.findMany({
+      where: { userId },
+      select: { leagueId: true },
+    });
+    const leagueIds = memberships.map((membership) => membership.leagueId);
+    if (leagueIds.length === 0) {
+      return { success: true, data: { summaries: [] }, error: null };
+    }
+    const visibilityWhere = typeof this.authorization?.visibleTournamentWhere === 'function'
+      ? await this.authorization.visibleTournamentWhere(userId, leagueIds)
+      : { visibility: { not: 'PRIVATE' as const } };
     const tournaments =
       await this.prisma.tournament.findMany({
         where: {
           status:
             'COMPLETED',
-          league: {
-            members: {
-              some: {
-                userId,
-              },
-            },
-          },
+          AND: [
+            { leagueId: { in: leagueIds } },
+            visibilityWhere,
+          ],
         },
         include: {
           league: {

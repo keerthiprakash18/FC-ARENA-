@@ -5,6 +5,7 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -177,7 +178,7 @@ export class CreateEventCampaignDto {
   bannerImageUrl?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   leagueId?: string;
 }
 

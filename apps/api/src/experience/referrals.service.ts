@@ -39,7 +39,7 @@ export class ReferralsService {
       };
     }
 
-    const [logs, coinEntries] = await Promise.all([
+    const [logs, totalReferred, coinEntries] = await Promise.all([
       this.prisma.auditLog.findMany({
         where: {
           action: 'GROWTH_REFERRAL_LINKED',
@@ -62,6 +62,13 @@ export class ReferralsService {
               },
             },
           },
+        },
+      }),
+      this.prisma.auditLog.count({
+        where: {
+          action: 'GROWTH_REFERRAL_LINKED',
+          targetType: 'PLAYER_REFERRAL',
+          targetId: userId,
         },
       }),
       this.prisma.arenaCoinEntry.findMany({
@@ -96,7 +103,7 @@ export class ReferralsService {
         referralCode: player.playerCode,
         shareUrl: `https://fcarena.in/register?ref=${encodeURIComponent(player.playerCode)}`,
         publicProfileUrl: `https://fcarena.in/public/players/${encodeURIComponent(player.playerCode)}`,
-        totalReferred: logs.length,
+        totalReferred,
         rewardedCount: rewardEntries.length,
         coinsEarned,
         bonusPerReferral: REFERRER_BONUS_COINS,

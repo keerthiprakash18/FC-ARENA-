@@ -78,7 +78,7 @@ export class FantasyNotificationsService
               managerUserId: true,
               manager: { select: { notificationPreferences: true } },
               squads: {
-                select: { roundId: true, lockedAt: true, createdAt: true },
+                select: { roundId: true, lockedAt: true, createdAt: true, transfersUsed: true },
               },
               transfers: {
                 select: {

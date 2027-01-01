@@ -29,7 +29,8 @@ function serviceFor(fixtures: ReturnType<typeof fixture>[]) {
     fixture: { findMany: vi.fn().mockResolvedValue(fixtures) },
     user: { findMany: vi.fn().mockResolvedValue(['player', 'teammate', 'replacement'].map(id => ({ id, fullName: id, player: null }))) },
   };
-  return { service: new AchievementsService(prisma as never, {} as never), prisma };
+  const authz = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+  return { service: new AchievementsService(prisma as never, authz as never), prisma };
 }
 
 describe('individual DUO award match counts', () => {

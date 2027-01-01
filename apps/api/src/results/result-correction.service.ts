@@ -793,6 +793,21 @@ export class ResultCorrectionService {
           },
         });
 
+        if (tx.matchPrediction?.findMany) {
+          const wonPredictions = await tx.matchPrediction.findMany({
+            where: { matchId: match.id, status: 'WON' },
+            select: { id: true, userId: true, rewardCoins: true },
+          });
+          for (const pred of wonPredictions) {
+            await this.reversePredictionWinInTx(
+              tx,
+              pred.userId,
+              match.id,
+              pred.rewardCoins || COIN_ECONOMY.predictionWin,
+            );
+          }
+        }
+
         await tx.matchPrediction.updateMany({
           where: {
             matchId: match.id,
@@ -1121,6 +1136,58 @@ export class ResultCorrectionService {
     return calculateResultDelta(goalsFor, goalsAgainst);
   }
 
+  private async reversePredictionWinInTx(
+    tx: any,
+    userId: string,
+    matchId: string,
+    fallbackAmount: number,
+  ): Promise<void> {
+    if (
+      !userId ||
+      !tx.arenaCoinEntry?.findUnique ||
+      !tx.arenaCoinEntry?.create ||
+      !tx.playerRewardWallet?.findUnique ||
+      !tx.playerRewardWallet?.update
+    ) {
+      return;
+    }
+    const creditRef = `prediction:${matchId}`;
+    const reversalRef = `prediction-reversal:${matchId}`;
+    const [paidEntry, existingReversal, wallet] = await Promise.all([
+      tx.arenaCoinEntry.findUnique({
+        where: { userId_reference: { userId, reference: creditRef } },
+        select: { id: true, delta: true },
+      }),
+      tx.arenaCoinEntry.findUnique({
+        where: { userId_reference: { userId, reference: reversalRef } },
+        select: { id: true },
+      }),
+      tx.playerRewardWallet.findUnique({
+        where: { userId },
+        select: { balance: true },
+      }),
+    ]);
+    if (!paidEntry || existingReversal || !wallet) return;
+    const paidAmount = paidEntry.delta > 0 ? paidEntry.delta : fallbackAmount;
+    if (paidAmount <= 0) return;
+    const nextBalance = Math.max(0, wallet.balance - paidAmount);
+    const actualDelta = nextBalance - wallet.balance;
+    await tx.playerRewardWallet.update({
+      where: { userId },
+      data: { balance: nextBalance },
+      select: { balance: true },
+    });
+    await tx.arenaCoinEntry.create({
+      data: {
+        userId,
+        kind: 'PREDICTION_REVERSAL',
+        reference: reversalRef,
+        delta: actualDelta,
+        balanceAfter: nextBalance,
+      },
+    });
+  }
+
   private async resettlePredictions(
     tx: any,
     matchId: string,
@@ -1135,7 +1202,7 @@ export class ResultCorrectionService {
         matchId,
         status: { in: ['PENDING', 'WON', 'LOST'] },
       },
-      select: { id: true, userId: true, pick: true, status: true },
+      select: { id: true, userId: true, pick: true, status: true, rewardCoins: true },
     });
     const now = new Date();
     for (const pred of predictions) {
@@ -1156,6 +1223,13 @@ export class ResultCorrectionService {
           'PREDICTION_WIN',
           `prediction:${matchId}`,
           COIN_ECONOMY.predictionWin,
+        );
+      } else if (!won && pred.status === 'WON') {
+        await this.reversePredictionWinInTx(
+          tx,
+          pred.userId,
+          matchId,
+          pred.rewardCoins || COIN_ECONOMY.predictionWin,
         );
       }
     }

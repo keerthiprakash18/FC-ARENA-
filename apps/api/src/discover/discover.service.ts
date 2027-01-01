@@ -8,6 +8,7 @@ import {
 import {
   PrismaService,
 } from '../database/prisma.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
 import { SafetyService } from '../security/safety.service.js';
 
@@ -25,6 +26,7 @@ export class DiscoverService {
       PrismaService,
     @Optional() private readonly cache?: RedisCacheService,
     @Optional() private readonly safety?: SafetyService,
+    @Optional() private readonly authorization?: AuthorizationService,
   ) {}
 
   async search(
@@ -131,6 +133,7 @@ export class DiscoverService {
         type ===
           'tournaments'
           ? this.searchTournaments(
+              userId,
               memberLeagueIds,
               query,
               limit,
@@ -194,6 +197,10 @@ export class DiscoverService {
       await this.memberLeagueIds(
         userId,
       );
+    const visibilityWhere = await this.tournamentVisibilityWhere(
+      userId,
+      memberLeagueIds,
+    );
 
     const [
       tournaments,
@@ -204,31 +211,17 @@ export class DiscoverService {
       await Promise.all([
         this.prisma.tournament.findMany({
           where: {
-            status: {
-              in: [
-                'REGISTRATION_OPEN',
-                'REGISTRATION_CLOSED',
-                'ACTIVE',
-              ],
-            },
-
-            OR: [
+            AND: [
               {
-                visibility:
-                  'PUBLIC',
+                status: {
+                  in: [
+                    'REGISTRATION_OPEN',
+                    'REGISTRATION_CLOSED',
+                    'ACTIVE',
+                  ],
+                },
               },
-
-              ...(memberLeagueIds.length >
-              0
-                ? [
-                    {
-                      leagueId: {
-                        in:
-                          memberLeagueIds,
-                      },
-                    },
-                  ]
-                : []),
+              visibilityWhere,
             ],
           },
 
@@ -1564,12 +1557,36 @@ export class DiscoverService {
     );
   }
 
+  private async tournamentVisibilityWhere(
+    userId: string,
+    memberLeagueIds: string[],
+  ) {
+    if (this.authorization) {
+      return this.authorization.visibleTournamentWhere(userId, memberLeagueIds, {
+        includePublic: true,
+      });
+    }
+    return {
+      OR: [
+        { visibility: 'PUBLIC' as const },
+        ...(memberLeagueIds.length > 0
+          ? [{ leagueId: { in: memberLeagueIds }, visibility: { not: 'PRIVATE' as const } }]
+          : []),
+      ],
+    };
+  }
+
   private async searchTournaments(
+    userId: string,
     memberLeagueIds:
       string[],
     query: string,
     limit: number,
   ) {
+    const visibilityWhere = await this.tournamentVisibilityWhere(
+      userId,
+      memberLeagueIds,
+    );
     const rows =
       await this.prisma.tournament.findMany({
         where: {
@@ -1580,26 +1597,8 @@ export class DiscoverService {
             ],
           },
 
-          OR: [
-            {
-              visibility:
-                'PUBLIC',
-            },
-
-            ...(memberLeagueIds.length >
-            0
-              ? [
-                  {
-                    leagueId: {
-                      in:
-                        memberLeagueIds,
-                    },
-                  },
-                ]
-              : []),
-          ],
-
           AND: [
+            visibilityWhere,
             {
               OR: [
                 {

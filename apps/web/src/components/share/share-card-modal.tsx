@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CardDownloadReady } from '@/components/experience/card-download-ready';
 import { prepareCardDownload, type CardDownload } from '@/lib/card-download';
+import { copyToClipboard } from '@/lib/clipboard';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
 import {
   renderShareCardBlob,
@@ -23,6 +24,7 @@ export function ShareCardModal({
   const [previewUrl, setPreviewUrl] = useState('');
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(true);
+  const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadTicket, setDownloadTicket] = useState<CardDownload | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
 
@@ -55,22 +57,37 @@ export function ShareCardModal({
     };
   }, [specKey, aspect]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   async function download() {
-    if (!previewUrl || !blob) return;
+    if (!previewUrl || !blob || busy || downloadBusy) return;
     const isAndroidApp =
       typeof navigator !== 'undefined' && /FC-Arena-Android\//i.test(navigator.userAgent);
     const fullName = `${filename}-${aspect.toLowerCase()}.png`;
     if (isAndroidApp) {
+      setDownloadBusy(true);
+      setStatusMessage('');
       try {
         const prepared = await prepareCardDownload(blob, fullName);
         setDownloadTicket(prepared);
         trackGrowthEvent('SHARE_CARD_DOWNLOAD');
         setStatusMessage('PNG ready! Tap Save PNG ↓ below to download cleanly on Android.');
-        return;
-      } catch {
-        setStatusMessage('Sign in inside the app to download PNG directly on Android, or use Copy Link.');
-        return;
+      } catch (err) {
+        setStatusMessage(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unable to prepare Android PNG download right now. Please try again or use Copy Link.',
+        );
+      } finally {
+        setDownloadBusy(false);
       }
+      return;
     }
     const link = document.createElement('a');
     link.href = previewUrl;
@@ -101,21 +118,24 @@ export function ShareCardModal({
   }
 
   async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(spec.shareUrl);
+    const ok = await copyToClipboard(spec.shareUrl);
+    if (ok) {
       trackGrowthEvent('PROMO_COPY');
       setStatusMessage('Share link copied.');
-    } catch {
+    } else {
       setStatusMessage('Could not copy automatically. Copy the link from your browser.');
     }
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Share card preview"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#7dd3fc]/30 bg-[#081320] p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
@@ -168,7 +188,7 @@ export function ShareCardModal({
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           <button
             type="button"
-            disabled={!blob}
+            disabled={!blob || busy || downloadBusy}
             onClick={() => void shareNative()}
             className="min-h-11 rounded-xl bg-[#7dd3fc] px-4 text-sm font-bold text-[#050c14] transition hover:bg-[#bae6fd] disabled:opacity-50"
           >
@@ -176,11 +196,11 @@ export function ShareCardModal({
           </button>
           <button
             type="button"
-            disabled={!previewUrl}
+            disabled={!previewUrl || !blob || busy || downloadBusy}
             onClick={() => void download()}
             className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:border-[#7dd3fc]/50 disabled:opacity-50"
           >
-            Download PNG
+            {downloadBusy ? 'Preparing…' : 'Download PNG'}
           </button>
           <button
             type="button"

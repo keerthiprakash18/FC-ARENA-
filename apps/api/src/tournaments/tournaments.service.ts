@@ -328,16 +328,19 @@ export class TournamentsService {
       await this.assertLeagueMember(userId, leagueId);
     }
 
-    const scopes = await this.authorizationService.tournamentListScopes(userId);
+    const [scopes, visibilityWhere] = await Promise.all([
+      this.authorizationService.tournamentListScopes(userId),
+      this.authorizationService.visibleTournamentWhere(userId, [leagueId]),
+    ]);
     const [tournaments, counts, reviewable, editable] = await Promise.all([
-      this.prisma.tournament.findMany({ where: { leagueId }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.tournament.findMany({ where: { AND: [{ leagueId }, visibilityWhere] }, orderBy: { createdAt: 'desc' } }),
       this.prisma.tournamentRegistration.groupBy({
         by: ['tournamentId', 'status'],
-        where: { tournament: { leagueId }, status: { in: ['APPROVED', 'PENDING'] } },
+        where: { tournament: { AND: [{ leagueId }, visibilityWhere] }, status: { in: ['APPROVED', 'PENDING'] } },
         _count: { _all: true },
       }),
-      this.prisma.tournament.findMany({ where: { AND: [{ leagueId }, scopes.review] }, select: { id: true } }),
-      this.prisma.tournament.findMany({ where: { AND: [{ leagueId }, scopes.settings] }, select: { id: true } }),
+      this.prisma.tournament.findMany({ where: { AND: [{ leagueId }, visibilityWhere, scopes.review] }, select: { id: true } }),
+      this.prisma.tournament.findMany({ where: { AND: [{ leagueId }, visibilityWhere, scopes.settings] }, select: { id: true } }),
     ]);
     const totals = new Map<string, { approved: number; pending: number }>();
     for (const row of counts) {
@@ -431,6 +434,8 @@ export class TournamentsService {
         },
       });
     }
+
+    await this.authorizationService.assertCanAccessTournamentVisibility(userId, tournament);
 
     const canManageFixtures =
       await this.authorizationService.canManageFixtures(
@@ -583,6 +588,18 @@ export class TournamentsService {
       userId,
       tournament.leagueId,
     );
+
+    if (tournament.visibility === 'PRIVATE') {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED',
+          message:
+            'This tournament is private. Ask the tournament organizer to add you.',
+        },
+      });
+    }
 
     if (tournament.status !== 'REGISTRATION_OPEN') {
       throw new ConflictException({
@@ -848,6 +865,16 @@ export class TournamentsService {
         async (tx) => {
           const current = await tx.tournament.findUnique({ where: { id: tournamentId } });
           if (!current) throw this.tournamentNotFound();
+          if (current.visibility === 'PRIVATE') {
+            throw new ForbiddenException({
+              success: false,
+              data: null,
+              error: {
+                code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED',
+                message: 'This tournament is private. Ask the tournament organizer to add you.',
+              },
+            });
+          }
           if (current.status !== 'REGISTRATION_OPEN' || current.registrationMode === 'ADMIN_ONLY') {
             throw new ConflictException({ success: false, data: null, error: {
               code: 'REGISTRATION_NOT_OPEN', message: 'Tournament registration is not currently open.',
@@ -958,6 +985,17 @@ export class TournamentsService {
 
     await this.assertLeagueMember(userId, tournament.leagueId);
 
+    if (tournament.visibility === 'PRIVATE') {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED',
+          message: 'This tournament is private. Ask the tournament organizer to add you.',
+        },
+      });
+    }
+
     if (tournament.status !== 'REGISTRATION_OPEN') {
       throw new ConflictException({
         success: false,
@@ -1049,6 +1087,16 @@ export class TournamentsService {
     const outcome = await this.prisma.$transactionWithRetry(async (tx) => {
       const current = await tx.tournament.findUnique({ where: { id: tournamentId } });
       if (!current) throw this.tournamentNotFound();
+      if (current.visibility === 'PRIVATE') {
+        throw new ForbiddenException({
+          success: false,
+          data: null,
+          error: {
+            code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED',
+            message: 'This tournament is private. Ask the tournament organizer to add you.',
+          },
+        });
+      }
       if (current.status !== 'REGISTRATION_OPEN' || current.registrationMode === 'ADMIN_ONLY') {
         throw new ConflictException({
           success: false,
@@ -1413,8 +1461,11 @@ export class TournamentsService {
         },
 
         select: {
+          id: true,
           leagueId:
             true,
+          visibility: true,
+          createdByUserId: true,
           mode: true,
           teamSize: true,
           status: true,
@@ -1430,6 +1481,8 @@ export class TournamentsService {
     if (!membership && !(await this.authorizationService.canManageTournament(userId, tournamentId))) {
       await this.assertLeagueMember(userId, tournament.leagueId);
     }
+
+    await this.authorizationService.assertCanAccessTournamentVisibility(userId, tournament);
 
     const registration =
       await this.prisma.tournamentRegistration.findFirst({

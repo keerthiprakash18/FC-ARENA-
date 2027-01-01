@@ -1743,7 +1743,7 @@ export class AdminOpsService {
       };
     }
 
-    const nameComparison = rawVersionCode === undefined && rawVersionName
+    const nameComparison = installedVersionCode === null && rawVersionName
       ? compareAndroidVersions(rawVersionName, release.versionName) : null;
     const updateAvailable = installedVersionCode !== null
       ? installedVersionCode < release.versionCode : nameComparison === -1;

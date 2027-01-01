@@ -1029,9 +1029,11 @@ function TournamentRegistrationPageContent() {
 
 
         <TournamentFixtureStart tournament={{ ...tournament,
-          approvedEntries: approvedRegistrations.length, pendingEntries: pendingRegistrations.length }} />
+          approvedEntries: tournament.canManageParticipants ? approvedRegistrations.length : tournament.approvedEntries,
+          pendingEntries: tournament.canManageParticipants ? pendingRegistrations.length : (tournament.pendingEntries ?? 0) }} />
 
-        <TournamentEntryLimit tournament={{ ...tournament, approvedEntries: approvedRegistrations.length }}
+        <TournamentEntryLimit tournament={{ ...tournament,
+          approvedEntries: tournament.canManageParticipants ? approvedRegistrations.length : tournament.approvedEntries }}
           onUpdated={maxEntries => setTournament(current => current ? { ...current, maxEntries } : current)} />
 
         {tournament
@@ -1055,20 +1057,25 @@ function TournamentRegistrationPageContent() {
 
               <div className="flex flex-wrap gap-2">
                 {tournament.registrationMode !== 'ADMIN_ONLY' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = `${window.location.origin}/tournaments/${tournamentId}/registration`;
-                      void navigator.clipboard?.writeText(url).then(() => {
-                        setCopiedInvite(true);
-                        setMessage('Invite link copied! Share it on WhatsApp so players can join.');
-                        window.setTimeout(() => setCopiedInvite(false), 3000);
-                      }).catch(() => setMessage(`Share this link: ${url}`));
-                    }}
-                    className="theme-secondary-button min-h-11 rounded-xl border px-4 py-2 text-sm font-bold"
-                  >
-                    {copiedInvite ? 'Link Copied!' : 'Copy Invite Link'}
-                  </button>
+                  <div className="flex flex-col items-start gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = `${window.location.origin}/tournaments/${tournamentId}/registration`;
+                        void navigator.clipboard?.writeText(url).then(() => {
+                          setCopiedInvite(true);
+                          setMessage('Invite link copied! Share it on WhatsApp so players can join.');
+                          window.setTimeout(() => setCopiedInvite(false), 3000);
+                        }).catch(() => setMessage(`Share this link: ${url}`));
+                      }}
+                      className="theme-secondary-button min-h-11 rounded-xl border px-4 py-2 text-sm font-bold"
+                    >
+                      {copiedInvite ? 'Link Copied!' : 'Copy Invite Link'}
+                    </button>
+                    <p className="text-[11px] text-[var(--theme-text-secondary)]">
+                      Non-league players need a league invite first.
+                    </p>
+                  </div>
                 ) : null}
 
                 {tournament.status ===

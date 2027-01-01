@@ -286,33 +286,21 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       const userIds = [...new Set(devices.map((d) => d.userId))];
       const canBatchUpdate = typeof this.prisma.pushDevice.updateMany === 'function';
       const canBatchUsers = typeof this.prisma.user.findMany === 'function';
-      const [, userRows] = await Promise.all([
-        canBatchUpdate
-          ? this.prisma.pushDevice.updateMany({
-              where: { id: { in: devices.map((d) => d.id) } },
-              data: { lastSyncedAt: new Date() },
-            })
-          : Promise.resolve(null),
-        canBatchUsers
-          ? this.prisma.user.findMany({
-              where: { id: { in: userIds } },
-              select: { id: true, notificationPreferences: true },
-            })
-          : Promise.resolve([]),
-      ]);
+      const userRows = canBatchUsers
+        ? await this.prisma.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, notificationPreferences: true },
+          })
+        : [];
       const preferencesByUser = new Map(
         userRows.map((u) => [u.id, u.notificationPreferences]),
       );
 
       for (const device of devices) {
         try {
-          if (!canBatchUpdate) {
-            await this.prisma.pushDevice.update({
-              where: { id: device.id },
-              data: { lastSyncedAt: new Date() },
-            });
-          }
           await this.notifications.syncForUser(device.userId);
+          let deviceDeleted = false;
+          let sessionRevoked = false;
           const since = new Date(
             Math.max(device.enabledAt.getTime(), Date.now() - 48 * 3600_000),
           );
@@ -343,13 +331,20 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             ? (rawPrefs as Record<string, unknown>).quietHours
             : undefined;
           for (const item of items) {
-            const urgent = [
-              'MATCH_REMINDER',
-              'MATCH_READY',
-              'RESULT_SUBMITTED',
-              'RESULT_REJECTED',
-              'DISPUTE_OPENED',
-            ].includes(item.type);
+            const isChatAlert =
+              item.entityType === 'DirectMessage' ||
+              item.entityType === 'MatchChatMessage' ||
+              (typeof item.dedupeKey === 'string' &&
+                (item.dedupeKey.includes(':match-chat:') || item.dedupeKey.includes(':dm:')));
+            const urgent =
+              !isChatAlert &&
+              [
+                'MATCH_REMINDER',
+                'MATCH_READY',
+                'RESULT_SUBMITTED',
+                'RESULT_REJECTED',
+                'DISPUTE_OPENED',
+              ].includes(item.type);
             // Keep non-urgent notifications in the inbox and retry push
             // after quiet hours. Urgent match/dispute alerts continue.
             if (!urgent && isQuietHoursActive(quietHours, new Date())) continue;
@@ -363,8 +358,10 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                   session: { revokedAt: null, expiresAt: { gt: new Date() } },
                 },
               }))
-            )
+            ) {
+              sessionRevoked = true;
               break;
+            }
             if (item.entityType === FIXTURE_DAY_REMINDER &&
               !(await this.fixtureReminders?.canDeliver(device.userId, item.entityId, item.href))) continue;
             if (item.entityType === 'Announcement' &&
@@ -446,9 +443,23 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                 await this.prisma.pushDevice.deleteMany({
                   where: { id: device.id },
                 });
+                deviceDeleted = true;
                 break;
               }
               this.logger.warn('Push delivery will retry.');
+            }
+          }
+          if (!deviceDeleted && !sessionRevoked) {
+            if (canBatchUpdate) {
+              await this.prisma.pushDevice.updateMany({
+                where: { id: device.id },
+                data: { lastSyncedAt: new Date() },
+              });
+            } else {
+              await this.prisma.pushDevice.update({
+                where: { id: device.id },
+                data: { lastSyncedAt: new Date() },
+              });
             }
           }
         } catch {

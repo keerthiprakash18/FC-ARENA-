@@ -456,6 +456,146 @@ export class AuthorizationService {
     }
   }
 
+  /**
+   * Non-PRIVATE tournaments (PUBLIC / LEAGUE) are visible to league members as usual.
+   * PRIVATE tournaments are restricted strictly to SUPER_ADMIN, league admins/owners,
+   * the tournament creator, scoped/explicit tournament admins, and users with an active
+   * (PENDING/APPROVED) registration entry on that tournament.
+   */
+  async canAccessTournamentVisibility(
+    userId: string,
+    tournament: {
+      id: string;
+      leagueId: string;
+      visibility?: string | null;
+      createdByUserId?: string | null;
+    },
+  ): Promise<boolean> {
+    if (tournament.visibility !== 'PRIVATE') return true;
+    if (tournament.createdByUserId === userId) return true;
+    if (await this.isLeagueAdmin(userId, tournament.leagueId)) return true;
+
+    if (typeof this.prisma.tournamentAdmin?.findUnique === 'function') {
+      const tournamentAdmin = await this.prisma.tournamentAdmin.findUnique({
+        where: { tournamentId_userId: { tournamentId: tournament.id, userId } },
+        select: { role: true },
+      });
+      if (tournamentAdmin) return true;
+    }
+
+    if (
+      await this.hasScopedRole(userId, 'TOURNAMENT_ADMIN', 'TOURNAMENT', tournament.id) ||
+      await this.hasScopedRole(userId, 'TOURNAMENT_ADMIN', 'LEAGUE', tournament.leagueId)
+    ) {
+      return true;
+    }
+
+    if (tournament.createdByUserId === undefined && typeof this.prisma.tournament?.findUnique === 'function') {
+      const row = await this.prisma.tournament.findUnique({
+        where: { id: tournament.id },
+        select: { createdByUserId: true },
+      });
+      if (row?.createdByUserId === userId) return true;
+    }
+
+    if (typeof this.prisma.tournamentRegistrationMember?.findFirst === 'function') {
+      const member = await this.prisma.tournamentRegistrationMember.findFirst({
+        where: {
+          tournamentId: tournament.id,
+          userId,
+          registration: { status: { in: ['PENDING', 'APPROVED'] } },
+        },
+        select: { id: true },
+      });
+      if (member) return true;
+    }
+
+    if (typeof this.prisma.tournamentRegistration?.findFirst === 'function') {
+      const reg = await this.prisma.tournamentRegistration.findFirst({
+        where: {
+          tournamentId: tournament.id,
+          registeredByUserId: userId,
+          status: { in: ['PENDING', 'APPROVED'] },
+        },
+        select: { id: true },
+      });
+      if (reg) return true;
+    }
+
+    return false;
+  }
+
+  async assertCanAccessTournamentVisibility(
+    userId: string,
+    tournament: {
+      id: string;
+      leagueId: string;
+      visibility?: string | null;
+      createdByUserId?: string | null;
+    },
+  ): Promise<void> {
+    if (!(await this.canAccessTournamentVisibility(userId, tournament))) {
+      throw this.permissionDenied(
+        'This tournament is private. Only authorized participants and organizers can access it.',
+      );
+    }
+  }
+
+  async visibleTournamentWhere(
+    userId: string,
+    memberLeagueIds: string[],
+    options: { includePublic?: boolean } = {},
+  ): Promise<Prisma.TournamentWhereInput> {
+    const access = await this.getEffectiveAccess(userId);
+    if (access.globalRole === 'SUPER_ADMIN') {
+      return {};
+    }
+
+    const adminLeagueIds = new Set<string>(
+      (access.leagueRoles ?? []).map((role) => role.leagueId),
+    );
+    const adminTournamentIds = new Set<string>(
+      (access.tournamentRoles ?? []).map((role) => role.tournamentId),
+    );
+    for (const role of access.scopedRoles ?? []) {
+      if (role.role !== 'TOURNAMENT_ADMIN') continue;
+      if (role.scopeType === 'LEAGUE') adminLeagueIds.add(role.scopeId);
+      if (role.scopeType === 'TOURNAMENT') adminTournamentIds.add(role.scopeId);
+    }
+
+    const clauses: Prisma.TournamentWhereInput[] = [];
+    if (options.includePublic) {
+      clauses.push({ visibility: 'PUBLIC' });
+    }
+    if (memberLeagueIds.length > 0) {
+      clauses.push({
+        leagueId: { in: memberLeagueIds },
+        visibility: { not: 'PRIVATE' },
+      });
+    }
+    clauses.push({
+      visibility: 'PRIVATE',
+      OR: [
+        { createdByUserId: userId },
+        ...(adminLeagueIds.size > 0 ? [{ leagueId: { in: [...adminLeagueIds] } }] : []),
+        ...(adminTournamentIds.size > 0 ? [{ id: { in: [...adminTournamentIds] } }] : []),
+        {
+          registrations: {
+            some: {
+              status: { in: ['PENDING', 'APPROVED'] },
+              OR: [
+                { registeredByUserId: userId },
+                { members: { some: { userId } } },
+              ],
+            },
+          },
+        },
+      ],
+    });
+
+    return { OR: clauses };
+  }
+
   /** Matches MANAGE_PARTICIPANTS checks without a permission query per list row. */
   async registrationReviewScope(userId: string): Promise<Prisma.TournamentWhereInput> {
     return (await this.tournamentListScopes(userId)).review;

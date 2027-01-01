@@ -62,10 +62,16 @@ export class TournamentGroupEditorService {
   }
 
   async getEditor(userId: string, tournamentId: string) {
-    const meta = await this.prisma.tournament.findUnique({ where: { id: tournamentId }, select: { leagueId: true } });
+    const meta = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, leagueId: true, visibility: true, createdByUserId: true },
+    });
     if (!meta) throw new NotFoundException('Tournament could not be found.');
     const membership = await this.prisma.leagueMember.findUnique({ where: { leagueId_userId: { leagueId: meta.leagueId, userId } }, select: { id: true } });
     if (!membership) throw new ForbiddenException('League membership is required to view these groups.');
+    if (meta.visibility === 'PRIVATE') {
+      await this.authorization.assertCanAccessTournamentVisibility(userId, meta);
+    }
     const s = await this.snapshot(this.prisma, tournamentId);
     return { success: true, data: { editor: await this.state(this.prisma, userId, s) }, error: null };
   }

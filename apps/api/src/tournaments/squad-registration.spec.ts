@@ -360,4 +360,35 @@ describe('TEAM individual squad registration', () => {
     expect(result.success).toBe(true);
     expect(db.tournamentRegistration.create).toHaveBeenCalledTimes(1);
   });
+
+  it('hard-blocks self-registration and squad joining on PRIVATE tournaments inside a league', async () => {
+    const privateTournament = {
+      id: 'winter-masters',
+      leagueId: 'global-league',
+      name: 'Winter Masters',
+      visibility: 'PRIVATE',
+      mode: 'TEAM',
+      status: 'REGISTRATION_OPEN',
+      registrationMode: 'OPEN',
+      teamSize: 4,
+      maxEntries: 16,
+    };
+    const db = {
+      tournament: { findUnique: vi.fn().mockResolvedValue(privateTournament) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'lm-ordinary' }) },
+    };
+    const svc = new TournamentsService(db as never, {} as never);
+    await expect(
+      svc.register('ordinary-member', 'winter-masters', { entryName: 'Intruder FC', playerCodes: ['FCA-1', 'FCA-2', 'FCA-3', 'FCA-4'] }),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: { error: { code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED' } },
+    });
+    await expect(
+      svc.joinSquad('ordinary-member', 'winter-masters', { entryName: 'Intruder FC' }),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: { error: { code: 'PRIVATE_TOURNAMENT_SELF_REGISTRATION_DISABLED' } },
+    });
+  });
 });

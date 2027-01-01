@@ -8,6 +8,7 @@ import {
   useRouter,
 } from 'next/navigation';
 import {
+  type FormEvent,
   useEffect,
   useRef,
   useState,
@@ -39,6 +40,7 @@ import {
   authenticatedUpload,
   type CurrentUser,
   getCurrentUser,
+  invalidateMyLeaguesCache,
 } from '@/lib/auth-client';
 import { prepareLogoUpload } from '@/lib/logo-upload';
 
@@ -135,6 +137,9 @@ export default function LeagueSettingsPage() {
     setLogoProgress,
   ] = useState(0);
 
+  const [leagueNameDraft, setLeagueNameDraft] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+
   const [
     busy,
     setBusy,
@@ -168,6 +173,7 @@ export default function LeagueSettingsPage() {
 
     if (signal?.aborted) return;
     setLeague(currentLeague);
+    setLeagueNameDraft(currentLeague.name);
 
     if (
       currentLeague.canManageMembers ?? Boolean(currentLeague.adminRole)
@@ -391,6 +397,64 @@ export default function LeagueSettingsPage() {
       );
     } finally {
       setLogoBusy(false);
+    }
+  }
+
+
+  async function renameLeague(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!league || !league.canManageSettings || renameBusy || busy) {
+      return;
+    }
+
+    const trimmed = leagueNameDraft.trim();
+    if (trimmed.length < 3 || trimmed.length > 120) {
+      setError('League name must be between 3 and 120 characters.');
+      setMessage('');
+      return;
+    }
+
+    if (trimmed === league.name.trim()) {
+      setLeagueNameDraft(league.name);
+      return;
+    }
+
+    setRenameBusy(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await authenticatedRequest<{
+        success: true;
+        data: {
+          message: string;
+          league: {
+            id: string;
+            name: string;
+            code: string;
+            updatedAt: string;
+          };
+        };
+        error: null;
+      }>(`/leagues/${leagueId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: trimmed }),
+      });
+
+      const updatedName = response.data.league.name;
+      setLeague((current) =>
+        current ? { ...current, name: updatedName } : current,
+      );
+      setLeagueNameDraft(updatedName);
+      invalidateMyLeaguesCache();
+      setMessage(response.data.message);
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to rename League.',
+      );
+    } finally {
+      setRenameBusy(false);
     }
   }
 
@@ -873,6 +937,53 @@ export default function LeagueSettingsPage() {
             {league.rules ||
               'No League rules have been added.'}
           </p>
+
+          {league.canManageSettings ? (
+            <form
+              onSubmit={(event) => void renameLeague(event)}
+              className="mt-6 border-t border-[var(--theme-border)] pt-5"
+            >
+              <label
+                htmlFor="league-name-input"
+                className="block text-[10px] font-black uppercase tracking-[0.18em] text-sky-400"
+              >
+                Rename League
+              </label>
+
+              <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <input
+                  id="league-name-input"
+                  type="text"
+                  value={leagueNameDraft}
+                  onChange={(event) => setLeagueNameDraft(event.target.value)}
+                  minLength={3}
+                  maxLength={120}
+                  required
+                  disabled={renameBusy || busy}
+                  placeholder="Enter League name"
+                  className="theme-input min-h-11 w-full flex-1 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-3.5 text-sm font-medium text-[var(--theme-text)] outline-none transition focus:border-sky-400/60 disabled:opacity-60"
+                />
+
+                <button
+                  type="submit"
+                  disabled={
+                    renameBusy ||
+                    busy ||
+                    leagueNameDraft.trim().length < 3 ||
+                    leagueNameDraft.trim().length > 120 ||
+                    leagueNameDraft.trim() === league.name.trim()
+                  }
+                  className="theme-primary-button min-h-11 shrink-0 rounded-xl px-5 text-sm font-black disabled:opacity-40"
+                >
+                  {renameBusy ? 'Saving...' : 'Save Name'}
+                </button>
+              </div>
+
+              <p className="mt-2 text-xs leading-5 text-[var(--theme-text-secondary)]">
+                Invite code ({league.code}), members, and existing tournaments stay unchanged.
+              </p>
+            </form>
+          ) : null}
         </FcPanel>
 
 

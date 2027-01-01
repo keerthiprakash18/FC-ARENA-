@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import type { UpdateLeagueDto } from './dto/update-league.dto.js';
 
 @Injectable()
 export class LeagueManagementService {
@@ -123,6 +124,111 @@ export class LeagueManagementService {
           },
           createdAt: league.createdAt,
         },
+      },
+      error: null,
+    };
+  }
+
+  async updateLeagueName(
+    userId: string,
+    leagueId: string,
+    dto: UpdateLeagueDto,
+  ) {
+    const league = await this.prisma.league.findUnique({
+      where: { id: leagueId },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!league) {
+      throw new NotFoundException({
+        success: false,
+        data: null,
+        error: {
+          code: 'LEAGUE_NOT_FOUND',
+          message: 'League could not be found.',
+        },
+      });
+    }
+
+    if (!(await this.authorization.hasLeaguePermission(userId, leagueId, 'MANAGE_SETTINGS'))) {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'LEAGUE_SETTINGS_PERMISSION_REQUIRED',
+          message:
+            'Only the League owner or admins with Manage Settings permission can rename this League.',
+        },
+      });
+    }
+
+    const nextName = typeof dto.name === 'string' ? dto.name.trim() : '';
+    if (nextName.length < 3 || nextName.length > 120) {
+      throw new BadRequestException({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_LEAGUE_NAME',
+          message: 'League name must be between 3 and 120 characters.',
+        },
+      });
+    }
+
+    if (nextName === league.name) {
+      return {
+        success: true,
+        data: {
+          message: 'League name is already up to date.',
+          league: {
+            id: league.id,
+            name: league.name,
+            code: league.code,
+            updatedAt: league.updatedAt,
+          },
+        },
+        error: null,
+      };
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.league.update({
+        where: { id: leagueId },
+        data: { name: nextName },
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          updatedAt: true,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: userId,
+          action: 'LEAGUE_RENAMED',
+          targetType: 'League',
+          targetId: leagueId,
+          scopeType: 'LEAGUE',
+          scopeId: leagueId,
+          beforeData: { name: league.name },
+          afterData: { name: saved.name },
+          metadata: { leagueId, leagueCode: saved.code },
+        },
+      });
+
+      return saved;
+    });
+
+    return {
+      success: true,
+      data: {
+        message: 'League name updated successfully.',
+        league: updated,
       },
       error: null,
     };

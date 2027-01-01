@@ -107,6 +107,12 @@ export function invalidateSwrCachePrefix(prefix: string): void {
   }
 }
 
+/** Clear cached League memberships immediately after League mutations (e.g. rename). */
+export function invalidateMyLeaguesCache(): void {
+  myLeaguesCache = null;
+  invalidateSwrCachePrefix('/leagues/my');
+}
+
 /** Refresh visible data without ending or rotating the signed-in account. */
 export function invalidateAppReadCaches(): void {
   invalidateCurrentUser();

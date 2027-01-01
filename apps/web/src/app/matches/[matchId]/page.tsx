@@ -17,6 +17,7 @@ import { ApiError } from "@/lib/api";
 import { confirmAction, promptAction } from "@/components/fc/confirmation-provider";
 import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcNotice } from "@/components/fc/fc-ui";
 import { PremiumPitch } from "@/components/fc/premium-ui";
+import { ShareCard } from "@/components/fc/share-card";
 import { ShareCardModal } from "@/components/share/share-card-modal";
 import { FcScoreFlip } from "@/components/fc/fc-motion";
 import { MatchReminder } from "@/components/fc/match-reminder";
@@ -1387,6 +1388,7 @@ function MatchRoom() {
             <div className="flex flex-wrap gap-2">
               {!confirmed && (awaitingReview || canSubmit) ? <a className="theme-primary-button rounded-xl px-4 py-3 text-sm" href={awaitingReview ? "#result-verification" : "#result-entry"}>{awaitingReview ? "Review submissions" : "Enter score"}</a> : null}
               {confirmed?.homePenaltyScore != null && confirmed.awayPenaltyScore != null ? <p className="mt-3 text-sm font-bold text-sky-300">Penalties {confirmed.homePenaltyScore}–{confirmed.awayPenaltyScore} · {confirmed.homePenaltyScore > confirmed.awayPenaltyScore ? home : away} win</p> : null}
+              {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" eyebrow="MATCH RESULT" aspect="square" accent="cyan" shareUrl={`https://fcarena.in/matches/${params.matchId}`} title={`${home} ${displayHomeScore} – ${displayAwayScore} ${away}`} lines={[match.tournament.name, officialScore?.hasGoalAdjustment ? `Official (on-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore})` : confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
               <MatchReminder title={`${home} vs ${away}`} scheduledAt={match.fixture.scheduledAt} matchId={String(params.matchId)} />
             </div>
           </div>

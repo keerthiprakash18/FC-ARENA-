@@ -4,7 +4,7 @@ import { makeFixtureFeed } from './fixture-feed-fixtures.mjs';
 import { collectedDailyFixture, emptyExperience } from './daily-rewards-fixtures.mjs';
 
 export const user = {
-  id: 'phase3', fullName: 'Phase Three Player', email: 'fixture@example.invalid', phoneNumber: '+919876543210',dateOfBirth:'1995-01-01',
+  id: 'phase3', fullName: 'Phase Three Player', email: 'fixture@example.invalid', phoneNumber: '+919876543210',dateOfBirth: new Date().getUTCMonth() === 0 ? '1995-06-15' : '1995-01-01',
   role: 'SUPER_ADMIN', status: 'ACTIVE', themePreference: 'LUXURY_GOLD',
   player: { playerCode: 'P3', profileImageUrl: null, identity: { inGameName: 'Phase Three Player', gameUid: '123', isVerified: true } },
 };

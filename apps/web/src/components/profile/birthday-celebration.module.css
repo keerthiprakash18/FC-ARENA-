@@ -47,7 +47,7 @@
   height: 7px;
   border-radius: 9999px;
   opacity: 0.72;
-  animation: birthdayFloat 5.2s ease-in-out infinite;
+  animation: birthdayFloat 5.2s ease-in-out 3;
 }
 
 .confettiDot:nth-child(1) {

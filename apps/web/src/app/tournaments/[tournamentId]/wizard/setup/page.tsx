@@ -905,7 +905,7 @@ export default function TournamentSetupPage() {
                 </option>
               </select>
               <p className="theme-muted mt-2 text-xs leading-5">
-                Private keeps paid or invite-only cups hidden from ordinary league members and blocks self-registration. League shares with league members; Public enables public links and discovery.
+                Private keeps invite-only cups hidden from ordinary league members and blocks self-registration. League shares with league members; Public enables public links and discovery.
               </p>
             </div>
 

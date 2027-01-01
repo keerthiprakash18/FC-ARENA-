@@ -731,7 +731,7 @@ export default function AdminEventCupPage() {
                 >
                   <strong>Warning:</strong> {selectedCreateLeague!.name} currently has{' '}
                   {selectedCreateLeague!.privateTournamentsCount} private tournament
-                  {selectedCreateLeague!.privateTournamentsCount === 1 ? '' : 's'}. Hosting a public Event Cup here auto-joins registrants into this league — prefer a dedicated public host league (e.g. FC ARENA GLOBAL) if you want private tournaments isolated.
+                  {selectedCreateLeague!.privateTournamentsCount === 1 ? '' : 's'}. Hosting a public Event Cup here auto-joins registrants into this league — prefer a dedicated public events league (e.g. FC ARENA EVENTS) if you want private tournaments isolated.
                 </div>
               ) : null}
             </section>

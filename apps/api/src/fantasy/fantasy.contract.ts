@@ -3,7 +3,7 @@ export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELL
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
-export type FantasyRoundMode = 'MANUAL' | 'PER_MATCHDAY';
+export type FantasyRoundMode = 'MANUAL' | 'PER_MATCHDAY' | 'CONTINUOUS_WEEKLY';
 export type FantasyPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type FantasyFormation = Record<FantasyPosition, { min: number; max: number }>;
 export interface FantasyRules {
@@ -53,6 +53,7 @@ export interface FantasyContestCard {
   tournamentName: string; tournamentLogoUrl: string | null; leagueName: string; budget: number;
   squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
   transferCadence?: FantasyTransferCadence; selectionMode?: FantasySelectionMode;
+  autoCreateRounds?: FantasyRoundMode;
 }
 export interface FantasyFixtureView {
   id: string; name: string; roundName: string; scheduledAt: string | null; status: string;

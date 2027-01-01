@@ -4,6 +4,7 @@ import { authenticatedRequest } from '@/lib/auth-client';
 export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
+export type FantasyRoundMode = 'MANUAL' | 'PER_MATCHDAY' | 'CONTINUOUS_WEEKLY';
 export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
 export type FantasyPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type FantasyFormation = Record<FantasyPosition, { min: number; max: number }>;
@@ -17,6 +18,7 @@ export interface FantasyRules {
   playerPositions?: Record<string, FantasyPosition>;
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
+  autoCreateRounds?: FantasyRoundMode;
 }
 export interface FantasyTransferWindow {
   cadence: FantasyTransferCadence; allowed: boolean; emergencyOnly: boolean; reason: string | null;
@@ -53,6 +55,7 @@ export interface FantasyContestCard {
   tournamentName: string; tournamentLogoUrl: string | null; leagueName: string; budget: number;
   squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
   selectionMode?: FantasySelectionMode; transferCadence?: FantasyTransferCadence;
+  autoCreateRounds?: FantasyRoundMode;
 }
 export interface FantasyFixtureView {
   id: string; name: string; roundName: string; scheduledAt: string | null; status: string;
@@ -128,6 +131,11 @@ export function cadenceLabel(cadence?: FantasyTransferCadence): string {
   if (cadence === 'EVERY_5_ROUNDS') return 'Every 5 rounds';
   if (cadence === 'EVERY_ROUND') return 'Every round';
   return 'Weekly once (7d)';
+}
+export function roundModeLabel(mode?: FantasyRoundMode): string {
+  if (mode === 'CONTINUOUS_WEEKLY') return 'Weekly auto-scoring';
+  if (mode === 'PER_MATCHDAY') return 'Auto per matchday';
+  return 'Manual rounds';
 }
 export function fantasyCountdown(targetIso: string | null, now = Date.now()): string | null {
   if (!targetIso) return null;

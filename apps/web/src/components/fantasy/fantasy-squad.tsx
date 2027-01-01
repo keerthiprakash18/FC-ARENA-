@@ -436,7 +436,7 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
     <div className={styles.squadColumn} id="dream-pitch-stage">
       <div className={styles.deadline} data-expired={locked}><div><strong>{round.name}</strong><p>{locked ? 'Selections locked' : 'Selection deadline'}</p></div><span>{fantasyDate(round.deadlineAt)}</span></div>
       {windowInfo && eligible && !locked && <div className={styles.windowBanner} data-locked={windowLocked} data-emergency={windowInfo.emergencyOnly}>
-        <div><strong>{cadenceLabel(windowInfo.cadence)}</strong><p>{windowLocked ? windowInfo.reason : detail.myEntry ? 'Transfer window open · Make your weekly squad adjustments before deadline.' : 'Set your starting squad · Your picks lock once this round starts.'}</p></div>
+        <div><strong>{cadenceLabel(windowInfo.cadence)}</strong><p>{windowLocked ? windowInfo.reason : detail.myEntry ? (detail.rules.autoCreateRounds === 'CONTINUOUS_WEEKLY' ? 'Transfer window open · Make your weekly change now. Points keep updating automatically until the tournament finishes.' : 'Transfer window open · Make your weekly squad adjustments before deadline.') : 'Set your starting squad · Your picks lock once this round starts.'}</p></div>
         {windowLocked && <span className={styles.windowPill}>{countdown ?? (windowInfo.nextChangeRoundNumber ? `Round ${windowInfo.nextChangeRoundNumber}` : 'Locked')}</span>}
       </div>}
       {(eligible || detail.myEntry) && <FantasyManagerCard managerName={user.player?.identity?.inGameName || user.fullName} imageUrl={user.player?.profileImageUrl}

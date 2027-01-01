@@ -35,7 +35,10 @@ export function FantasyPoints({ detail, round, onRefresh }: { detail: FantasyCon
         ? { label: 'Completed', tone: 'emerald' as const }
         : { label: round?.status ?? 'Awaiting round', tone: 'slate' as const };
   return <div className={styles.stack}>
-    {unassignedActive.length > 0 && <p role="status" className={styles.notice}>
+    {detail.rules.autoCreateRounds === 'CONTINUOUS_WEEKLY' && <p role="status" className={styles.notice}>
+      Continuous weekly scoring is active — published matches and verified results keep updating your points automatically until the tournament completes, while team changes open once every 7 days.
+    </p>}
+    {unassignedActive.length > 0 && detail.rules.autoCreateRounds !== 'CONTINUOUS_WEEKLY' && <p role="status" className={styles.notice}>
       {unassignedActive.length} live/completed match{unassignedActive.length === 1 ? '' : 'es'} ({unassignedRoundRange}) {unassignedActive.length === 1 ? 'is' : 'are'} not assigned to any Fantasy round yet. Points update automatically once the organiser adds {unassignedActive.length === 1 ? 'it' : 'them'} to the round.
     </p>}
     <FcReveal y={8}><FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>{round?.name ?? 'Points & matches'}</p><h2 className={styles.sectionTitle}>Performance, verified.</h2></div><div className={styles.actions}>{isLiveRound && <span className={styles.liveBadge}><span className={styles.liveDot} aria-hidden="true" />Live</span>}<FcStatusBadge label={roundBadge.label} tone={roundBadge.tone} />{onRefresh && <button type="button" className={styles.textButton} onClick={() => void onRefresh()}>Refresh</button>}</div></div>

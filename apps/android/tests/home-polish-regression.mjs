@@ -16,7 +16,10 @@ async function contextFor(width, mode, scenario = 'empty', reducedMotion = 'redu
   const active = ['active', 'hidden', 'unscheduled'].includes(scenario);
   const noProfile = scenario === 'profile';
   let reads = 0;
-  const currentUser = noProfile ? { ...user, player: { ...user.player, identity: null } } : user;
+  const nonBirthdayDob = new Date().getUTCMonth() === 0 ? '1995-06-15' : '1995-01-01';
+  const currentUser = noProfile
+    ? { ...user, dateOfBirth: nonBirthdayDob, player: { ...user.player, identity: null } }
+    : { ...user, dateOfBirth: nonBirthdayDob };
   const nextFixture = scenario === 'unscheduled'
     ? { ...fixture, scheduledAt: null, status: 'UNSCHEDULED', match: { ...fixture.match, status: 'UNSCHEDULED' } }
     : fixture;

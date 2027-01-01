@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -20,6 +21,7 @@ import { CreateLeagueDto } from './dto/create-league.dto.js';
 import { DeleteLeagueDto } from './dto/delete-league.dto.js';
 import { DiscoverLeaguesDto } from './dto/discover-leagues.dto.js';
 import { JoinLeagueDto } from './dto/join-league.dto.js';
+import { UpdateLeagueDto } from './dto/update-league.dto.js';
 import { LeagueLogoService } from './league-logo.service.js';
 import { LeagueManagementService } from './league-management.service.js';
 import { LeaguesService } from './leagues.service.js';
@@ -122,6 +124,19 @@ export class LeaguesController {
     return this.managementService.getLeagueHome(
       request.user.sub,
       leagueId,
+    );
+  }
+
+  @Patch(':leagueId')
+  updateLeagueName(
+    @Req() request: AuthenticatedRequest,
+    @Param('leagueId') leagueId: string,
+    @Body() dto: UpdateLeagueDto,
+  ) {
+    return this.managementService.updateLeagueName(
+      request.user.sub,
+      leagueId,
+      dto,
     );
   }
 

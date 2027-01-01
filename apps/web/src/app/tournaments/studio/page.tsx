@@ -431,7 +431,7 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
           </select>
           <span className={styles.muted}>
             {settings.visibility === 'PRIVATE'
-              ? 'Hidden from ordinary league members and blocks self-registration. Ideal for paid or invite-only cups.'
+              ? 'Hidden from ordinary league members and blocks self-registration. Ideal for private or invite-only cups.'
               : settings.visibility === 'PUBLIC'
                 ? 'Discoverable outside your league with a shareable public tournament page.'
                 : 'Visible only to members of the selected league.'}

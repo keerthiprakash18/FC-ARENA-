@@ -193,6 +193,7 @@ export class TournamentFixtureResetService {
 
       await tx.tournament.update({
         where: { id: tournamentId },
+        select: { id: true },
         data: {
           status: state.tournament.status === 'ACTIVE'
             ? 'REGISTRATION_CLOSED' : state.tournament.status,
@@ -271,6 +272,7 @@ export class TournamentFixtureResetService {
       await tx.fixture.deleteMany({ where: { tournamentId } });
       await tx.tournament.update({
         where: { id: tournamentId },
+        select: { id: true },
         data: {
           status: state.tournament.status === 'ACTIVE'
             ? 'REGISTRATION_CLOSED'

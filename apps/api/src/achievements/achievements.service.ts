@@ -3,9 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import { assertRoundRobinComplete } from './completion-integrity.js';
 import { completionPlacementPolicy } from './competition-winner-policy.js';
 import { officialDuoIndividualAwards } from './duo-official-awards.js';
@@ -36,33 +38,44 @@ export class AchievementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authorization: AuthorizationService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   async getLiveAwardRaces(userId: string, offset = 0, limit = 6) {
-    const memberships = await this.prisma.leagueMember.findMany({ where: { userId }, select: { leagueId: true } });
-    const where = { leagueId: { in: memberships.map(row => row.leagueId) },
-      visibility: { not: 'PRIVATE' as const },
-      mode: { in: ['SOLO','DUO','TEAM'] as Array<'SOLO'|'DUO'|'TEAM'> },
-      status: { in: ['REGISTRATION_CLOSED','ACTIVE'] as Array<'REGISTRATION_CLOSED'|'ACTIVE'> },
-    };
-    const [tournaments,total] = memberships.length ? await Promise.all([
-      this.prisma.tournament.findMany({ where, skip: offset, take: limit, orderBy: { id: 'asc' },
-        select:{ id:true,name:true,code:true,mode:true,status:true,league:{select:{id:true,name:true}} },
-      }), this.prisma.tournament.count({where}),
-    ]) : [[],0] as const;
-    const races: Array<{ tournament: typeof tournaments[number]; data: Awaited<ReturnType<AchievementsService['getTournamentAwardRaces']>>['data'] }> = [];
-    const failed: Array<{ tournamentId: string }> = [];
-    // Bound database fanout even when a client requests the maximum page size.
-    for (let index=0; index<tournaments.length; index+=3) {
-      const page=tournaments.slice(index,index+3);
-      const results=await Promise.allSettled(page.map(tournament => this.getTournamentAwardRaces(userId,tournament.id)));
-      for (const [slot,result] of results.entries()) {
-        if(result.status==='fulfilled') races.push({tournament:page[slot],data:result.value.data});
-        else failed.push({tournamentId:page[slot].id});
+    const cacheKey = `awards:live-races:v1:${userId}:${offset}:${limit}`;
+    const load = async () => {
+      const memberships = await this.prisma.leagueMember.findMany({ where: { userId }, select: { leagueId: true } });
+      const where = { leagueId: { in: memberships.map(row => row.leagueId) },
+        visibility: { not: 'PRIVATE' as const },
+        mode: { in: ['SOLO','DUO','TEAM'] as Array<'SOLO'|'DUO'|'TEAM'> },
+        status: { in: ['REGISTRATION_CLOSED','ACTIVE'] as Array<'REGISTRATION_CLOSED'|'ACTIVE'> },
+      };
+      const [tournaments,total] = memberships.length ? await Promise.all([
+        this.prisma.tournament.findMany({ where, skip: offset, take: limit, orderBy: { id: 'asc' },
+          select:{ id:true,name:true,code:true,mode:true,status:true,league:{select:{id:true,name:true}} },
+        }), this.prisma.tournament.count({where}),
+      ]) : [[],0] as const;
+      const races: Array<{ tournament: typeof tournaments[number]; data: Awaited<ReturnType<AchievementsService['getTournamentAwardRaces']>>['data'] }> = [];
+      const failed: Array<{ tournamentId: string }> = [];
+      // Bound database fanout even when a client requests the maximum page size.
+      for (let index=0; index<tournaments.length; index+=3) {
+        const page=tournaments.slice(index,index+3);
+        const results=await Promise.allSettled(page.map(tournament => this.getTournamentAwardRaces(userId,tournament.id)));
+        for (const [slot,result] of results.entries()) {
+          if(result.status==='fulfilled') races.push({tournament:page[slot],data:result.value.data});
+          else failed.push({tournamentId:page[slot].id});
+        }
       }
+      return { success:true, data:{races,failed,pagination:{offset,limit,total,
+        nextOffset: offset+tournaments.length<total ? offset+tournaments.length : null}}, error:null };
+    };
+    if (!this.cache) return load();
+    // Never cache partial failures so retry always re-fetches failed tournaments.
+    const cached = await this.cache.getOrSetJson(cacheKey, 20, load);
+    if (cached.data.failed.length > 0) {
+      await this.cache.del(cacheKey).catch(() => {});
     }
-    return { success:true, data:{races,failed,pagination:{offset,limit,total,
-      nextOffset: offset+tournaments.length<total ? offset+tournaments.length : null}}, error:null };
+    return cached;
   }
 
   async completeTournament(
@@ -714,6 +727,12 @@ export class AchievementsService {
       },
     );
 
+    if (this.cache) {
+      void Promise.all([
+        this.cache.delByPrefix('awards:live-races:v1:'),
+        this.cache.delByPrefix('experience:v1:me:'),
+      ]).catch(() => {});
+    }
     return this.getTournamentAchievements(
       adminUserId,
       tournamentId,

@@ -3,10 +3,15 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import { AppShell } from '@/components/app/app-shell';
 import { BackHeader } from '@/components/app/back-header';
-import { EventCupCardModal } from '@/components/event-cup/event-cup-card-modal';
 import { WhatsappGroupCard } from '@/components/tournaments/whatsapp-group-card';
+
+const EventCupCardModal = dynamic(
+  () => import('@/components/event-cup/event-cup-card-modal').then((mod) => mod.EventCupCardModal),
+  { ssr: false },
+);
 import {
   buildEventShareMessage,
   formatIstShort,

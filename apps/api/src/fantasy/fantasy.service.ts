@@ -174,11 +174,17 @@ export class FantasyService {
   }
   private async adminParticipant(userId: string, tournamentId: string) {
     const tournament = await this.prisma.tournament.findUniqueOrThrow({ where: { id: tournamentId }, select: { leagueId: true } });
-    return await this.authorization.hasTournamentPermission(userId, tournamentId, 'VERIFY_SCORES') ||
-      await this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_RESULTS') ||
-      await this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_SETTINGS') ||
-      await this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'TOURNAMENT', tournamentId) ||
-      await this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'LEAGUE', tournament.leagueId);
+    const permChecks = await Promise.all([
+      this.authorization.hasTournamentPermission(userId, tournamentId, 'VERIFY_SCORES'),
+      this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_RESULTS'),
+      this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_SETTINGS'),
+    ]);
+    if (permChecks.some(Boolean)) return true;
+    const roleChecks = await Promise.all([
+      this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'TOURNAMENT', tournamentId),
+      this.authorization.hasScopedRole(userId, 'MATCH_OFFICIAL', 'LEAGUE', tournament.leagueId),
+    ]);
+    return roleChecks.some(Boolean);
   }
   /** Strict result-admin exclusion applies unless contest rules explicitly enable allowAdminParticipation. */
   private async administratorManagers(tx: Prisma.TransactionClient, contest: Contest) {
@@ -322,9 +328,13 @@ export class FantasyService {
       this.prisma.tournament.findMany({ where: { AND: [scope, { status: { notIn: ['CANCELLED', 'COMPLETED'] } }] }, select, orderBy: { createdAt: 'desc' }, take: 100 }),
       this.prisma.tournament.findMany({ where: { AND: [scope, { status: { in: ['CANCELLED', 'COMPLETED'] }, fantasyContest: { isNot: null } }] }, select, orderBy: { createdAt: 'desc' }, take: 100 }),
     ]);
+    const combined = [...tournaments, ...past];
+    const allowed = await Promise.all(combined.map(tournament => this.authorization.hasTournamentPermission(userId, tournament.id, 'MANAGE_SETTINGS')));
     const manageableTournaments = [];
     const manageableContests = [];
-    for (const tournament of [...tournaments, ...past]) if (await this.authorization.hasTournamentPermission(userId, tournament.id, 'MANAGE_SETTINGS')) {
+    for (let i = 0; i < combined.length; i += 1) {
+      if (!allowed[i]) continue;
+      const tournament = combined[i];
       if (!['CANCELLED', 'COMPLETED'].includes(tournament.status)) manageableTournaments.push({ id: tournament.id, name: tournament.name, mode: tournament.mode });
       if (tournament.fantasyContest) manageableContests.push({ ...tournament.fantasyContest, tournamentId: tournament.id, tournamentName: tournament.name });
     }
@@ -337,8 +347,12 @@ export class FantasyService {
         entries: { where: { managerUserId: userId }, select: { id: true } },
         rounds: { where: { status: { not: 'DRAFT' } }, orderBy: { number: 'asc' }, include: { fixtures: { select: { fixtureId: true } } } } },
       orderBy: { createdAt: 'desc' }, take: 100 });
+    const draftAllowed = await Promise.all(contests.map(contest =>
+      contest.status !== 'DRAFT' ? Promise.resolve(true) : this.authorization.hasTournamentPermission(userId, contest.tournamentId, 'MANAGE_SETTINGS')));
     const visible: FantasyContestCard[] = [];
-    for (const contest of contests) if (contest.status !== 'DRAFT' || await this.authorization.hasTournamentPermission(userId, contest.tournamentId, 'MANAGE_SETTINGS')) {
+    for (let i = 0; i < contests.length; i += 1) {
+      if (!draftAllowed[i]) continue;
+      const contest = contests[i];
       const round = contest.rounds.find(item => item.status === 'OPEN' || item.status === 'LOCKED') ?? contest.rounds[contest.rounds.length - 1];
       const contestRules = resolveFantasyRules(contest.rules);
       visible.push({ id: contest.id, tournamentId: contest.tournamentId, name: contest.name, status: contest.status, mode: contest.tournament.mode,
@@ -2011,7 +2025,7 @@ export class FantasyService {
 
   async updateLiveRules(userId: string, id: string, dto: UpdateFantasyLiveRulesDto) {
     await this.access(userId, id, true);
-    return this.locked(id, async (tx, contest) => {
+    const result = await this.locked(id, async (tx, contest) => {
       if (['COMPLETED', 'CANCELLED'].includes(contest.status)) throw new ConflictException('Cannot change contest rules after a contest closes.');
       const hasLockedRound = contest.rounds.some(round => ['LOCKED', 'FINALIZED'].includes(round.status));
       const current = resolveFantasyRules(contest.rules);
@@ -2062,6 +2076,11 @@ export class FantasyService {
       await this.log(tx, contest, 'LIVE_RULES_UPDATED', userId, { before: current, after: nextRules, nonFormationSquadCount });
       return ok({ contestId: id, rules: nextRules, nonFormationSquadCount, warning });
     });
+    if (dto.autoCreateRounds !== undefined || dto.allowPreFixtureRounds !== undefined) {
+      this.lastReconcileAt.delete(id);
+      await this.reconcile(id);
+    }
+    return result;
   }
 
   async refreshPlayers(userId: string, id: string) {

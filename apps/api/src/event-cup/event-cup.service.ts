@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ResultsService } from '../results/results.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import type {
   AdminRemoveEventEntryDto,
   BroadcastEventAlertDto,
@@ -52,7 +53,13 @@ export class EventCupService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly resultsService?: ResultsService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
+
+  private async invalidatePublicCache() {
+    if (!this.cache) return;
+    await this.cache.delByPrefix('event-cup:public:v1:').catch(() => {});
+  }
 
   private async assertSuperAdmin(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -376,102 +383,115 @@ export class EventCupService {
   }
 
   async getActiveCampaign(viewerUserId?: string) {
-    const campaign = await this.prisma.eventCampaign.findFirst({
-      where: {
-        status: { in: ['OPEN', 'LIVE', 'COMPLETED'] },
-      },
-      orderBy: [{ popupEnabled: 'desc' }, { updatedAt: 'desc' }],
-      include: {
-        tournament: {
-          select: {
-            id: true,
-            name: true,
-            code: true,
-            status: true,
-            mode: true,
-            competitionFormat: true,
-            leagueId: true,
-            league: { select: { name: true } },
-            startAt: true,
-            endAt: true,
+    const loadActivePublic = async () => {
+      const campaign = await this.prisma.eventCampaign.findFirst({
+        where: {
+          status: { in: ['OPEN', 'LIVE', 'COMPLETED'] },
+        },
+        orderBy: [{ popupEnabled: 'desc' }, { updatedAt: 'desc' }],
+        include: {
+          tournament: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              status: true,
+              mode: true,
+              competitionFormat: true,
+              leagueId: true,
+              league: { select: { name: true } },
+              startAt: true,
+              endAt: true,
+            },
           },
         },
-      },
-    });
-    if (!campaign) {
+      });
+      if (!campaign) return null;
+      const [counts, ballonSeason] = await Promise.all([
+        this.entryCounts(campaign.id),
+        this.findLinkedBallonSeason(campaign.tournament.leagueId, campaign.tournament.id),
+      ]);
+      return {
+        campaignId: campaign.id,
+        whatsappGroupUrl: safeWhatsappGroupUrl(campaign.whatsappGroupUrl),
+        summary: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
+      };
+    };
+    const active = this.cache
+      ? await this.cache.getOrSetJson('event-cup:public:v1:active', 20, loadActivePublic)
+      : await loadActivePublic();
+    if (!active) {
       return { success: true, data: { campaign: null, myEntry: null }, error: null };
     }
-    const [counts, ballonSeason, myEntry] = await Promise.all([
-      this.entryCounts(campaign.id),
-      this.findLinkedBallonSeason(campaign.tournament.leagueId, campaign.tournament.id),
-      viewerUserId
-        ? this.prisma.eventCampaignEntry.findUnique({
-            where: { campaignId_userId: { campaignId: campaign.id, userId: viewerUserId } },
-            select: {
-              status: true,
-              slotNumber: true,
-              waitlistOrder: true,
-              maskedGameUid: true,
-              noShowCount: true,
-              extensionsUsed: true,
-            },
-          })
-        : null,
-    ]);
+    const myEntry = viewerUserId
+      ? await this.prisma.eventCampaignEntry.findUnique({
+          where: { campaignId_userId: { campaignId: active.campaignId, userId: viewerUserId } },
+          select: {
+            status: true,
+            slotNumber: true,
+            waitlistOrder: true,
+            maskedGameUid: true,
+            noShowCount: true,
+            extensionsUsed: true,
+          },
+        })
+      : null;
     return {
       success: true,
       data: {
-        campaign: this.serializeCampaignSummary(campaign, { ...counts, ballonSeason }),
+        campaign: active.summary,
         myEntry,
-        myWhatsappGroupUrl:
-          myEntry?.status === 'CONFIRMED'
-            ? safeWhatsappGroupUrl(campaign.whatsappGroupUrl)
-            : null,
+        myWhatsappGroupUrl: myEntry?.status === 'CONFIRMED' ? active.whatsappGroupUrl : null,
       },
       error: null,
     };
   }
 
   async listPublicCampaigns() {
-    const rows = await this.prisma.eventCampaign.findMany({
-      where: { status: { in: ['OPEN', 'LIVE', 'COMPLETED'] } },
-      orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
-      take: 20,
-      include: {
-        tournament: {
-          select: {
-            id: true,
-            name: true,
-            code: true,
-            status: true,
-            mode: true,
-            competitionFormat: true,
-            startAt: true,
-            endAt: true,
+    const loadList = async () => {
+      const rows = await this.prisma.eventCampaign.findMany({
+        where: { status: { in: ['OPEN', 'LIVE', 'COMPLETED'] } },
+        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+        take: 20,
+        include: {
+          tournament: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              status: true,
+              mode: true,
+              competitionFormat: true,
+              startAt: true,
+              endAt: true,
+            },
           },
         },
-      },
-    });
-    const grouped = rows.length
-      ? await this.prisma.eventCampaignEntry.groupBy({
-          by: ['campaignId', 'status'],
-          where: { campaignId: { in: rows.map((r) => r.id) } },
-          _count: { _all: true },
-        })
-      : [];
-    const countsByCampaign = new Map<string, { confirmed: number; waitlisted: number }>();
-    for (const item of grouped) {
-      const bucket = countsByCampaign.get(item.campaignId) ?? { confirmed: 0, waitlisted: 0 };
-      if (item.status === 'CONFIRMED') bucket.confirmed += item._count._all;
-      else if (item.status === 'WAITLISTED') bucket.waitlisted += item._count._all;
-      countsByCampaign.set(item.campaignId, bucket);
-    }
-    const campaigns = rows.map((row) =>
-      this.serializeCampaignSummary(
-        row,
-        countsByCampaign.get(row.id) ?? { confirmed: 0, waitlisted: 0 },
-      ),
-    );
+      });
+      const grouped = rows.length
+        ? await this.prisma.eventCampaignEntry.groupBy({
+            by: ['campaignId', 'status'],
+            where: { campaignId: { in: rows.map((r) => r.id) } },
+            _count: { _all: true },
+          })
+        : [];
+      const countsByCampaign = new Map<string, { confirmed: number; waitlisted: number }>();
+      for (const item of grouped) {
+        const bucket = countsByCampaign.get(item.campaignId) ?? { confirmed: 0, waitlisted: 0 };
+        if (item.status === 'CONFIRMED') bucket.confirmed += item._count._all;
+        else if (item.status === 'WAITLISTED') bucket.waitlisted += item._count._all;
+        countsByCampaign.set(item.campaignId, bucket);
+      }
+      return rows.map((row) =>
+        this.serializeCampaignSummary(
+          row,
+          countsByCampaign.get(row.id) ?? { confirmed: 0, waitlisted: 0 },
+        ),
+      );
+    };
+    const campaigns = this.cache
+      ? await this.cache.getOrSetJson('event-cup:public:v1:list', 20, loadList)
+      : await loadList();
     return { success: true, data: { campaigns }, error: null };
   }
 
@@ -1007,6 +1027,7 @@ export class EventCupService {
         };
       });
 
+      await this.invalidatePublicCache();
       const counts = await this.entryCounts(result.entry.campaignId);
       return {
         success: true,
@@ -1146,6 +1167,7 @@ export class EventCupService {
       return { withdrawn: true, promotedUserId, freedSlot, campaignId: campaign.id };
     });
 
+    await this.invalidatePublicCache();
     const counts = await this.entryCounts(outcome.campaignId);
     return { success: true, data: { ...outcome, counts }, error: null };
   }
@@ -1879,6 +1901,7 @@ export class EventCupService {
       return { ...campaign, tournament };
     });
 
+    await this.invalidatePublicCache();
     return {
       success: true,
       data: {
@@ -2091,6 +2114,7 @@ export class EventCupService {
       });
     });
 
+    await this.invalidatePublicCache();
     const counts = await this.entryCounts(id);
     return {
       success: true,
@@ -2248,6 +2272,7 @@ export class EventCupService {
       };
     });
 
+    await this.invalidatePublicCache();
     return { success: true, data: outcome, error: null };
   }
 
@@ -2275,6 +2300,7 @@ export class EventCupService {
         },
       });
     });
+    await this.invalidatePublicCache();
     const counts = await this.entryCounts(id);
     return {
       success: true,
@@ -2502,6 +2528,7 @@ export class EventCupService {
       return { removedEntryId: entry.id, status: dto.status, freedSlot, promotedUserId };
     });
 
+    await this.invalidatePublicCache();
     const counts = await this.entryCounts(campaignId);
     return { success: true, data: { ...outcome, counts }, error: null };
   }
@@ -2534,6 +2561,7 @@ export class EventCupService {
         },
       });
     });
+    await this.invalidatePublicCache();
     const counts = await this.entryCounts(id);
     return {
       success: true,

@@ -17,9 +17,14 @@ import { ApiError } from "@/lib/api";
 import { confirmAction, promptAction } from "@/components/fc/confirmation-provider";
 import { FcCrest, FcEmptyState, FcErrorState, FcLoadingScreen, FcNotice } from "@/components/fc/fc-ui";
 import { PremiumPitch } from "@/components/fc/premium-ui";
+import dynamic from "next/dynamic";
 import { ShareCard } from "@/components/fc/share-card";
-import { ShareCardModal } from "@/components/share/share-card-modal";
 import { FcScoreFlip } from "@/components/fc/fc-motion";
+
+const ShareCardModal = dynamic(
+  () => import("@/components/share/share-card-modal").then((mod) => mod.ShareCardModal),
+  { ssr: false },
+);
 import { MatchReminder } from "@/components/fc/match-reminder";
 import { formatFixtureDateLong } from "@/lib/matchday-dates";
 import { PenaltyInputs, readPenaltyScores } from "@/components/matches/penalty-inputs";

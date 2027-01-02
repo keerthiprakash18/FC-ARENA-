@@ -23,6 +23,7 @@ import { RegistrationNotificationsService } from '../notifications/registration-
 import { teamLogoLock } from './team-logo-permission.js';
 import { normalizeWhatsappGroupUrl, safeWhatsappGroupUrl } from '../security/whatsapp-group-url.js';
 import type { UpdateWhatsappGroupDto } from './dto/update-whatsapp-group.dto.js';
+import { isPublicGlobalOrEventCupTournament } from './public-tournament-access.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -419,68 +420,61 @@ export class TournamentsService {
       throw this.tournamentNotFound();
     }
 
-    const canManageTournament =
-      await this.authorizationService.canManageTournament(
-        userId,
-        tournamentId,
-      );
-
-    const membership = await this.prisma.leagueMember.findUnique({
-      where: { leagueId_userId: { leagueId: tournament.leagueId, userId } },
-      select: { id: true },
-    });
+    const [canManageTournament, membership] = await Promise.all([
+      this.authorizationService.canManageTournament(userId, tournamentId),
+      this.prisma.leagueMember.findUnique({
+        where: { leagueId_userId: { leagueId: tournament.leagueId, userId } },
+        select: { id: true },
+      }),
+    ]);
 
     if (!membership && !canManageTournament) {
-      throw new ForbiddenException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_MEMBERSHIP_REQUIRED',
-          message: 'You must be a League member to access this Tournament.',
-        },
-      });
+      const canReadPublic = await isPublicGlobalOrEventCupTournament(this.prisma, tournament);
+      if (!canReadPublic) {
+        throw new ForbiddenException({
+          success: false,
+          data: null,
+          error: {
+            code: 'LEAGUE_MEMBERSHIP_REQUIRED',
+            message: 'You must be a League member to access this Tournament.',
+          },
+        });
+      }
     }
 
     await this.authorizationService.assertCanAccessTournamentVisibility(userId, tournament);
 
-    const canManageFixtures =
-      await this.authorizationService.canManageFixtures(
-        userId,
-        tournamentId,
-      );
-
-    const canManageAdmins =
-      await this.authorizationService.canManageTournamentAdmins(
-        userId,
-        tournamentId,
-      );
-
-    const canManageSettings = await this.authorizationService.canManageTournamentPermission(
-      userId, tournamentId, 'MANAGE_SETTINGS',
-    );
-    const canManageParticipants = await this.authorizationService.canManageTournamentPermission(
-      userId, tournamentId, 'MANAGE_PARTICIPANTS',
-    );
-    const pendingEntries = await this.prisma.tournamentRegistration.count({ where: { tournamentId, status: 'PENDING' } });
+    const [
+      canManageFixtures,
+      canManageAdmins,
+      canManageSettings,
+      canManageParticipants,
+      pendingEntries,
+      formatGuide,
+      approvedMember,
+    ] = await Promise.all([
+      this.authorizationService.canManageFixtures(userId, tournamentId),
+      this.authorizationService.canManageTournamentAdmins(userId, tournamentId),
+      this.authorizationService.canManageTournamentPermission(userId, tournamentId, 'MANAGE_SETTINGS'),
+      this.authorizationService.canManageTournamentPermission(userId, tournamentId, 'MANAGE_PARTICIPANTS'),
+      this.prisma.tournamentRegistration.count({ where: { tournamentId, status: 'PENDING' } }),
+      loadTournamentFormatGuide(this.prisma, tournamentId),
+      tournament.whatsappGroupUrl && !canManageTournament
+        ? this.prisma.tournamentRegistrationMember.findFirst({
+            where: {
+              tournamentId,
+              userId,
+              registration: { status: 'APPROVED' },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
     const entryLimitLockedReason = entryLimitLockReason(tournament.status, tournament._count.fixtures);
-    let whatsappGroupUrl: string | null = null;
-    if (tournament.whatsappGroupUrl) {
-      if (canManageTournament) {
-        whatsappGroupUrl = safeWhatsappGroupUrl(tournament.whatsappGroupUrl);
-      } else {
-        const approvedMember = await this.prisma.tournamentRegistrationMember.findFirst({
-          where: {
-            tournamentId,
-            userId,
-            registration: { status: 'APPROVED' },
-          },
-          select: { id: true },
-        });
-        if (approvedMember) {
-          whatsappGroupUrl = safeWhatsappGroupUrl(tournament.whatsappGroupUrl);
-        }
-      }
-    }
+    const whatsappGroupUrl =
+      tournament.whatsappGroupUrl && (canManageTournament || Boolean(approvedMember))
+        ? safeWhatsappGroupUrl(tournament.whatsappGroupUrl)
+        : null;
 
     return {
       success: true,
@@ -488,9 +482,10 @@ export class TournamentsService {
         tournament: {
           ...tournament,
           whatsappGroupUrl,
-          formatGuide: await loadTournamentFormatGuide(this.prisma, tournamentId),
+          formatGuide,
           approvedEntries:
             tournament._count.registrations,
+          isLeagueMember: Boolean(membership),
           isLeagueAdmin:
             canManageTournament,
           canManageTournament,

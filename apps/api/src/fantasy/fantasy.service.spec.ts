@@ -1856,5 +1856,6 @@ describe('Fantasy continuous weekly auto-scoring until tournament completes', ()
 
     const updated = await service.updateLiveRules('admin-1', 'c-cw', { autoCreateRounds: 'CONTINUOUS_WEEKLY' });
     expect(updated.data.rules.autoCreateRounds).toBe('CONTINUOUS_WEEKLY');
+    expect(prisma.fixture.findMany).toHaveBeenCalled();
   });
 });

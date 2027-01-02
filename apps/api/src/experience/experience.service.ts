@@ -3,9 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import { SafetyService } from '../security/safety.service.js';
 import { cosmeticSelection } from './daily-reward-policy.js';
 import { computePlayerPrestige } from './prestige-policy.js';
@@ -21,6 +23,7 @@ export class ExperienceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly safety: SafetyService,
+    @Optional() private readonly cache?: RedisCacheService,
   ) {}
 
   private async summary(userId: string, db: Prisma.TransactionClient) {
@@ -137,10 +140,14 @@ export class ExperienceService {
   }
 
   async getMine(userId: string) {
-    const data = await this.prisma.$transaction(
-      (db) => this.summary(userId, db),
-      { isolationLevel: 'RepeatableRead' },
-    );
+    const load = () =>
+      this.prisma.$transaction(
+        (db) => this.summary(userId, db),
+        { isolationLevel: 'RepeatableRead' },
+      );
+    const data = this.cache
+      ? await this.cache.getOrSetJson(`experience:v1:me:${userId}`, 20, load)
+      : await load();
     return { success: true, data, error: null };
   }
 
@@ -206,6 +213,7 @@ export class ExperienceService {
       },
       { isolationLevel: 'Serializable' },
     );
+    if (this.cache) await this.cache.del(`experience:v1:me:${userId}`).catch(() => {});
     return this.getMine(userId);
   }
 }

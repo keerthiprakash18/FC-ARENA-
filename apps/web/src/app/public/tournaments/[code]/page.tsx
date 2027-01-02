@@ -8,10 +8,15 @@ import Link from 'next/link';
 import { FcCrest, FcStatusBadge } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { PremiumHero, PremiumMatch, PremiumSection } from '@/components/fc/premium-ui';
+import dynamic from 'next/dynamic';
 import { CompactStandingsTable } from '@/components/tournaments/compact-standings-table';
-import { ShareCardModal } from '@/components/share/share-card-modal';
 import type { ShareCardSpec } from '@/lib/share-cards';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
+
+const ShareCardModal = dynamic(
+  () => import('@/components/share/share-card-modal').then((mod) => mod.ShareCardModal),
+  { ssr: false },
+);
 
 import {
   useParams,

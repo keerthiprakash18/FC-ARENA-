@@ -110,9 +110,11 @@ export default function LoginPage() {
       );
 
       router.replace(signedInDestination(response.data.user,window.location.search));
-      sessionStorage.removeItem(
-        'fc_auth_registration_notice',
-      );
+      try {
+        sessionStorage.removeItem(
+          'fc_auth_registration_notice',
+        );
+      } catch { /* Storage may be unavailable in restricted contexts. */ }
 
       setNotice('');
 

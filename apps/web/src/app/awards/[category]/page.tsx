@@ -309,9 +309,9 @@ export default function AwardCategoryPage() {
     }>();
 
   const config =
-    categories[
-      category
-    ];
+    Object.hasOwn(categories, category)
+      ? categories[category]
+      : undefined;
 
   const [
     overview,
@@ -363,6 +363,7 @@ export default function AwardCategoryPage() {
       return;
     }
 
+    const currentConfig = config;
     let active = true;
     let loadingRequest = false;
     let lastRequestedAt = 0;
@@ -377,7 +378,7 @@ export default function AwardCategoryPage() {
       try {
         const [response, live] = await Promise.all([
           authenticatedRequest<{ data: AwardsOverview }>('/awards/overview', { signal: controller.signal }),
-          config.raceKey ? authenticatedRequest<{ data: {
+          currentConfig.raceKey ? authenticatedRequest<{ data: {
             races: TournamentRace[]; failed: Array<{ tournamentId: string }>;
             pagination: { offset: number; limit: number; total: number; nextOffset: number | null };
           } }>(`/awards/live-races?offset=${raceOffset}&limit=6`, { signal: controller.signal }) : Promise.resolve(null),
@@ -397,6 +398,12 @@ export default function AwardCategoryPage() {
       }
     }
     void load();
+    if (!currentConfig.raceKey) {
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
     const interval = window.setInterval(() => { void load(true); }, 120_000);
     const refresh = () => { void load(true); };
     document.addEventListener('visibilitychange', refresh);
@@ -606,7 +613,7 @@ export default function AwardCategoryPage() {
               : 'border-[var(--theme-success)]/30 bg-[var(--theme-success-soft)] text-[var(--theme-success)]'
           }`}
         >
-          {error ? 'Refresh needed' : loading ? 'Loading' : '● Live · 60s'}
+          {error ? 'Refresh needed' : loading ? 'Loading' : config.raceKey ? '● Live · 2m' : 'Updated'}
           {lastUpdated
             ? ` · ${lastUpdated.toLocaleTimeString([], {
                 hour: '2-digit',

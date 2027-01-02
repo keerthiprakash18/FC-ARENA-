@@ -489,7 +489,7 @@ export class TournamentEntriesService {
   ) {
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { id: true, leagueId: true, status: true, teamSize: true },
+      select: { id: true, leagueId: true, status: true, teamSize: true, mode: true },
     });
 
     if (!tournament) throw this.tournamentNotFound();
@@ -544,7 +544,7 @@ export class TournamentEntriesService {
           where: { id: registrationId },
           include: { tournament: { select: { status: true, allowActiveTeamLogoEdits: true } }, members: { select: { userId: true } } },
         });
-        assertTeamLogoPermission(current.tournament, current, userId, canManageLogoAsAdmin || (!isCaptain && current.tournament.status !== 'ACTIVE'));
+        assertTeamLogoPermission(current.tournament, current, userId, canManageLogoAsAdmin);
       }
 
       if (dto.playerCodes !== undefined) {
@@ -567,7 +567,12 @@ export class TournamentEntriesService {
 
         const players = await tx.player.findMany({
           where: { playerCode: { in: playerCodes } },
-          select: { playerCode: true, userId: true },
+          select: {
+            playerCode: true,
+            userId: true,
+            user: { select: { status: true } },
+            identity: { select: { inGameName: true } },
+          },
         });
 
         if (players.length !== playerCodes.length) {
@@ -575,6 +580,23 @@ export class TournamentEntriesService {
             success: false,
             data: null,
             error: { code: 'PLAYER_NOT_FOUND', message: 'One or more FC ARENA Player IDs could not be found.' },
+          });
+        }
+
+        if (
+          ['DUO', 'TEAM'].includes(tournament.mode) &&
+          players.some((player) => player.user?.status !== 'ACTIVE' || !player.identity?.inGameName)
+        ) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: tournament.mode === 'DUO' ? 'DUO_PLAYER_NOT_ELIGIBLE' : 'TEAM_PLAYER_NOT_ELIGIBLE',
+              message:
+                tournament.mode === 'DUO'
+                  ? 'Both Duo players need an active FC ARENA account and a game name saved in their profile.'
+                  : 'All team players need an active FC ARENA account and a game name saved in their profile.',
+            },
           });
         }
 

@@ -27,6 +27,7 @@ import {
 
 import {
   competitionLabel,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatusBadge,
@@ -45,6 +46,7 @@ import {
   getCurrentUser,
   type CurrentUser,
 } from '@/lib/auth-client';
+import { ApiError } from '@/lib/api';
 
 
 interface Tournament extends EntryLimitTournament {
@@ -181,6 +183,9 @@ export default function TournamentSettingsPage() {
   ] =
     useState('');
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
   const [
     smartSchedule,
     setSmartSchedule,
@@ -291,6 +296,7 @@ export default function TournamentSettingsPage() {
 
 
   useEffect(() => {
+    setLoadError('');
     void (async () => {
       try {
         setUser(
@@ -298,15 +304,22 @@ export default function TournamentSettingsPage() {
         );
 
         await loadTournament();
-      } catch {
-        router.replace(
-          `/tournaments/${tournamentId}`,
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load tournament settings.',
         );
       }
     })();
   }, [
     router,
     tournamentId,
+    retryKey,
   ]);
 
 
@@ -759,6 +772,17 @@ export default function TournamentSettingsPage() {
     }
   }
 
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
+  }
 
   if (
     !user ||

@@ -21,6 +21,7 @@ import {
 import {
   FcCrest,
   FcEmptyState,
+  FcErrorState,
   FcLoadingScreen,
   FcNotice,
   FcPanel,
@@ -36,6 +37,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { ApiError } from '@/lib/api';
 
 
 interface LeagueHome {
@@ -107,8 +109,12 @@ export default function LeagueTeamsPage() {
     setPartialWarning,
   ] = useState('');
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
 
   useEffect(() => {
+    setLoadError('');
     void (async () => {
       try {
         const [
@@ -189,17 +195,35 @@ export default function LeagueTeamsPage() {
         setTeams(
           entryGroups.flat(),
         );
-      } catch {
-        router.replace(
-          `/leagues/${leagueId}`,
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load league teams.',
         );
       }
     })();
   }, [
     leagueId,
     router,
+    retryKey,
   ]);
 
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
+  }
 
   if (
     !user ||

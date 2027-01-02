@@ -61,6 +61,8 @@ export function MatchRoomChat({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const hasScrolledInitiallyRef = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!enabled) return;
@@ -90,8 +92,10 @@ export function MatchRoomChat({
   }, [enabled, matchId, refreshKey, load]);
 
   useEffect(() => {
-    if (open && listRef.current) {
+    if (!open || !listRef.current) return;
+    if (!hasScrolledInitiallyRef.current || isNearBottomRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
+      if ((data?.messages.length ?? 0) > 0) hasScrolledInitiallyRef.current = true;
     }
   }, [data?.messages.length, open]);
 
@@ -109,6 +113,7 @@ export function MatchRoomChat({
         body: JSON.stringify({ body }),
       });
       setDraft('');
+      isNearBottomRef.current = true;
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send message.');
@@ -184,7 +189,17 @@ export function MatchRoomChat({
 
       {open ? (
         <>
-          <div ref={listRef} className={styles.list} role="log" aria-live="polite">
+          <div
+            ref={listRef}
+            className={styles.list}
+            role="log"
+            aria-live="polite"
+            onScroll={() => {
+              const el = listRef.current;
+              if (!el) return;
+              isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            }}
+          >
             {messages.length === 0 ? (
               <p className={styles.empty}>
                 Coordinate kickoff time &amp; invites right here — private to both teams &amp; admins.
@@ -207,7 +222,7 @@ export function MatchRoomChat({
                     <div className={`${styles.bubble} ${mine ? styles.bubbleMine : styles.bubbleOther}`}>
                       {msg.body}
                     </div>
-                    {(msg.canDelete || (msg.canReport && !msg.reported)) ? (
+                    {(msg.canDelete || msg.canReport) ? (
                       <div className={styles.msgActions}>
                         {msg.canDelete ? (
                           <button type="button" className={styles.microBtn} disabled={busy} onClick={() => void deleteMsg(msg.id)}>

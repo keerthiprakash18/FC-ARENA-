@@ -275,6 +275,7 @@ export default function PlayoffsPage() {
 
   useEffect(() => {
     if (!user) return;
+    if (tournament?.status === 'COMPLETED' || tournament?.status === 'CANCELLED') return;
     const controller = new AbortController();
     let pending = false;
     const refresh = () => {
@@ -286,7 +287,7 @@ export default function PlayoffsPage() {
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-  }, [user?.id, tournamentId]);
+  }, [user?.id, tournamentId, tournament?.status]);
 
 
   useEffect(

@@ -84,7 +84,7 @@ export function PlayoffBracket({ fixtures, tournamentName, format, readOnly = fa
       link.href = url;
       link.download = `fc-arena-bracket-${slug}.png`;
       link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       trackGrowthEvent('SHARE_CARD_DOWNLOAD');
     } catch {
       setExportError('Unable to export bracket image right now. Please try again.');

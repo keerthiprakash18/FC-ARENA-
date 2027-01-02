@@ -1933,217 +1933,136 @@ export class LeagueWarsService {
     userId: string,
     warId: string,
   ): Promise<any> {
-    const war =
+    const preflight =
       await this.requireWar(
         warId,
       );
 
     await this.assertEitherLeagueAdmin(
       userId,
-      war,
+      preflight,
     );
-
-    if (
-      war.status !==
-      'ACCEPTED'
-    ) {
-      throw this.invalidStatus(
-        'The War must be accepted before it can start.',
-      );
-    }
-
-    if (
-      !war.homeReadyAt ||
-      !war.awayReadyAt
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'LEAGUE_WAR_BOTH_TEAMS_NOT_READY',
-          message:
-            'Both League admins must lock their roster and mark Ready before starting.',
-        },
-      });
-    }
-
-    if (
-      war.scheduledStartAt &&
-      new Date() <
-        war.scheduledStartAt
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'LEAGUE_WAR_START_NOT_REACHED',
-          message:
-            `This War is scheduled for ${war.scheduledStartAt.toISOString()}.`,
-        },
-      });
-    }
-
-    const participants =
-      await this.prisma.leagueWarParticipant.findMany({
-        where: {
-          warId,
-        },
-        orderBy: {
-          slot:
-            'asc',
-        },
-      });
-
-    const home =
-      participants
-        .filter(
-          (
-            row,
-          ) =>
-            row.leagueId ===
-            war.homeLeagueId,
-        )
-        .sort(
-          (
-            first,
-            second,
-          ) =>
-            first.slot -
-            second.slot,
-        );
-
-    let away =
-      participants
-        .filter(
-          (
-            row,
-          ) =>
-            row.leagueId ===
-            war.awayLeagueId,
-        )
-        .sort(
-          (
-            first,
-            second,
-          ) =>
-            first.slot -
-            second.slot,
-        );
-
-    if (
-      home.length !==
-        war.playerCount ||
-      away.length !==
-        war.playerCount
-    ) {
-      throw new BadRequestException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'LEAGUE_WAR_ROSTER_INCOMPLETE',
-          message:
-            `Both Leagues must lock exactly ${war.playerCount} players before starting.`,
-        },
-      });
-    }
-
-    if (
-      war.pairingMode ===
-      'RANDOM'
-    ) {
-      away =
-        this.shuffle(
-          away,
-        );
-    }
-
-    const pairings:
-      Array<{
-        warId: string;
-        sequence: number;
-        leg: number;
-        homePlayerUserId: string;
-        awayPlayerUserId: string;
-      }> =
-      [];
-
-    for (
-      let index =
-        0;
-      index <
-      war.playerCount;
-      index +=
-        1
-    ) {
-      pairings.push({
-        warId,
-        sequence:
-          pairings.length +
-          1,
-        leg: 1,
-        homePlayerUserId:
-          home[index]
-            .userId,
-        awayPlayerUserId:
-          away[index]
-            .userId,
-      });
-
-      if (
-        war.legType ===
-        'HOME_AWAY'
-      ) {
-        pairings.push({
-          warId,
-          sequence:
-            pairings.length +
-            1,
-          leg: 2,
-          homePlayerUserId:
-            away[index]
-              .userId,
-          awayPlayerUserId:
-            home[index]
-              .userId,
-        });
-      }
-    }
 
     await this.prisma.$transaction(
       async (
         tx,
       ) => {
+        const lockedRows = await tx.$queryRaw<
+          Array<{
+            id: string;
+            status: string;
+            homeReadyAt: Date | null;
+            awayReadyAt: Date | null;
+            scheduledStartAt: Date | null;
+            homeLeagueId: string;
+            awayLeagueId: string;
+            playerCount: number;
+            pairingMode: string;
+            legType: string;
+          }>
+        >`
+          SELECT id, status, "homeReadyAt", "awayReadyAt", "scheduledStartAt",
+                 "homeLeagueId", "awayLeagueId", "playerCount", "pairingMode", "legType"
+          FROM "league_wars"
+          WHERE id = ${warId}::uuid
+          FOR UPDATE
+        `;
+        const war = lockedRows[0];
+        if (!war) {
+          throw new NotFoundException('League War could not be found.');
+        }
+
+        if (war.status !== 'ACCEPTED') {
+          throw this.invalidStatus('The War must be accepted before it can start.');
+        }
+
+        if (!war.homeReadyAt || !war.awayReadyAt) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_WAR_BOTH_TEAMS_NOT_READY',
+              message: 'Both League admins must lock their roster and mark Ready before starting.',
+            },
+          });
+        }
+
+        if (war.scheduledStartAt && new Date() < war.scheduledStartAt) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_WAR_START_NOT_REACHED',
+              message: `This War is scheduled for ${war.scheduledStartAt.toISOString()}.`,
+            },
+          });
+        }
+
+        const participants = await tx.leagueWarParticipant.findMany({
+          where: { warId },
+          orderBy: { slot: 'asc' },
+        });
+
+        const home = participants
+          .filter((row) => row.leagueId === war.homeLeagueId)
+          .sort((first, second) => first.slot - second.slot);
+
+        let away = participants
+          .filter((row) => row.leagueId === war.awayLeagueId)
+          .sort((first, second) => first.slot - second.slot);
+
+        if (home.length !== war.playerCount || away.length !== war.playerCount) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_WAR_ROSTER_INCOMPLETE',
+              message: `Both Leagues must lock exactly ${war.playerCount} players before starting.`,
+            },
+          });
+        }
+
+        if (war.pairingMode === 'RANDOM') {
+          away = this.shuffle(away);
+        }
+
+        const pairings: Array<{
+          warId: string;
+          sequence: number;
+          leg: number;
+          homePlayerUserId: string;
+          awayPlayerUserId: string;
+        }> = [];
+
+        for (let index = 0; index < war.playerCount; index += 1) {
+          pairings.push({
+            warId,
+            sequence: pairings.length + 1,
+            leg: 1,
+            homePlayerUserId: home[index].userId,
+            awayPlayerUserId: away[index].userId,
+          });
+          if (war.legType === 'HOME_AWAY') {
+            pairings.push({
+              warId,
+              sequence: pairings.length + 1,
+              leg: 2,
+              homePlayerUserId: away[index].userId,
+              awayPlayerUserId: home[index].userId,
+            });
+          }
+        }
+
         const started = await tx.leagueWar.updateMany({
           where: { id: warId, status: 'ACCEPTED' },
           data: { status: 'LIVE', startedAt: new Date() },
         });
-        if (started.count !== 1) throw this.invalidStatus('This League War has already started or changed state.');
-        await tx.leagueWarMatch.deleteMany({
-          where: {
-            warId,
-          },
-        });
+        if (started.count !== 1) {
+          throw this.invalidStatus('This League War has already started or changed state.');
+        }
 
-        await tx.leagueWarMatch.createMany({
-          data:
-            pairings,
-        });
-
-        await tx.leagueWar.update({
-          where: {
-            id:
-              warId,
-          },
-          data: {
-            status:
-              'LIVE',
-            startedAt:
-              new Date(),
-          },
-        });
+        await tx.leagueWarMatch.deleteMany({ where: { warId } });
+        await tx.leagueWarMatch.createMany({ data: pairings });
       },
     );
 

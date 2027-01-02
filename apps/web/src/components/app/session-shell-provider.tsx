@@ -61,7 +61,7 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
         const inbox = await authenticatedRequest<{ data: { notifications: IncomingNotification[] } }>('/notifications?view=inbox');
         if (!active.current || version !== requestVersion.current) return;
         const incoming = inbox.data.notifications.find(
-          (item) => !seen.current.has(item.id) && Date.parse(item.createdAt ?? item.eventAt) >= mountedAt.current,
+          (item) => !seen.current.has(item.id) && Date.parse(item.createdAt ?? item.eventAt) >= mountedAt.current - 30_000,
         );
         if (incoming) {
           seen.current.add(incoming.id);

@@ -43,6 +43,7 @@ import {
   invalidateMyLeaguesCache,
 } from '@/lib/auth-client';
 import { prepareLogoUpload } from '@/lib/logo-upload';
+import { copyToClipboard } from '@/lib/clipboard';
 
 
 interface LeagueHome {
@@ -332,8 +333,8 @@ export default function LeagueSettingsPage() {
 
   async function removeLeagueLogo() {
     if (
-      !league?.adminRole ||
-      !league.logoUrl ||
+      !(league?.canManageSettings ?? Boolean(league?.adminRole)) ||
+      !league?.logoUrl ||
       logoBusy
     ) {
       return;
@@ -464,18 +465,11 @@ export default function LeagueSettingsPage() {
       return;
     }
 
-    try {
-      await navigator.clipboard.writeText(
-        league.code,
-      );
-
-      setMessage(
-        'League Code copied.',
-      );
-    } catch {
-      setError(
-        'Unable to copy League Code.',
-      );
+    const copied = await copyToClipboard(league.code);
+    if (copied) {
+      setMessage('League Code copied.');
+    } else {
+      setError('Unable to copy League Code.');
     }
   }
 

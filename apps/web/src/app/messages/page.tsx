@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, Suspense, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app/app-shell';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcCrest, FcPageHeader } from '@/components/fc/fc-ui';
 import {
   authenticatedRequest,
@@ -79,6 +80,7 @@ function MessagesPageInner() {
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const activePeerIdRef = useRef<string | null>(activePeerId);
+  const convoSeqRef = useRef(0);
   activePeerIdRef.current = activePeerId;
 
   const loadThreads = useCallback(async (signal?: AbortSignal) => {
@@ -111,17 +113,18 @@ function MessagesPageInner() {
   }, []);
 
   const loadConvo = useCallback(async (peerId: string, signal?: AbortSignal) => {
+    const seq = ++convoSeqRef.current;
     try {
       const res = await authenticatedRequest<{ success: true; data: ConversationPayload }>(
         `/messages/${encodeURIComponent(peerId)}`,
         { cache: 'no-store', signal },
       );
-      if (signal?.aborted || activePeerIdRef.current !== peerId) return;
+      if (signal?.aborted || seq !== convoSeqRef.current || activePeerIdRef.current !== peerId) return;
       setConvo(res.data);
       window.dispatchEvent(new Event('fc-arena:messages-changed'));
       setError('');
     } catch (err) {
-      if (signal?.aborted || activePeerIdRef.current !== peerId) return;
+      if (signal?.aborted || seq !== convoSeqRef.current || activePeerIdRef.current !== peerId) return;
       setError(err instanceof Error ? err.message : 'Unable to open conversation.');
     }
   }, []);
@@ -271,22 +274,30 @@ function MessagesPageInner() {
   }
 
   async function deleteMsg(messageId: string) {
-    if (!activePeerId || busy || messageId.startsWith('temp-')) return;
-    if (typeof window !== 'undefined' && !window.confirm('Delete this message?')) return;
+    const peerId = activePeerId;
+    if (!peerId || busy || messageId.startsWith('temp-')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete this message?',
+      description: 'This removes the message from your conversation.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!confirmed || activePeerIdRef.current !== peerId) return;
     setBusy(true);
-    setConvo((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== messageId) } : prev));
+    setConvo((prev) => (prev && prev.peer.id === peerId ? { ...prev, messages: prev.messages.filter((m) => m.id !== messageId) } : prev));
     try {
       await authenticatedRequest(`/messages/item/${encodeURIComponent(messageId)}`, { method: 'DELETE' });
       void loadThreads();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete message.');
-      await loadConvo(activePeerId);
+      if (activePeerIdRef.current === peerId) await loadConvo(peerId);
     } finally {
       setBusy(false);
     }
   }
 
   async function reportMsg(messageId: string) {
+    const peerId = activePeerId;
     if (busy || messageId.startsWith('temp-')) return;
     setBusy(true);
     setNotice('');
@@ -296,7 +307,7 @@ function MessagesPageInner() {
         body: JSON.stringify({ reason: 'Flagged in Direct Messages' }),
       });
       setNotice('Message reported for moderation review.');
-      if (activePeerId) await loadConvo(activePeerId);
+      if (peerId && activePeerIdRef.current === peerId) await loadConvo(peerId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not report message.');
     } finally {
@@ -413,7 +424,7 @@ function MessagesPageInner() {
                       type="button"
                       onClick={() => router.push(`/messages?peer=${encodeURIComponent(t.peerUserId)}`)}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-[var(--theme-primary-soft)] ${
-                        t.unreadCount > 0 ? 'border-l-2 border-l-[#38BDF8] pl-3' : ''
+                        t.unreadCount > 0 ? 'border-l-2 border-l-[var(--theme-primary)] pl-3' : ''
                       }`}
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">

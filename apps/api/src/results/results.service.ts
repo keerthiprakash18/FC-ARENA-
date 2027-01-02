@@ -427,7 +427,21 @@ export class ResultsService {
       const home = homeReg ? orderSquadMembers(homeReg.members, homeReg.createdAt, homeReg.registeredByUserId, match.tournament.teamSize) : [];
       const away = awayReg ? orderSquadMembers(awayReg.members, awayReg.createdAt, awayReg.registeredByUserId, match.tournament.teamSize) : [];
       if (!canVerify && ![...home, ...away].some(member => member.userId === userId)) throw new ForbiddenException('Only participants or an authorized result administrator may save these games.');
-      if (match.confirmedResultSubmissionId || !['UNSCHEDULED', 'SCHEDULED', 'LIVE'].includes(match.status)) throw this.resultAlreadyRecorded();
+      if (match.confirmedResultSubmissionId) throw this.resultAlreadyRecorded();
+      if (match.status === 'CANCELLED' || match.status === 'POSTPONED') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'MATCH_NOT_OPEN_FOR_RESULT',
+            message:
+              match.status === 'CANCELLED'
+                ? 'Cancelled matches cannot record game scores.'
+                : 'Postponed matches must be rescheduled before recording game scores.',
+          },
+        });
+      }
+      if (!['UNSCHEDULED', 'SCHEDULED', 'LIVE'].includes(match.status)) throw this.resultAlreadyRecorded();
       if (await tx.resultSubmission.findFirst({ where: { matchId, status: 'PENDING_VERIFICATION' } })) throw this.resultAlreadyPending();
       await this.assertPairNotAlreadyCompleted(tx, match);
       if (match.tournament.competitionFormat === 'UCL_CUP') await assertUclReturnLegReady(tx, match.fixture);
@@ -807,6 +821,20 @@ export class ResultsService {
             .confirmedResultSubmissionId
         ) {
           throw this.resultAlreadyRecorded();
+        }
+
+        if (
+          submission.match.status === 'CANCELLED' ||
+          submission.match.fixture.status === 'CANCELLED'
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'MATCH_CANCELLED',
+              message: 'A cancelled match result cannot be confirmed.',
+            },
+          });
         }
 
         if (
@@ -1603,7 +1631,7 @@ export class ResultsService {
   async getStandingAdjustments(userId: string, tournamentId: string, matchId?: string) {
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { id: true, leagueId: true },
+      select: { id: true, leagueId: true, visibility: true, createdByUserId: true },
     });
     if (!tournament) {
       throw new NotFoundException({
@@ -1612,7 +1640,7 @@ export class ResultsService {
         error: { code: 'TOURNAMENT_NOT_FOUND', message: 'Tournament could not be found.' },
       });
     }
-    await this.assertLeagueMember(userId, tournament.leagueId);
+    await this.assertTournamentVisible(userId, tournament);
     const [canManage, adjustments] = await Promise.all([
       this.authorization.canManageStandings(userId, tournamentId),
       this.prisma.tournamentStandingAdjustment.findMany({
@@ -2581,6 +2609,7 @@ export class ResultsService {
 
     if (
       homeAway &&
+      fixture.phase !== 'PLAYOFF' &&
       typeof matchday ===
         'number'
     ) {
@@ -2649,10 +2678,15 @@ export class ResultsService {
 
           ...matchdayFilter,
           phase: fixture.phase,
-          ...(competitionFormat === 'UCL_CUP' && fixture.phase === 'PLAYOFF'
-            ? { roundNumber: fixture.roundNumber, matchday: fixture.matchday } : {}),
+          ...(fixture.phase === 'PLAYOFF'
+            ? {
+                roundNumber: fixture.roundNumber,
+                ...(fixture.matchday !== null ? { matchday: fixture.matchday } : {}),
+              }
+            : {}),
 
           ...(homeAway &&
+          fixture.phase !== 'PLAYOFF' &&
           Object.keys(
             matchdayFilter,
           ).length ===
@@ -2844,6 +2878,7 @@ export class ResultsService {
 
     if (
       homeAway &&
+      fixture.phase !== 'PLAYOFF' &&
       typeof matchday ===
         'number'
     ) {
@@ -2912,10 +2947,15 @@ export class ResultsService {
           ...matchdayFilter,
 
           phase: fixture.phase,
-          ...(competitionFormat === 'UCL_CUP' && fixture.phase === 'PLAYOFF'
-            ? { roundNumber: fixture.roundNumber, matchday: fixture.matchday } : {}),
+          ...(fixture.phase === 'PLAYOFF'
+            ? {
+                roundNumber: fixture.roundNumber,
+                ...(fixture.matchday !== null ? { matchday: fixture.matchday } : {}),
+              }
+            : {}),
 
           ...(homeAway &&
+          fixture.phase !== 'PLAYOFF' &&
           Object.keys(
             matchdayFilter,
           ).length === 0

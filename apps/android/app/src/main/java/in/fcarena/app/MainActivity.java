@@ -60,6 +60,8 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final String START_URL = "https://fcarena.in/dashboard";
     private static final String ALLOWED_HOST = "fcarena.in";
+    private static final String DEFAULT_PLAY_STORE_URL =
+            "https://play.google.com/store/apps/details?id=in.fcarena.app";
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final String PREFS_NAME = "fc_arena_android";
     private static final String STARTUP_GUARD_KEY = "startup_guard";
@@ -167,6 +169,14 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // One inset owner on every supported modern Android version.
             getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController insetsController = getWindow().getInsetsController();
+            if (insetsController != null) {
+                insetsController.setSystemBarsAppearance(
+                        0,
+                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
         }
 
         root = new FrameLayout(this);
@@ -503,13 +513,11 @@ public final class MainActivity extends Activity {
                         latest.isNull("releaseNotes")
                                 ? ""
                                 : latest.optString("releaseNotes", "").trim();
-                final String playStoreUrl =
+                final String playStoreUrl = sanitizePlayStoreUrl(
                         latest.isNull("playStoreUrl")
-                                ? "https://play.google.com/store/apps/details?id=in.fcarena.app"
-                                : latest.optString(
-                                        "playStoreUrl",
-                                        "https://play.google.com/store/apps/details?id=in.fcarena.app"
-                                );
+                                ? null
+                                : latest.optString("playStoreUrl", DEFAULT_PLAY_STORE_URL)
+                );
 
                 runOnUiThread(() ->
                         showVersionUpdateDialog(
@@ -560,12 +568,13 @@ public final class MainActivity extends Activity {
             message.append("\n\n").append(releaseNotes);
         }
 
+        final String safePlayStoreUrl = sanitizePlayStoreUrl(playStoreUrl);
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(forceUpdate ? "FC ARENA Update Required" : "FC ARENA Update Available")
                 .setMessage(message.toString())
                 .setPositiveButton(
                         "Update",
-                        (dialog, which) -> openExternal(Uri.parse(playStoreUrl))
+                        (dialog, which) -> openExternal(Uri.parse(safePlayStoreUrl))
                 );
 
         if (forceUpdate) {
@@ -797,10 +806,14 @@ public final class MainActivity extends Activity {
                     WebResourceRequest request,
                     WebResourceError error
             ) {
-                if (view == webView && request != null && request.isForMainFrame()) {
-                    clearStartupGuard();
-                    showOfflinePage();
+                if (view != webView || request == null || !request.isForMainFrame() || error == null) {
+                    return;
                 }
+                if (!isAllowedUrl(request.getUrl()) || !isRetryableNetworkError(error.getErrorCode())) {
+                    return;
+                }
+                clearStartupGuard();
+                showOfflinePage();
             }
 
             @Override
@@ -811,7 +824,10 @@ public final class MainActivity extends Activity {
                     String description,
                     String failingUrl
             ) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M && view == webView) {
+                    if (failingUrl == null || !isAllowedUrl(Uri.parse(failingUrl)) || !isRetryableNetworkError(errorCode)) {
+                        return;
+                    }
                     clearStartupGuard();
                     showOfflinePage();
                 }
@@ -823,6 +839,7 @@ public final class MainActivity extends Activity {
                     WebResourceResponse response
             ) {
                 if (view == webView && request != null && request.isForMainFrame() && response != null
+                        && isAllowedUrl(request.getUrl())
                         && (response.getStatusCode() >= 500 || response.getStatusCode() == 408)) {
                     clearStartupGuard();
                     showOfflinePage();
@@ -986,10 +1003,10 @@ public final class MainActivity extends Activity {
     }
 
     private boolean handlePushAction(Uri uri) {
-        if (!isAllowedUrl(uri) || webView.getUrl() == null || !isAllowedUrl(Uri.parse(webView.getUrl()))) return false;
+        if (webView == null || !isAllowedUrl(uri) || webView.getUrl() == null || !isAllowedUrl(Uri.parse(webView.getUrl()))) return false;
         if ("/native/retry-connection".equals(uri.getPath())) {
             connectionRetries = 0;
-            retryConnection();
+            retryConnection(true);
             return true;
         }
         if ("/native/push-enable".equals(uri.getPath())) { PushSupport.enable(this,webView); return true; }
@@ -1026,6 +1043,34 @@ public final class MainActivity extends Activity {
                 .toString();
     }
 
+    private static String sanitizePlayStoreUrl(String raw) {
+        if (raw == null) return DEFAULT_PLAY_STORE_URL;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return DEFAULT_PLAY_STORE_URL;
+        try {
+            Uri uri = Uri.parse(trimmed);
+            if ("https".equalsIgnoreCase(uri.getScheme())
+                    && "play.google.com".equalsIgnoreCase(uri.getHost())
+                    && (uri.getPort() == -1 || uri.getPort() == 443)
+                    && uri.getUserInfo() == null
+                    && "/store/apps/details".equals(uri.getPath())
+                    && "in.fcarena.app".equals(uri.getQueryParameter("id"))) {
+                return uri.toString();
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to the hardcoded official Play Store listing.
+        }
+        return DEFAULT_PLAY_STORE_URL;
+    }
+
+    private static boolean isRetryableNetworkError(int errorCode) {
+        return errorCode == WebViewClient.ERROR_HOST_LOOKUP
+                || errorCode == WebViewClient.ERROR_CONNECT
+                || errorCode == WebViewClient.ERROR_TIMEOUT
+                || errorCode == WebViewClient.ERROR_IO
+                || errorCode == WebViewClient.ERROR_UNKNOWN;
+    }
+
     private boolean isAllowedUrl(Uri uri) {
         if (uri == null) {
             return false;
@@ -1033,13 +1078,13 @@ public final class MainActivity extends Activity {
 
         String scheme = uri.getScheme();
         String host = uri.getHost();
+        int port = uri.getPort();
 
         return "https".equalsIgnoreCase(scheme)
                 && host != null
-                && (
-                    ALLOWED_HOST.equalsIgnoreCase(host)
-                    || host.toLowerCase().endsWith("." + ALLOWED_HOST)
-                );
+                && ALLOWED_HOST.equalsIgnoreCase(host)
+                && (port == -1 || port == 443)
+                && uri.getUserInfo() == null;
     }
 
     private void openExternal(Uri uri) {
@@ -1166,8 +1211,12 @@ public final class MainActivity extends Activity {
     }
 
     private void retryConnection() {
+        retryConnection(false);
+    }
+
+    private void retryConnection(boolean userInitiated) {
         if (!resumed || !showingOfflinePage || webView == null
-                || isFinishing() || isDestroyed() || !hasInternetConnection()) return;
+                || isFinishing() || isDestroyed() || (!userInitiated && !hasInternetConnection())) return;
         root.removeCallbacks(connectionRetry);
         showingOfflinePage = false;
         String target = isAllowedUrl(Uri.parse(lastAllowedUrl)) ? lastAllowedUrl : START_URL;
@@ -1333,6 +1382,9 @@ public final class MainActivity extends Activity {
                 if (predictiveBackCallback == null) {
                     predictiveBackCallback = () -> {
                         if (webView != null && webView.canGoBack()) {
+                            showingOfflinePage = false;
+                            connectionRetries = 0;
+                            if (root != null) root.removeCallbacks(connectionRetry);
                             webView.goBack();
                         }
                         updateBackCallback();
@@ -1439,6 +1491,9 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
+            showingOfflinePage = false;
+            connectionRetries = 0;
+            if (root != null) root.removeCallbacks(connectionRetry);
             webView.goBack();
             updateBackCallback();
             return;

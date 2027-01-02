@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -110,25 +111,40 @@ export class RoleManagementService {
       };
     }
 
-    const assignment =
-      await this.prisma.roleAssignment.create({
-        data: {
-          userId:
-            dto.userId,
+    let assignment;
+    try {
+      assignment =
+        await this.prisma.roleAssignment.create({
+          data: {
+            userId:
+              dto.userId,
 
-          role:
-            dto.role,
+            role:
+              dto.role,
 
-          scopeType:
-            dto.scopeType,
+            scopeType:
+              dto.scopeType,
 
-          scopeId:
-            dto.scopeId,
+            scopeId:
+              dto.scopeId,
 
-          assignedByUserId:
-            actorUserId,
-        },
-      });
+            assignedByUserId:
+              actorUserId,
+          },
+        });
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'ROLE_ALREADY_ASSIGNED',
+            message: 'Role is already assigned.',
+          },
+        });
+      }
+      throw error;
+    }
 
     await this.audit.record({
       actorUserId,

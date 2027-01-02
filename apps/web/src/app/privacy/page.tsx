@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         icon="document"
       >
         <p>
-          FC ARENA uses service providers only where needed to operate the service. The current production application is hosted with VCCLHosting (VCL). Other providers can include Brevo for transactional email delivery, Cloudinary for player profile and match-evidence image storage and delivery, Google Firebase Cloud Messaging for Android push-notification delivery, and Google Firebase Crashlytics for Android crash and reliability diagnostics.
+          FC ARENA uses service providers only where needed to operate the service. The current production application is hosted with VCCLHosting (VCL). Other providers can include Brevo for transactional email delivery, Cloudinary for player profile and match-evidence image storage and delivery, Google Firebase Cloud Messaging for Android push-notification delivery, Google Firebase Crashlytics for Android crash and reliability diagnostics, and Sentry (when configured) for server- and edge-runtime error monitoring with user info, cookies and HTTP request bodies disabled.
         </p>
 
         <p>

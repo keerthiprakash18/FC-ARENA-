@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import { SafetyService } from '../security/safety.service.js';
+import { removeTournamentFantasyDependencies } from '../fantasy/fantasy-dependencies.js';
 import type { CreateLeagueDto } from './dto/create-league.dto.js';
 import type { DeleteLeagueDto } from './dto/delete-league.dto.js';
 import type { DiscoverLeaguesDto } from './dto/discover-leagues.dto.js';
@@ -523,17 +524,8 @@ export class LeaguesService {
       });
     }
 
-    if (existingApplication?.status === 'APPROVED') {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code: 'APPLICATION_ALREADY_APPROVED',
-          message: 'This League application was already approved.',
-        },
-      });
-    }
-
+    // Active membership was already verified above; an APPROVED application with
+    // no LeagueMember row means the player previously left or was removed.
     const application = await this.prisma.$transactionWithRetry(async tx => {
       // Resolve expiry again at submission, including after a transaction retry.
       const inviteId = token ? (await this.resolveInvite(token, tx)).id : null;
@@ -650,93 +642,125 @@ export class LeaguesService {
     applicationId: string,
   ) {
     await this.authorization.assertLeaguePermission(adminUserId, leagueId, 'MANAGE_MEMBERS');
-    const result = await this.prisma.$transaction(
-      async (tx) => {
-        const application =
-          await tx.leagueApplication.findUnique({
-            where: { id: applicationId },
-            include: {
-              league: true,
-            },
-          });
-
-        if (
-          !application ||
-          application.leagueId !== leagueId
-        ) {
-          throw new NotFoundException({
-            success: false,
-            data: null,
-            error: {
-              code: 'APPLICATION_NOT_FOUND',
-              message: 'League application could not be found.',
-            },
-          });
-        }
-
-        if (application.status !== 'PENDING') {
-          throw new ConflictException({
-            success: false,
-            data: null,
-            error: {
-              code: 'APPLICATION_NOT_PENDING',
-              message: 'This application is no longer pending.',
-            },
-          });
-        }
-
-        const [leagueMemberCount, playerLeagueCount] =
-          await Promise.all([
-            tx.leagueMember.count({
-              where: {
-                leagueId,
+    let result;
+    try {
+      result = await this.prisma.$transactionWithRetry(
+        async (tx) => {
+          const application =
+            await tx.leagueApplication.findUnique({
+              where: { id: applicationId },
+              include: {
+                league: true,
               },
-            }),
-            tx.leagueMember.count({
-              where: {
-                userId: application.userId,
+            });
+
+          if (
+            !application ||
+            application.leagueId !== leagueId
+          ) {
+            throw new NotFoundException({
+              success: false,
+              data: null,
+              error: {
+                code: 'APPLICATION_NOT_FOUND',
+                message: 'League application could not be found.',
               },
-            }),
-          ]);
+            });
+          }
 
-        if (
-          leagueMemberCount >= application.league.maxMembers
-        ) {
-          throw this.leagueFull(application.league.maxMembers);
-        }
+          if (application.status !== 'PENDING') {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'APPLICATION_NOT_PENDING',
+                message: 'This application is no longer pending.',
+              },
+            });
+          }
 
-        if (playerLeagueCount >= PLAYER_LEAGUE_LIMIT) {
-          throw this.leagueLimitReached();
-        }
+          const [leagueMemberCount, playerLeagueCount] =
+            await Promise.all([
+              tx.leagueMember.count({
+                where: {
+                  leagueId,
+                },
+              }),
+              tx.leagueMember.count({
+                where: {
+                  userId: application.userId,
+                },
+              }),
+            ]);
 
-        const membership = await tx.leagueMember.create({
-          data: {
-            leagueId,
-            userId: application.userId,
-            type:
-              playerLeagueCount === 0
-                ? 'PRIMARY'
-                : 'SECONDARY',
+          if (
+            leagueMemberCount >= application.league.maxMembers
+          ) {
+            throw this.leagueFull(application.league.maxMembers);
+          }
+
+          if (playerLeagueCount >= PLAYER_LEAGUE_LIMIT) {
+            throw this.leagueLimitReached();
+          }
+
+          const claimed = await tx.leagueApplication.updateMany({
+            where: {
+              id: application.id,
+              status: 'PENDING',
+            },
+            data: {
+              status: 'APPROVED',
+              reviewedAt: new Date(),
+              reviewedByUserId: adminUserId,
+            },
+          });
+
+          if (claimed.count === 0) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'APPLICATION_NOT_PENDING',
+                message: 'This application is no longer pending.',
+              },
+            });
+          }
+
+          const membership = await tx.leagueMember.create({
+            data: {
+              leagueId,
+              userId: application.userId,
+              type:
+                playerLeagueCount === 0
+                  ? 'PRIMARY'
+                  : 'SECONDARY',
+            },
+          });
+
+          return membership;
+        },
+        {
+          isolationLevel: 'Serializable',
+        },
+      );
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          success: false,
+          data: null,
+          error: {
+            code: 'ALREADY_LEAGUE_MEMBER',
+            message: 'This player is already a member of this League.',
           },
         });
-
-        await tx.leagueApplication.update({
-          where: {
-            id: application.id,
-          },
-          data: {
-            status: 'APPROVED',
-            reviewedAt: new Date(),
-            reviewedByUserId: adminUserId,
-          },
-        });
-
-        return membership;
-      },
-      {
-        isolationLevel: 'Serializable',
-      },
-    );
+      }
+      throw error;
+    }
 
     return {
       success: true,
@@ -755,28 +779,36 @@ export class LeaguesService {
   ) {
     await this.authorization.assertLeaguePermission(adminUserId, leagueId, 'MANAGE_MEMBERS');
 
-    const application =
-      await this.prisma.leagueApplication.findUnique({
-        where: {
-          id: applicationId,
-        },
+    const updated = await this.prisma.leagueApplication.updateMany({
+      where: {
+        id: applicationId,
+        leagueId,
+        status: 'PENDING',
+      },
+      data: {
+        status: 'REJECTED',
+        reviewedAt: new Date(),
+        reviewedByUserId: adminUserId,
+      },
+    });
+
+    if (updated.count === 0) {
+      const existing = await this.prisma.leagueApplication.findUnique({
+        where: { id: applicationId },
+        select: { leagueId: true },
       });
 
-    if (
-      !application ||
-      application.leagueId !== leagueId
-    ) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'APPLICATION_NOT_FOUND',
-          message: 'League application could not be found.',
-        },
-      });
-    }
+      if (!existing || existing.leagueId !== leagueId) {
+        throw new NotFoundException({
+          success: false,
+          data: null,
+          error: {
+            code: 'APPLICATION_NOT_FOUND',
+            message: 'League application could not be found.',
+          },
+        });
+      }
 
-    if (application.status !== 'PENDING') {
       throw new ConflictException({
         success: false,
         data: null,
@@ -786,17 +818,6 @@ export class LeaguesService {
         },
       });
     }
-
-    await this.prisma.leagueApplication.update({
-      where: {
-        id: application.id,
-      },
-      data: {
-        status: 'REJECTED',
-        reviewedAt: new Date(),
-        reviewedByUserId: adminUserId,
-      },
-    });
 
     return {
       success: true,
@@ -808,47 +829,50 @@ export class LeaguesService {
   }
 
   async setPrimary(userId: string, leagueId: string) {
-    const membership =
-      await this.prisma.leagueMember.findUnique({
-        where: {
-          leagueId_userId: {
-            leagueId,
+    await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const membership =
+          await tx.leagueMember.findUnique({
+            where: {
+              leagueId_userId: {
+                leagueId,
+                userId,
+              },
+            },
+          });
+
+        if (!membership) {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_MEMBERSHIP_NOT_FOUND',
+              message: 'You are not a member of this League.',
+            },
+          });
+        }
+
+        await tx.leagueMember.updateMany({
+          where: {
             userId,
+            type: 'PRIMARY',
           },
-        },
-      });
+          data: {
+            type: 'SECONDARY',
+          },
+        });
 
-    if (!membership) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_MEMBERSHIP_NOT_FOUND',
-          message: 'You are not a member of this League.',
-        },
-      });
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.leagueMember.updateMany({
-        where: {
-          userId,
-          type: 'PRIMARY',
-        },
-        data: {
-          type: 'SECONDARY',
-        },
-      });
-
-      await tx.leagueMember.update({
-        where: {
-          id: membership.id,
-        },
-        data: {
-          type: 'PRIMARY',
-        },
-      });
-    });
+        await tx.leagueMember.update({
+          where: {
+            id: membership.id,
+          },
+          data: {
+            type: 'PRIMARY',
+          },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
     return {
       success: true,
@@ -864,106 +888,155 @@ export class LeaguesService {
     leagueId: string,
     dto: DeleteLeagueDto,
   ) {
-    const league = await this.prisma.league.findUnique({
-      where: {
-        id: leagueId,
-      },
-      include: {
-        members: {
-          select: {
-            userId: true,
-            type: true,
-          },
-        },
-        _count: {
-          select: {
-            tournaments: true,
-            members: true,
-          },
-        },
-      },
-    });
+    const deletedLeague = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM leagues WHERE id = ${leagueId}::uuid FOR UPDATE`;
+        }
 
-    if (!league) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_NOT_FOUND',
-          message: 'League could not be found.',
-        },
-      });
-    }
-
-    if (league.creatorUserId !== userId) {
-      throw new ForbiddenException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_OWNER_REQUIRED',
-          message: 'Only the League owner can delete this League.',
-        },
-      });
-    }
-
-    if (
-      dto.confirmName.trim().toLocaleLowerCase() !==
-      league.name.trim().toLocaleLowerCase()
-    ) {
-      throw new BadRequestException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
-          message: 'League name confirmation does not match.',
-        },
-      });
-    }
-
-    const primaryMemberUserIds = league.members
-      .filter((membership) => membership.type === 'PRIMARY')
-      .map((membership) => membership.userId);
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.league.delete({
-        where: {
-          id: leagueId,
-        },
-      });
-
-      for (const memberUserId of primaryMemberUserIds) {
-        const replacement = await tx.leagueMember.findFirst({
-          where: {
-            userId: memberUserId,
-          },
-          orderBy: {
-            joinedAt: 'asc',
+        const league = await tx.league.findUnique({
+          where: { id: leagueId },
+          include: {
+            members: {
+              select: {
+                userId: true,
+                type: true,
+              },
+            },
+            tournaments: {
+              select: { id: true },
+            },
+            _count: {
+              select: {
+                tournaments: true,
+                members: true,
+              },
+            },
           },
         });
 
-        if (replacement) {
-          await tx.leagueMember.update({
-            where: {
-              id: replacement.id,
-            },
-            data: {
-              type: 'PRIMARY',
+        if (!league) {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_NOT_FOUND',
+              message: 'League could not be found.',
             },
           });
         }
-      }
-    });
+
+        if (league.creatorUserId !== userId) {
+          throw new ForbiddenException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_OWNER_REQUIRED',
+              message: 'Only the League owner can delete this League.',
+            },
+          });
+        }
+
+        if (
+          dto.confirmName.trim().toLocaleLowerCase() !==
+          league.name.trim().toLocaleLowerCase()
+        ) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
+              message: 'League name confirmation does not match.',
+            },
+          });
+        }
+
+        const tournamentIds = league.tournaments.map((item) => item.id);
+        for (const tournamentId of tournamentIds) {
+          await removeTournamentFantasyDependencies(tx, tournamentId, userId);
+        }
+
+        if (tx.roleAssignment?.deleteMany) {
+          await tx.roleAssignment.deleteMany({
+            where: {
+              OR: [
+                { scopeType: 'LEAGUE', scopeId: leagueId },
+                ...(tournamentIds.length > 0
+                  ? [{ scopeType: 'TOURNAMENT' as const, scopeId: { in: tournamentIds } }]
+                  : []),
+              ],
+            },
+          });
+        }
+
+        const primaryMemberUserIds = [
+          ...new Set(
+            league.members
+              .filter((membership) => membership.type === 'PRIMARY')
+              .map((membership) => membership.userId),
+          ),
+        ];
+
+        await tx.league.delete({
+          where: { id: leagueId },
+        });
+
+        if (primaryMemberUserIds.length > 0) {
+          if (typeof tx.$executeRaw === 'function') {
+            await tx.$executeRaw`
+              UPDATE "league_members" lm
+              SET "type" = 'PRIMARY'
+              FROM (
+                SELECT DISTINCT ON ("userId") "id"
+                FROM "league_members"
+                WHERE "userId" = ANY(${primaryMemberUserIds}::uuid[])
+                ORDER BY "userId", "joinedAt" ASC, "id" ASC
+              ) ranked
+              WHERE lm."id" = ranked."id"
+                AND NOT EXISTS (
+                  SELECT 1 FROM "league_members" existing
+                  WHERE existing."userId" = lm."userId" AND existing."type" = 'PRIMARY'
+                )
+            `;
+          } else {
+            const candidates = await tx.leagueMember.findMany({
+              where: { userId: { in: primaryMemberUserIds } },
+              orderBy: [{ userId: 'asc' }, { joinedAt: 'asc' }],
+              select: { id: true, userId: true, type: true },
+            });
+            const hasPrimary = new Set(
+              candidates.filter((c) => c.type === 'PRIMARY').map((c) => c.userId),
+            );
+            const promoteIds: string[] = [];
+            for (const candidate of candidates) {
+              if (hasPrimary.has(candidate.userId)) continue;
+              hasPrimary.add(candidate.userId);
+              promoteIds.push(candidate.id);
+            }
+            if (promoteIds.length > 0) {
+              await tx.leagueMember.updateMany({
+                where: { id: { in: promoteIds } },
+                data: { type: 'PRIMARY' },
+              });
+            }
+          }
+        }
+
+        return {
+          id: league.id,
+          name: league.name,
+          members: league._count.members,
+          tournaments: league._count.tournaments,
+        };
+      },
+      { isolationLevel: 'Serializable', timeout: 30000 },
+    );
 
     return {
       success: true,
       data: {
         message: 'League deleted successfully.',
-        deletedLeague: {
-          id: league.id,
-          name: league.name,
-          members: league._count.members,
-          tournaments: league._count.tournaments,
-        },
+        deletedLeague,
       },
       error: null,
     };
@@ -971,118 +1044,132 @@ export class LeaguesService {
 
 
   async leaveLeague(userId: string, leagueId: string) {
-    const league = await this.prisma.league.findUnique({
-      where: {
-        id: leagueId,
-      },
-    });
-
-    if (!league) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_NOT_FOUND',
-          message: 'League could not be found.',
-        },
-      });
-    }
-
-    if (league.creatorUserId === userId) {
-      throw new BadRequestException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_OWNER_CANNOT_LEAVE',
-          message:
-            'The League owner cannot leave until ownership transfer is supported.',
-        },
-      });
-    }
-
-    const membership =
-      await this.prisma.leagueMember.findUnique({
-        where: {
-          leagueId_userId: {
-            leagueId,
-            userId,
-          },
-        },
-      });
-
-    if (!membership) {
-      throw new NotFoundException({
-        success: false,
-        data: null,
-        error: {
-          code: 'LEAGUE_MEMBERSHIP_NOT_FOUND',
-          message: 'You are not a member of this League.',
-        },
-      });
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      const leagueTournaments = await tx.tournament.findMany({
-        where: { leagueId },
-        select: { id: true },
-      });
-      const tournamentIds = leagueTournaments.map((item) => item.id);
-
-      await tx.leagueAdmin.deleteMany({
-        where: {
-          leagueId,
-          userId,
-        },
-      });
-      if (tournamentIds.length > 0) {
-        await tx.tournamentAdmin.deleteMany({
-          where: {
-            tournamentId: { in: tournamentIds },
-            userId,
-          },
+    await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const league = await tx.league.findUnique({
+          where: { id: leagueId },
         });
-      }
-      await tx.roleAssignment.deleteMany({
-        where: {
-          userId,
-          OR: [
-            { scopeType: 'LEAGUE', scopeId: leagueId },
-            ...(tournamentIds.length > 0
-              ? [{ scopeType: 'TOURNAMENT' as const, scopeId: { in: tournamentIds } }]
-              : []),
-          ],
-        },
-      });
 
-      await tx.leagueMember.delete({
-        where: {
-          id: membership.id,
-        },
-      });
-
-      if (membership.type === 'PRIMARY') {
-        const remaining =
-          await tx.leagueMember.findFirst({
-            where: {
-              userId,
-            },
-            orderBy: {
-              joinedAt: 'asc',
-            },
-          });
-
-        if (remaining) {
-          await tx.leagueMember.update({
-            where: {
-              id: remaining.id,
-            },
-            data: {
-              type: 'PRIMARY',
+        if (!league) {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_NOT_FOUND',
+              message: 'League could not be found.',
             },
           });
         }
-      }
-    });
+
+        if (league.creatorUserId === userId) {
+          throw new BadRequestException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_OWNER_CANNOT_LEAVE',
+              message:
+                'The League owner cannot leave until ownership transfer is supported.',
+            },
+          });
+        }
+
+        const membership = await tx.leagueMember.findUnique({
+          where: {
+            leagueId_userId: {
+              leagueId,
+              userId,
+            },
+          },
+        });
+
+        if (!membership) {
+          throw new NotFoundException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEAGUE_MEMBERSHIP_NOT_FOUND',
+              message: 'You are not a member of this League.',
+            },
+          });
+        }
+
+        const leagueTournaments = await tx.tournament.findMany({
+          where: { leagueId },
+          select: { id: true },
+        });
+        const tournamentIds = leagueTournaments.map((item) => item.id);
+
+        await tx.leagueAdmin.deleteMany({
+          where: {
+            leagueId,
+            userId,
+          },
+        });
+        if (tournamentIds.length > 0) {
+          await tx.tournamentAdmin.deleteMany({
+            where: {
+              tournamentId: { in: tournamentIds },
+              userId,
+            },
+          });
+        }
+        await tx.roleAssignment.deleteMany({
+          where: {
+            userId,
+            OR: [
+              { scopeType: 'LEAGUE', scopeId: leagueId },
+              ...(tournamentIds.length > 0
+                ? [{ scopeType: 'TOURNAMENT' as const, scopeId: { in: tournamentIds } }]
+                : []),
+            ],
+          },
+        });
+
+        await tx.leagueMember.delete({
+          where: {
+            id: membership.id,
+          },
+        });
+
+        if (tx.leagueApplication?.updateMany) {
+          await tx.leagueApplication.updateMany({
+            where: {
+              leagueId,
+              userId,
+              status: { in: ['APPROVED', 'PENDING'] },
+            },
+            data: {
+              status: 'WITHDRAWN',
+              reviewedAt: new Date(),
+            },
+          });
+        }
+
+        if (membership.type === 'PRIMARY') {
+          const remaining =
+            await tx.leagueMember.findFirst({
+              where: {
+                userId,
+              },
+              orderBy: {
+                joinedAt: 'asc',
+              },
+            });
+
+          if (remaining) {
+            await tx.leagueMember.update({
+              where: {
+                id: remaining.id,
+              },
+              data: {
+                type: 'PRIMARY',
+              },
+            });
+          }
+        }
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
     return {
       success: true,

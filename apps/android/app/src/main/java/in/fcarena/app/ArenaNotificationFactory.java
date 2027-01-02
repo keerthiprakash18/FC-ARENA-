@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class ArenaNotificationFactory {
+    private static final AtomicInteger FALLBACK_REQUEST_ID = new AtomicInteger(1000);
     private ArenaNotificationFactory() {}
 
     static String safeHref(String href) {
@@ -23,7 +25,8 @@ final class ArenaNotificationFactory {
         Intent intent = new Intent(context, MainActivity.class)
                 .setAction(Intent.ACTION_VIEW).setData(Uri.parse("https://fcarena.in" + safeHref(href)))
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pending = PendingIntent.getActivity(context, id == null ? 1 : id.hashCode(), intent,
+        int requestCode = (id != null && !id.trim().isEmpty()) ? id.hashCode() : FALLBACK_REQUEST_ID.incrementAndGet();
+        PendingIntent pending = PendingIntent.getActivity(context, requestCode, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, channel) : new Notification.Builder(context);

@@ -11,6 +11,7 @@ import {
 import {
   AdminNavigation,
 } from '@/components/admin/admin-navigation';
+import { confirmAction } from '@/components/fc/confirmation-provider';
 import {
   FcPanel,
   FcStatusBadge,
@@ -513,9 +514,13 @@ export default function AdminBallonPage() {
     seasonId: string,
   ) {
     if (
-      !window.confirm(
-        'Delete this editable Ballon season and all of its live snapshots? This cannot delete locked history.',
-      )
+      !(await confirmAction({
+        title: 'Delete Ballon season?',
+        description:
+          'Delete this editable Ballon season and all of its live snapshots? This cannot delete locked history.',
+        confirmLabel: 'Delete season',
+        destructive: true,
+      }))
     ) {
       return;
     }

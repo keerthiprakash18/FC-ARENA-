@@ -23,7 +23,7 @@ import {
 import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
-import { apiRequest } from '@/lib/api';
+import { ApiError, apiRequest } from '@/lib/api';
 import { copyToClipboard } from '@/lib/clipboard';
 import { safeWhatsappGroupUrl } from '@/lib/whatsapp-group-url';
 import type { EventCupCardData, EventCupCardKind } from '@/lib/event-cup-cards';
@@ -181,6 +181,24 @@ function EventCupHubInner() {
         targetSlug = activeRes.data.campaign.slug;
       }
 
+      const loadLeaderboard = async () => {
+        const publicPath = `/event-cup/campaigns/${encodeURIComponent(targetSlug)}/leaderboard`;
+        if (current) {
+          try {
+            const meRes = await authenticatedRequest<{ data: LeaderboardPayload }>(
+              `/event-cup/campaigns/${encodeURIComponent(targetSlug)}/leaderboard/me`,
+              { signal },
+            );
+            return meRes.data;
+          } catch (err) {
+            const status = err instanceof ApiError ? err.status : undefined;
+            if (status !== 401 && status !== 404) throw err;
+          }
+        }
+        const pubRes = await apiRequest<{ data: LeaderboardPayload }>(publicPath, { signal });
+        return pubRes.data;
+      };
+
       const [hubRes, lbSettled] = await Promise.all([
         current
           ? authenticatedRequest<{ data: HubPayload }>(
@@ -191,11 +209,8 @@ function EventCupHubInner() {
               `/event-cup/campaigns/${encodeURIComponent(targetSlug)}`,
               { signal },
             ),
-        apiRequest<{ data: LeaderboardPayload }>(
-          `/event-cup/campaigns/${encodeURIComponent(targetSlug)}/leaderboard`,
-          { signal },
-        )
-          .then((r) => ({ ok: true as const, data: r.data }))
+        loadLeaderboard()
+          .then((data) => ({ ok: true as const, data }))
           .catch((err) => ({
             ok: false as const,
             error: err instanceof Error ? err.message : 'Unable to load referral leaderboard.',
@@ -240,7 +255,11 @@ function EventCupHubInner() {
     setNotice('');
     setError('');
     try {
-      const idempotencyKey = `web-${campaign.id}-${user?.id ?? 'anon'}-${Date.now().toString(36)}`;
+      const nonce =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
+      const idempotencyKey = `web-${campaign.id}-${user?.id ?? 'anon'}-${nonce}`;
       const res = await authenticatedRequest<{
         data: {
           entry: { status: string; slotNumber: number | null; waitlistOrder: number | null };
@@ -668,7 +687,7 @@ function EventCupHubInner() {
                 </form>
               ) : (
                 <Link
-                  href="/register"
+                  href={`/register?slug=${encodeURIComponent(slugParam || campaign.slug)}`}
                   className="flex min-h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-extrabold"
                   style={{
                     background: 'linear-gradient(135deg, #F0D38F 0%, #C99F52 100%)',

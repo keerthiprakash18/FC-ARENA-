@@ -1154,7 +1154,8 @@ export default function TournamentPosterPage() {
   async function exportPng() {
     if (
       !previewSvg ||
-      !tournament
+      !tournament ||
+      exporting
     ) {
       return;
     }
@@ -1279,9 +1280,9 @@ export default function TournamentPosterPage() {
                   anchor.click();
                   anchor.remove();
 
-                  URL.revokeObjectURL(
-                    url,
-                  );
+                  window.setTimeout(() => {
+                    URL.revokeObjectURL(url);
+                  }, 1500);
 
                   resolve();
                 },

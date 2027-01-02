@@ -101,6 +101,9 @@ export class FixturesService {
         },
         orderBy: [
           {
+            sortOrder: 'asc',
+          },
+          {
             reviewedAt: 'asc',
           },
           {
@@ -136,16 +139,19 @@ export class FixturesService {
       tournament.legType ===
         'HOME_AWAY';
 
+    const qualifierLimit =
+      tournament.playoffQualifiersTotal ??
+      registrationIds.length;
+
     const orderedPlayoffIds =
       tournament.playoffSeedingBasis ===
         'RANDOM'
         ? this.shuffle(
             registrationIds,
-          )
+          ).slice(0, qualifierLimit)
         : registrationIds.slice(
             0,
-            tournament.playoffQualifiersTotal ??
-              registrationIds.length,
+            qualifierLimit,
           );
 
     const universalPlan =
@@ -199,7 +205,7 @@ export class FixturesService {
             const current = await tx.tournament.findUniqueOrThrow({ where: { id: tournamentId } });
             const currentEntries = await tx.tournamentRegistration.findMany({
               where: { tournamentId, status: 'APPROVED' },
-              orderBy: [{ reviewedAt: 'asc' }, { createdAt: 'asc' }], select: { id: true },
+              orderBy: [{ sortOrder: 'asc' }, { reviewedAt: 'asc' }, { createdAt: 'asc' }], select: { id: true },
             });
             if (
               current.status !==
@@ -692,7 +698,7 @@ export class FixturesService {
 
     const dailyTotals = new Map<string, number>();
     const participantDaily = new Map<string, number>();
-    const dayKey = (date: Date) => date.toISOString().slice(0, 10);
+    const dayKey = (date: Date) => this.istDayKey(date);
     const participantsFor = (fixture: { homeRegistrationId: string | null; awayRegistrationId: string | null }) =>
       [fixture.homeRegistrationId, fixture.awayRegistrationId].filter((id): id is string => Boolean(id));
 
@@ -878,6 +884,7 @@ export class FixturesService {
       }
       const isLocked =
         lockedStatuses.has(fixture.status) ||
+        lockedStatuses.has(fixture.match?.status ?? '') ||
         Boolean(fixture.match?.confirmedResultSubmissionId);
 
       if (isLocked && (!includeActiveAndCompleted || fixture.status === 'CANCELLED')) {
@@ -985,6 +992,7 @@ export class FixturesService {
         include: {
           tournament: true,
           match: true,
+          group: { select: { name: true } },
         },
       });
 
@@ -1005,7 +1013,12 @@ export class FixturesService {
       fixture.status ===
         'LIVE' ||
       fixture.match?.status ===
-        'LIVE'
+        'LIVE' ||
+      fixture.match?.status ===
+        'COMPLETED' ||
+      fixture.match?.status ===
+        'CANCELLED' ||
+      Boolean(fixture.match?.confirmedResultSubmissionId)
     ) {
       throw new ConflictException({
         success: false,
@@ -1100,11 +1113,7 @@ export class FixturesService {
     }
 
     // Bucket daily scheduling limits in IST (UTC+05:30) rather than UTC midnight.
-    const istOffsetMs = 330 * 60_000;
-    const istShifted = new Date(scheduledAt.getTime() + istOffsetMs);
-    istShifted.setUTCHours(0, 0, 0, 0);
-    const dayStart = new Date(istShifted.getTime() - istOffsetMs);
-    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    const { dayStart, dayEnd } = this.istDayBounds(scheduledAt);
 
     const dayFixtures =
       await this.prisma.fixture.findMany({
@@ -1314,7 +1323,7 @@ export class FixturesService {
               isCanonicalRoundRobin &&
               proposedMatchday !==
                 null
-                ? `MATCHDAY ${proposedMatchday}`
+                ? `${this.roundNameGroupPrefix(fixture)}MATCHDAY ${proposedMatchday}`
                 : dto.roundName?.trim() ||
                   fixture.roundName,
 
@@ -1394,74 +1403,73 @@ export class FixturesService {
         fixtureId,
       );
 
-    if (
-      fixture.status ===
-        'COMPLETED' ||
-      fixture.status ===
-        'CANCELLED'
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-        error: {
-          code: 'FIXTURE_LOCKED',
-          message:
-            'Completed or cancelled fixtures cannot be postponed.',
-        },
-      });
-    }
-
     await this.ensureMatchExists(
       fixture.tournamentId,
       fixture.id,
     );
 
-    await this.prisma.$transaction([
-      this.prisma.fixture.update({
-        where: {
-          id: fixture.id,
-        },
-        data: {
-          status: 'POSTPONED',
-          scheduledAt: null,
-        },
-      }),
+    const postponedMatchId = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        const currentFixture = await tx.fixture.findUnique({
+          where: { id: fixture.id },
+          select: {
+            id: true,
+            status: true,
+            match: {
+              select: {
+                id: true,
+                status: true,
+                confirmedResultSubmissionId: true,
+              },
+            },
+          },
+        });
 
-      this.prisma.match.update({
-        where: {
-          fixtureId:
-            fixture.id,
-        },
-        data: {
-          status:
-            'POSTPONED',
+        const locked = new Set(['LIVE', 'COMPLETED', 'CANCELLED']);
+        if (
+          !currentFixture ||
+          locked.has(currentFixture.status) ||
+          (currentFixture.match && locked.has(currentFixture.match.status)) ||
+          Boolean(currentFixture.match?.confirmedResultSubmissionId)
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'FIXTURE_LOCKED',
+              message:
+                'Live, completed, or cancelled fixtures cannot be postponed.',
+            },
+          });
+        }
 
-          homeReadyAt:
-            null,
+        await tx.fixture.update({
+          where: { id: fixture.id },
+          data: {
+            status: 'POSTPONED',
+            scheduledAt: null,
+            resultDeadlineAt: null,
+          },
+        });
 
-          awayReadyAt:
-            null,
-        },
-      }),
-    ]);
+        const updatedMatch = await tx.match.update({
+          where: { fixtureId: fixture.id },
+          data: {
+            status: 'POSTPONED',
+            homeReadyAt: null,
+            awayReadyAt: null,
+          },
+          select: { id: true },
+        });
 
-    const postponedMatch =
-      await this.prisma.match.findUnique({
-        where: {
-          fixtureId:
-            fixture.id,
-        },
+        return updatedMatch.id;
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
-        select: {
-          id: true,
-        },
-      });
-
-    if (
-      postponedMatch
-    ) {
+    if (postponedMatchId) {
       this.realtime.publish(
-        postponedMatch.id,
+        postponedMatchId,
         'fixture_postponed',
       );
     }
@@ -1498,7 +1506,7 @@ export class FixturesService {
           select: {
             id: true,
             status: true,
-            match: { select: { id: true, confirmedResultSubmissionId: true } },
+            match: { select: { id: true, status: true, confirmedResultSubmissionId: true } },
           },
         });
         if (!currentFixture || currentFixture.status === 'COMPLETED') {
@@ -1508,6 +1516,19 @@ export class FixturesService {
             error: {
               code: 'COMPLETED_FIXTURE_LOCKED',
               message: 'A completed fixture cannot be cancelled.',
+            },
+          });
+        }
+        if (
+          currentFixture.status === 'LIVE' ||
+          currentFixture.match?.status === 'LIVE'
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'LIVE_FIXTURE_LOCKED',
+              message: 'A live fixture cannot be cancelled while in progress.',
             },
           });
         }
@@ -2385,6 +2406,30 @@ export class FixturesService {
           'Tournament could not be found.',
       },
     });
+  }
+
+  private istDayBounds(date: Date): { dayStart: Date; dayEnd: Date } {
+    const istOffsetMs = 330 * 60_000;
+    const istShifted = new Date(date.getTime() + istOffsetMs);
+    istShifted.setUTCHours(0, 0, 0, 0);
+    const dayStart = new Date(istShifted.getTime() - istOffsetMs);
+    return { dayStart, dayEnd: new Date(dayStart.getTime() + 86_400_000) };
+  }
+
+  private istDayKey(date: Date): string {
+    const istOffsetMs = 330 * 60_000;
+    return new Date(date.getTime() + istOffsetMs).toISOString().slice(0, 10);
+  }
+
+  private roundNameGroupPrefix(fixture: {
+    groupId?: string | null;
+    group?: { name: string } | null;
+    roundName: string;
+  }): string {
+    if (fixture.group?.name) return `${fixture.group.name} - `;
+    const match = fixture.roundName.match(/^(Group .+?\s*-\s*)/i);
+    if (match) return match[1];
+    return '';
   }
 
   private fixtureNotFound() {

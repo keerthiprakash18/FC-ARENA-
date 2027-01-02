@@ -456,6 +456,20 @@ export class LeagueManagementService {
         },
       });
 
+      if (tx.leagueApplication?.updateMany) {
+        await tx.leagueApplication.updateMany({
+          where: {
+            leagueId,
+            userId: memberUserId,
+            status: { in: ['APPROVED', 'PENDING'] },
+          },
+          data: {
+            status: 'WITHDRAWN',
+            reviewedAt: new Date(),
+          },
+        });
+      }
+
       if (membership.type === 'PRIMARY') {
         const remainingMembership =
           await tx.leagueMember.findFirst({

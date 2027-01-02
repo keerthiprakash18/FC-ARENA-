@@ -174,6 +174,9 @@ export default function PublicPlayerPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    setData(null);
+    setError('');
     void authenticatedRequest<{
       success: true;
       data: PublicPlayerData;
@@ -184,26 +187,33 @@ export default function PublicPlayerPage() {
       .then(
         (
           response,
-        ) =>
-          setData(
-            response.data,
-          ),
+        ) => {
+          if (active) setData(response.data);
+        },
       )
       .catch(
         (
           err,
-        ) =>
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load player.',
-          ),
+        ) => {
+          if (active) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'Unable to load player.',
+            );
+          }
+        },
       );
+    return () => {
+      active = false;
+    };
   }, [
     params.userId,
   ]);
 
   useEffect(() => {
+    let active = true;
+    setFairPlay(null);
     void authenticatedRequest<{
       success: true;
 
@@ -219,18 +229,18 @@ export default function PublicPlayerPage() {
       .then(
         (
           response,
-        ) =>
-          setFairPlay(
-            response.data
-              .fairPlay,
-          ),
+        ) => {
+          if (active) setFairPlay(response.data.fairPlay);
+        },
       )
       .catch(
-        () =>
-          setFairPlay(
-            null,
-          ),
+        () => {
+          if (active) setFairPlay(null);
+        },
       );
+    return () => {
+      active = false;
+    };
   }, [
     params.userId,
   ]);

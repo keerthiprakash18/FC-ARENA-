@@ -316,16 +316,11 @@ export class DisputesService {
       ]),
     ];
 
-    if (leagueIds.length === 0 && tournamentIds.length === 0) {
-      return {
-        success: true,
-        data: { disputes: [] },
-        error: null,
-      };
-    }
-
     const conditions: string[] = [];
     const params: string[] = [];
+
+    params.push(userId);
+    conditions.push(`t."createdByUserId" = $${String(params.length)}::uuid`);
 
     if (leagueIds.length > 0) {
       const leaguePlaceholders = leagueIds
@@ -347,8 +342,18 @@ export class DisputesService {
       conditions.push(`m."tournamentId" IN (${tournamentPlaceholders})`);
     }
 
+    const excludedEventIds = await this.eventCampaignTournamentIds();
+    const excludeClause = excludedEventIds.length > 0
+      ? ` AND m."tournamentId" NOT IN (${excludedEventIds
+          .map((id) => {
+            params.push(id);
+            return '$' + String(params.length) + '::uuid';
+          })
+          .join(',')})`
+      : '';
+
     const disputes = await this.prisma.$queryRawUnsafe<DisputeRow[]>(
-      `${baseSelect} WHERE ${conditions.join(' OR ')}${orderBy}`,
+      `${baseSelect} WHERE (${conditions.join(' OR ')})${excludeClause}${orderBy}`,
       ...params,
     );
 
@@ -583,11 +588,15 @@ export class DisputesService {
     tournamentId: string,
   ): Promise<boolean> {
     if (this.authorization) {
+      if (await this.authorization.isSuperAdmin(userId)) return true;
+      if (await this.isEventCupTournament(tournamentId)) return false;
       if (await this.authorization.isLeagueAdmin(userId, leagueId)) return true;
       if (await this.authorization.hasTournamentPermission(userId, tournamentId, 'VERIFY_SCORES')) return true;
       if (await this.authorization.hasTournamentPermission(userId, tournamentId, 'MANAGE_RESULTS')) return true;
       return false;
     }
+
+    if (await this.isEventCupTournament(tournamentId)) return false;
 
     const role = await this.prisma.leagueAdmin.findUnique({
       where: {
@@ -599,6 +608,35 @@ export class DisputesService {
     });
 
     return Boolean(role);
+  }
+
+  private async isEventCupTournament(tournamentId: string): Promise<boolean> {
+    if (typeof this.prisma.eventCampaign?.findUnique !== 'function') return false;
+    try {
+      const campaign = await this.prisma.eventCampaign.findUnique({
+        where: { tournamentId },
+        select: { id: true },
+      });
+      return Boolean(campaign);
+    } catch (error) {
+      const record = error as { code?: unknown; meta?: { code?: unknown } } | null;
+      if (record?.code === 'P2021' || record?.meta?.code === '42P01') return false;
+      throw error;
+    }
+  }
+
+  private async eventCampaignTournamentIds(): Promise<string[]> {
+    if (typeof this.prisma.eventCampaign?.findMany !== 'function') return [];
+    try {
+      const campaigns = await this.prisma.eventCampaign.findMany({
+        select: { tournamentId: true },
+      });
+      return campaigns.map((campaign) => campaign.tournamentId);
+    } catch (error) {
+      const record = error as { code?: unknown; meta?: { code?: unknown } } | null;
+      if (record?.code === 'P2021' || record?.meta?.code === '42P01') return [];
+      throw error;
+    }
   }
 
   private async assertCanManageDispute(

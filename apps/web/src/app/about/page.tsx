@@ -33,7 +33,7 @@ export default function AboutPage() {
         icon="info"
       >
         <p>
-          FC ARENA · Push & Rank History v4 · 30 September 2026.
+          FC ARENA is continuously maintained with live web and Android releases.
         </p>
       </PublicInfoCard>
     </PublicInfoPage>

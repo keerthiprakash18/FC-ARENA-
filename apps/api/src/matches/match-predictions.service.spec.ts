@@ -164,4 +164,31 @@ describe('MatchPredictionsService', () => {
     expect(res.data.homeName).toBe('IGN_home-1');
     expect(res.data.awayName).toBe('IGN_away-1');
   });
+
+  it('locks LIVE matches, excludes LIVE and participant matches in listUpcoming, and aggregates leaderboard with groupBy', async () => {
+    const { service: liveSvc } = buildMocks({ status: 'LIVE' });
+    await expect(liveSvc.submitPrediction('fan-1', MATCH_ID, { pick: 'HOME' })).rejects.toBeInstanceOf(ConflictException);
+
+    const { service, prisma } = buildMocks();
+    await service.listUpcoming('fan-1');
+    expect(prisma.match.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: { in: ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED'] },
+        fixture: expect.objectContaining({
+          homeRegistration: { members: { none: { userId: 'fan-1' } } },
+          awayRegistration: { members: { none: { userId: 'fan-1' } } },
+        }),
+      }),
+    }));
+
+    prisma.matchPrediction.groupBy.mockResolvedValueOnce([
+      { userId: 'fan-1', status: 'WON', _count: { _all: 3 }, _sum: { rewardCoins: 75 } },
+      { userId: 'fan-1', status: 'LOST', _count: { _all: 1 }, _sum: { rewardCoins: 0 } },
+    ] as never);
+    const lb = await service.getLeaderboard('fan-1');
+    expect(prisma.matchPrediction.groupBy).toHaveBeenCalledWith(expect.objectContaining({
+      by: ['userId', 'status'],
+    }));
+    expect(lb.data.leaders[0]).toMatchObject({ userId: 'fan-1', won: 3, total: 4, coins: 75, accuracy: 75 });
+  });
 });

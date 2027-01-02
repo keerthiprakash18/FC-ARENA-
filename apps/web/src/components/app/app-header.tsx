@@ -500,7 +500,7 @@ export function AppHeader({
         </div>
 
 
-        <div className="fc-header-actions flex items-center gap-1 sm:gap-2.5">
+        <div className="fc-header-actions flex items-center gap-[2px] min-[391px]:gap-1 sm:gap-2.5">
           <Link
             href="/discover"
             aria-label="Discover FC Arena"
@@ -550,19 +550,14 @@ export function AppHeader({
             href="/store"
             aria-label="Arena Store"
             title="Arena Store"
-            style={{
-              backgroundColor: '#0f2342',
-              borderColor: '#60a5fa',
-              color: '#e0f2fe',
-            }}
-            className="fc-header-store grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border transition duration-200 hover:brightness-110 sm:h-11 sm:w-11"
+            className="fc-header-store grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl border border-[var(--theme-primary)]/40 bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] transition duration-200 hover:brightness-110 sm:h-11 sm:w-11"
           >
             <svg
               width={17}
               height={17}
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#e0f2fe"
+              stroke="currentColor"
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"

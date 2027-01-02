@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 
 const CREST_SOURCE =
-  /^(https?:\/\/[^\s]+|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/;
+  /^(https:\/\/[^\s]+|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/;
 
 export class UpdateTournamentEntryDto {
   @IsOptional()
@@ -27,7 +27,7 @@ export class UpdateTournamentEntryDto {
     CREST_SOURCE,
     {
       message:
-        'entryLogoUrl must be an http(s) image URL or PNG/JPEG/WEBP image data.',
+        'entryLogoUrl must be an https image URL or PNG/JPEG/WEBP image data.',
     },
   )
   entryLogoUrl?: string;

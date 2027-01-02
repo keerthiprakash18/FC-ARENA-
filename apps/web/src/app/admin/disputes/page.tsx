@@ -24,6 +24,7 @@ import {
 import {
   authenticatedRequest,
 } from '@/lib/auth-client';
+import { safeHttpUrl } from '@/lib/safe-url';
 
 interface Dispute {
   id: string;
@@ -301,18 +302,19 @@ export default function AdminDisputesPage() {
                       Open Match →
                     </a>
 
-                    {dispute.evidenceUrl ? (
-                      <a
-                        href={
-                          dispute.evidenceUrl
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="theme-text-link text-sm font-semibold"
-                      >
-                        Evidence ↗
-                      </a>
-                    ) : null}
+                    {(() => {
+                      const safeEvidenceUrl = safeHttpUrl(dispute.evidenceUrl);
+                      return safeEvidenceUrl ? (
+                        <a
+                          href={safeEvidenceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="theme-text-link text-sm font-semibold"
+                        >
+                          Evidence ↗
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
 
                   {dispute.resolutionNote ? (

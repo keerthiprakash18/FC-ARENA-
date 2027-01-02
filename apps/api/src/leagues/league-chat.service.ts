@@ -172,8 +172,22 @@ export class LeagueChatService {
           select: { id: true, userId: true },
         });
         if (members.length === 0) break;
+        const mutedBy = new Set<string>();
+        if (typeof this.prisma.arenaPlayerMute?.findMany === 'function') {
+          const muters = await this.prisma.arenaPlayerMute.findMany({
+            where: {
+              userId: { in: members.map((m) => m.userId) },
+              mutedUserId: userId,
+            },
+            select: { userId: true },
+          });
+          for (const muter of muters) {
+            if (muter.userId) mutedBy.add(muter.userId);
+          }
+        }
+        const recipients = members.filter((m) => !mutedBy.has(m.userId));
         await Promise.allSettled(
-          members.map((m) =>
+          recipients.map((m) =>
             this.notifications.createForUser(m.userId, {
               type: 'MATCH_REMINDER',
               title: `${access.league.name} · ${senderName}`,

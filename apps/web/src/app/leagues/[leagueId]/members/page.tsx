@@ -26,6 +26,7 @@ import {
 
 import {
   FcCrest,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatusBadge,
@@ -40,6 +41,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { ApiError } from '@/lib/api';
 
 
 interface LeagueHome {
@@ -135,6 +137,9 @@ export default function LeagueMembersPage() {
   ] =
     useState('');
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
 
   async function loadMembers(
     value = '',
@@ -163,6 +168,7 @@ export default function LeagueMembersPage() {
 
 
   useEffect(() => {
+    setLoadError('');
     async function load() {
       try {
         const [
@@ -195,9 +201,15 @@ export default function LeagueMembersPage() {
         );
 
         await loadMembers();
-      } catch {
-        router.replace(
-          `/leagues/${leagueId}`,
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load league members.',
         );
       }
     }
@@ -206,6 +218,7 @@ export default function LeagueMembersPage() {
   }, [
     leagueId,
     router,
+    retryKey,
   ]);
 
 
@@ -298,6 +311,17 @@ export default function LeagueMembersPage() {
     }
   }
 
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
+  }
 
   if (
     !user ||

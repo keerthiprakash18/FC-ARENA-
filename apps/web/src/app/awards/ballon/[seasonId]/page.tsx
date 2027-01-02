@@ -236,9 +236,11 @@ export default function BallonRankingsPage() {
       true;
 
     let inFlight = false;
+    let isTerminal = false;
+    let interval = 0;
 
     async function loadRankings() {
-      if (!active || inFlight) return;
+      if (!active || inFlight || isTerminal) return;
       inFlight = true;
       try {
         const response =
@@ -254,11 +256,12 @@ export default function BallonRankingsPage() {
           return;
         }
 
-        setSeason(
-          response
-            .data
-            .season,
-        );
+        const loadedSeason = response.data.season;
+        setSeason(loadedSeason);
+        if (loadedSeason?.status === 'LOCKED' || loadedSeason?.status === 'ARCHIVED') {
+          isTerminal = true;
+          if (interval) window.clearInterval(interval);
+        }
 
         setRows(
           response
@@ -291,12 +294,14 @@ export default function BallonRankingsPage() {
 
     void loadRankings();
 
-    const interval =
+    interval =
       window.setInterval(
         () => {
           if (
+            !isTerminal &&
             document.visibilityState ===
-            'visible'
+            'visible' &&
+            navigator.onLine !== false
           ) {
             void loadRankings();
           }
@@ -307,8 +312,10 @@ export default function BallonRankingsPage() {
     const refreshOnFocus =
       () => {
         if (
+          !isTerminal &&
           document.visibilityState ===
-          'visible'
+          'visible' &&
+          navigator.onLine !== false
         ) {
           void loadRankings();
         }

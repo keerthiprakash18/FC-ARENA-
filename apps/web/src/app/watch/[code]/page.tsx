@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { PremiumHero } from '@/components/fc/premium-ui';
@@ -24,14 +24,23 @@ export default function PublicMatchdayPage() {
   const [error,setError]=useState('');
   const [lastRefresh,setLastRefresh]=useState<number|null>(null);
   const [offline,setOffline]=useState(false);
+  const manualAbortRef = useRef<AbortController | null>(null);
   const refresh=useCallback(async (signal?: AbortSignal)=>{
+    const controller = signal ? null : new AbortController();
+    if (controller) {
+      manualAbortRef.current?.abort();
+      manualAbortRef.current = controller;
+    }
+    const activeSignal = signal ?? controller?.signal;
     try {
-      const response=await apiRequest<{data:Tournament}>('/public/tournaments/'+encodeURIComponent(code),{signal});
-      if(signal?.aborted)return;
+      const response=await apiRequest<{data:Tournament}>('/public/tournaments/'+encodeURIComponent(code),{signal:activeSignal});
+      if(activeSignal?.aborted)return;
       setData(response.data);setError('');setLastRefresh(Date.now());
     }catch(err){
-      if(signal?.aborted)return;
+      if(activeSignal?.aborted)return;
       setError(err instanceof Error?err.message:'Unable to load public matchday.');
+    } finally {
+      if (controller && manualAbortRef.current === controller) manualAbortRef.current = null;
     }
   },[code]);
   useEffect(()=>{
@@ -43,15 +52,20 @@ export default function PublicMatchdayPage() {
     window.addEventListener('online',check);
     window.addEventListener('offline',check);
     document.addEventListener('visibilitychange',check);
-    return ()=>{c.abort();window.clearInterval(timer);window.removeEventListener('focus',check);
+    return ()=>{c.abort();manualAbortRef.current?.abort();window.clearInterval(timer);window.removeEventListener('focus',check);
       window.removeEventListener('online',check);window.removeEventListener('offline',check);
       document.removeEventListener('visibilitychange',check);};
   },[refresh]);
   const live=useMemo(()=>data?.fixtures.filter(f=>f.status==='LIVE' && !f.result)??[],[data]);
+  const parseTime = (value: string | null, fallback: number) => {
+    if (!value) return fallback;
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : fallback;
+  };
   const upcoming=useMemo(()=>data?.fixtures.filter(f=>!f.result && f.status!=='CANCELLED' && f.status!=='LIVE')
-    .sort((a,b)=>(a.scheduledAt??'9999').localeCompare(b.scheduledAt??'9999')).slice(0,20)??[],[data]);
+    .slice().sort((a,b)=>parseTime(a.scheduledAt, Number.POSITIVE_INFINITY)-parseTime(b.scheduledAt, Number.POSITIVE_INFINITY)).slice(0,20)??[],[data]);
   const results=useMemo(()=>data?.fixtures.filter(f=>f.result).slice().sort((a,b)=>
-    (b.scheduledAt??'').localeCompare(a.scheduledAt??'')).slice(0,20)??[],[data]);
+    parseTime(b.scheduledAt, Number.NEGATIVE_INFINITY)-parseTime(a.scheduledAt, Number.NEGATIVE_INFINITY)).slice(0,20)??[],[data]);
   return <main className="fc-public-page min-h-screen bg-[var(--theme-background)] text-[var(--theme-text)]">
     <header className="border-b border-[var(--theme-border)] bg-[var(--theme-surface)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">

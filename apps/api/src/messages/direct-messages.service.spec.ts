@@ -16,6 +16,12 @@ function makeMocks(opts?: { blocked?: boolean }) {
       }),
     },
     auditLog: {
+      findFirst: vi.fn().mockImplementation(async ({ where }: any) => {
+        if (opts?.blocked && where.actorUserId === PEER_ID && where.targetId === 'u1') {
+          return { action: 'USER_BLOCKED' };
+        }
+        return null;
+      }),
       findMany: vi.fn().mockResolvedValue(
         opts?.blocked ? [{ actorUserId: PEER_ID, targetId: 'u1', action: 'USER_BLOCKED' }] : [],
       ),
@@ -124,5 +130,26 @@ describe('DirectMessagesService', () => {
     const empty = await service.searchPlayers('loner', 'abc');
     expect(empty.data.players).toEqual([]);
     expect(prismaAny.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it('checks each block direction independently via findFirst and avoids overwriting reportedAt on repeat reports', async () => {
+    const { service, prisma } = makeMocks();
+    prisma.auditLog.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ action: 'USER_BLOCKED' });
+    await expect(service.sendMessage('u1', PEER_ID, { body: 'still blocked' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.auditLog.findFirst).toHaveBeenCalledTimes(2);
+
+    prisma.directMessage.findFirst.mockResolvedValueOnce({
+      id: MSG_ID,
+      senderUserId: PEER_ID,
+      reportedAt: new Date('2027-01-01T00:00:00Z'),
+    } as never);
+    prisma.directMessage.update.mockClear();
+    prisma.auditLog.create.mockClear();
+    const res = await service.reportMessage('u1', MSG_ID, { reason: 'spam again' });
+    expect(res.data.reported).toBe(true);
+    expect(prisma.directMessage.update).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });

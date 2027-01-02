@@ -22,6 +22,7 @@ import {
 import {
   FcCrest,
   FcEmptyState,
+  FcErrorState,
   FcLoadingScreen,
   FcNotice,
   FcPanel,
@@ -37,6 +38,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { ApiError } from '@/lib/api';
 
 
 interface LeagueHome {
@@ -138,6 +140,9 @@ export default function LeagueFixturesPage() {
     setPartialWarning,
   ] = useState('');
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
   const [
     filter,
     setFilter,
@@ -152,6 +157,7 @@ export default function LeagueFixturesPage() {
 
 
   useEffect(() => {
+    setLoadError('');
     void (async () => {
       try {
         const [
@@ -232,15 +238,22 @@ export default function LeagueFixturesPage() {
         setFixtures(
           groups.flat(),
         );
-      } catch {
-        router.replace(
-          `/leagues/${leagueId}`,
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load league fixtures.',
         );
       }
     })();
   }, [
     leagueId,
     router,
+    retryKey,
   ]);
 
 
@@ -287,6 +300,17 @@ export default function LeagueFixturesPage() {
       ],
     );
 
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
+  }
 
   if (
     !user ||

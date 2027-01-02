@@ -156,7 +156,21 @@ export function DuoResultPanel({ matchId, context, canSave = true, canVerify = f
       }
       setNotice(`Game saved. ${result.data.progress.completedGames} of ${activeContext.gameCount} games saved.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save this game. Your scores are kept; retry when connected.');
+      const isConflict = err instanceof ApiError && err.status === 409;
+      if (isConflict) {
+        setEdits(current => {
+          const next = { ...current };
+          delete next[row.key];
+          return next;
+        });
+      }
+      setError(
+        isConflict
+          ? 'This game was updated elsewhere. Latest saved scores loaded — review and save again if needed.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not save this game. Your scores are kept; retry when connected.',
+      );
       await reloadSaved().catch(() => {});
     } finally { writing.current = false; setBusy(''); }
   }

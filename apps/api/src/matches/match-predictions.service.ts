@@ -8,11 +8,20 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
-import { COIN_ECONOMY, creditArenaCoinsIdempotent } from '../experience/coin-economy.js';
+import { COIN_ECONOMY } from '../experience/coin-economy.js';
+import { creditPredictionWinForSettlement } from '../results/prediction-coin-settlement.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import type { CreateMatchPredictionDto, PredictionPick } from './dto/match-prediction.dto.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hasSavedDuoGames(duoGameProgress: unknown): boolean {
+  if (!duoGameProgress || typeof duoGameProgress !== 'object' || Array.isArray(duoGameProgress)) {
+    return false;
+  }
+  const games = (duoGameProgress as { games?: unknown }).games;
+  return Array.isArray(games) && games.length > 0;
+}
 
 function isParticipantOnSide(
   members: Array<{ userId: string }> | undefined,
@@ -108,6 +117,7 @@ export class MatchPredictionsService {
         id: true,
         status: true,
         confirmedResultSubmissionId: true,
+        duoGameProgress: true,
         tournament: { select: { id: true, name: true, leagueId: true, visibility: true, createdByUserId: true } },
         fixture: {
           select: {
@@ -173,6 +183,9 @@ export class MatchPredictionsService {
     }
     if (match.status === 'CANCELLED') {
       return { locked: true, canPredict: false, lockReason: 'CANCELLED' };
+    }
+    if (match.status === 'LIVE' || hasSavedDuoGames(match.duoGameProgress)) {
+      return { locked: true, canPredict: false, lockReason: 'LIVE' };
     }
     if ((match._count?.resultSubmissions ?? 0) > 0) {
       return { locked: true, canPredict: false, lockReason: 'RESULT_SUBMITTED' };
@@ -271,13 +284,15 @@ export class MatchPredictionsService {
     const tournamentWhere = await this.getAccessibleTournamentWhere(userId);
     const matches = await this.prisma.match.findMany({
       where: {
-        status: { in: ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED', 'LIVE'] },
+        status: { in: ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED'] },
         confirmedResultSubmissionId: null,
         resultSubmissions: { none: { status: { in: ['PENDING_VERIFICATION', 'CONFIRMED'] } } },
         tournament: tournamentWhere,
         fixture: {
           homeRegistrationId: { not: null },
           awayRegistrationId: { not: null },
+          homeRegistration: { members: { none: { userId } } },
+          awayRegistration: { members: { none: { userId } } },
         },
       },
       orderBy: [{ fixture: { scheduledAt: 'asc' } }, { createdAt: 'desc' }],
@@ -285,6 +300,7 @@ export class MatchPredictionsService {
       select: {
         id: true,
         status: true,
+        duoGameProgress: true,
         tournament: { select: { name: true } },
         fixture: {
           select: {
@@ -335,6 +351,8 @@ export class MatchPredictionsService {
     const items = matches
       .filter(
         (m) =>
+          m.status !== 'LIVE' &&
+          !hasSavedDuoGames(m.duoGameProgress) &&
           !isParticipantOnSide(m.fixture?.homeRegistration?.members, userId) &&
           !isParticipantOnSide(m.fixture?.awayRegistration?.members, userId),
       )
@@ -375,45 +393,37 @@ export class MatchPredictionsService {
 
   async getLeaderboard(userId: string) {
     const tournamentWhere = await this.getAccessibleTournamentWhere(userId);
-    const settled = await this.prisma.matchPrediction.findMany({
+    const grouped = await this.prisma.matchPrediction.groupBy({
+      by: ['userId', 'status'],
       where: {
         status: { in: ['WON', 'LOST'] },
         match: { tournament: tournamentWhere },
       },
-      select: {
-        userId: true,
-        status: true,
-        rewardCoins: true,
-        user: {
-          select: {
-            id: true,
-            fullName: true,
-            player: { select: { identity: { select: { inGameName: true } } } },
-          },
-        },
-      },
+      _count: { _all: true },
+      _sum: { rewardCoins: true },
     });
 
     const statsMap = new Map<
       string,
       { userId: string; name: string; won: number; total: number; coins: number }
     >();
-    for (const row of settled) {
+    for (const row of grouped) {
       let entry = statsMap.get(row.userId);
       if (!entry) {
         entry = {
           userId: row.userId,
-          name: displayNameOf(row.user),
+          name: '',
           won: 0,
           total: 0,
           coins: 0,
         };
         statsMap.set(row.userId, entry);
       }
-      entry.total += 1;
+      const count = row._count?._all ?? 0;
+      entry.total += count;
       if (row.status === 'WON') {
-        entry.won += 1;
-        entry.coins += row.rewardCoins;
+        entry.won += count;
+        entry.coins += row._sum?.rewardCoins ?? 0;
       }
     }
 
@@ -432,24 +442,44 @@ export class MatchPredictionsService {
         accuracy: entry.total > 0 ? Math.round((entry.won / entry.total) * 100) : 0,
       }));
 
+    const top20 = ranked.slice(0, 20);
+    const nameUserIds = [...new Set([...top20.map((r) => r.userId), userId])];
+    const users = nameUserIds.length > 0 && typeof this.prisma.user?.findMany === 'function'
+      ? await this.prisma.user.findMany({
+          where: { id: { in: nameUserIds } },
+          select: {
+            id: true,
+            fullName: true,
+            player: { select: { identity: { select: { inGameName: true } } } },
+          },
+        })
+      : [];
+    const nameById = new Map(users.map((u) => [u.id, displayNameOf(u)]));
+
     const minePending = await this.prisma.matchPrediction.count({
       where: { userId, status: 'PENDING', match: { tournament: tournamentWhere } },
     });
-    const mine = ranked.find((r) => r.userId === userId) ?? {
-      rank: null,
-      userId,
-      name: '',
-      won: 0,
-      total: 0,
-      coins: 0,
-      accuracy: 0,
-    };
+    const mineEntry = ranked.find((r) => r.userId === userId);
+    const mine = mineEntry
+      ? { ...mineEntry, name: nameById.get(userId) ?? '' }
+      : {
+          rank: null,
+          userId,
+          name: '',
+          won: 0,
+          total: 0,
+          coins: 0,
+          accuracy: 0,
+        };
 
     return {
       success: true,
       data: {
         rewardCoins: COIN_ECONOMY.predictionWin,
-        leaders: ranked.slice(0, 20),
+        leaders: top20.map((entry) => ({
+          ...entry,
+          name: nameById.get(entry.userId) ?? '',
+        })),
         mine: { ...mine, pending: minePending },
       },
       error: null,
@@ -484,11 +514,10 @@ export class MatchPredictionsService {
           },
         });
         if (won && flipped.count === 1) {
-          const credited = await creditArenaCoinsIdempotent(
+          const credited = await creditPredictionWinForSettlement(
             tx,
             pred.userId,
-            'PREDICTION_WIN',
-            `prediction:${matchId}`,
+            matchId,
             COIN_ECONOMY.predictionWin,
           );
           if (credited) awarded += 1;

@@ -300,13 +300,13 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       // ~18 sync queries for players with multiple registered devices).
       const syncedUsers = new Set<string>();
       for (const device of devices) {
+        let deviceDeleted = false;
+        let sessionRevoked = false;
         try {
           if (!syncedUsers.has(device.userId)) {
             syncedUsers.add(device.userId);
             await this.notifications.syncForUser(device.userId);
           }
-          let deviceDeleted = false;
-          let sessionRevoked = false;
           const since = new Date(
             Math.max(device.enabledAt.getTime(), Date.now() - 48 * 3600_000),
           );
@@ -431,7 +431,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                     tag: safeTag,
                     icon: 'ic_notification',
                     color: '#D9B977',
-                    visibility: isPublicEvent || urgent ? 'public' : 'private',
+                    visibility: isPublicEvent ? 'public' : 'private',
                     ...(customBanner ? { imageUrl: customBanner } : {}),
                   },
                 },
@@ -455,23 +455,30 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
               this.logger.warn('Push delivery will retry.');
             }
           }
-          if (!deviceDeleted && !sessionRevoked) {
-            if (canBatchUpdate) {
-              await this.prisma.pushDevice.updateMany({
-                where: { id: device.id },
-                data: { lastSyncedAt: new Date() },
-              });
-            } else {
-              await this.prisma.pushDevice.update({
-                where: { id: device.id },
-                data: { lastSyncedAt: new Date() },
-              });
-            }
-          }
         } catch {
           this.logger.warn(
             'Device notification sync failed; a later cycle will retry.',
           );
+        } finally {
+          // Advance lastSyncedAt even after errors so repeatedly failing devices
+          // never pin the oldest-20 queue and starve delivery platform-wide.
+          if (!deviceDeleted && !sessionRevoked) {
+            try {
+              if (canBatchUpdate) {
+                await this.prisma.pushDevice.updateMany({
+                  where: { id: device.id },
+                  data: { lastSyncedAt: new Date() },
+                });
+              } else {
+                await this.prisma.pushDevice.update({
+                  where: { id: device.id },
+                  data: { lastSyncedAt: new Date() },
+                });
+              }
+            } catch {
+              this.logger.warn('Failed to advance push device sync timestamp.');
+            }
+          }
         }
       }
     } catch {

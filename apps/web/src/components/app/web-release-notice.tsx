@@ -9,6 +9,7 @@ import styles from './web-release-notice.module.css';
 export function WebReleaseNotice() {
   const [release, setRelease] = useState<string | null>(null);
   const [reloading, setReloading] = useState(false);
+  const [blockedNotice, setBlockedNotice] = useState('');
   const snoozed = useRef<{ release: string; until: number } | null>(null);
   useEffect(() => {
     if (!/FC-Arena-Android\//i.test(navigator.userAgent)) return;
@@ -43,7 +44,12 @@ export function WebReleaseNotice() {
 
   if (!release) return null;
   async function reload() {
-    if (reloading || !release || navigator.onLine === false || document.querySelector('[data-refresh-lock="true"]')) return;
+    if (reloading || !release || navigator.onLine === false) return;
+    if (document.querySelector('[data-refresh-lock="true"]')) {
+      setBlockedNotice('Finish or save your current action before reloading.');
+      return;
+    }
+    setBlockedNotice('');
     setReloading(true);
     // Keep the refresh cookie, settings and storage. Unregistering our old worker
     // and using a fresh document URL also recovers shells with an old HTTP cache.
@@ -55,6 +61,7 @@ export function WebReleaseNotice() {
   return <section className={styles.notice} aria-label="Latest app improvements">
     <h2>New app improvements available</h2>
     <p>Save any changes, then reload for the latest features.</p>
+    {blockedNotice ? <p role="status">{blockedNotice}</p> : null}
     <div className={styles.actions}>
       <button type="button" onClick={() => void reload()} disabled={reloading}>{reloading ? 'Reloading…' : 'Reload latest'}</button>
       <button type="button" disabled={reloading} onClick={() => { snoozed.current = { release, until: Date.now() + 15 * 60000 }; setRelease(null); }}>Later</button>

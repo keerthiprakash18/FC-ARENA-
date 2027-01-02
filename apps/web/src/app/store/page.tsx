@@ -30,6 +30,7 @@ import {
   type ApiData,
   type PlayerExperience,
 } from "@/lib/player-experience";
+import { useFantasyAvailability } from "@/lib/use-fantasy-availability";
 import styles from "./store.module.css";
 
 interface CareerSnapshot {
@@ -76,7 +77,10 @@ const HONOUR_VAULT = [
   },
 ] as const;
 
-function perkDestination(kind: CosmeticKind | "FREEZE"): { label: string; short: string; href: string; cta: string } {
+function perkDestination(
+  kind: CosmeticKind | "FREEZE",
+  fantasyEnabled = false,
+): { label: string; short: string; href?: string; cta?: string } {
   switch (kind) {
     case "BACKGROUND":
     case "BADGE":
@@ -102,12 +106,17 @@ function perkDestination(kind: CosmeticKind | "FREEZE"): { label: string; short:
         cta: "See in Talk →",
       };
     case "PITCH_THEME":
-      return {
-        label: "Fantasy Squad Pitch",
-        short: "Fantasy Pitch",
-        href: "/fantasy",
-        cta: "Open Pitch →",
-      };
+      return fantasyEnabled
+        ? {
+            label: "Fantasy Squad Pitch",
+            short: "Fantasy Pitch",
+            href: "/fantasy",
+            cta: "Open Pitch →",
+          }
+        : {
+            label: "Fantasy Squad Pitch (when available)",
+            short: "Fantasy Pitch",
+          };
     case "FREEZE":
       return {
         label: "Daily Check-in Streak Shield",
@@ -254,6 +263,7 @@ type PendingPurchase =
 
 export default function ArenaStorePage() {
   const router = useRouter();
+  const fantasyEnabled = useFantasyAvailability();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [career, setCareer] = useState<CareerSnapshot | null>(null);
   const [experience, setExperience] = useState<PlayerExperience | null>(null);
@@ -343,9 +353,9 @@ export default function ArenaStorePage() {
             null;
       const dest =
         kind === "streak-freeze"
-          ? perkDestination("FREEZE")
+          ? perkDestination("FREEZE", fantasyEnabled)
           : targetItem
-            ? perkDestination(targetItem.kind)
+            ? perkDestination(targetItem.kind, fantasyEnabled)
             : { label: "Profile Card", short: "Profile", href: "/experience", cta: "View Card →" };
 
       const url =
@@ -575,21 +585,23 @@ export default function ArenaStorePage() {
           <Link href="/arena-talk" className={styles.perkMapLink}>
             Arena Talk Flair ↗
           </Link>
-          <Link href="/fantasy" className={styles.perkMapLink}>
-            Fantasy Pitch ↗
-          </Link>
+          {fantasyEnabled ? (
+            <Link href="/fantasy" className={styles.perkMapLink}>
+              Fantasy Pitch ↗
+            </Link>
+          ) : null}
           <Link href="/experience#daily-check-in" className={styles.perkMapLink}>
             Check-in Streak ↗
           </Link>
         </div>
 
-        {!user || !career || !rewards ? (
+        {!error && (!user || !career || !rewards) ? (
           <div className={styles.packGrid} role="status" aria-label="Loading Arena Store">
             {[0, 1, 2, 3, 4, 5].map((idx) => (
               <div key={idx} className={styles.skeletonCard} />
             ))}
           </div>
-        ) : (
+        ) : !user || !career || !rewards ? null : (
           <>
             {/* Collapsible Live Card Preview Panel (keeps Store packs above the fold on mobile!) */}
             {previewOpen && (
@@ -804,7 +816,7 @@ export default function ArenaStorePage() {
                           onClick={requestFreezePurchase}
                         >
                           {freezes >= maxFreezes
-                            ? "Max (3/3)"
+                            ? `Max (${maxFreezes}/${maxFreezes})`
                             : rewards.balance < freezePrice
                               ? `Need ${freezePrice - rewards.balance}`
                               : `◉ ${freezePrice}`}
@@ -847,7 +859,7 @@ export default function ArenaStorePage() {
                         </div>
                         <h3 className={styles.packTitle}>{item.name}</h3>
                         <p className={styles.packDesc}>{item.description}</p>
-                        <span className={styles.wherePill}>Shown on: {perkDestination(item.kind).short}</span>
+                        <span className={styles.wherePill}>Shown on: {perkDestination(item.kind, fantasyEnabled).short}</span>
                         <div className={styles.packActions}>
                           {canPreview(item.kind) && (
                             <button
@@ -1056,7 +1068,7 @@ export default function ArenaStorePage() {
               <p className={styles.confirmSub}>
                 {pendingPurchase.kind === "streak-freeze"
                   ? "Auto-protects your Daily Check-in streak if you miss 1 day."
-                  : `Shown on: ${perkDestination(pendingPurchase.item.kind).label}`}
+                  : `Shown on: ${perkDestination(pendingPurchase.item.kind, fantasyEnabled).label}`}
               </p>
               <dl className={styles.confirmBreakdown}>
                 <div>

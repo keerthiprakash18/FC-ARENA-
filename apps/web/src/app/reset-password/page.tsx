@@ -9,21 +9,20 @@ import { apiRequest } from '@/lib/api';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const [email, setEmail] = useState(() =>
-    typeof window === 'undefined'
-      ? ''
-      : sessionStorage.getItem('fc_reset_email') ?? '',
-  );
-  const [otp, setOtp] = useState(() =>
-    typeof window === 'undefined'
-      ? ''
-      : sessionStorage.getItem('fc_reset_dev_otp') ?? '',
-  );
-  const [devOtp, setDevOtp] = useState(() =>
-    typeof window === 'undefined'
-      ? ''
-      : sessionStorage.getItem('fc_reset_dev_otp') ?? '',
-  );
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [devOtp, setDevOtp] = useState('');
+  useEffect(() => {
+    try {
+      const savedEmail = sessionStorage.getItem('fc_reset_email') ?? '';
+      const savedDevOtp = sessionStorage.getItem('fc_reset_dev_otp') ?? '';
+      if (savedEmail) setEmail(savedEmail);
+      if (savedDevOtp) {
+        setOtp(savedDevOtp);
+        setDevOtp(savedDevOtp);
+      }
+    } catch { /* Storage may be unavailable in restricted contexts. */ }
+  }, []);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -92,9 +91,11 @@ export default function ResetPasswordPage() {
         }),
       });
 
-      sessionStorage.removeItem('fc_reset_email');
-      sessionStorage.removeItem('fc_reset_dev_otp');
-      sessionStorage.removeItem('fc_reset_last_request');
+      try {
+        sessionStorage.removeItem('fc_reset_email');
+        sessionStorage.removeItem('fc_reset_dev_otp');
+        sessionStorage.removeItem('fc_reset_last_request');
+      } catch { /* Storage may be unavailable in restricted contexts. */ }
 
       router.push('/login');
     } catch (err) {

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/admin-navigation';
 import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import {
   FcCrest,
   FcEmptyState,
+  FcErrorState,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
@@ -56,6 +57,8 @@ export default function AdminTeamsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [limit, setLimit] = useState(24);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const visibleTeams = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,96 +69,104 @@ export default function AdminTeamsPage() {
     });
   }, [teams, search, statusFilter]);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const leagues =
-          await authenticatedRequest<any>(
-            '/leagues/my',
-          );
+  const loadTeams = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const leagues =
+        await authenticatedRequest<any>(
+          '/leagues/my',
+        );
 
-        const adminLeagues:
-          Membership[] =
-          leagues.data.leagues.filter(
-            (
-              membership:
-                Membership,
-            ) =>
-              Boolean(
-                membership.adminRole,
-              ),
-          );
-
-        const all =
-          await Promise.all(
-            adminLeagues.map(
-              async (
-                membership,
-              ) => {
-                const tournamentResponse =
-                  await authenticatedRequest<any>(
-                    `/leagues/${membership.league.id}/tournaments`,
-                  );
-
-                const tournaments:
-                  Tournament[] =
-                  tournamentResponse
-                    .data
-                    .tournaments;
-
-                const groups =
-                  await Promise.all(
-                    tournaments.map(
-                      async (
-                        tournament,
-                      ) => {
-                        try {
-                          const response =
-                            await authenticatedRequest<any>(
-                              `/tournaments/${tournament.id}/entries`,
-                            );
-
-                          return (
-                            response
-                              .data
-                              .entries as Entry[]
-                          ).map(
-                            (
-                              entry,
-                            ) => ({
-                              ...entry,
-                              tournamentId:
-                                tournament.id,
-                              tournamentName:
-                                tournament.name,
-                              leagueName:
-                                membership
-                                  .league
-                                  .name,
-                            }),
-                          );
-                        } catch {
-                          return [];
-                        }
-                      },
-                    ),
-                  );
-
-                return groups.flat();
-              },
+      const adminLeagues:
+        Membership[] =
+        leagues.data.leagues.filter(
+          (
+            membership:
+              Membership,
+          ) =>
+            Boolean(
+              membership.adminRole,
             ),
-          );
+        );
 
-        setTeams(
-          all.flat(),
+      const all =
+        await Promise.all(
+          adminLeagues.map(
+            async (
+              membership,
+            ) => {
+              const tournamentResponse =
+                await authenticatedRequest<any>(
+                  `/leagues/${membership.league.id}/tournaments`,
+                );
+
+              const tournaments:
+                Tournament[] =
+                tournamentResponse
+                  .data
+                  .tournaments;
+
+              const groups =
+                await Promise.all(
+                  tournaments.map(
+                    async (
+                      tournament,
+                    ) => {
+                      try {
+                        const response =
+                          await authenticatedRequest<any>(
+                            `/tournaments/${tournament.id}/entries`,
+                          );
+
+                        return (
+                          response
+                            .data
+                            .entries as Entry[]
+                        ).map(
+                          (
+                            entry,
+                          ) => ({
+                            ...entry,
+                            tournamentId:
+                              tournament.id,
+                            tournamentName:
+                              tournament.name,
+                            leagueName:
+                              membership
+                                .league
+                                .name,
+                          }),
+                        );
+                      } catch {
+                        return [];
+                      }
+                    },
+                  ),
+                );
+
+              return groups.flat();
+            },
+          ),
         );
-      } catch {
-        setTeams(
-          [],
-        );
-      }
-    })();
+
+      setTeams(
+        all.flat(),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load tournament teams.',
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadTeams();
+  }, [loadTeams]);
 
   return (
     <SecondaryFeaturePage
@@ -165,7 +176,13 @@ export default function AdminTeamsPage() {
     >
       <AdminNavigation />
 
-      {teams.length === 0 ? (
+      {error ? (
+        <FcErrorState message={error} onRetry={() => void loadTeams()} busy={loading} />
+      ) : loading ? (
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
+          Loading tournament teams...
+        </FcPanel>
+      ) : teams.length === 0 ? (
         <FcEmptyState
           title="No Tournament teams"
           description="Teams are stored as Tournament entries in the current backend."
@@ -255,7 +272,7 @@ export default function AdminTeamsPage() {
                   href={
                     `/tournaments/${team.tournamentId}/teams`
                   }
-                  className="mt-4 inline-flex text-sm font-black text-sky-300"
+                  className="mt-4 inline-flex text-sm font-black text-[var(--theme-primary)]"
                 >
                   Manage in Tournament →
                 </Link>

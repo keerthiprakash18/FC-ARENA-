@@ -1948,4 +1948,21 @@ describe('Fantasy continuous weekly auto-scoring until tournament completes', ()
     );
     expect(rollingWin.allowed).toBe(false);
   });
+
+  it('blocks enforcePositions=true in SOLO mode across updateLiveRules and updatePlayerPositions', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const now = new Date('2027-01-08T10:05:00Z');
+    const contest = mkContest(now, new Date('2027-01-01T10:00:00Z'), 'ACTIVE', []);
+    contest.tournament.mode = 'SOLO';
+    contest.rules.selectionMode = 'PLAYERS';
+    const { prisma } = mkPrisma(contest, now, []);
+    const authorization = {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      assertCanManageTournamentPermission: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new FantasyService(prisma as unknown as PrismaService, authorization as unknown as AuthorizationService);
+    await expect(service.updateLiveRules('admin-1', 'c-cw', { enforcePositions: true })).rejects.toThrow(/Duo and Team/i);
+    contest.rounds[0].status = 'OPEN';
+    await expect(service.updatePlayerPositions('admin-1', 'c-cw', { assignments: [] })).rejects.toThrow(/Duo and Team/i);
+  });
 });

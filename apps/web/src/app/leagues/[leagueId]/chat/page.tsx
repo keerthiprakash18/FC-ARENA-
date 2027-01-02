@@ -52,6 +52,7 @@ export default function LeagueGroupChatPage() {
   const leagueId = String(params.leagueId);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [data, setData] = useState<LeagueChatPayload | null>(null);
+  const [loading, setLoading] = useState(true);
   const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>('connecting');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,9 +63,11 @@ export default function LeagueGroupChatPage() {
   const activeLeagueIdRef = useRef(leagueId);
   activeLeagueIdRef.current = leagueId;
   const loadAbortRef = useRef<AbortController | null>(null);
+  const readSeqRef = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const requestLeagueId = leagueId;
+    const seq = ++readSeqRef.current;
     try {
       const [me, res] = await Promise.all([
         getCurrentUser({ signal }),
@@ -73,14 +76,18 @@ export default function LeagueGroupChatPage() {
           { cache: 'no-store', signal },
         ),
       ]);
-      if (signal?.aborted || activeLeagueIdRef.current !== requestLeagueId) return;
+      if (signal?.aborted || activeLeagueIdRef.current !== requestLeagueId || seq !== readSeqRef.current) return;
       setUser(me);
       setData(res.data);
       setError('');
     } catch (err) {
       if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-      if (activeLeagueIdRef.current !== requestLeagueId) return;
+      if (activeLeagueIdRef.current !== requestLeagueId || seq !== readSeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Unable to load league group chat.');
+    } finally {
+      if (!signal?.aborted && activeLeagueIdRef.current === requestLeagueId && seq === readSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [leagueId]);
 
@@ -89,6 +96,7 @@ export default function LeagueGroupChatPage() {
     const controller = new AbortController();
     loadAbortRef.current = controller;
     setData(null);
+    setLoading(true);
     setError('');
     setNotice('');
     void load(controller.signal);
@@ -150,6 +158,7 @@ export default function LeagueGroupChatPage() {
     setBusy(true);
     setError('');
     setNotice('');
+    readSeqRef.current++;
     setData((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
     try {
       const res = await authenticatedRequest<{ success: true; data: { message: LeagueChatMessage } }>(
@@ -159,12 +168,14 @@ export default function LeagueGroupChatPage() {
           body: JSON.stringify({ body }),
         },
       );
+      readSeqRef.current++;
       setData((prev) => {
         if (!prev) return prev;
         const withoutTemp = prev.messages.filter((m) => m.id !== tempId && m.id !== res.data.message.id);
         return { ...prev, messages: [...withoutTemp, res.data.message] };
       });
     } catch (err) {
+      readSeqRef.current++;
       setData((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev));
       setDraft(body);
       setError(err instanceof Error ? err.message : 'Could not send message.');
@@ -183,6 +194,7 @@ export default function LeagueGroupChatPage() {
     });
     if (!confirmed) return;
     setBusy(true);
+    readSeqRef.current++;
     setData((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== id) } : prev));
     try {
       await authenticatedRequest(`/leagues/${encodeURIComponent(leagueId)}/chat/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -235,11 +247,27 @@ export default function LeagueGroupChatPage() {
           </span>
         </div>
         {notice ? <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-200" role="status">{notice}</p> : null}
-        {error ? <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200" role="alert">{error}</p> : null}
+        {error ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void load();
+              }}
+              className="rounded-lg border border-rose-500/35 px-2.5 py-1 text-[11px] font-bold hover:bg-rose-500/10"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         <section className="theme-card overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-elevated)]">
           <div ref={listRef} className="max-h-[420px] min-h-[220px] space-y-2.5 overflow-y-auto p-3.5 sm:p-4">
-            {data && data.messages.length === 0 ? (
+            {loading && !data ? (
+              <p className="theme-muted py-12 text-center text-xs">Loading league chat…</p>
+            ) : data && data.messages.length === 0 ? (
               <p className="theme-muted py-12 text-center text-xs">No messages yet. Say hi to your league!</p>
             ) : null}
             {(data?.messages ?? []).map((msg) => {

@@ -36,7 +36,7 @@ describe('consistent live award race positions', () => {
       playerTournamentStatistic: { findMany: vi.fn().mockResolvedValue(rows.map(row => ({ ...row,
         user: { fullName: row.userId, player: null } }))) },
     };
-    const authz: any = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+    const authz: any = { isSuperAdmin: vi.fn().mockResolvedValue(false), assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
     const service = new AchievementsService(prisma, authz);
     vi.spyOn(service as any, 'buildTournamentAwardMetrics').mockResolvedValue(rows);
     const response = await service.getTournamentAwardRaces('a', 'cup');
@@ -55,7 +55,7 @@ describe('consistent live award race positions', () => {
         ...row, user: { fullName: row.userId, player: null },
       }))) },
     };
-    const authz: any = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+    const authz: any = { isSuperAdmin: vi.fn().mockResolvedValue(false), assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
     const service = new AchievementsService(prisma, authz);
     vi.spyOn(service as any, 'buildTournamentAwardMetrics').mockResolvedValue(rows);
     const response = await service.getTournamentAwardRaces('member', 'cup');

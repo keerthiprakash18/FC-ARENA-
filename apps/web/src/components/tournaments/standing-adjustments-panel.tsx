@@ -345,7 +345,7 @@ export function StandingAdjustmentsPanel({
               placeholder="e.g. Late lineup submission / rule violation"
               value={reason}
               onChange={e => setReason(e.target.value)}
-              className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] px-3 text-sm"
+              className="theme-text min-h-11 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-background)] px-3 text-sm"
             />
           </label>
 
@@ -423,7 +423,7 @@ export function StandingAdjustmentsPanel({
                         placeholder="Revocation reason"
                         value={revokeNote}
                         onChange={e => setRevokeNote(e.target.value)}
-                        className="theme-text min-h-9 flex-1 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-xs sm:w-48"
+                        className="theme-text min-h-9 flex-1 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-background)] px-2.5 text-xs sm:w-48"
                       />
                       <button
                         type="button"

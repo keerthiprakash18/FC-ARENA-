@@ -90,10 +90,26 @@ export async function assertUclFirstLegMutable(tx: any, fixture: Fixture) {
   if (!isUclLeg(fixture) || fixture.matchday !== 1) return;
   const second = await tx.fixture.findFirst({
     where: { tournamentId: fixture.tournamentId, phase: 'PLAYOFF', roundNumber: fixture.roundNumber, bracketPosition: fixture.bracketPosition, matchday: 2 },
-    include: { match: true },
+    include: {
+      match: {
+        include: {
+          resultSubmissions: {
+            where: { status: 'PENDING_VERIFICATION' },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+    },
   });
-  if (second?.match && (second.match.confirmedResultSubmissionId ||
-    !['UNSCHEDULED', 'SCHEDULED'].includes(second.match.status))) {
+  if (
+    second?.match &&
+    (second.match.confirmedResultSubmissionId ||
+      !['UNSCHEDULED', 'SCHEDULED'].includes(second.match.status) ||
+      (second.match.resultSubmissions?.length ?? 0) > 0 ||
+      Boolean(second.match.homeReadyAt) ||
+      Boolean(second.match.awayReadyAt))
+  ) {
     throw new ConflictException({ success: false, data: null, error: {
       code: 'UCL_RETURN_LEG_STARTED', message: 'Reverse the return-leg result and clear its match state before changing the first leg.',
     } });

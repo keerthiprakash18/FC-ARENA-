@@ -480,7 +480,14 @@ export class FcMobileService {
       await this.prisma.fcMobileReminder.delete({ where: { itemId_userId: { itemId, userId } } });
       return { success: true, data: { itemId, reminded: false }, error: null };
     }
-    await this.prisma.fcMobileReminder.create({ data: { itemId, userId } });
+    try {
+      await this.prisma.fcMobileReminder.create({ data: { itemId, userId } });
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        return { success: true, data: { itemId, reminded: true }, error: null };
+      }
+      throw error;
+    }
     return { success: true, data: { itemId, reminded: true }, error: null };
   }
 

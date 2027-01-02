@@ -52,6 +52,22 @@ const adminItems = [
 
 const superAdminItems = [
   [
+    'Community',
+    '/admin/community',
+  ],
+  [
+    'Safety Reports',
+    '/admin/safety-reports',
+  ],
+  [
+    'Events',
+    '/admin/events',
+  ],
+  [
+    'Event Cup',
+    '/admin/event-cup',
+  ],
+  [
     'System',
     '/admin/system',
   ],

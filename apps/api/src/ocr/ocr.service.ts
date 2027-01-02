@@ -1,4 +1,4 @@
-import { assertImageFormat } from '../security/image-format.js';
+import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import { assertUclReturnLegReady } from '../results/ucl-ties.js';
 import {
   BadRequestException,
@@ -190,13 +190,27 @@ export class OcrService
       });
     }
 
-    if (match.status === 'CANCELLED') {
+    if (match.tournament?.duoAggregateEnabled) {
+      throw new ConflictException({
+        success: false,
+        data: null,
+        error: {
+          code: 'OCR_DUO_AGGREGATE_UNSUPPORTED',
+          message: 'OCR screenshot upload is not supported for aggregate Duo/Team matches. Record each game score manually.',
+        },
+      });
+    }
+
+    if (!['UNSCHEDULED', 'SCHEDULED', 'LIVE'].includes(match.status)) {
       throw new ConflictException({
         success: false,
         data: null,
         error: {
           code: 'MATCH_NOT_OPEN_FOR_RESULT',
-          message: 'Cancelled matches cannot accept result screenshots.',
+          message:
+            match.status === 'CANCELLED'
+              ? 'Cancelled matches cannot accept result screenshots.'
+              : 'This match is not currently open for result screenshots.',
         },
       });
     }
@@ -243,9 +257,11 @@ export class OcrService
         'image/webp',
       ]);
 
+    const normalizedMimeType = normalizeImageMime(file.mimetype);
+
     if (
       !allowedMimeTypes.has(
-        file.mimetype,
+        normalizedMimeType,
       )
     ) {
       throw new BadRequestException({
@@ -269,7 +285,7 @@ export class OcrService
         await sharp(
           file.buffer,
         ).metadata();
-      assertImageFormat(file.mimetype, metadata.format);
+      assertImageFormat(normalizedMimeType, metadata.format);
     } catch {
       throw new BadRequestException({
         success: false,
@@ -326,7 +342,7 @@ export class OcrService
 
     const extension =
       this.extensionForMimeType(
-        file.mimetype,
+        normalizedMimeType,
       );
 
     const root =
@@ -368,7 +384,7 @@ export class OcrService
       matchId,
       submittedByUserId: userId,
       imagePath,
-      mimeType: file.mimetype,
+      mimeType: normalizedMimeType,
       fileSize: file.size,
       width,
       height,
@@ -410,6 +426,7 @@ export class OcrService
       );
     } catch {
       const message = 'Screenshot processing is temporarily unavailable. Please retry or enter the result manually.';
+      await unlink(imagePath).catch(() => undefined);
       await this.prisma.ocrExtraction.update({
         where: { id: extraction.id },
         data: { status: 'FAILED', failureReason: message, processedAt: new Date() },

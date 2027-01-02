@@ -87,10 +87,12 @@ export default function RegisterPage() {
         body: JSON.stringify(payload),
       });
 
-      sessionStorage.setItem(
-        'fc_auth_registration_notice',
-        result.data.message,
-      );
+      try {
+        sessionStorage.setItem(
+          'fc_auth_registration_notice',
+          result.data.message,
+        );
+      } catch { /* Storage may be unavailable in restricted contexts. */ }
 
       router.push(`/login${leagueInviteQuery(window.location.search)}`);
     } catch (err) {

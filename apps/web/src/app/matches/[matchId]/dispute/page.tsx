@@ -38,6 +38,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { safeHttpUrl } from '@/lib/safe-url';
 
 interface Dispute {
   id: string;
@@ -512,18 +513,19 @@ export default function MatchDisputePage() {
                       }
                     </p>
 
-                    {dispute.evidenceUrl ? (
-                      <a
-                        href={
-                          dispute.evidenceUrl
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="theme-text-link mt-3 inline-flex text-sm font-semibold"
-                      >
-                        Open evidence ↗
-                      </a>
-                    ) : null}
+                    {(() => {
+                      const safeUrl = safeHttpUrl(dispute.evidenceUrl);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="theme-text-link mt-3 inline-flex text-sm font-semibold"
+                        >
+                          Open evidence ↗
+                        </a>
+                      ) : null;
+                    })()}
 
                     {dispute.resolutionNote ? (
                       <div className="theme-soft-accent mt-4 rounded-xl border p-4">

@@ -21,11 +21,14 @@ import {
 } from '@/components/app/app-shell';
 import {
   FcCrest,
+  FcErrorState,
   FcLoadingScreen,
   FcPanel,
   FcStatCard,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
+import { ApiError } from '@/lib/api';
+import { safeHttpUrl } from '@/lib/safe-url';
 import {
   authenticatedRequest,
   authenticatedUpload,
@@ -466,27 +469,36 @@ export default function LeagueWarDetailPage() {
     );
   }
 
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
   useEffect(() => {
+    let active = true;
+    setError('');
     void getCurrentUser()
       .then(
         (
           current,
         ) => {
+          if (!active) return;
           setUser(
             current,
           );
           return load();
         },
       )
-      .catch(
-        () =>
-          router.replace(
-            '/login',
-          ),
-      );
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Unable to load League War.');
+      });
+    return () => { active = false; };
   }, [
     router,
     warId,
+    loadAttempt,
   ]);
 
   useEffect(() => {
@@ -1036,10 +1048,18 @@ export default function LeagueWarDetailPage() {
     );
   }
 
-  if (
-    !user ||
-    !war
-  ) {
+  if (!user || !war) {
+    if (error) {
+      return (
+        <AppShell currentUser={user ?? undefined}>
+          <FcErrorState
+            title="League War unavailable"
+            message={error}
+            onRetry={() => setLoadAttempt((value) => value + 1)}
+          />
+        </AppShell>
+      );
+    }
     return (
       <FcLoadingScreen label="Loading League War..." />
     );
@@ -2268,18 +2288,19 @@ export default function LeagueWarDetailPage() {
                             Waiting for opponent confirmation
                           </p>
 
-                          {match.proofUrl ? (
-                            <a
-                              href={
-                                match.proofUrl
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                              className="mt-2 inline-block text-[11px] font-black text-[var(--theme-primary)] underline"
-                            >
-                              View Match Proof ↗
-                            </a>
-                          ) : null}
+                          {(() => {
+                            const safeProofUrl = safeHttpUrl(match.proofUrl);
+                            return safeProofUrl ? (
+                              <a
+                                href={safeProofUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-block text-[11px] font-black text-[var(--theme-primary)] underline"
+                              >
+                                View Match Proof ↗
+                              </a>
+                            ) : null;
+                          })()}
 
                           {match.permissions
                             .canConfirm ? (
@@ -2379,18 +2400,19 @@ export default function LeagueWarDetailPage() {
                             </span>
                           ) : null}
 
-                          {match.proofUrl ? (
-                            <a
-                              href={
-                                match.proofUrl
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[var(--theme-primary)] underline"
-                            >
-                              Proof ↗
-                            </a>
-                          ) : null}
+                          {(() => {
+                            const safeProofUrl = safeHttpUrl(match.proofUrl);
+                            return safeProofUrl ? (
+                              <a
+                                href={safeProofUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[var(--theme-primary)] underline"
+                              >
+                                Proof ↗
+                              </a>
+                            ) : null;
+                          })()}
                         </div>
                       ) : null}
                     </FcPanel>

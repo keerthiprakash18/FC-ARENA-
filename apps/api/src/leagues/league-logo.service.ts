@@ -1,12 +1,16 @@
-import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
 import { PrismaService } from '../database/prisma.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { assertImageFormat, normalizeImageMime } from '../security/image-format.js';
 import { destroyCloudinaryImage, resolveCloudinaryConfig, uploadCloudinaryImage } from '../security/cloudinary.helper.js';
 
 @Injectable()
 export class LeagueLogoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authorization: AuthorizationService,
+  ) {}
 
   async uploadLogo(userId: string, leagueId: string, file: Express.Multer.File) {
     await this.assertAdmin(userId, leagueId);
@@ -130,7 +134,6 @@ export class LeagueLogoService {
       select: {
         id: true,
         logoUrl: true,
-        admins: { where: { userId }, select: { id: true } },
       },
     });
 
@@ -142,13 +145,7 @@ export class LeagueLogoService {
       });
     }
 
-    if (league.admins.length === 0) {
-      throw new ForbiddenException({
-        success: false,
-        data: null,
-        error: { code: 'LEAGUE_ADMIN_REQUIRED', message: 'Only League admins can change the League logo.' },
-      });
-    }
+    await this.authorization.assertLeaguePermission(userId, leagueId, 'MANAGE_SETTINGS');
 
     return league;
   }

@@ -503,101 +503,95 @@ export class TournamentFixturePreviewService {
       PublishFixturePreviewDto = {},
     transaction?: Prisma.TransactionClient,
   ) {
-    const db = transaction ?? this.prisma;
-    const tournament =
-      await this.getAdminTournament(
-        userId,
-        tournamentId,
-        db,
-      );
-
-    this.assertDraft(
-      tournament.status,
-    );
-
-    if (
-      dto.groupId
-    ) {
-      await this.assertGroupBelongsToTournament(
-        tournamentId,
-        dto.groupId,
-      );
-    }
-
-    const fixtures =
-      await db.fixture.findMany({
-        where: {
-          tournamentId,
-
-          ...(dto.groupId
-            ? {
-                groupId:
-                  dto.groupId,
-              }
-            : {}),
-
-          publishedAt:
-            null,
-        },
-
-        orderBy: [
-          {
-            roundNumber:
-              'asc',
-          },
-          {
-            bracketPosition:
-              'asc',
-          },
-        ],
-      });
-
-    if (
-      fixtures.length ===
-      0
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'NO_FIXTURES_TO_PUBLISH',
-
-          message:
-            'Generate or manually add fixtures before continuing.',
-        },
-      });
-    }
-
-    if (tournament.groupMode === 'MULTIPLE_GROUPS' &&
-      !['ELITE_CUP', 'UCL_CUP', 'SINGLE_ELIMINATION'].includes(tournament.competitionFormat)) {
-      const [groups, approvedTotal] = await Promise.all([
-        db.tournamentGroup.findMany({
-          where: { tournamentId },
-          select: { id: true, name: true, registrations: {
-            where: { status: 'APPROVED' }, select: { id: true },
-          } },
-        }),
-        db.tournamentRegistration.count({ where: { tournamentId, status: 'APPROVED' } }),
-      ]);
-      assertBalancedGroups(groups, approvedTotal);
-    }
-
-    await this.validateFixtureSet(
+    // Pre-check authorization before entering the serializable transaction.
+    await this.getAdminTournament(
+      userId,
       tournamentId,
-      fixtures,
-      tournament.legType,
-      tournament.competitionFormat,
-      dto.registrationIds,
-      dto.groupId,
-      db,
+      transaction ?? this.prisma,
     );
-
-    const publishedAt =
-      new Date();
 
     const publish = async (tx: Prisma.TransactionClient) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        }
+
+        const tournament =
+          await this.getAdminTournament(
+            userId,
+            tournamentId,
+            tx,
+          );
+
+        this.assertDraft(
+          tournament.status,
+        );
+
+        if (dto.groupId) {
+          await this.assertGroupBelongsToTournament(
+            tournamentId,
+            dto.groupId,
+            tx,
+          );
+        }
+
+        const fixtures =
+          await tx.fixture.findMany({
+            where: {
+              tournamentId,
+              ...(dto.groupId ? { groupId: dto.groupId } : {}),
+              publishedAt: null,
+            },
+            orderBy: [
+              { roundNumber: 'asc' },
+              { bracketPosition: 'asc' },
+            ],
+          });
+
+        if (fixtures.length === 0) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'NO_FIXTURES_TO_PUBLISH',
+              message: 'Generate or manually add fixtures before continuing.',
+            },
+          });
+        }
+
+        if (
+          tournament.groupMode === 'MULTIPLE_GROUPS' &&
+          !['ELITE_CUP', 'UCL_CUP', 'SINGLE_ELIMINATION'].includes(tournament.competitionFormat)
+        ) {
+          const [groups, approvedTotal] = await Promise.all([
+            tx.tournamentGroup.findMany({
+              where: { tournamentId },
+              select: {
+                id: true,
+                name: true,
+                registrations: {
+                  where: { status: 'APPROVED' },
+                  select: { id: true },
+                },
+              },
+            }),
+            tx.tournamentRegistration.count({ where: { tournamentId, status: 'APPROVED' } }),
+          ]);
+          assertBalancedGroups(groups, approvedTotal);
+        }
+
+        await this.validateFixtureSet(
+          tournamentId,
+          fixtures,
+          tournament.legType,
+          tournament.competitionFormat,
+          dto.registrationIds,
+          dto.groupId,
+          tx,
+        );
+
+        const publishedAt =
+          new Date();
+
         for (
           const fixture
           of fixtures
@@ -804,10 +798,16 @@ export class TournamentFixturePreviewService {
                 }),
           },
         });
+
+        return fixtures.length;
     };
+    let publishedCount: number;
     try {
-      if (transaction) await publish(transaction);
-      else await this.prisma.$transaction(publish);
+      publishedCount = transaction
+        ? await publish(transaction)
+        : await this.prisma.$transactionWithRetry(publish, {
+            isolationLevel: 'Serializable',
+          });
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       if (
@@ -834,11 +834,11 @@ export class TournamentFixturePreviewService {
       data: {
         message:
           dto.groupId
-            ? `${fixtures.length} Group fixture(s) saved.`
-            : `${fixtures.length} fixture(s) published.`,
+            ? `${publishedCount} Group fixture(s) saved.`
+            : `${publishedCount} fixture(s) published.`,
 
         fixtures:
-          fixtures.length,
+          publishedCount,
 
         scope:
           dto.groupId
@@ -1073,10 +1073,11 @@ export class TournamentFixturePreviewService {
     }
 
     const expectedPerPair =
-      legType ===
-      'HOME_AWAY'
-        ? 2
-        : 1;
+      competitionFormat === 'ELITE_CUP'
+        ? 1
+        : legType === 'HOME_AWAY'
+          ? 2
+          : 1;
 
     for (
       const count
@@ -1112,7 +1113,7 @@ export class TournamentFixturePreviewService {
         db,
       );
 
-    if (competitionFormat === 'UCL_CUP') {
+    if (competitionFormat === 'UCL_CUP' || competitionFormat === 'ELITE_CUP') {
       const expectedParticipantIds = new Set(
         Array.from(expectedParticipants.values()).flat(),
       );
@@ -1123,11 +1124,52 @@ export class TournamentFixturePreviewService {
             success: false,
             data: null,
             error: {
-              code: 'INCOMPLETE_UCL_LEAGUE_PHASE',
+              code:
+                competitionFormat === 'ELITE_CUP'
+                  ? 'INCOMPLETE_ELITE_CUP_LEAGUE_PHASE'
+                  : 'INCOMPLETE_UCL_LEAGUE_PHASE',
               message:
-                'Every approved participant must appear in the UCL Cup league phase.',
+                competitionFormat === 'ELITE_CUP'
+                  ? 'Every approved participant must appear in the Elite Cup league phase.'
+                  : 'Every approved participant must appear in the UCL Cup league phase.',
             },
           });
+        }
+      }
+
+      if (competitionFormat === 'ELITE_CUP') {
+        const teamCount = expectedParticipantIds.size;
+        if (teamCount < 2) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'NOT_ENOUGH_FIXTURE_PARTICIPANTS',
+              message: 'Elite Cup requires at least two approved participants.',
+            },
+          });
+        }
+        const capped = Math.min(Math.max(1, teamCount - 1), 8);
+        const expectedMatchesPerTeam =
+          teamCount % 2 === 1 && capped % 2 === 1 ? capped + 1 : capped;
+        const counts = new Map<string, number>();
+        for (const fixture of fixtures) {
+          if (!fixture.homeRegistrationId || !fixture.awayRegistrationId) continue;
+          counts.set(fixture.homeRegistrationId, (counts.get(fixture.homeRegistrationId) ?? 0) + 1);
+          counts.set(fixture.awayRegistrationId, (counts.get(fixture.awayRegistrationId) ?? 0) + 1);
+        }
+        for (const participantId of expectedParticipantIds) {
+          const matchCount = counts.get(participantId) ?? 0;
+          if (matchCount !== expectedMatchesPerTeam) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'INVALID_ELITE_CUP_MATCH_COUNTS',
+                message: `Every Elite Cup participant must have ${expectedMatchesPerTeam} scheduled match(es) (found ${matchCount}).`,
+              },
+            });
+          }
         }
       }
 
@@ -1624,9 +1666,10 @@ export class TournamentFixturePreviewService {
 
     groupId:
       string,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const group =
-      await this.prisma.tournamentGroup.findUnique({
+      await db.tournamentGroup.findUnique({
         where: {
           id:
             groupId,

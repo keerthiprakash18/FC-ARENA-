@@ -731,6 +731,7 @@ export class AchievementsService {
       void Promise.all([
         this.cache.delByPrefix('awards:live-races:v1:'),
         this.cache.delByPrefix('experience:v1:me:'),
+        this.cache.delByPrefix('ballon:v1:'),
       ]).catch(() => {});
     }
     return this.getTournamentAchievements(
@@ -769,10 +770,12 @@ export class AchievementsService {
       throw this.tournamentNotFound();
     }
 
-    await this.assertLeagueMember(
-      userId,
-      tournament.leagueId,
-    );
+    if (!(await this.authorization.isSuperAdmin(userId))) {
+      await this.assertLeagueMember(
+        userId,
+        tournament.leagueId,
+      );
+    }
     await this.authorization.assertCanAccessTournamentVisibility(
       userId,
       tournament,
@@ -1194,10 +1197,12 @@ export class AchievementsService {
       throw this.tournamentNotFound();
     }
 
-    await this.assertLeagueMember(
-      userId,
-      tournament.leagueId,
-    );
+    if (!(await this.authorization.isSuperAdmin(userId))) {
+      await this.assertLeagueMember(
+        userId,
+        tournament.leagueId,
+      );
+    }
     await this.authorization.assertCanAccessTournamentVisibility(
       userId,
       tournament,
@@ -1283,18 +1288,18 @@ export class AchievementsService {
         },
       });
 
+    const policy = completionPlacementPolicy(
+      tournament,
+      groupCount,
+      playoffFixtureCount,
+    );
+
     const placement =
-      (
-        groupCount >
-          0 &&
-        playoffFixtureCount >
-          0
-      ) ||
-      tournament.format ===
-        'KNOCKOUT'
+      policy.source === 'KNOCKOUT'
         ? await this.getKnockoutPlacement(
             this.prisma,
             tournamentId,
+            policy.filterToPlayoffs,
           )
         : await this.getRoundRobinPlacement(
             this.prisma,
@@ -1670,11 +1675,25 @@ export class AchievementsService {
       finalFixture.match
         .confirmedResult;
 
-    if (
-      result.homeScore ===
-      result.awayScore &&
-      (result.homePenaltyScore == null || result.awayPenaltyScore == null || result.homePenaltyScore === result.awayPenaltyScore)
-    ) {
+    const finalFirstLeg =
+      isUclLeg(finalFixture) && finalFixture.matchday === 2
+        ? fixtures.find((first: any) =>
+            first.phase === finalFixture.phase &&
+            first.roundNumber === finalFixture.roundNumber &&
+            first.bracketPosition === finalFixture.bracketPosition &&
+            first.matchday === 1,
+          )?.match?.confirmedResult
+        : undefined;
+
+    let winnerId: string;
+    try {
+      winnerId = resolveAggregateWinner(
+        finalFixture.homeRegistration.id,
+        finalFixture.awayRegistration.id,
+        result,
+        finalFirstLeg,
+      );
+    } catch {
       throw new ConflictException({
         success: false,
         data: null,
@@ -1687,8 +1706,6 @@ export class AchievementsService {
         },
       });
     }
-
-    const winnerId = resolveAggregateWinner(finalFixture.homeRegistration.id, finalFixture.awayRegistration.id, result);
     const champion =
       winnerId === finalFixture.homeRegistration.id
         ? finalFixture
@@ -2499,6 +2516,9 @@ export class AchievementsService {
               ? 1
               : normalizedRound.includes(
                     'final',
+                  ) &&
+                  !/(3rd|third|bronze|placement|group|consolation|5th|7th|9th)/.test(
+                    normalizedRound,
                   )
                 ? 2
                 : 0;

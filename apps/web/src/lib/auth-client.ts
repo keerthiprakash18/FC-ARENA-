@@ -55,14 +55,13 @@ interface SharedRead {
 const pendingReads = new Map<string, SharedRead>();
 let myLeaguesCache: { userId: string | null; leagues: unknown[]; epoch: number; expiresAt: number } | null = null;
 
-const notificationRequests = new Map<string, Promise<unknown>>();
+const notificationRequests = new Map<string, SharedRead>();
 const notificationCaches = new Map<string, { value: unknown; expiresAt: number }>();
 const swrReadCaches = new Map<string, { value: unknown; epoch: number; expiresAt: number }>();
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => { swrReadCaches.clear(); });
-}
+let swrGeneration = 0;
+let wasOffline = false;
 let notificationGeneration = 0;
-function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; swrReadCaches.clear(); notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
+function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null; swrReadCaches.clear(); swrGeneration++; notificationGeneration++; notificationRequests.clear(); notificationCaches.clear(); }
 
 function swrTtlForPath(path: string): number {
   if (path === '/leagues/my' || path === '/awards/overview') return 15_000;
@@ -103,8 +102,12 @@ export async function getMyLeaguesCached<T = unknown[]>(userId?: string | null, 
 
 /** Clear cached SWR responses matching a path prefix after mutations (e.g. store purchase, vote). */
 export function invalidateSwrCachePrefix(prefix: string): void {
+  swrGeneration++;
   for (const key of swrReadCaches.keys()) {
     if (key.includes(prefix)) swrReadCaches.delete(key);
+  }
+  for (const key of pendingReads.keys()) {
+    if (key.includes(prefix)) pendingReads.delete(key);
   }
 }
 
@@ -279,6 +282,15 @@ export async function authenticatedRequest<T>(
   options: RequestInit = {},
 ): Promise<T> {
   if (options.signal?.aborted) throw options.signal.reason ?? new DOMException('Request cancelled.', 'AbortError');
+  if (typeof navigator !== 'undefined') {
+    if (navigator.onLine === false) {
+      wasOffline = true;
+    } else if (wasOffline) {
+      wasOffline = false;
+      swrReadCaches.clear();
+      swrGeneration++;
+    }
+  }
   const token = await waitForSession(options.signal);
 
   const method =
@@ -369,10 +381,11 @@ export async function authenticatedRequest<T>(
   ) {
     pendingReads.clear();
     swrReadCaches.clear();
+    swrGeneration++;
 
     return request()
       .finally(
-        () => { pendingReads.clear(); swrReadCaches.clear(); invalidateCurrentUser(); },
+        () => { pendingReads.clear(); swrReadCaches.clear(); swrGeneration++; invalidateCurrentUser(); },
       );
   }
 
@@ -416,9 +429,10 @@ export async function authenticatedRequest<T>(
         promise: Promise.resolve(),
       };
       const reqEpoch = sessionEpoch;
+      const reqGen = swrGeneration;
       entry.promise = request(controller ? controller.signal : undefined)
         .then((result) => {
-          if (swrTtl > 0 && reqEpoch === sessionEpoch) {
+          if (swrTtl > 0 && reqEpoch === sessionEpoch && reqGen === swrGeneration) {
             swrReadCaches.set(swrKey, { value: result, epoch: reqEpoch, expiresAt: Date.now() + swrTtl });
           }
           return result;
@@ -463,7 +477,6 @@ export async function authenticatedRequest<T>(
   }
 
   const notificationCache = notificationCaches.get(path);
-  const notificationRequest = notificationRequests.get(path);
 
   if (
     notificationCache &&
@@ -475,51 +488,68 @@ export async function authenticatedRequest<T>(
       .value as T;
   }
 
-  if (
-    notificationRequest
-  ) {
-    return notificationRequest as
-      Promise<T>;
+  const callerSignal = options.signal;
+  if (callerSignal?.aborted) {
+    throw callerSignal.reason ?? new DOMException('Request cancelled.', 'AbortError');
   }
 
-  const generation =
-    notificationGeneration;
+  let notificationJob = notificationRequests.get(path);
+  if (!notificationJob) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const entry: SharedRead = {
+      controller,
+      subscribers: 0,
+      settled: false,
+      promise: Promise.resolve(),
+    };
+    const generation = notificationGeneration;
+    entry.promise = request(controller ? controller.signal : undefined)
+      .then((value) => {
+        if (generation === notificationGeneration) {
+          notificationCaches.set(path, {
+            value,
+            expiresAt: Date.now() + 10_000,
+          });
+        }
+        return value;
+      })
+      .finally(() => {
+        entry.settled = true;
+        if (notificationRequests.get(path) === entry) {
+          notificationRequests.delete(path);
+        }
+      });
+    notificationRequests.set(path, entry);
+    notificationJob = entry;
+  }
 
-  const pending =
-    request()
-      .then(
-        (
-          value,
-        ) => {
-          if (
-            generation ===
-            notificationGeneration
-          ) {
-            notificationCaches.set(path, {
-              value,
-              expiresAt:
-                Date.now() +
-                10_000,
-            });
-          }
+  notificationJob.subscribers++;
+  if (!callerSignal) {
+    return (notificationJob.promise as Promise<T>).finally(() => {
+      notificationJob.subscribers--;
+    });
+  }
 
-          return value;
-        },
-      )
-      .finally(
-        () => {
-          if (
-            notificationRequests.get(path) ===
-            pending
-          ) {
-            notificationRequests.delete(path);
-          }
-        },
-      );
-
-  notificationRequests.set(path, pending);
-
-  return pending;
+  return new Promise<T>((resolve, reject) => {
+    let finished = false;
+    const finish = (failed: boolean, err: unknown, value?: T) => {
+      if (finished) return;
+      finished = true;
+      callerSignal.removeEventListener('abort', cancel);
+      notificationJob.subscribers--;
+      if (!notificationJob.settled && notificationJob.subscribers === 0) {
+        if (notificationRequests.get(path) === notificationJob) {
+          notificationRequests.delete(path);
+        }
+        notificationJob.controller?.abort(err);
+      }
+      if (failed) reject(err); else resolve(value!);
+    };
+    const cancel = () => finish(true, callerSignal.reason ?? new DOMException('Request cancelled.', 'AbortError'));
+    callerSignal.addEventListener('abort', cancel, { once: true });
+    notificationJob.promise.then(value => finish(false, null, value as T), err => finish(true, err));
+    if (callerSignal.aborted) cancel();
+  });
 }
 
 class UploadRequestError
@@ -618,6 +648,8 @@ function sendUpload<T>(
           );
         };
 
+      xhr.upload.onload = clearStall;
+
       xhr.onerror =
         () => {
           clearStall();
@@ -713,6 +745,7 @@ export async function authenticatedUpload<T>(
 ): Promise<T> {
   invalidateCurrentUser();
   swrReadCaches.clear();
+  swrGeneration++;
   pendingReads.clear();
   let token =
     await refreshAccessToken();
@@ -754,7 +787,7 @@ export async function authenticatedUpload<T>(
       token,
       onProgress,
     );
-  } finally { invalidateCurrentUser(); }
+  } finally { swrGeneration++; invalidateCurrentUser(); }
 }
 
 export type RealtimeConnectionState =
@@ -784,6 +817,7 @@ export function subscribeAuthenticatedEvents(
     if (milliseconds !== undefined) timer = window.setTimeout(finish, milliseconds);
   });
   const interrupted = () => { reconnectRequested = true; attempt?.abort(); retryDelay = 1_000; wake?.(); };
+  const handleOnline = () => { swrReadCaches.clear(); swrGeneration++; interrupted(); };
   const state = (value: RealtimeConnectionState) => { if (!stopped || value === 'disconnected') onState?.(value); };
   async function bounded<T>(work: () => Promise<T>, milliseconds: number, controller: AbortController): Promise<T> {
     if (controller.signal.aborted) throw controller.signal.reason;
@@ -798,7 +832,7 @@ export function subscribeAuthenticatedEvents(
     finally { if (timer !== undefined) window.clearTimeout(timer); controller.signal.removeEventListener('abort', cancel); }
   }
   const cleanup = () => {
-    window.removeEventListener('online', interrupted); window.removeEventListener('offline', interrupted);
+    window.removeEventListener('online', handleOnline); window.removeEventListener('offline', interrupted);
     document.removeEventListener('visibilitychange', interrupted);
   };
   async function connect() {
@@ -858,7 +892,10 @@ export function subscribeAuthenticatedEvents(
           if ((error as { status?: number } | null)?.status === 401 || (error as { status?: number } | null)?.status === 403) terminal = true;
         } finally {
           controller.abort();
-          if (reader) { void reader.cancel().catch(() => {}); reader.releaseLock(); }
+          if (reader) {
+            void reader.cancel().catch(() => {});
+            try { reader.releaseLock(); } catch { /* Already released or stream errored. */ }
+          }
           if (attempt === controller) attempt = null;
         }
         if (stopped || terminal) break;
@@ -870,7 +907,7 @@ export function subscribeAuthenticatedEvents(
       }
     } finally { cleanup(); state('disconnected'); }
   }
-  window.addEventListener('online', interrupted); window.addEventListener('offline', interrupted);
+  window.addEventListener('online', handleOnline); window.addEventListener('offline', interrupted);
   document.addEventListener('visibilitychange', interrupted);
   void connect();
   return () => { stopped = true; attempt?.abort(); wake?.(); cleanup(); state('disconnected'); };
@@ -943,7 +980,7 @@ export async function logoutCurrentUser(): Promise<void> {
       document.documentElement
         .dataset
         .theme =
-        'classic-blue';
+        'luxury-gold';
     }
   }
 }

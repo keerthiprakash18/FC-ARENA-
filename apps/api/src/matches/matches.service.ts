@@ -463,15 +463,18 @@ export class MatchesService {
     if (!match) throw new NotFoundException({ success: false, data: null, error: {
       code: 'MATCH_NOT_FOUND', message: 'Match could not be found.',
     } });
-    const member = await this.prisma.leagueMember.findUnique({
-      where: { leagueId_userId: { leagueId: match.tournament.leagueId, userId } }, select: { id: true },
-    });
-    if (!member) throw new ForbiddenException({ success: false, data: null, error: {
-      code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a League member to access this Match Room.',
-    } });
-    if (match.tournament.visibility === 'PRIVATE') {
-      const auth = this.authorization ?? new AuthorizationService(this.prisma);
-      await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
+    const isSuperAdmin = await this.checkIsSuperAdmin(userId);
+    if (!isSuperAdmin) {
+      const member = await this.prisma.leagueMember.findUnique({
+        where: { leagueId_userId: { leagueId: match.tournament.leagueId, userId } }, select: { id: true },
+      });
+      if (!member) throw new ForbiddenException({ success: false, data: null, error: {
+        code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'You must be a League member to access this Match Room.',
+      } });
+      if (match.tournament.visibility === 'PRIVATE') {
+        const auth = this.authorization ?? new AuthorizationService(this.prisma);
+        await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
+      }
     }
   }
 
@@ -811,50 +814,82 @@ export class MatchesService {
       });
     }
 
-    const membership =
-      await this.prisma.leagueMember.findUnique({
-        where: {
-          leagueId_userId: {
-            leagueId:
-              match.tournament
-                .leagueId,
+    const isSuperAdmin = await this.checkIsSuperAdmin(userId);
+    if (!isSuperAdmin) {
+      const membership =
+        await this.prisma.leagueMember.findUnique({
+          where: {
+            leagueId_userId: {
+              leagueId:
+                match.tournament
+                  .leagueId,
 
-            userId,
+              userId,
+            },
           },
-        },
-      });
+        });
 
-    if (!membership) {
-      throw new ForbiddenException({
-        success: false,
-        data: null,
-        error: {
-          code:
-            'LEAGUE_MEMBERSHIP_REQUIRED',
+      if (!membership) {
+        throw new ForbiddenException({
+          success: false,
+          data: null,
+          error: {
+            code:
+              'LEAGUE_MEMBERSHIP_REQUIRED',
 
-          message:
-            'You must be a League member to access this Match Room.',
-        },
-      });
+            message:
+              'You must be a League member to access this Match Room.',
+          },
+        });
+      }
+
+      if (match.tournament.visibility === 'PRIVATE') {
+        const auth = this.authorization ?? new AuthorizationService(this.prisma);
+        await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
+      }
     }
 
-    if (match.tournament.visibility === 'PRIVATE') {
-      const auth = this.authorization ?? new AuthorizationService(this.prisma);
-      await auth.assertCanAccessTournamentVisibility(userId, match.tournament);
-    }
-
-    const admin =
-      await this.prisma.leagueAdmin.findUnique({
-        where: {
-          leagueId_userId: {
-            leagueId:
-              match.tournament
-                .leagueId,
-
-            userId,
+    let admin: boolean;
+    if (isSuperAdmin) {
+      admin = true;
+    } else if (
+      typeof this.authorization?.canVerifyResult === 'function' &&
+      typeof this.authorization?.canManageTournament === 'function'
+    ) {
+      const [canVerify, canManage] = await Promise.all([
+        this.authorization.canVerifyResult(userId, matchId),
+        this.authorization.canManageTournament(userId, match.tournamentId),
+      ]);
+      admin = canVerify || canManage;
+    } else {
+      let isEventCup = false;
+      if (typeof this.prisma.eventCampaign?.findUnique === 'function') {
+        try {
+          isEventCup = Boolean(
+            await this.prisma.eventCampaign.findUnique({
+              where: { tournamentId: match.tournamentId },
+              select: { id: true },
+            }),
+          );
+        } catch (error) {
+          const record = error as { code?: unknown; meta?: { code?: unknown } } | null;
+          if (record?.code !== 'P2021' && record?.meta?.code !== '42P01') throw error;
+        }
+      }
+      if (isEventCup) {
+        admin = false;
+      } else {
+        const leagueAdmin = await this.prisma.leagueAdmin.findUnique({
+          where: {
+            leagueId_userId: {
+              leagueId: match.tournament.leagueId,
+              userId,
+            },
           },
-        },
-      });
+        });
+        admin = Boolean(leagueAdmin);
+      }
+    }
 
     const homeUserIds =
       match.fixture
@@ -900,6 +935,20 @@ export class MatchesService {
         participantSide !==
         null,
     };
+  }
+
+  private async checkIsSuperAdmin(userId: string): Promise<boolean> {
+    if (typeof this.authorization?.isSuperAdmin === 'function') {
+      return this.authorization.isSuperAdmin(userId);
+    }
+    if (typeof this.prisma.user?.findUnique === 'function') {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+      return user?.role === 'SUPER_ADMIN';
+    }
+    return false;
   }
 
   private mapEntry(

@@ -600,4 +600,21 @@ describe('BallonService rules', () => {
     const service = new BallonService(prisma);
     await expect(service.getRankings('viewer', 'season-err', 'all')).rejects.toThrow('DB connection lost');
   });
+
+  it('skips global snapshot writes when a season includes PRIVATE tournaments and requires explicit admin permissions in assertCanManageScope', async () => {
+    const prisma = basePrisma() as any;
+    prisma.tournament.findMany.mockResolvedValue([{ id: 't-priv', leagueId: 'l1', visibility: 'PRIVATE', mode: 'SOLO' }]);
+    const service = new BallonService(prisma);
+    const snapSpy = vi.spyOn(service as any, 'captureDailySnapshot').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'computeRankings').mockResolvedValue({ tournaments: [], rows: [] });
+    vi.spyOn(service as any, 'previousPositions').mockResolvedValue(new Map());
+    await (service as any).getRankingsData({ id: 's1', status: 'LIVE', rankingLimit: 20, eligibleTournamentIds: ['t-priv'], eligibleLeagueIds: [] }, 10, undefined, 'viewer');
+    expect(snapSpy).not.toHaveBeenCalled();
+
+    // Bare leagueAdmin row with no management permission or OWNER role must be rejected.
+    prisma.user.findUnique.mockResolvedValue({ role: 'USER', status: 'ACTIVE' });
+    prisma.league.findMany = vi.fn().mockResolvedValue([{ id: 'l1', creatorUserId: 'someone-else' }]);
+    prisma.leagueAdmin.findMany.mockResolvedValue([{ leagueId: 'l1', role: 'ADMIN', permissions: ['VIEW_REPORTS'] }]);
+    await expect((service as any).assertCanManageScope('viewer', ['l1'], [])).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });

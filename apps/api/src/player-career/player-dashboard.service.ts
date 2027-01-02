@@ -124,7 +124,13 @@ export class PlayerDashboardService {
         orderBy: [{ scheduledAt: 'desc' }, { sequence: 'desc' }, { id: 'asc' }],
       }),
       this.prisma.fixture.findMany({
-        where: { ...where, AND: [...where.AND as Prisma.FixtureWhereInput[], { match: { status: 'LIVE' } }] },
+        where: {
+          ...where,
+          AND: [
+            ...(where.AND as Prisma.FixtureWhereInput[]),
+            { OR: [{ status: 'LIVE' }, { match: { status: 'LIVE' } }] },
+          ],
+        },
         select,
         take: 10,
         orderBy: [{ scheduledAt: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],

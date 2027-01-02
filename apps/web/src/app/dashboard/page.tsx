@@ -480,15 +480,16 @@ export default function DashboardPage() {
   } | null>(null);
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    const interval = window.setInterval(() => setNowMs(Date.now()), 5 * 60_000);
     return () => window.clearInterval(interval);
   }, []);
 
   useEffect(() => {
     if (!user?.id) return;
     let active = true;
+    const controller = new AbortController();
     const loadCosmetics = () => {
-      authenticatedRequest<{ data?: { cosmetics?: { badge?: string | null; title?: string | null } } }>('/experience/me')
+      authenticatedRequest<{ data?: { cosmetics?: { badge?: string | null; title?: string | null } } }>('/experience/me', { signal: controller.signal })
         .then((res) => {
           if (!active) return;
           const c = res.data?.cosmetics;
@@ -500,6 +501,7 @@ export default function DashboardPage() {
     window.addEventListener('fc-arena:cosmetics-changed', loadCosmetics);
     return () => {
       active = false;
+      controller.abort();
       window.removeEventListener('fc-arena:cosmetics-changed', loadCosmetics);
     };
   }, [user?.id]);
@@ -532,7 +534,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.id) return;
     let lastRefreshAt = Date.now();
-    const minimumGapMs = 15_000;
+    const minimumGapMs = 4_000;
     const refresh = () => {
       if (navigator.onLine === false || document.visibilityState === 'hidden') return;
       const current = Date.now();
@@ -639,7 +641,11 @@ export default function DashboardPage() {
       return [];
     }
 
-    const scopedFixtures = fixtures.filter((fixture) => scopedTournamentIds.has(fixture.tournamentId));
+    // Always include the player's own LIVE matches across all leagues so
+    // browsing another league never silently hides an active game on Home.
+    const scopedFixtures = fixtures.filter(
+      (fixture) => scopedTournamentIds.has(fixture.tournamentId) || isLiveFixture(fixture),
+    );
 
     return scopedFixtures
       .filter(
@@ -665,8 +671,15 @@ export default function DashboardPage() {
     return [...personalRelevantFixtures].sort((first, second) =>
       priority(first) - priority(second) || sortByFixtureTime(first, second) || first.id.localeCompare(second.id));
   }, [personalRelevantFixtures, nowMs]);
-  const selectedFixtureIndex = selectedFixture?.leagueId === selectedMembership?.league.id
-    ? browsableFixtures.findIndex(fixture => fixture.id === selectedFixture.id) : -1;
+  const hasLiveFixture = browsableFixtures.some(isLiveFixture);
+  const pinnedFixture = selectedFixture
+    ? browsableFixtures.find(fixture => fixture.id === selectedFixture.id) ?? null
+    : null;
+  const selectedFixtureIndex =
+    pinnedFixture &&
+    (pinnedFixture.leagueId === selectedMembership?.league.id || isLiveFixture(pinnedFixture)) &&
+    (!hasLiveFixture || isLiveFixture(pinnedFixture))
+      ? browsableFixtures.indexOf(pinnedFixture) : -1;
   const fixtureIndex = Math.max(0, selectedFixtureIndex);
   const nextFixture = browsableFixtures[fixtureIndex] ?? null;
   const nextFixtureKind = nextFixture
@@ -945,6 +958,14 @@ export default function DashboardPage() {
           leagueName={selectedMembership?.league.name ?? null}
         />
         <ArenaHubTicker />
+        {initialLoad.refreshError ? (
+          <div role="status" className="theme-notice theme-notice-warning flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-xs">
+            <span>{initialLoad.refreshError}</span>
+            <button type="button" className="font-bold underline" onClick={() => void reloadDashboard()}>
+              Retry
+            </button>
+          </div>
+        ) : null}
         {/* 1. Integrated Athlete Hero + Stadium Floodlight Matchday Spotlight */}
         <div className="fc-dashboard-spotlight" data-has-match={showNextMatch}>
           <section className={`fc-dashboard-hero premium-home-hero ${heroStyles.hero}`} data-has-match={showNextMatch}>

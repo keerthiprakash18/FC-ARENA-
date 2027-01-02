@@ -296,9 +296,15 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         userRows.map((u) => [u.id, u.notificationPreferences]),
       );
 
+      // Deduplicate notification sync per unique userId per tick (avoids multiplying
+      // ~18 sync queries for players with multiple registered devices).
+      const syncedUsers = new Set<string>();
       for (const device of devices) {
         try {
-          await this.notifications.syncForUser(device.userId);
+          if (!syncedUsers.has(device.userId)) {
+            syncedUsers.add(device.userId);
+            await this.notifications.syncForUser(device.userId);
+          }
           let deviceDeleted = false;
           let sessionRevoked = false;
           const since = new Date(

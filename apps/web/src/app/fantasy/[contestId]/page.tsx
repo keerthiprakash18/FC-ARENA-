@@ -28,13 +28,13 @@ export default function FantasyContestPage() {
   }, `fantasy-contest:${contestId}`);
   const reloadRef = useRef(load.reload);
   useEffect(() => { reloadRef.current = load.reload; }, [load.reload]);
-  const liveContest = detail?.contest.status === 'OPEN' || detail?.contest.status === 'PAUSED';
+  const liveContest = detail?.contest.status === 'OPEN';
   useEffect(() => {
     if (!liveContest) return;
     const poll = () => {
-      if (document.visibilityState === 'visible') void reloadRef.current();
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void reloadRef.current();
     };
-    const timer = setInterval(poll, 10_000);
+    const timer = setInterval(poll, 20_000);
     document.addEventListener('visibilitychange', poll);
     window.addEventListener('focus', poll);
     return () => {

@@ -71,26 +71,29 @@ export class JwtAuthGuard implements CanActivate {
         },
       });
     }
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { status: true, role: true },
-    });
+    // Session-bound access tokens must stop working after logout, rotation or
+    // password reset. Query user + session in parallel to halve per-request DB latency.
+    const hasSid = payload.sid !== undefined;
+    if (hasSid && (typeof payload.sid !== 'string' || !payload.sid)) {
+      throw new UnauthorizedException({ success: false, data: null, error: { code: 'AUTH_TOKEN_INVALID', message: 'Access token is invalid or expired.' } });
+    }
+    const [user, session] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { status: true, role: true },
+      }),
+      hasSid
+        ? this.prisma.refreshSession.findUnique({
+            where: { id: payload.sid as string },
+            select: { userId: true, revokedAt: true, expiresAt: true },
+          })
+        : Promise.resolve(null),
+    ]);
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException({ success: false, data: null, error: { code: 'AUTH_TOKEN_INVALID', message: 'Access token is invalid or expired.' } });
     }
-    // Session-bound access tokens must stop working after logout, rotation or
-    // password reset. Legacy tokens without a sid retain their short expiry.
-    if (payload.sid !== undefined) {
-      if (typeof payload.sid !== 'string' || !payload.sid) {
-        throw new UnauthorizedException({ success: false, data: null, error: { code: 'AUTH_TOKEN_INVALID', message: 'Access token is invalid or expired.' } });
-      }
-      const session = await this.prisma.refreshSession.findUnique({
-        where: { id: payload.sid },
-        select: { userId: true, revokedAt: true, expiresAt: true },
-      });
-      if (!session || session.userId !== payload.sub || session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
-        throw new UnauthorizedException({ success: false, data: null, error: { code: 'AUTH_TOKEN_INVALID', message: 'Access token is invalid or expired.' } });
-      }
+    if (hasSid && (!session || session.userId !== payload.sub || session.revokedAt || session.expiresAt.getTime() <= Date.now())) {
+      throw new UnauthorizedException({ success: false, data: null, error: { code: 'AUTH_TOKEN_INVALID', message: 'Access token is invalid or expired.' } });
     }
     // Do not keep a removed admin role alive until JWT expiry.
     request.user = { ...payload, role: user.role };

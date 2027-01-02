@@ -227,7 +227,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
     <>
       {banner}
       <div
-        className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/85 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-cup-popup-title"
@@ -267,7 +267,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
               type="button"
               onClick={() => dismiss(dontShowToday)}
               aria-label="Close Event Cup popup"
-              className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-lg font-bold backdrop-blur-sm transition hover:bg-black/70"
+              className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/70 text-lg font-bold transition hover:bg-black/85"
               style={{ color: '#FFFFFF' }}
             >
               ×
@@ -275,7 +275,7 @@ export function EventCupPopup({ showHomeBanner = false }: { showHomeBanner?: boo
 
             <div className="absolute inset-x-4 bottom-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#D9B977]/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] backdrop-blur-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D9B977]/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em]"
                 style={{ backgroundColor: 'rgba(12,23,34,0.75)', color: '#D9B977' }}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />

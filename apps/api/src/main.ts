@@ -14,7 +14,11 @@ async function bootstrap(): Promise<void> {
   const port = Number(process.env.PORT ?? 4000);
   const host = process.env.HOST ?? '127.0.0.1';
 
-  await app.listen(port, host);
+  const server = await app.listen(port, host);
+  // Exceed common nginx/reverse-proxy upstream keep-alive timeouts (usually 60s)
+  // to avoid sporadic ECONNRESET / 502 retries on mobile connections.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   console.log('');
   console.log('============================================');

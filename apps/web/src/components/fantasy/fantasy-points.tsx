@@ -83,9 +83,9 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   useEffect(() => { reloadRef.current = load.reload; }, [load.reload]);
   useEffect(() => {
     const poll = () => {
-      if (document.visibilityState === 'visible') void reloadRef.current();
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void reloadRef.current();
     };
-    const timer = setInterval(poll, 10_000);
+    const timer = setInterval(poll, 20_000);
     document.addEventListener('visibilitychange', poll);
     return () => {
       clearInterval(timer);
@@ -94,6 +94,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   }, [contestId, roundId]);
 
   const inspectSeqRef = useRef(0);
+  const compareSeqRef = useRef(0);
   async function openTeam(entryId: string, preferredRoundId?: string | null, explicitRoundChange = false) {
     const seq = ++inspectSeqRef.current;
     setInspectEntryId(entryId);
@@ -103,6 +104,7 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
     setFocusPickId(null);
     setCompareOpen(false);
     setCompareMe(null);
+    compareSeqRef.current++;
     setInspectLoading(true);
     try {
       const qs = preferredRoundId ? `?roundId=${encodeURIComponent(preferredRoundId)}` : '';
@@ -146,18 +148,22 @@ export function FantasyBoard({ contestId, rounds, selectedRoundId, fixtures = []
   const leaderPoints = ready && board.rows.length ? board.rows[0].points : 0;
   async function toggleCompare() {
     if (!me || !inspectData) return;
-    if (compareOpen) { setCompareOpen(false); return; }
+    if (compareOpen) { compareSeqRef.current++; setCompareOpen(false); return; }
     setCompareOpen(true);
     if (compareMe && compareMe.roundId === inspectData.roundId) return;
+    const seq = ++compareSeqRef.current;
+    const targetRoundId = inspectData.roundId;
     setCompareLoading(true);
     try {
-      const qs = inspectData.roundId ? `?roundId=${encodeURIComponent(inspectData.roundId)}` : '';
+      const qs = targetRoundId ? `?roundId=${encodeURIComponent(targetRoundId)}` : '';
       const mine = await fantasyRead<FantasyEntrySquadView>(`/contests/${encodeURIComponent(contestId)}/entries/${encodeURIComponent(me.entryId)}/squad${qs}`);
+      if (seq !== compareSeqRef.current) return;
       setCompareMe(mine);
     } catch {
+      if (seq !== compareSeqRef.current) return;
       setCompareMe(null);
     } finally {
-      setCompareLoading(false);
+      if (seq === compareSeqRef.current) setCompareLoading(false);
     }
   }
   return <FcPanel className={styles.panel}><div className={styles.row}><div><p className={styles.kicker}>The manager standings</p><h2 className={styles.sectionTitle}>{scope === 'tournament' ? 'Tournament leaderboard' : rounds.find(round => round.id === roundId)?.name ?? 'Round leaderboard'}</h2></div>

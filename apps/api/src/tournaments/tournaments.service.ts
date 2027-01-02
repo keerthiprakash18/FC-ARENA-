@@ -603,16 +603,39 @@ export class TournamentsService {
         where: {
           id: tournamentId,
         },
+        include: {
+          league: { select: { name: true, maxMembers: true } },
+        },
       });
 
     if (!tournament) {
       throw this.tournamentNotFound();
     }
 
-    await this.assertLeagueMember(
-      userId,
-      tournament.leagueId,
-    );
+    const isGlobalHostLeague =
+      typeof tournament.league?.name === 'string' &&
+      tournament.league.name.trim().toUpperCase() === 'FC ARENA GLOBAL';
+    const isEventCupHost =
+      tournament.visibility === 'PUBLIC' &&
+      typeof this.prisma.eventCampaign?.findFirst === 'function' &&
+      Boolean(
+        await this.prisma.eventCampaign.findFirst({
+          where: { tournamentId, status: { in: ['OPEN', 'LIVE'] } },
+          select: { id: true },
+        }),
+      );
+    const allowHostLeagueAutoJoin =
+      tournament.visibility === 'PUBLIC' &&
+      tournament.status === 'REGISTRATION_OPEN' &&
+      tournament.registrationMode !== 'ADMIN_ONLY' &&
+      (isGlobalHostLeague || isEventCupHost);
+
+    if (!allowHostLeagueAutoJoin) {
+      await this.assertLeagueMember(
+        userId,
+        tournament.leagueId,
+      );
+    }
 
     if (tournament.visibility === 'PRIVATE') {
       throw new ForbiddenException({
@@ -837,6 +860,7 @@ export class TournamentsService {
       });
 
     if (
+      !allowHostLeagueAutoJoin &&
       leagueMemberships !==
       userIds.length
     ) {
@@ -969,6 +993,42 @@ export class TournamentsService {
                 }),
               ),
           });
+
+          if (allowHostLeagueAutoJoin && typeof tx.leagueMember?.findUnique === 'function') {
+            for (const memberUserId of userIds) {
+              const existingMember = await tx.leagueMember.findUnique({
+                where: { leagueId_userId: { leagueId: tournament.leagueId, userId: memberUserId } },
+                select: { id: true },
+              });
+              if (existingMember) continue;
+              const [userLeagueCount, hostLeague] = await Promise.all([
+                tx.leagueMember.count({ where: { userId: memberUserId } }),
+                tx.league.findUnique({
+                  where: { id: tournament.leagueId },
+                  select: { maxMembers: true, _count: { select: { members: true } } },
+                }),
+              ]);
+              if (
+                hostLeague &&
+                userLeagueCount < 4 &&
+                hostLeague._count.members < hostLeague.maxMembers
+              ) {
+                await tx.leagueMember.create({
+                  data: {
+                    leagueId: tournament.leagueId,
+                    userId: memberUserId,
+                    type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
+                  },
+                });
+                if (typeof tx.leagueApplication?.updateMany === 'function') {
+                  await tx.leagueApplication.updateMany({
+                    where: { leagueId: tournament.leagueId, userId: memberUserId, status: 'PENDING' },
+                    data: { status: 'APPROVED', reviewedAt: new Date() },
+                  });
+                }
+              }
+            }
+          }
 
           return created;
         },

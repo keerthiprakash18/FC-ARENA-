@@ -114,7 +114,7 @@ export function EventCupCardModal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Event Cup 4:5 PNG card preview"

@@ -11,7 +11,18 @@ import { computeFantasyTransferWindow } from './fantasy.service.js';
 
 const TICK_INTERVAL_MS = 60_000;
 const DEADLINE_WINDOW_MS = 2 * 3_600_000;
+const ROUND_OPEN_LOOKBACK_MS = 24 * 3_600_000;
 const TRANSFER_UNLOCK_LOOKBACK_MS = 6 * 3_600_000;
+
+function formatIst(date: Date): string {
+  return `${date.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })} IST`;
+}
 
 function prefEnabled(raw: unknown, key: string): boolean {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return true;
@@ -67,6 +78,7 @@ export class FantasyNotificationsService
               number: true,
               name: true,
               status: true,
+              openedAt: true,
               deadlineAt: true,
             },
             orderBy: { number: 'asc' },
@@ -102,6 +114,36 @@ export class FantasyNotificationsService
         const rules = resolveFantasyRules(contest.rules);
         const openRounds = contest.rounds.filter((r) => r.status === 'OPEN');
         for (const round of openRounds) {
+          const notifiedRoundOpenUserIds = new Set<string>();
+          const openedAtMs = round.openedAt ? round.openedAt.getTime() : NaN;
+          const isRoundRecentlyOpened =
+            Number.isFinite(openedAtMs) &&
+            openedAtMs <= now.getTime() &&
+            openedAtMs > now.getTime() - ROUND_OPEN_LOOKBACK_MS &&
+            round.deadlineAt.getTime() > now.getTime();
+          if (isRoundRecentlyOpened) {
+            const closeLabel = formatIst(round.deadlineAt);
+            const windowCopy = rules.weeklyWindowMode === 'FIXED_24H' ? ' (24h window)' : '';
+            for (const entry of contest.entries) {
+              if (!prefEnabled(entry.manager.notificationPreferences, 'tournamentActivity')) {
+                continue;
+              }
+              pending.push({
+                userId: entry.managerUserId,
+                type: 'FIXTURE_CHANGED',
+                title: `${round.name} is now open`,
+                message: `Team selection is open in ${contest.name} until ${closeLabel}${windowCopy}. Save your squad, captain & vice-captain before it auto-closes.`,
+                href: `/fantasy/${contest.id}`,
+                entityType: 'FantasyRound',
+                entityId: round.id,
+                dedupeKey: `fantasy:round-open:${entry.id}:${round.id}`,
+                eventAt: now,
+              });
+              notifiedRoundOpenUserIds.add(entry.managerUserId);
+              transferAlerts += 1;
+            }
+          }
+
           const isDeadlineDue =
             round.deadlineAt.getTime() > now.getTime() &&
             round.deadlineAt.getTime() <= deadlineHorizon.getTime();
@@ -133,8 +175,9 @@ export class FantasyNotificationsService
             }
           }
 
-          if (rules.transferCadence === 'WEEKLY') {
+          if (rules.transferCadence === 'WEEKLY' && rules.weeklyWindowMode !== 'FIXED_24H') {
             for (const entry of contest.entries) {
+              if (notifiedRoundOpenUserIds.has(entry.managerUserId)) continue;
               if (!prefEnabled(entry.manager.notificationPreferences, 'tournamentActivity')) {
                 continue;
               }

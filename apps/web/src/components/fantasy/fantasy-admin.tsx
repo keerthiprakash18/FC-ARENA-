@@ -7,7 +7,7 @@ import { FcDialog } from '@/components/fc/fc-dialog';
 import { FcEmptyState, FcPanel, FcStatusBadge } from '@/components/fc/fc-ui';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { FantasyDraftSettings } from './fantasy-settings';
-import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, roundModeLabel, type FantasyContestDetail, type FantasyPosition, type FantasyRoundMode, type FantasyRoundView } from './fantasy-api';
+import { cadenceLabel, fantasyDate, fantasyRead, fantasyWrite, roundModeLabel, type FantasyContestDetail, type FantasyPosition, type FantasyRoundMode, type FantasyRoundView, type FantasyWeeklyWindowMode } from './fantasy-api';
 import styles from './fantasy.module.css';
 
 interface AuditEvent { id: string; action: string; actorName: string; createdAt: string; metadata: Record<string, unknown> }
@@ -215,6 +215,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
     allowLateJoin: detail.rules.allowLateJoin === true,
     allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
     autoCreateRounds: (detail.rules.autoCreateRounds ?? 'MANUAL') as FantasyRoundMode,
+    weeklyWindowMode: (detail.rules.weeklyWindowMode ?? 'ROLLING') as FantasyWeeklyWindowMode,
     transferCadence: detail.rules.transferCadence,
     enforcePositions: detail.rules.enforcePositions === true,
     maxPlayersPerClub: detail.rules.maxPlayersPerClub ?? 2,
@@ -225,11 +226,12 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
       allowLateJoin: detail.rules.allowLateJoin === true,
       allowPreFixtureRounds: detail.rules.allowPreFixtureRounds === true,
       autoCreateRounds: (detail.rules.autoCreateRounds ?? 'MANUAL') as FantasyRoundMode,
+      weeklyWindowMode: (detail.rules.weeklyWindowMode ?? 'ROLLING') as FantasyWeeklyWindowMode,
       transferCadence: detail.rules.transferCadence,
       enforcePositions: detail.rules.enforcePositions === true,
       maxPlayersPerClub: detail.rules.maxPlayersPerClub ?? 2,
     });
-  }, [detail.contest.id, detail.rules.allowAdminParticipation, detail.rules.allowLateJoin, detail.rules.allowPreFixtureRounds, detail.rules.autoCreateRounds, detail.rules.transferCadence, detail.rules.enforcePositions, detail.rules.maxPlayersPerClub]);
+  }, [detail.contest.id, detail.rules.allowAdminParticipation, detail.rules.allowLateJoin, detail.rules.allowPreFixtureRounds, detail.rules.autoCreateRounds, detail.rules.weeklyWindowMode, detail.rules.transferCadence, detail.rules.enforcePositions, detail.rules.maxPlayersPerClub]);
   const editing = settings || edit !== null || attach !== null || extendRound !== null;
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   const auditLoad = useRecoverableLoad(async signal => {
@@ -261,6 +263,7 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
         allowLateJoin: liveRules.allowLateJoin,
         allowPreFixtureRounds: liveRules.allowPreFixtureRounds,
         autoCreateRounds: liveRules.autoCreateRounds,
+        weeklyWindowMode: liveRules.weeklyWindowMode,
         ...(detail.rules.selectionMode === 'PLAYERS' ? { enforcePositions: liveRules.enforcePositions } : {}),
         ...(noLockedRounds ? {
           transferCadence: liveRules.transferCadence,
@@ -356,6 +359,13 @@ export function FantasyAdminControls({ detail, onChanged }: { detail: FantasyCon
             </select>
             <small className={styles.finePrint}>Weekly auto-scoring attaches published matches automatically and opens a new weekly transfer window every 7 days while points keep updating until the tournament completes.</small>
           </label>
+          {liveRules.autoCreateRounds === 'CONTINUOUS_WEEKLY' && <label className={styles.field}><span>Weekly transfer window</span>
+            <select value={liveRules.weeklyWindowMode} onChange={e => setLiveRules(prev => ({ ...prev, weeklyWindowMode: e.target.value as FantasyWeeklyWindowMode }))}>
+              <option value="FIXED_24H">Synchronized 24h window (6 days locked · 7th day open 24h)</option>
+              <option value="ROLLING">Rolling per-manager (7 days from last transfer)</option>
+            </select>
+            <small className={styles.finePrint}>In synchronized 24h mode, every manager unlocks together for 24 hours, receives an open alert + 2h deadline reminder, and locks automatically before fixtures start.</small>
+          </label>}
           {detail.rules.selectionMode === 'PLAYERS' && <label className={styles.fixtureCheck}><input type="checkbox" checked={liveRules.enforcePositions} onChange={e => setLiveRules(prev => ({ ...prev, enforcePositions: e.target.checked }))} /><span><strong>Enforce GK / DEF / MID / FWD positions</strong><small>{liveRules.enforcePositions ? 'Enforces GK / DEF / MID / FWD formation limits (e.g. 1-2-2-2). Uncheck to switch back to Normal Players.' : 'Normal Players (free pick). Check to re-enable GK / DEF / MID / FWD formations — open-round squads outside the formation will need to adjust on their next save.'}</small></span></label>}
           {noLockedRounds && <div className={styles.toolbar}>
             <label className={styles.field}><span>Team change cadence</span>

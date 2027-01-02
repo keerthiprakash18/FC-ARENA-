@@ -53,7 +53,8 @@ export function computeFantasyTransferWindow(
 ): FantasyTransferWindow {
   const rules = resolveFantasyRules(rulesInput);
   const cadence = rules.transferCadence ?? 'WEEKLY';
-  if (!round || !entry || cadence === 'EVERY_ROUND') {
+  const synchronizedWindow = rules.autoCreateRounds === 'CONTINUOUS_WEEKLY' && rules.weeklyWindowMode === 'FIXED_24H';
+  if (!round || !entry || cadence === 'EVERY_ROUND' || synchronizedWindow) {
     return { cadence, allowed: true, emergencyOnly: false, reason: null, nextChangeAt: null, nextChangeRoundNumber: null, lastChangedAt: null, lastChangedRoundNumber: null };
   }
   const roundNumberById = new Map((rounds ?? []).map(item => [item.id, item.number]));
@@ -1340,12 +1341,14 @@ export class FantasyService {
     if (latestRound.status !== 'LOCKED' && latestRound.status !== 'FINALIZED') return;
     if (latestRound.fixtures.length === 0 && upcomingUnassigned.length === 0) return;
 
+    const fixed24h = rules.weeklyWindowMode === 'FIXED_24H';
+    const target24hDeadline = new Date(now.getTime() + 24 * 3_600_000);
     let movableRows: Array<Round['fixtures'][number]> = [];
     if (latestRound.status === 'LOCKED' && latestRound.fixtures.length > 0 && typeof joinUpdateMany === 'function') {
       const candidateRows = latestRound.fixtures.filter(item =>
         !this.isFixtureStarted(item.fixture) &&
         item.fixture.status !== 'CANCELLED' &&
-        (!item.fixture.scheduledAt || item.fixture.scheduledAt > now) &&
+        (!item.fixture.scheduledAt || item.fixture.scheduledAt > (fixed24h ? target24hDeadline : now)) &&
         (item.fixture.match?.resultSubmissions?.length ?? 0) === 0,
       );
       const stayingCount = latestRound.fixtures.length - candidateRows.length;
@@ -1358,11 +1361,23 @@ export class FantasyService {
       }
     }
 
+    // In FIXED_24H mode, keep the round open for exactly 24 hours (6 days locked -> 7th day open 24h)
+    // and only attach fixtures scheduled at or after the 24h close so no fixture starts mid-window.
+    const eligibleUpcoming = fixed24h
+      ? upcomingUnassigned.filter(f => !f.scheduledAt || f.scheduledAt.getTime() >= target24hDeadline.getTime())
+      : upcomingUnassigned;
     const futureDates = [...movableRows.map(item => item.fixture.scheduledAt), ...upcomingUnassigned.map(f => f.scheduledAt)]
       .filter((d): d is Date => Boolean(d && d.getTime() >= now.getTime() + 6 * 3_600_000))
       .sort((a, b) => a.getTime() - b.getTime());
-    const nextDeadline = futureDates[0] ?? new Date(now.getTime() + intervalDays * 86_400_000);
-    const created = await createWeeklyRound(upcomingUnassigned, movableRows, latestRound, false, nextDeadline);
+    const nextDeadline = fixed24h
+      ? (eligibleUpcoming.length > 0 || movableRows.length > 0 || !futureDates.length
+          ? target24hDeadline
+          : futureDates[0])
+      : (futureDates[0] ?? new Date(now.getTime() + intervalDays * 86_400_000));
+    const attachToNewRound = fixed24h && nextDeadline.getTime() === target24hDeadline.getTime()
+      ? eligibleUpcoming
+      : upcomingUnassigned;
+    const created = await createWeeklyRound(attachToNewRound, movableRows, latestRound, false, nextDeadline);
     if (!created) return;
 
     if (movableRows.length > 0) {
@@ -1374,7 +1389,8 @@ export class FantasyService {
     await this.log(tx, contest, 'WEEKLY_ROUND_AUTO_OPENED', null, {
       roundId: created.id,
       number: created.number,
-      attachedFixtures: upcomingUnassigned.length,
+      weeklyWindowMode: rules.weeklyWindowMode ?? 'ROLLING',
+      attachedFixtures: attachToNewRound.length,
       movedUnstartedFixtures: movableRows.length,
       deadlineAt: nextDeadline.toISOString(),
     });
@@ -2069,6 +2085,7 @@ export class FantasyService {
         ...(dto.allowLateJoin !== undefined ? { allowLateJoin: dto.allowLateJoin } : {}),
         ...(dto.allowPreFixtureRounds !== undefined ? { allowPreFixtureRounds: dto.allowPreFixtureRounds } : {}),
         ...(dto.autoCreateRounds !== undefined ? { autoCreateRounds: dto.autoCreateRounds } : {}),
+        ...(dto.weeklyWindowMode !== undefined ? { weeklyWindowMode: dto.weeklyWindowMode } : {}),
         ...(dto.enforcePositions !== undefined ? { enforcePositions: current.selectionMode === 'PLAYERS' ? dto.enforcePositions : false } : {}),
         ...(dto.maxPlayersPerClub !== undefined ? { maxPlayersPerClub: current.selectionMode === 'PLAYERS' ? dto.maxPlayersPerClub : 0 } : {}),
       };

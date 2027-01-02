@@ -88,6 +88,8 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
   const windowLocked = !locked && eligible && !!windowInfo && !windowInfo.allowed;
   const baselineIds = previous?.assetIds ?? current?.assetIds ?? [];
   const countdown = windowInfo?.nextChangeAt ? fantasyCountdown(windowInfo.nextChangeAt, now) : null;
+  const deadlineCountdown = fantasyCountdown(round.deadlineAt, now);
+  const fixed24h = detail.rules.autoCreateRounds === 'CONTINUOUS_WEEKLY' && detail.rules.weeklyWindowMode === 'FIXED_24H';
   const visibleIds = locked && !current ? [] : ids;
   const selected = visibleIds.map(id => detail.market.find(asset => asset.id === id)).filter((asset): asset is FantasyMarketAsset => !!asset);
   const missingPicks = visibleIds
@@ -425,13 +427,19 @@ export function FantasySquad({ detail, round, onSaved, onRefresh }: { detail: Fa
       <div className={styles.row}><div><span className={styles.dreamBarKicker}>{round.name}</span><strong>{visibleIds.length} / {round.squadSize} Picks</strong></div><div className={styles.dreamCredits}><span>Budget left</span><strong>{detail.contest.budget - spent}M</strong></div></div>
       <div className={styles.dreamSegments} aria-hidden="true">{Array.from({ length: round.squadSize }, (_, idx) => <span key={idx} data-filled={idx < visibleIds.length} />)}</div>
       <div className={styles.dreamBarMeta}>
-        <span>Closes {fantasyDate(round.deadlineAt)}</span>
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <span>Closes {fantasyDate(round.deadlineAt)}</span>
+          {deadlineCountdown && <span className={styles.windowPill}>{deadlineCountdown}</span>}
+        </span>
         {formation ? <div className={styles.roleQuotas} aria-label="Position requirements">{POSITIONS.map(pos => {
           const c = roleCounts[pos]; const target = targetCounts[pos]; const req = formation[pos];
           const met = c === target && c >= req.min && c <= req.max;
           const over = c > req.max;
           return <span key={pos} className={styles.roleQuota} data-met={met} data-over={over || undefined}>{pos} {c}/{selected.length >= round.squadSize && c === target ? c : target}</span>;
         })}</div> : maxPerClub ? <span className={styles.roleQuota} data-met={clubCapValid}>Max {maxPerClub} per club</span> : <span>{detail.myEntry ? 'Transfer window open' : 'Free to play'}</span>}
+      </div>
+      <div className={styles.dreamBarMeta} style={{ marginTop: 4, opacity: 0.9 }}>
+        <span>{fixed24h ? '6 days locked · 7th day open 24h for everyone · Auto-closes & notifies 2h before lock' : 'Auto-closes at deadline or first kickoff · Notifies 2h before lock'}</span>
       </div>
     </section>}
     <div className={styles.workspace}>

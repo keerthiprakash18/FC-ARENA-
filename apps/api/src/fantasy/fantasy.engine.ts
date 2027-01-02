@@ -11,6 +11,7 @@ export const FANTASY_RULES: FantasyRules = Object.freeze({ version: 'arena-v1', 
   transferCadence: 'WEEKLY', transferIntervalDays: 7, transferIntervalRounds: 5,
   allowAdminParticipation: false, allowLateJoin: false, allowPreFixtureRounds: false,
   autoCreateRounds: 'MANUAL',
+  weeklyWindowMode: 'ROLLING',
   selectionMode: 'REGISTRATIONS', enforcePositions: false, maxPlayersPerClub: 2 });
 
 /** Merge stored contest rules JSON with current defaults cleanly without requiring a schema migration. */
@@ -38,6 +39,7 @@ export function resolveFantasyRules(raw: unknown): FantasyRules {
     autoCreateRounds: stored.autoCreateRounds === 'PER_MATCHDAY' || stored.autoCreateRounds === 'CONTINUOUS_WEEKLY'
       ? stored.autoCreateRounds
       : 'MANUAL',
+    weeklyWindowMode: stored.weeklyWindowMode === 'FIXED_24H' ? 'FIXED_24H' : 'ROLLING',
     selectionMode,
     enforcePositions: selectionMode === 'PLAYERS' ? stored.enforcePositions === true : false,
     maxPlayersPerClub,

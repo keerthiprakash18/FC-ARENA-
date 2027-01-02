@@ -5,6 +5,7 @@ export type ContestStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'COMPLETED' | 'CANCELL
 export type RoundStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FINALIZED';
 export type FantasyTransferCadence = 'WEEKLY' | 'EVERY_5_ROUNDS' | 'EVERY_ROUND';
 export type FantasyRoundMode = 'MANUAL' | 'PER_MATCHDAY' | 'CONTINUOUS_WEEKLY';
+export type FantasyWeeklyWindowMode = 'ROLLING' | 'FIXED_24H';
 export type FantasySelectionMode = 'PLAYERS' | 'REGISTRATIONS';
 export type FantasyPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type FantasyFormation = Record<FantasyPosition, { min: number; max: number }>;
@@ -19,6 +20,7 @@ export interface FantasyRules {
   transferCadence?: FantasyTransferCadence; transferIntervalDays?: number; transferIntervalRounds?: number;
   allowAdminParticipation?: boolean; allowLateJoin?: boolean; allowPreFixtureRounds?: boolean;
   autoCreateRounds?: FantasyRoundMode;
+  weeklyWindowMode?: FantasyWeeklyWindowMode;
 }
 export interface FantasyTransferWindow {
   cadence: FantasyTransferCadence; allowed: boolean; emergencyOnly: boolean; reason: string | null;
@@ -56,6 +58,7 @@ export interface FantasyContestCard {
   squadSize: number; managerCount: number; currentRound: FantasyRoundView | null; joined: boolean;
   selectionMode?: FantasySelectionMode; transferCadence?: FantasyTransferCadence;
   autoCreateRounds?: FantasyRoundMode;
+  weeklyWindowMode?: FantasyWeeklyWindowMode;
 }
 export interface FantasyFixtureView {
   id: string; name: string; roundName: string; scheduledAt: string | null; status: string;

@@ -1407,6 +1407,44 @@ describe('Fantasy smart notifications (rank jump, Top 3, deadline & transfer unl
       `fantasy:transfers-open:e-active:r2:${r1Locked.getTime() + 7 * 86_400_000}`,
     ]);
   });
+
+  it('queues deduplicated round-open alerts within 24h even when per-user unlock passed days ago', async () => {
+    const now = new Date('2027-01-02T05:45:00.000Z');
+    const openedAt = new Date('2027-01-02T05:07:30.000Z');
+    const deadlineAt = new Date('2027-01-02T18:30:00.000Z');
+    const oldTransferAt = new Date('2026-12-23T07:00:00.000Z');
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const prisma = {
+      fantasyContest: {
+        findMany: vi.fn().mockResolvedValue([{
+          id: 'c-mm',
+          name: 'MASTER MIND',
+          rules: { ...FANTASY_RULES, autoCreateRounds: 'CONTINUOUS_WEEKLY', weeklyWindowMode: 'FIXED_24H', transferCadence: 'WEEKLY' },
+          rounds: [
+            { id: 'r8', number: 8, name: 'Week 2', status: 'LOCKED', openedAt: oldTransferAt, deadlineAt: oldTransferAt },
+            { id: 'r9', number: 9, name: 'Week 9', status: 'OPEN', openedAt, deadlineAt },
+          ],
+          entries: [{
+            id: 'e1',
+            managerUserId: 'u1',
+            manager: { notificationPreferences: { matchReminders: true, tournamentActivity: true } },
+            squads: [{ roundId: 'r8', lockedAt: oldTransferAt, createdAt: oldTransferAt, transfersUsed: 1 }],
+            transfers: [{ roundId: 'r8', outgoingAssetIds: ['a'], incomingAssetIds: ['b'], createdAt: oldTransferAt }],
+          }],
+        }]),
+      },
+      notification: { createMany },
+    } as unknown as PrismaService;
+
+    const notifier = new FantasyNotificationsService(prisma);
+    const result = await notifier.tick(now);
+    expect(result).toEqual({ deadlineAlerts: 0, transferAlerts: 1 });
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
+      userId: 'u1',
+      title: 'Week 9 is now open',
+      dedupeKey: 'fantasy:round-open:e1:r9',
+    });
+  });
 });
 
 describe('Fantasy squad save bugfixes (net transfers, skipped round, started fixture visibility)', () => {
@@ -1857,5 +1895,57 @@ describe('Fantasy continuous weekly auto-scoring until tournament completes', ()
     const updated = await service.updateLiveRules('admin-1', 'c-cw', { autoCreateRounds: 'CONTINUOUS_WEEKLY' });
     expect(updated.data.rules.autoCreateRounds).toBe('CONTINUOUS_WEEKLY');
     expect(prisma.fixture.findMany).toHaveBeenCalled();
+  });
+
+  it('opens a synchronized 24h window in FIXED_24H mode and excludes fixtures starting before close', async () => {
+    vi.stubEnv('FANTASY_ENABLED', 'true');
+    const openedWeek1 = new Date('2027-01-01T10:00:00Z');
+    const now = new Date('2027-01-08T10:05:00Z');
+    const fxMidWindow = mkFx('fx-mid', 'SCHEDULED', 2, new Date('2027-01-08T22:00:00Z'));
+    const fxAfter24h = mkFx('fx-after', 'SCHEDULED', 3, new Date('2027-01-09T18:30:00Z'));
+    const contest = mkContest(now, openedWeek1, 'ACTIVE', [
+      { fixtureId: 'fx-old', fixture: mkFx('fx-old', 'COMPLETED', 1, openedWeek1) },
+    ]);
+    contest.rules.weeklyWindowMode = 'FIXED_24H';
+    const { prisma, createdRounds } = mkPrisma(contest, now, [fxMidWindow, fxAfter24h]);
+    const service = new FantasyService(prisma as unknown as PrismaService, {
+      isSuperAdmin: vi.fn().mockResolvedValue(true),
+      hasTournamentPermission: vi.fn().mockResolvedValue(true),
+    } as unknown as AuthorizationService);
+
+    await service.resultsChanged('t-cw');
+    expect(createdRounds).toEqual([{ id: 'r2', number: 2, name: 'Week 2', status: 'OPEN' }]);
+    const createCall = prisma.fantasyRound.create.mock.calls[0][0].data;
+    expect(createCall.deadlineAt.getTime()).toBe(now.getTime() + 24 * 3_600_000);
+    const attachedIds = prisma.fantasyRoundFixture.createMany.mock.calls.flatMap(
+      (call: [{ data: Array<{ fixtureId: string }> }]) => call[0].data.map(row => row.fixtureId),
+    );
+    expect(attachedIds).toContain('fx-after');
+    expect(attachedIds).not.toContain('fx-mid');
+    const recentTransfer = new Date(now.getTime() - 3_600_000);
+    const fixedWin = computeFantasyTransferWindow(
+      contest.rules,
+      [{ id: 'r1', number: 1, deadlineAt: openedWeek1 }, { id: 'r2', number: 2, deadlineAt: createCall.deadlineAt }],
+      { id: 'r2', number: 2, deadlineAt: createCall.deadlineAt },
+      {
+        squads: [{ roundId: 'r1', lockedAt: openedWeek1, createdAt: openedWeek1, transfersUsed: 1 }],
+        transfers: [{ roundId: 'r1', outgoingAssetIds: ['a'], incomingAssetIds: ['b'], createdAt: recentTransfer }],
+      },
+      0,
+      now,
+    );
+    expect(fixedWin.allowed).toBe(true);
+    const rollingWin = computeFantasyTransferWindow(
+      { ...contest.rules, weeklyWindowMode: 'ROLLING' },
+      [{ id: 'r1', number: 1, deadlineAt: openedWeek1 }, { id: 'r2', number: 2, deadlineAt: createCall.deadlineAt }],
+      { id: 'r2', number: 2, deadlineAt: createCall.deadlineAt },
+      {
+        squads: [{ roundId: 'r1', lockedAt: openedWeek1, createdAt: openedWeek1, transfersUsed: 1 }],
+        transfers: [{ roundId: 'r1', outgoingAssetIds: ['a'], incomingAssetIds: ['b'], createdAt: recentTransfer }],
+      },
+      0,
+      now,
+    );
+    expect(rollingWin.allowed).toBe(false);
   });
 });

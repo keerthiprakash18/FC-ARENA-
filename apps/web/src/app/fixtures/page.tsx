@@ -87,6 +87,13 @@ interface Fixture {
     id: string;
     matchCode: string | null;
     status: string;
+    completedGames?: number | null;
+    expectedGames?: number | null;
+    pendingVerification?: boolean;
+    officialScore?: {
+      homeScore: number;
+      awayScore: number;
+    } | null;
     confirmedResult?: {
       homeScore: number;
       awayScore: number;
@@ -117,22 +124,65 @@ function entryName(entry: Entry | null) {
   );
 }
 
-function fixtureFilter(fixture: FixtureItem): Exclude<Filter, "ALL"> {
-  const status = fixture.match?.status || fixture.status;
+const COMPLETED_FIXTURE_STATUSES = new Set(["COMPLETED", "VERIFIED", "FORFEIT"]);
+const LIVE_FIXTURE_STATUSES = new Set(["LIVE", "IN_PROGRESS"]);
 
-  if (fixture.match?.status === "COMPLETED" || fixture.status === "COMPLETED") {
+function isCancelledFixture(fixture: FixtureItem): boolean {
+  return (
+    fixture.match?.status?.toUpperCase() === "CANCELLED" ||
+    fixture.status?.toUpperCase() === "CANCELLED"
+  );
+}
+
+function fixtureFilter(fixture: FixtureItem): Exclude<Filter, "ALL"> {
+  const matchStatus = fixture.match?.status?.toUpperCase();
+  const fixStatus = fixture.status?.toUpperCase();
+
+  if (
+    (matchStatus && COMPLETED_FIXTURE_STATUSES.has(matchStatus)) ||
+    (fixStatus && COMPLETED_FIXTURE_STATUSES.has(fixStatus)) ||
+    isCancelledFixture(fixture)
+  ) {
     return "COMPLETED";
   }
 
   if (
-    status === "LIVE" ||
-    status === "IN_PROGRESS" ||
-    fixture.status === "LIVE"
+    (matchStatus && LIVE_FIXTURE_STATUSES.has(matchStatus)) ||
+    (fixStatus && LIVE_FIXTURE_STATUSES.has(fixStatus))
   ) {
     return "LIVE";
   }
 
   return "UPCOMING";
+}
+
+function liveProgressLabel(match: Fixture["match"]): string | null {
+  if (!match) return null;
+  if (match.pendingVerification) return "Pending verify";
+  if (
+    typeof match.completedGames === "number" &&
+    typeof match.expectedGames === "number" &&
+    match.expectedGames > 0
+  ) {
+    return match.completedGames >= match.expectedGames
+      ? `${match.completedGames}/${match.expectedGames} · Submit`
+      : `${match.completedGames}/${match.expectedGames} played`;
+  }
+  return null;
+}
+
+function compareScheduled(first: FixtureItem, second: FixtureItem, descending: boolean): number {
+  const firstMs = first.scheduledAt ? new Date(first.scheduledAt).getTime() : NaN;
+  const secondMs = second.scheduledAt ? new Date(second.scheduledAt).getTime() : NaN;
+  const firstValid = !Number.isNaN(firstMs);
+  const secondValid = !Number.isNaN(secondMs);
+  if (!firstValid && !secondValid) {
+    return descending ? second.roundNumber - first.roundNumber : first.roundNumber - second.roundNumber;
+  }
+  if (!firstValid) return 1;
+  if (!secondValid) return -1;
+  if (firstMs !== secondMs) return descending ? secondMs - firstMs : firstMs - secondMs;
+  return descending ? second.roundNumber - first.roundNumber : first.roundNumber - second.roundNumber;
 }
 
 function dateGroup(value: string | null) {
@@ -203,6 +253,10 @@ function fixtureStage(fixture: FixtureItem) {
 }
 
 function statusTone(fixture: FixtureItem) {
+  if (isCancelledFixture(fixture)) {
+    return "slate" as const;
+  }
+
   const category = fixtureFilter(fixture);
 
   if (category === "COMPLETED") {
@@ -431,23 +485,19 @@ export default function FixturesPage() {
       );
     }
 
+    const rank = { LIVE: 0, UPCOMING: 1, COMPLETED: 2 } as const;
     return [...values].sort((first, second) => {
-      if (!first.scheduledAt && !second.scheduledAt) {
-        return 0;
+      if (sortOrder === "latest") {
+        return compareScheduled(first, second, true);
       }
 
-      if (!first.scheduledAt) {
-        return 1;
+      const firstBucket = fixtureFilter(first);
+      const secondBucket = fixtureFilter(second);
+      if (rank[firstBucket] !== rank[secondBucket]) {
+        return rank[firstBucket] - rank[secondBucket];
       }
 
-      if (!second.scheduledAt) {
-        return -1;
-      }
-
-      const diff =
-        new Date(first.scheduledAt).getTime() -
-        new Date(second.scheduledAt).getTime();
-      return sortOrder === "latest" ? -diff : diff;
+      return compareScheduled(first, second, firstBucket === "COMPLETED");
     });
   }, [
     scope, user,
@@ -691,6 +741,11 @@ export default function FixturesPage() {
       groups.set(key, list);
     }
 
+    const completedItems = groups.get("Completed");
+    if (completedItems) {
+      completedItems.sort((first, second) => compareScheduled(first, second, true));
+    }
+
     const order = [
       "Today",
       "Tomorrow",
@@ -715,12 +770,13 @@ export default function FixturesPage() {
   ).length;
 
   const completedCount = fixtures.filter(
-    (fixture) => fixtureFilter(fixture) === "COMPLETED",
+    (fixture) => fixtureFilter(fixture) === "COMPLETED" && !isCancelledFixture(fixture),
   ).length;
 
-  const todayCount = fixtures.filter(
-    (fixture) => dateGroup(fixture.scheduledAt) === "Today",
-  ).length;
+  const todayCount = fixtures.filter((fixture) => {
+    const bucket = fixtureFilter(fixture);
+    return (bucket === "UPCOMING" || bucket === "LIVE") && dateGroup(fixture.scheduledAt) === "Today";
+  }).length;
 
   if (!user && error) return <AppShell><FcErrorState message={error} onRetry={() => { setError(""); setRetry(value => value + 1); }} /></AppShell>;
 
@@ -1021,8 +1077,15 @@ export default function FixturesPage() {
                             ? `/matches/${fixture.match.id}`
                             : `/tournaments/${fixture.tournamentId}/fixtures`;
 
+                          const cancelled = isCancelledFixture(fixture);
                           const completed =
                             fixtureFilter(fixture) === "COMPLETED";
+                          const displayScore =
+                            fixture.match?.officialScore ?? fixture.match?.confirmedResult;
+                          const liveProgress =
+                            fixtureFilter(fixture) === "LIVE"
+                              ? liveProgressLabel(fixture.match)
+                              : null;
 
                           return (
                             <article
@@ -1048,12 +1111,21 @@ export default function FixturesPage() {
                                     </p>
                                   </div>
 
-                                  <FcStatusBadge
-                                    label={
-                                      fixture.match?.status || fixture.status
-                                    }
-                                    tone={statusTone(fixture)}
-                                  />
+                                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                                    {liveProgress ? (
+                                      <span className="theme-tone-warning rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums">
+                                        {liveProgress}
+                                      </span>
+                                    ) : null}
+                                    <FcStatusBadge
+                                      label={
+                                        fixtureFilter(fixture) === "LIVE"
+                                          ? "LIVE"
+                                          : fixture.match?.status || fixture.status
+                                      }
+                                      tone={statusTone(fixture)}
+                                    />
+                                  </div>
                                 </div>
 
                               </Link>
@@ -1062,11 +1134,13 @@ export default function FixturesPage() {
                                   <FixtureTeamButton entry={fixture.home} name={home} fixtureId={fixture.id} side="HOME" reverse />
 
                                   <span className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[10px] font-black text-sky-700 dark:border-[#38bdf8]/25 dark:bg-[#38bdf8]/10 dark:text-[#bae6fd]">
-                                     {fixture.match?.confirmedResult
-                                       ? `${fixture.match.confirmedResult.homeScore} – ${fixture.match.confirmedResult.awayScore}`
-                                       : completed
-                                         ? "Result pending"
-                                         : "VS"}
+                                     {displayScore
+                                       ? `${displayScore.homeScore} – ${displayScore.awayScore}`
+                                       : cancelled
+                                         ? "Cancelled"
+                                         : completed
+                                           ? "Result pending"
+                                           : "VS"}
                                   </span>
 
                                   <FixtureTeamButton entry={fixture.away} name={away} fixtureId={fixture.id} side="AWAY" />
@@ -1093,7 +1167,7 @@ export default function FixturesPage() {
                                     View Match
                                   </Link>
 
-                                  {fixture.match?.id ? (
+                                  {fixture.match?.id && !cancelled ? (
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1116,7 +1190,7 @@ export default function FixturesPage() {
                                           ? "View Result"
                                           : "Update Result"}
                                     </button>
-                                  ) : (
+                                  ) : cancelled ? null : (
                                     <span className="theme-muted inline-flex min-h-10 items-center rounded-[10px] border border-[var(--theme-border)] px-3.5 text-xs font-medium">
                                       Match not ready
                                     </span>

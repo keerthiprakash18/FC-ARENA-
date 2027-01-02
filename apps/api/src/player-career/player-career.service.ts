@@ -689,7 +689,7 @@ export class PlayerCareerService {
           updatedAt: 'desc',
         },
 
-        take: dashboard ? 5 : Math.min(5001, Math.max(1, historyLimit)),
+        take: dashboard ? 15 : Math.min(5001, Math.max(1, historyLimit)),
       });
 
     const achievements =
@@ -988,6 +988,11 @@ export class PlayerCareerService {
           ): match is NonNullable<
             typeof match
           > => match !== null,
+        )
+        .sort(
+          (a, b) =>
+            (new Date(b.confirmedAt).getTime() || 0) -
+            (new Date(a.confirmedAt).getTime() || 0),
         );
 
     const recentForm =

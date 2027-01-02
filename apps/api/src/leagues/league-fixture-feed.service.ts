@@ -5,6 +5,51 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import { deduplicateVisibleFixtureRecords } from '../tournaments/fixture-deduplication.js';
 import { groupAdjustmentsByMatch, resolveOfficialMatchScore } from '../results/standing-adjustments.js';
+import { aggregateGameCount } from '../results/duo-aggregate.js';
+
+function safeDuoProgressStats(
+  duoGameProgress: unknown,
+  tournament?: {
+    mode?: string | null;
+    duoAggregateEnabled?: boolean | null;
+    duoGamesPerFixture?: number | null;
+    teamSize?: number | null;
+  } | null,
+): { completedGames: number | null; expectedGames: number | null } {
+  const mode = tournament?.mode;
+  const duoAggregateEnabled = Boolean(tournament?.duoAggregateEnabled);
+  let expectedGames: number | null = null;
+  if (duoAggregateEnabled && (mode === 'DUO' || mode === 'TEAM')) {
+    expectedGames = aggregateGameCount({
+      mode,
+      duoAggregateEnabled,
+      duoGamesPerFixture: tournament?.duoGamesPerFixture ?? undefined,
+      teamSize: tournament?.teamSize ?? undefined,
+    });
+  } else if (mode === 'SOLO') {
+    expectedGames = 1;
+  }
+  if (duoGameProgress === null || duoGameProgress === undefined) {
+    return {
+      completedGames: duoAggregateEnabled && (mode === 'DUO' || mode === 'TEAM') ? 0 : null,
+      expectedGames,
+    };
+  }
+  if (typeof duoGameProgress !== 'object' || Array.isArray(duoGameProgress)) {
+    return { completedGames: null, expectedGames };
+  }
+  const progress = duoGameProgress as { games?: unknown; expectedGames?: unknown };
+  const completedGames = Array.isArray(progress.games) ? progress.games.length : null;
+  if (
+    expectedGames === null &&
+    typeof progress.expectedGames === 'number' &&
+    Number.isInteger(progress.expectedGames) &&
+    progress.expectedGames > 0
+  ) {
+    expectedGames = progress.expectedGames;
+  }
+  return { completedGames, expectedGames };
+}
 
 const entrySelect = {
   id: true, entryName: true, entryLogoUrl: true,
@@ -42,9 +87,10 @@ export class LeagueFixtureFeedService {
         ? await new AuthorizationService(this.prisma).visibleTournamentWhere(userId, [leagueId])
         : { visibility: { not: 'PRIVATE' } };
     const tournamentWhere: Prisma.TournamentWhereInput = { AND: [{ leagueId }, visibilityWhere] };
-    const [tournaments, records, adjustmentRows] = await Promise.all([
+    const [tournaments, records, adjustmentRows, pendingRows] = await Promise.all([
       this.prisma.tournament.findMany({ where: tournamentWhere, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        select: { id: true, name: true, status: true, competitionFormat: true, legType: true } }),
+        select: { id: true, name: true, status: true, competitionFormat: true, legType: true,
+          mode: true, duoAggregateEnabled: true, duoGamesPerFixture: true, teamSize: true } }),
       this.prisma.fixture.findMany({ where: { tournament: tournamentWhere }, orderBy: [{ tournamentId: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],
         select: {
           id: true, tournamentId: true, fixtureCode: true, sequence: true, roundNumber: true, roundName: true,
@@ -52,7 +98,7 @@ export class LeagueFixtureFeedService {
           homeRegistrationId: true, awayRegistrationId: true,
           group: { select: { id: true, name: true, position: true } },
           homeRegistration: { select: entrySelect }, awayRegistration: { select: entrySelect },
-          match: { select: { id: true, matchCode: true, status: true, confirmedResultSubmissionId: true,
+          match: { select: { id: true, matchCode: true, status: true, duoGameProgress: true, confirmedResultSubmissionId: true,
             confirmedResult: { select: { id: true, status: true, homeScore: true, awayScore: true } } } },
         } }),
       this.prisma.tournamentStandingAdjustment?.findMany
@@ -61,7 +107,18 @@ export class LeagueFixtureFeedService {
             select: { registrationId: true, matchId: true, pointsDelta: true, goalsForDelta: true, goalsAgainstDelta: true },
           })
         : Promise.resolve([]),
+      this.prisma.resultSubmission?.groupBy
+        ? this.prisma.resultSubmission.groupBy({
+            by: ['matchId'],
+            where: {
+              match: { tournament: tournamentWhere, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
+              status: 'PENDING_VERIFICATION',
+            },
+            _count: true,
+          })
+        : Promise.resolve([]),
     ]);
+    const pendingMatchIds = new Set(pendingRows.map(row => row.matchId));
     const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
     const byTournament = new Map<string, typeof records>();
     for (const record of records) {
@@ -81,7 +138,19 @@ export class LeagueFixtureFeedService {
       remember(record.homeRegistration); remember(record.awayRegistration);
       if (record.group) groups[record.group.id] = record.group;
       const { homeRegistration: _home, awayRegistration: _away, group: _group, match, ...fixture } = record;
+      const isTerminal =
+        match !== null &&
+        (match.status === 'COMPLETED' ||
+          match.status === 'CANCELLED' ||
+          record.status === 'COMPLETED' ||
+          record.status === 'CANCELLED');
+      const progress = match && !isTerminal
+        ? safeDuoProgressStats(match.duoGameProgress, tournament)
+        : { completedGames: null, expectedGames: null };
       return { ...fixture, match: match ? { id: match.id, matchCode: match.matchCode, status: match.status,
+        completedGames: progress.completedGames,
+        expectedGames: progress.expectedGames,
+        pendingVerification: !isTerminal && pendingMatchIds.has(match.id),
         confirmedResult: match.confirmedResult ? { homeScore: match.confirmedResult.homeScore, awayScore: match.confirmedResult.awayScore, status: match.confirmedResult.status } : null,
         officialScore: match.confirmedResult
           ? resolveOfficialMatchScore(
@@ -95,7 +164,10 @@ export class LeagueFixtureFeedService {
     }));
     // Send each roster once rather than repeating it for every home/away fixture.
     // This read never creates matches or modifies competition records.
-    const snapshot = { leagueId, leagueName: member.league.name, tournaments, entries, groups, fixtures };
+    const publicTournaments = tournaments.map(({ id, name, status, competitionFormat, legType }) => ({
+      id, name, status, competitionFormat, legType,
+    }));
+    const snapshot = { leagueId, leagueName: member.league.name, tournaments: publicTournaments, entries, groups, fixtures };
     const version = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex').slice(0, 24);
     return { success: true, data: version === knownVersion ? { unchanged: true as const, version }
       : { unchanged: false as const, version, ...snapshot }, error: null };

@@ -36,6 +36,8 @@ interface Entry {
 interface Fixture {
   id: string;
   roundName: string;
+  roundNumber?: number;
+  scheduledAt?: string | null;
   status: string;
   home: Entry | null;
   away: Entry | null;
@@ -43,12 +45,66 @@ interface Fixture {
     id: string;
     matchCode: string | null;
     status: string;
+    completedGames?: number | null;
+    expectedGames?: number | null;
+    pendingVerification?: boolean;
+    officialScore?: {
+      homeScore: number;
+      awayScore: number;
+    } | null;
     confirmedResult?: {
       homeScore: number;
       awayScore: number;
       status: string;
     } | null;
   } | null;
+}
+
+type MatchBucket = 'LIVE' | 'OPEN' | 'COMPLETED' | 'CANCELLED';
+
+function statusBucket(fixtureStatus?: string | null, matchStatus?: string | null): MatchBucket {
+  const fs = fixtureStatus?.toUpperCase();
+  const ms = matchStatus?.toUpperCase();
+  if (ms === 'CANCELLED' || fs === 'CANCELLED') return 'CANCELLED';
+  if (
+    ms === 'COMPLETED' || fs === 'COMPLETED' ||
+    ms === 'VERIFIED' || fs === 'VERIFIED' ||
+    ms === 'FORFEIT' || fs === 'FORFEIT'
+  ) return 'COMPLETED';
+  if (
+    ms === 'LIVE' || fs === 'LIVE' ||
+    ms === 'IN_PROGRESS' || fs === 'IN_PROGRESS'
+  ) return 'LIVE';
+  return 'OPEN';
+}
+
+function effectiveMatchStatus(fixture: MatchItem): string {
+  const bucket = statusBucket(fixture.status, fixture.match?.status);
+  if (bucket === 'LIVE') return 'LIVE';
+  if (bucket === 'COMPLETED') return 'COMPLETED';
+  if (bucket === 'CANCELLED') return 'CANCELLED';
+  return fixture.match?.status ?? fixture.status;
+}
+
+function matchTimestamp(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function liveProgressLabel(match: Fixture['match']): string | null {
+  if (!match) return null;
+  if (match.pendingVerification) return 'Pending verify';
+  if (
+    typeof match.completedGames === 'number' &&
+    typeof match.expectedGames === 'number' &&
+    match.expectedGames > 0
+  ) {
+    return match.completedGames >= match.expectedGames
+      ? `${match.completedGames}/${match.expectedGames} · Submit`
+      : `${match.completedGames}/${match.expectedGames} played`;
+  }
+  return null;
 }
 
 interface MatchItem extends Fixture {
@@ -73,7 +129,7 @@ export default function MatchesPage() {
   const [retry, setRetry] = useState(0);
   const [renderLimit, setRenderLimit] = useState(24);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'OPEN' | 'COMPLETED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | MatchBucket>('ALL');
   const [user, setUser] =
     useState<CurrentUser | null>(null);
 
@@ -83,14 +139,9 @@ export default function MatchesPage() {
   const [loading, setLoading] =
     useState(true);
 
-  const statusBucket = (fixtureStatus?: string | null, matchStatus?: string | null) => {
-    if (matchStatus === 'COMPLETED' || fixtureStatus === 'COMPLETED' || matchStatus === 'VERIFIED' || matchStatus === 'FORFEIT') return 'COMPLETED';
-    if (matchStatus === 'LIVE' || fixtureStatus === 'LIVE' || matchStatus === 'IN_PROGRESS' || fixtureStatus === 'IN_PROGRESS') return 'LIVE';
-    return 'OPEN';
-  };
-
   const visibleMatches = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const rank: Record<MatchBucket, number> = { LIVE: 0, OPEN: 1, COMPLETED: 2, CANCELLED: 3 };
     return matches.filter(fixture => {
       const bucket = statusBucket(fixture.status, fixture.match?.status);
       if (statusFilter !== 'ALL' && bucket !== statusFilter) return false;
@@ -103,18 +154,35 @@ export default function MatchesPage() {
         fixture.roundName,
         fixture.match?.matchCode,
       ].some(val => val?.toLowerCase().includes(q));
+    }).sort((a, b) => {
+      const bucketA = statusBucket(a.status, a.match?.status);
+      const bucketB = statusBucket(b.status, b.match?.status);
+      if (rank[bucketA] !== rank[bucketB]) return rank[bucketA] - rank[bucketB];
+      const tA = matchTimestamp(a.scheduledAt);
+      const tB = matchTimestamp(b.scheduledAt);
+      if (bucketA === 'COMPLETED' || bucketA === 'CANCELLED') {
+        if (tA !== null && tB !== null && tA !== tB) return tB - tA;
+        if (tA !== null && tB === null) return -1;
+        if (tA === null && tB !== null) return 1;
+        return (b.roundNumber ?? 0) - (a.roundNumber ?? 0);
+      }
+      if (tA !== null && tB !== null && tA !== tB) return tA - tB;
+      if (tA !== null && tB === null) return -1;
+      if (tA === null && tB !== null) return 1;
+      return (a.roundNumber ?? 0) - (b.roundNumber ?? 0);
     });
   }, [matches, search, statusFilter]);
 
   const filterCounts = useMemo(() => {
-    let live = 0, open = 0, completed = 0;
+    let live = 0, open = 0, completed = 0, cancelled = 0;
     for (const fixture of matches) {
       const bucket = statusBucket(fixture.status, fixture.match?.status);
       if (bucket === 'LIVE') live += 1;
       else if (bucket === 'COMPLETED') completed += 1;
+      else if (bucket === 'CANCELLED') cancelled += 1;
       else open += 1;
     }
-    return { live, open, completed };
+    return { live, open, completed, cancelled };
   }, [matches]);
 
   useEffect(() => {
@@ -179,12 +247,13 @@ export default function MatchesPage() {
             chips={{
               ariaLabel: 'Filter matches by status',
               value: statusFilter,
-              onChange: value => { setStatusFilter(value as 'ALL' | 'LIVE' | 'OPEN' | 'COMPLETED'); setRenderLimit(24); },
+              onChange: value => { setStatusFilter(value as 'ALL' | MatchBucket); setRenderLimit(24); },
               items: [
                 { value: 'ALL', label: 'All', count: matches.length },
                 ...(filterCounts.live > 0 ? [{ value: 'LIVE', label: 'Live', count: filterCounts.live }] : []),
                 { value: 'OPEN', label: 'Scheduled', count: filterCounts.open },
                 { value: 'COMPLETED', label: 'Completed', count: filterCounts.completed },
+                ...(filterCounts.cancelled > 0 ? [{ value: 'CANCELLED', label: 'Cancelled', count: filterCounts.cancelled }] : []),
               ],
             }}
             hasActiveFilters={Boolean(search.trim()) || statusFilter !== 'ALL'}
@@ -202,31 +271,41 @@ export default function MatchesPage() {
             {visibleMatches.slice(0, renderLimit).map(fixture => {
               const home = entryName(fixture.home);
               const away = entryName(fixture.away);
-              const confirmed = fixture.match?.confirmedResult;
+              const displayScore = fixture.match?.officialScore ?? fixture.match?.confirmedResult;
+              const bucket = statusBucket(fixture.status, fixture.match?.status);
+              const effectiveStatus = effectiveMatchStatus(fixture);
+              const liveProgress = bucket === 'LIVE' ? liveProgressLabel(fixture.match) : null;
               return <Link key={fixture.id} href={'/matches/' + fixture.match!.id} className="fc-arena-card">
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="theme-text text-sm font-semibold">{fixture.tournamentName}</p>
                     <p className="theme-secondary-text mt-0.5 text-xs">{fixture.leagueName} · {fixture.roundName}</p>
                   </div>
-                  {(() => {
-                    const effectiveStatus = fixture.match?.status === 'LIVE' || fixture.status === 'LIVE'
-                      ? 'LIVE'
-                      : fixture.match?.status ?? fixture.status;
-                    return effectiveStatus ? <FcStatusBadge label={competitionLabel(effectiveStatus)} tone={effectiveStatus === 'LIVE' ? 'red' : effectiveStatus === 'COMPLETED' ? 'emerald' : 'slate'} /> : null;
-                  })()}
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    {liveProgress ? (
+                      <span className="theme-tone-warning rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums">
+                        {liveProgress}
+                      </span>
+                    ) : null}
+                    {effectiveStatus ? (
+                      <FcStatusBadge
+                        label={competitionLabel(effectiveStatus)}
+                        tone={effectiveStatus === 'LIVE' ? 'red' : effectiveStatus === 'COMPLETED' ? 'emerald' : effectiveStatus === 'CANCELLED' ? 'amber' : 'slate'}
+                      />
+                    ) : null}
+                  </div>
                 </div>
                 <div className="fc-match-list-score my-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center">
                   <div className="grid min-w-0 justify-items-center gap-1.5 text-sm font-semibold">
                     <FcCrest name={home} imageUrl={fixture.home?.entryLogoUrl} size="sm" />
                     <span className="max-w-full truncate">{home}</span>
                   </div>
-                  {confirmed ? (
+                  {displayScore ? (
                     <span className="theme-text rounded-lg border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-2.5 py-1 text-base font-bold tabular-nums">
-                      {confirmed.homeScore} – {confirmed.awayScore}
+                      {displayScore.homeScore} – {displayScore.awayScore}
                     </span>
                   ) : (
-                    <span className="theme-secondary-text text-xs font-semibold">vs</span>
+                    <span className="theme-secondary-text text-xs font-semibold">{bucket === 'CANCELLED' ? 'Cancelled' : 'vs'}</span>
                   )}
                   <div className="grid min-w-0 justify-items-center gap-1.5 text-sm font-semibold">
                     <FcCrest name={away} imageUrl={fixture.away?.entryLogoUrl} size="sm" />
@@ -234,7 +313,7 @@ export default function MatchesPage() {
                   </div>
                 </div>
                 <div className="theme-secondary-text flex items-center justify-between gap-2 border-t border-[var(--theme-border)] pt-3 text-xs">
-                  <span>{fixture.match?.matchCode || (confirmed ? 'Confirmed score' : 'Match')}</span>
+                  <span>{fixture.match?.matchCode || (displayScore ? 'Confirmed score' : 'Match')}</span>
                   <span className="flex items-center gap-1 font-semibold">Open match <FcIcon name="chevronRight" size={15} /></span>
                 </div>
               </Link>;

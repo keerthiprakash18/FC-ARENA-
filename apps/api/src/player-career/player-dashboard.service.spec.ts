@@ -163,4 +163,81 @@ describe('personal dashboard summary', () => {
       { id: 'asc' },
     ]);
   });
+
+  it('attaches live progress counts, pending verification state, and safely handles malformed duoGameProgress', async () => {
+    const { service, prisma } = setup();
+    const resultSubmission = {
+      groupBy: vi.fn().mockResolvedValue([{ matchId: 'm-pending', _count: 1 }]),
+    };
+    Object.assign(prisma, { resultSubmission });
+    const makeRow = (
+      id: string,
+      matchId: string,
+      duoGameProgress: unknown,
+      duoGamesPerFixture = 4,
+    ) => ({
+      id,
+      sequence: 1,
+      matchday: 1,
+      roundName: 'Round 1',
+      status: 'LIVE',
+      scheduledAt: new Date('2026-12-01T12:00:00.000Z'),
+      homeRegistration: null,
+      awayRegistration: null,
+      match: { id: matchId, status: 'LIVE', duoGameProgress },
+      tournament: {
+        id: 't-1',
+        name: 'Duo Cup',
+        leagueId: 'primary',
+        mode: 'DUO',
+        duoAggregateEnabled: true,
+        duoGamesPerFixture,
+        teamSize: 2,
+        league: { name: 'Arena Tamil' },
+      },
+    });
+    // live query is the 4th findMany call
+    prisma.fixture.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        makeRow('f-1', 'm-progress', { games: [{}, {}] }),
+        makeRow('f-2', 'm-pending', { games: [{}, {}, {}, {}] }),
+        makeRow('f-3', 'm-bad', 'corrupted-json'),
+        makeRow('f-4', 'm-null', null),
+      ]);
+
+    const result = await service.getSummary('player');
+    expect(resultSubmission.groupBy).toHaveBeenCalledTimes(1);
+    const byId = new Map(result.data.fixtures.map((f) => [f.id, f.match]));
+    expect(byId.get('f-1')).toEqual({
+      id: 'm-progress',
+      status: 'LIVE',
+      completedGames: 2,
+      expectedGames: 4,
+      pendingVerification: false,
+    });
+    expect(byId.get('f-2')).toEqual({
+      id: 'm-pending',
+      status: 'LIVE',
+      completedGames: 4,
+      expectedGames: 4,
+      pendingVerification: true,
+    });
+    expect(byId.get('f-3')).toEqual({
+      id: 'm-bad',
+      status: 'LIVE',
+      completedGames: null,
+      expectedGames: 4,
+      pendingVerification: false,
+    });
+    expect(byId.get('f-4')).toEqual({
+      id: 'm-null',
+      status: 'LIVE',
+      completedGames: 0,
+      expectedGames: 4,
+      pendingVerification: false,
+    });
+  });
 });

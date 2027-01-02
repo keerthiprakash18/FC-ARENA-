@@ -12,6 +12,7 @@ const {
   buildPlayStoreInstallUrl,
   isAndroidBrowserVisitor,
   isGatedAppPath,
+  isProductionGateHost,
   PLAY_STORE_BASE_URL,
   sanitizeRelativePath,
 } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
@@ -36,6 +37,14 @@ test('gates all tournament, Event Cup, public share, watch, match, league, and F
     assert.equal(isGatedAppPath(path), true, `Expected gated: ${path}`);
   }
   assert.equal(isGatedAppPath('/register', '?ref=FCA-P-000001&utm_source=ig'), true);
+});
+
+test('gates only production fcarena.in hosts so local/CI tests remain unaffected', () => {
+  assert.equal(isProductionGateHost('fcarena.in'), true);
+  assert.equal(isProductionGateHost('WWW.FCARENA.IN'), true);
+  assert.equal(isProductionGateHost('127.0.0.1'), false);
+  assert.equal(isProductionGateHost('localhost'), false);
+  assert.equal(isProductionGateHost('staging.example.invalid'), false);
 });
 
 test('never gates legal, auth, admin, or plain homepage routes', () => {

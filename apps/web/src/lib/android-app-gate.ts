@@ -55,6 +55,11 @@ export function sanitizeRelativePath(pathname: string, search = ''): string {
   return `${cleanPath}${cleanSearch}`;
 }
 
+export function isProductionGateHost(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase();
+  return clean === 'fcarena.in' || clean === 'www.fcarena.in';
+}
+
 export function isGatedAppPath(pathname: string, search = ''): boolean {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   if (EXCLUDED_EXACT.has(normalized) || normalized.startsWith('/admin')) {

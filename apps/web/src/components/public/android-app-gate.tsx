@@ -9,6 +9,7 @@ import {
   buildPlayStoreInstallUrl,
   isAndroidBrowserVisitor,
   isGatedAppPath,
+  isProductionGateHost,
 } from '@/lib/android-app-gate';
 
 type NativeWindow = Window & {
@@ -31,6 +32,7 @@ export function AndroidAppGate() {
     const win = window as NativeWindow;
     const search = window.location.search || '';
     const shouldGate =
+      isProductionGateHost(window.location.hostname || '') &&
       isGatedAppPath(pathname, search) &&
       isAndroidBrowserVisitor(window.navigator.userAgent || '', {
         hasNativeBridge: Boolean(win.FC_ARENA_ANDROID_AUTH || win.FC_ARENA_ANDROID_UI),

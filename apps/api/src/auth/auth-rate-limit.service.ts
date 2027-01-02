@@ -94,7 +94,7 @@ export class AuthRateLimitService
     limit: number,
     windowMs: number,
   ): Promise<void> {
-    if ((action === 'API_IP' || action === 'API_WRITE_IP') && this.apiRedis && this.apiRedis.status === 'ready' && Date.now() >= this.redisRetryAt) {
+    if ((action === 'API_IP' || action === 'API_WRITE_IP') && this.apiRedis && (!this.apiRedis.status || this.apiRedis.status === 'ready') && Date.now() >= this.redisRetryAt) {
       let attempts: number | null = null;
       try {
         const value = await this.apiRedis.eval(API_RATE_LIMIT_SCRIPT, 1,

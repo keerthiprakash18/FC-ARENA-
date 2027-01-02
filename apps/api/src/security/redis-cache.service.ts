@@ -31,7 +31,7 @@ export class RedisCacheService implements OnModuleDestroy {
       });
     }
     if (Date.now() < this.retryAt) return null;
-    if (this.redis.status !== 'ready') return null;
+    if (this.redis.status && this.redis.status !== 'ready') return null;
     return this.redis;
   }
 

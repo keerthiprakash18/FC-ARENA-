@@ -59,22 +59,17 @@ export class LeagueChatController {
       if (response.writableLength > 65_536) { cleanup(); return; }
       response.write(`event: chat\ndata: ${JSON.stringify(event)}\n\n`);
     };
-    let lastVerifiedAt = Date.now();
     const enqueue = (write: () => void) => {
       if (closed) return;
       if (pending >= 32) { cleanup(); return; }
       pending++;
       queue = queue.then(async () => {
         if (closed) return;
-        if (Date.now() - lastVerifiedAt >= 15_000) {
-          await this.authGuard.authenticateRequest(request);
-          await this.leagueChat.assertAccess(request.user.sub, leagueId);
-          lastVerifiedAt = Date.now();
-        }
+        await this.authGuard.authenticateRequest(request);
+        await this.leagueChat.assertAccess(request.user.sub, leagueId);
         if (!closed) write();
       }).catch(() => cleanup()).finally(() => { pending--; });
     };
-    if (!closed && !response.writableEnded) response.write('retry: 5000\n\n');
     send({ type: 'connected', leagueId, at: new Date().toISOString() });
     unsubscribe = this.realtime.subscribe(`league:${leagueId}`, (event) => enqueue(() => send(event)));
     heartbeat = setInterval(() => enqueue(() => {

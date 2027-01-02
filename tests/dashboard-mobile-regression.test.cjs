@@ -26,7 +26,7 @@ test('dashboard exposes and applies an explicit multi-league context', () => {
   );
   assert.match(
     dashboard,
-    /fixtures\.filter\(\(fixture\) => scopedTournamentIds\.has\(fixture\.tournamentId\)\)/s,
+    /fixtures\.filter\(\s*\(fixture\) => scopedTournamentIds\.has\(fixture\.tournamentId\) \|\| isLiveFixture\(fixture\),?\s*\)/s,
   );
   assert.match(
     dashboard,

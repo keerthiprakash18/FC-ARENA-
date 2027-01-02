@@ -8,6 +8,11 @@ import { LeagueNavigation } from '@/components/leagues/league-navigation';
 import { FcPageHeader } from '@/components/fc/fc-ui';
 import { confirmAction } from '@/components/fc/confirmation-provider';
 import {
+  FlairTag,
+  PrestigeCrestRow,
+  type CompactPrestige,
+} from '@/components/experience/prestige-kit';
+import {
   authenticatedRequest,
   getCurrentUser,
   subscribeAuthenticatedEvents,
@@ -19,6 +24,8 @@ interface LeagueChatMessage {
   id: string;
   senderUserId: string;
   senderName: string;
+  senderChatFlair?: string | null;
+  senderPrestige?: CompactPrestige | null;
   body: string;
   createdAt: string;
   reported: boolean;
@@ -277,8 +284,14 @@ export default function LeagueGroupChatPage() {
                   key={msg.id}
                   className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                 >
-                  <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1 text-[10px] font-bold">
                     <span className={mine ? 'text-sky-700 dark:text-sky-300' : 'text-[var(--theme-text-secondary)]'}>{mine ? 'You' : msg.senderName}</span>
+                    {msg.senderPrestige?.badges?.length ? (
+                      <PrestigeCrestRow prestige={msg.senderPrestige} max={1} compact />
+                    ) : null}
+                    {msg.senderChatFlair ? (
+                      <FlairTag chatFlair={msg.senderChatFlair} compact />
+                    ) : null}
                     <span className="theme-muted">{msg.pending ? 'Sending…' : formatTime(msg.createdAt)}</span>
                   </div>
                   <div

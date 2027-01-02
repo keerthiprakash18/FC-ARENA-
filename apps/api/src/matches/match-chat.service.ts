@@ -12,6 +12,11 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { AuthorizationService } from '../security/authorization.service.js';
 import { MatchRealtimeService } from './match-realtime.service.js';
 import type { ReportMatchChatDto, SendMatchChatDto } from './dto/match-chat.dto.js';
+import {
+  compactPrestige,
+  computePlayerPrestigeBatch,
+  type CompactPrestige,
+} from '../experience/prestige-policy.js';
 
 const RATE_WINDOW_MS = 30_000;
 const RATE_MAX_MESSAGES = 10;
@@ -48,6 +53,20 @@ export class MatchChatService {
     private readonly notifications: NotificationsService,
     @Optional() private readonly authorization?: AuthorizationService,
   ) {}
+
+  private async loadPrestigeMap(userIds: string[]): Promise<Map<string, CompactPrestige | null>> {
+    const result = new Map<string, CompactPrestige | null>();
+    if (!userIds.length) return result;
+    try {
+      const batch = await computePlayerPrestigeBatch(this.prisma, userIds);
+      for (const [id, prestige] of batch) {
+        result.set(id, compactPrestige(prestige));
+      }
+    } catch {
+      return new Map<string, CompactPrestige | null>();
+    }
+    return result;
+  }
 
   private async resolveChatAccess(userId: string, matchId: string) {
     const match = await this.prisma.match.findUnique({
@@ -160,6 +179,7 @@ export class MatchChatService {
             select: {
               id: true,
               fullName: true,
+              rewardWallet: { select: { chatFlair: true } },
               player: { select: { identity: { select: { inGameName: true } } } },
             },
           },
@@ -168,20 +188,23 @@ export class MatchChatService {
     ]);
 
     const mutedIds = new Set(mutes.map((m) => m.mutedUserId));
-    const messages = rows
+    const visibleRows = rows
       .filter((row) => !mutedIds.has(row.senderUserId))
-      .reverse()
-      .map((row) => ({
-        id: row.id,
-        senderUserId: row.senderUserId,
-        senderName: displayNameOf(row.sender),
-        senderSide: row.senderSide as 'HOME' | 'AWAY' | 'ADMIN',
-        body: row.body,
-        createdAt: row.createdAt,
-        reported: Boolean(row.reportedAt),
-        canDelete: row.senderUserId === userId || access.isAdmin,
-        canReport: row.senderUserId !== userId,
-      }));
+      .reverse();
+    const prestigeMap = await this.loadPrestigeMap(visibleRows.map((row) => row.senderUserId));
+    const messages = visibleRows.map((row) => ({
+      id: row.id,
+      senderUserId: row.senderUserId,
+      senderName: displayNameOf(row.sender),
+      senderChatFlair: row.sender.rewardWallet?.chatFlair ?? null,
+      senderPrestige: prestigeMap.get(row.senderUserId) ?? null,
+      senderSide: row.senderSide as 'HOME' | 'AWAY' | 'ADMIN',
+      body: row.body,
+      createdAt: row.createdAt,
+      reported: Boolean(row.reportedAt),
+      canDelete: row.senderUserId === userId || access.isAdmin,
+      canReport: row.senderUserId !== userId,
+    }));
 
     return {
       success: true,
@@ -231,6 +254,7 @@ export class MatchChatService {
           select: {
             id: true,
             fullName: true,
+            rewardWallet: { select: { chatFlair: true } },
             player: { select: { identity: { select: { inGameName: true } } } },
           },
         },
@@ -238,6 +262,7 @@ export class MatchChatService {
     });
 
     const senderName = displayNameOf(created.sender);
+    const prestigeMap = await this.loadPrestigeMap([created.senderUserId]);
     this.realtime.publish(matchId, 'chat_message', {
       messageId: created.id,
       senderSide: created.senderSide,
@@ -286,6 +311,8 @@ export class MatchChatService {
           id: created.id,
           senderUserId: created.senderUserId,
           senderName,
+          senderChatFlair: created.sender.rewardWallet?.chatFlair ?? null,
+          senderPrestige: prestigeMap.get(created.senderUserId) ?? null,
           senderSide: created.senderSide as 'HOME' | 'AWAY' | 'ADMIN',
           body: created.body,
           createdAt: created.createdAt,

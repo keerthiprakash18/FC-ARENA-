@@ -2,8 +2,113 @@ import QRCode from 'qrcode';
 
 export type ShareCardAspect = 'STORY' | 'SQUARE';
 
+export interface ShareCardTheme {
+  id: string;
+  accent: string;
+  accentDeep: string;
+  bgStops: readonly [string, string, string];
+  glowPrimary: string;
+  glowSecondary: string;
+  panel: string;
+  line: string;
+  badgeFill: string;
+  badgeBorder: string;
+  frameOuter: string | null;
+  frameInner: string | null;
+  sheen: boolean;
+}
+
+const DEFAULT_SHARE_THEME: ShareCardTheme = {
+  id: 'CLASSIC',
+  accent: '#7DD3FC',
+  accentDeep: '#0EA5E9',
+  bgStops: ['#040B13', '#0B1A2B', '#071220'],
+  glowPrimary: 'rgba(56, 189, 248, 0.26)',
+  glowSecondary: 'rgba(56, 189, 248, 0.18)',
+  panel: 'rgba(10, 22, 36, 0.88)',
+  line: 'rgba(125, 211, 252, 0.28)',
+  badgeFill: 'rgba(125, 211, 252, 0.14)',
+  badgeBorder: 'rgba(125, 211, 252, 0.55)',
+  frameOuter: null,
+  frameInner: null,
+  sheen: false,
+};
+
+const SHARE_CARD_THEMES: Record<string, ShareCardTheme> = {
+  SHARE_EMERALD_GLOW: {
+    id: 'SHARE_EMERALD_GLOW',
+    accent: '#6EE7B7',
+    accentDeep: '#059669',
+    bgStops: ['#03110C', '#0D3326', '#051711'],
+    glowPrimary: 'rgba(52, 211, 153, 0.28)',
+    glowSecondary: 'rgba(16, 185, 129, 0.2)',
+    panel: 'rgba(7, 25, 19, 0.9)',
+    line: 'rgba(110, 231, 183, 0.34)',
+    badgeFill: 'rgba(16, 185, 129, 0.16)',
+    badgeBorder: 'rgba(110, 231, 183, 0.6)',
+    frameOuter: 'rgba(110, 231, 183, 0.68)',
+    frameInner: 'rgba(52, 211, 153, 0.28)',
+    sheen: false,
+  },
+  SHARE_CARBON_NIGHT: {
+    id: 'SHARE_CARBON_NIGHT',
+    accent: '#E2E8F0',
+    accentDeep: '#64748B',
+    bgStops: ['#080A0E', '#1C222B', '#0B0E14'],
+    glowPrimary: 'rgba(203, 213, 225, 0.2)',
+    glowSecondary: 'rgba(148, 163, 184, 0.14)',
+    panel: 'rgba(15, 19, 26, 0.92)',
+    line: 'rgba(203, 213, 225, 0.3)',
+    badgeFill: 'rgba(226, 232, 240, 0.12)',
+    badgeBorder: 'rgba(203, 213, 225, 0.52)',
+    frameOuter: 'rgba(203, 213, 225, 0.56)',
+    frameInner: 'rgba(148, 163, 184, 0.26)',
+    sheen: false,
+  },
+  SHARE_GOLD_FOIL: {
+    id: 'SHARE_GOLD_FOIL',
+    accent: '#F6CE7A',
+    accentDeep: '#B45309',
+    bgStops: ['#0E0A04', '#33240C', '#140E05'],
+    glowPrimary: 'rgba(246, 206, 122, 0.3)',
+    glowSecondary: 'rgba(217, 155, 38, 0.18)',
+    panel: 'rgba(22, 16, 7, 0.92)',
+    line: 'rgba(246, 206, 122, 0.38)',
+    badgeFill: 'rgba(246, 206, 122, 0.16)',
+    badgeBorder: 'rgba(246, 206, 122, 0.68)',
+    frameOuter: 'rgba(246, 206, 122, 0.82)',
+    frameInner: 'rgba(217, 185, 119, 0.38)',
+    sheen: true,
+  },
+  PRESTIGE_GOLD: {
+    id: 'PRESTIGE_GOLD',
+    accent: '#F6D272',
+    accentDeep: '#A16207',
+    bgStops: ['#120C04', '#402E0E', '#140E05'],
+    glowPrimary: 'rgba(246, 210, 114, 0.38)',
+    glowSecondary: 'rgba(255, 240, 190, 0.18)',
+    panel: 'rgba(24, 17, 6, 0.94)',
+    line: 'rgba(246, 210, 114, 0.48)',
+    badgeFill: 'rgba(246, 210, 114, 0.2)',
+    badgeBorder: 'rgba(255, 232, 156, 0.8)',
+    frameOuter: '#F6D272',
+    frameInner: 'rgba(255, 240, 190, 0.48)',
+    sheen: true,
+  },
+};
+
+export function resolveShareCardTheme(shareThemeId?: string | null): ShareCardTheme {
+  if (!shareThemeId) return DEFAULT_SHARE_THEME;
+  return SHARE_CARD_THEMES[shareThemeId] ?? DEFAULT_SHARE_THEME;
+}
+
+interface ShareCardBase {
+  shareUrl: string;
+  shareThemeId?: string | null;
+}
+
 export type ShareCardSpec =
-  | {
+  | (ShareCardBase & {
       kind: 'MATCH_RESULT';
       title: string;
       subtitle: string;
@@ -12,9 +117,8 @@ export type ShareCardSpec =
       homeScore: number;
       awayScore: number;
       badge?: string;
-      shareUrl: string;
-    }
-  | {
+    })
+  | (ShareCardBase & {
       kind: 'PLAYER_CARD';
       displayName: string;
       playerCode: string;
@@ -26,17 +130,15 @@ export type ShareCardSpec =
       tournaments: number;
       trophies: number;
       form: string[];
-      shareUrl: string;
-    }
-  | {
+    })
+  | (ShareCardBase & {
       kind: 'LEADERBOARD';
       title: string;
       subtitle: string;
       metricLabel: string;
       rows: Array<{ position: number; name: string; primary: string; secondary?: string }>;
-      shareUrl: string;
-    }
-  | {
+    })
+  | (ShareCardBase & {
       kind: 'H2H';
       playerAName: string;
       playerBName: string;
@@ -61,15 +163,10 @@ export type ShareCardSpec =
       streakLabel?: string | null;
       form?: Array<'A' | 'B' | 'D'>;
       recentMeetings?: Array<{ label: string; scoreA: number; scoreB: number }>;
-      shareUrl: string;
-    };
+    });
 
-const GOLD = '#7DD3FC';
-const GOLD_DEEP = '#0EA5E9';
 const INK = '#F8FAFC';
 const MUTED = '#A8B8CA';
-const PANEL = 'rgba(10, 22, 36, 0.88)';
-const LINE = 'rgba(125, 211, 252, 0.28)';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -238,27 +335,27 @@ function drawSplitComparisonRow(
   return y + rowH + (compact ? 8 : 12);
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, theme: ShareCardTheme) {
   const grad = ctx.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, '#040B13');
-  grad.addColorStop(0.5, '#0B1A2B');
-  grad.addColorStop(1, '#071220');
+  grad.addColorStop(0, theme.bgStops[0]);
+  grad.addColorStop(0.5, theme.bgStops[1]);
+  grad.addColorStop(1, theme.bgStops[2]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
   const glow1 = ctx.createRadialGradient(w * 0.85, h * 0.14, 10, w * 0.85, h * 0.14, w * 0.65);
-  glow1.addColorStop(0, 'rgba(56, 189, 248, 0.26)');
-  glow1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  glow1.addColorStop(0, theme.glowPrimary);
+  glow1.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow1;
   ctx.fillRect(0, 0, w, h);
 
   const glow2 = ctx.createRadialGradient(w * 0.12, h * 0.88, 10, w * 0.12, h * 0.88, w * 0.58);
-  glow2.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
-  glow2.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  glow2.addColorStop(0, theme.glowSecondary);
+  glow2.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.strokeStyle = theme.sheen ? 'rgba(246, 206, 122, 0.055)' : 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= w; x += 90) {
     ctx.beginPath();
@@ -272,13 +369,35 @@ function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.lineTo(w, y);
     ctx.stroke();
   }
+
+  if (theme.frameOuter) {
+    ctx.save();
+    drawRoundedRect(ctx, 26, 26, w - 52, h - 52, 34);
+    ctx.strokeStyle = theme.frameOuter;
+    ctx.lineWidth = theme.id === 'PRESTIGE_GOLD' ? 5 : 3.5;
+    ctx.stroke();
+    if (theme.frameInner) {
+      drawRoundedRect(ctx, 40, 40, w - 80, h - 80, 26);
+      ctx.strokeStyle = theme.frameInner;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
-function drawBrandHeader(ctx: CanvasRenderingContext2D, w: number, padX: number, topY: number, badgeText: string) {
+function drawBrandHeader(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  padX: number,
+  topY: number,
+  badgeText: string,
+  theme: ShareCardTheme,
+) {
   drawRoundedRect(ctx, padX, topY, 72, 72, 18);
   const logoGrad = ctx.createLinearGradient(padX, topY, padX + 72, topY + 72);
-  logoGrad.addColorStop(0, GOLD);
-  logoGrad.addColorStop(1, GOLD_DEEP);
+  logoGrad.addColorStop(0, theme.accent);
+  logoGrad.addColorStop(1, theme.accentDeep);
   ctx.fillStyle = logoGrad;
   ctx.fill();
 
@@ -290,7 +409,7 @@ function drawBrandHeader(ctx: CanvasRenderingContext2D, w: number, padX: number,
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = theme.accent;
   ctx.font = '800 30px system-ui, -apple-system, Arial, sans-serif';
   ctx.fillText('FC ARENA', padX + 94, topY + 34);
   ctx.fillStyle = MUTED;
@@ -301,13 +420,13 @@ function drawBrandHeader(ctx: CanvasRenderingContext2D, w: number, padX: number,
   const pillW = Math.min(ctx.measureText(badgeText).width + 44, 340);
   const pillX = w - padX - pillW;
   drawRoundedRect(ctx, pillX, topY + 12, pillW, 48, 24);
-  ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
+  ctx.fillStyle = theme.badgeFill;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+  ctx.strokeStyle = theme.badgeBorder;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = theme.accent;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(badgeText, pillX + pillW / 2, topY + 37);
@@ -320,9 +439,10 @@ async function drawFooterWithQr(
   h: number,
   padX: number,
   shareUrl: string,
+  theme: ShareCardTheme,
 ) {
   const footerY = h - 185;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.strokeStyle = theme.frameInner ?? 'rgba(148, 163, 184, 0.24)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(padX, footerY);
@@ -330,7 +450,7 @@ async function drawFooterWithQr(
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = theme.accent;
   ctx.font = '800 26px system-ui, -apple-system, Arial, sans-serif';
   ctx.fillText('Play. Compete. Belong.', padX, footerY + 66);
 
@@ -370,11 +490,17 @@ async function drawFooterWithQr(
 export async function renderShareCardBlob(
   spec: ShareCardSpec,
   aspect: ShareCardAspect = 'STORY',
+  options?: { shareThemeId?: string | null },
 ): Promise<Blob> {
   const w = 1080;
   const h = aspect === 'STORY' ? 1920 : 1080;
   const padX = 76;
   const topY = aspect === 'STORY' ? 96 : 64;
+
+  const theme = resolveShareCardTheme(options?.shareThemeId ?? spec.shareThemeId ?? null);
+  const GOLD = theme.accent;
+  const PANEL = theme.panel;
+  const LINE = theme.line;
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -382,7 +508,7 @@ export async function renderShareCardBlob(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas rendering is unavailable in this browser.');
 
-  drawBackground(ctx, w, h);
+  drawBackground(ctx, w, h, theme);
 
   const badgeText =
     spec.kind === 'MATCH_RESULT'
@@ -393,7 +519,7 @@ export async function renderShareCardBlob(
           ? 'HEAD TO HEAD'
           : 'LEADERBOARD';
 
-  drawBrandHeader(ctx, w, padX, topY, badgeText);
+  drawBrandHeader(ctx, w, padX, topY, badgeText, theme);
 
   const contentCenterY = aspect === 'STORY' ? 910 : 500;
 
@@ -427,7 +553,7 @@ export async function renderShareCardBlob(
     ctx.fillText('AWAY', w - padX - 190, cardY + 192);
 
     drawRoundedRect(ctx, w / 2 - 135, cardY + 86, 270, 148, 28);
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
+    ctx.fillStyle = theme.badgeFill;
     ctx.fill();
     ctx.strokeStyle = GOLD;
     ctx.lineWidth = 3;
@@ -540,7 +666,7 @@ export async function renderShareCardBlob(
 
     // Subtle stadium center pitch circle watermark
     ctx.save();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.08)';
+    ctx.strokeStyle = theme.frameInner ?? 'rgba(125, 211, 252, 0.08)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(w / 2, isStory ? 590 : 340, isStory ? 185 : 130, 0, Math.PI * 2);
@@ -563,7 +689,7 @@ export async function renderShareCardBlob(
     drawRoundedRect(ctx, w / 2 - metaW / 2, topMetaY - 22, metaW, 44, 22);
     ctx.fillStyle = 'rgba(8, 22, 38, 0.9)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+    ctx.strokeStyle = theme.line;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = '#BAE6FD';
@@ -581,7 +707,7 @@ export async function renderShareCardBlob(
     panelGrad.addColorStop(1, 'rgba(5, 13, 24, 0.96)');
     ctx.fillStyle = panelGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.30)';
+    ctx.strokeStyle = theme.line;
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -620,9 +746,9 @@ export async function renderShareCardBlob(
       ctx.textBaseline = 'alphabetic';
     } else if (matches > 0) {
       drawRoundedRect(ctx, w / 2 - 76, avatarY - (isStory ? 102 : 76), 152, 32, 16);
-      ctx.fillStyle = 'rgba(125, 211, 252, 0.16)';
+      ctx.fillStyle = theme.badgeFill;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+      ctx.strokeStyle = theme.badgeBorder;
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#BAE6FD';
@@ -856,7 +982,7 @@ export async function renderShareCardBlob(
     visibleRows.forEach((row, index) => {
       const y = listTop + index * (rowH + gap);
       drawRoundedRect(ctx, padX, y, w - padX * 2, rowH, 24);
-      ctx.fillStyle = index === 0 ? 'rgba(125, 211, 252, 0.14)' : PANEL;
+      ctx.fillStyle = index === 0 ? theme.badgeFill : PANEL;
       ctx.fill();
       ctx.strokeStyle = index === 0 ? GOLD : 'rgba(148, 163, 184, 0.22)';
       ctx.lineWidth = index === 0 ? 3 : 2;
@@ -884,7 +1010,7 @@ export async function renderShareCardBlob(
     });
   }
 
-  await drawFooterWithQr(ctx, w, h, padX, spec.shareUrl);
+  await drawFooterWithQr(ctx, w, h, padX, spec.shareUrl, theme);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

@@ -25,11 +25,16 @@ import {
   normalizePoll,
   normalizeSourceUrl,
 } from './arena-policy.js';
+import {
+  compactPrestige,
+  computePlayerPrestigeBatch,
+  type CompactPrestige,
+} from '../experience/prestige-policy.js';
 
 const authorSelect = {
   id: true,
   fullName: true,
-  rewardWallet: { select: { chatFlair: true } },
+  rewardWallet: { select: { chatFlair: true, title: true, badge: true } },
   player: {
     select: {
       playerCode: true,
@@ -108,7 +113,10 @@ interface Access {
   subscribedLeagueIds: string[];
 }
 
-function displayAuthor(author: Author | null) {
+function displayAuthor(
+  author: Author | null,
+  prestige: CompactPrestige | null = null,
+) {
   return author
     ? {
         id: author.id,
@@ -118,6 +126,9 @@ function displayAuthor(author: Author | null) {
         avatarUrl: author.player?.profileImageUrl ?? null,
         verified: author.player?.identity?.isVerified ?? false,
         chatFlair: author.rewardWallet?.chatFlair ?? null,
+        title: author.rewardWallet?.title ?? null,
+        badge: author.rewardWallet?.badge ?? null,
+        prestige,
       }
     : null;
 }
@@ -349,6 +360,26 @@ export class ArenaService {
       });
   }
 
+  private async attachPrestige(
+    db: Prisma.TransactionClient,
+    authors: Array<{ id: string } | null | undefined>,
+  ): Promise<Map<string, CompactPrestige | null>> {
+    const userIds = authors
+      .map((author) => author?.id)
+      .filter((id): id is string => Boolean(id));
+    const result = new Map<string, CompactPrestige | null>();
+    if (!userIds.length) return result;
+    try {
+      const batch = await computePlayerPrestigeBatch(db, userIds);
+      for (const [id, prestige] of batch) {
+        result.set(id, compactPrestige(prestige));
+      }
+    } catch {
+      return new Map<string, CompactPrestige | null>();
+    }
+    return result;
+  }
+
   private async mapPosts(
     posts: Post[],
     viewer: ArenaViewer,
@@ -357,7 +388,7 @@ export class ArenaService {
   ) {
     const ids = posts.map((post) => post.id);
     if (!ids.length) return [];
-    const [likes, votes, commentCounts] = await Promise.all([
+    const [likes, votes, commentCounts, prestigeMap] = await Promise.all([
       db.arenaReaction.findMany({
         where: { userId: viewer.sub, postId: { in: ids } },
         select: { postId: true },
@@ -375,6 +406,10 @@ export class ArenaService {
         },
         _count: { _all: true },
       }),
+      this.attachPrestige(
+        db,
+        posts.map((post) => post.author),
+      ),
     ]);
     return posts.map((post) => {
       const match = post.sourceMatch;
@@ -392,7 +427,10 @@ export class ArenaService {
         sourceUrl: post.sourceUrl,
         audience: post.leagueId ? 'LEAGUE' : 'PUBLIC',
         league: post.league,
-        author: displayAuthor(post.author),
+        author: displayAuthor(
+          post.author,
+          post.author ? prestigeMap.get(post.author.id) ?? null : null,
+        ),
         createdAt: post.createdAt,
         editedAt: post.editedAt,
         imageUrl: post.imageKey ? this.media.imageUrl(post.id, viewer) : null,
@@ -798,6 +836,10 @@ export class ArenaService {
       take: 21,
     });
     const visible = comments.slice(0, 20);
+    const prestigeMap = await this.attachPrestige(
+      this.prisma,
+      visible.map((comment) => comment.author),
+    );
     return {
       success: true,
       data: {
@@ -806,7 +848,10 @@ export class ArenaService {
           body: comment.body,
           createdAt: comment.createdAt,
           editedAt: comment.editedAt,
-          author: displayAuthor(comment.author),
+          author: displayAuthor(
+            comment.author,
+            comment.author ? prestigeMap.get(comment.author.id) ?? null : null,
+          ),
           canEdit: comment.authorUserId === viewer.sub,
           canDelete:
             comment.authorUserId === viewer.sub ||
@@ -1073,12 +1118,23 @@ export class ArenaService {
         },
       },
     });
+    const prestigeMap = await this.attachPrestige(
+      this.prisma,
+      reports.flatMap((report) => [
+        report.reporter,
+        report.post.author,
+        report.comment?.author,
+      ]),
+    );
     return {
       success: true,
       data: {
         reports: reports.map((report) => ({
           ...report,
-          reporter: displayAuthor(report.reporter),
+          reporter: displayAuthor(
+            report.reporter,
+            prestigeMap.get(report.reporter.id) ?? null,
+          ),
           post: {
             id: report.post.id,
             body: report.post.body,
@@ -1087,12 +1143,20 @@ export class ArenaService {
             imageUrl: report.post.imageKey
               ? this.media.imageUrl(report.post.id, { sub: userId })
               : null,
-            author: displayAuthor(report.post.author),
+            author: displayAuthor(
+              report.post.author,
+              report.post.author
+                ? prestigeMap.get(report.post.author.id) ?? null
+                : null,
+            ),
           },
           comment: report.comment
             ? {
                 ...report.comment,
-                author: displayAuthor(report.comment.author),
+                author: displayAuthor(
+                  report.comment.author,
+                  prestigeMap.get(report.comment.author.id) ?? null,
+                ),
               }
             : null,
         })),

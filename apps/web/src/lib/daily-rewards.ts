@@ -88,15 +88,15 @@ const COSMETIC_PALETTES: Record<string, readonly [string, string]> = {
   ROYAL_STRIPE: ['#42203c', '#160f24'],
   FLOODLIGHT_SILVER: ['#2d3848', '#101620'],
   MIDNIGHT_EUROPE: ['#112255', '#060c1f'],
-  SOLAR_STRIKE: ['#4a2310', '#160b07'],
+  SOLAR_STRIKE: ['#5c280b', '#1c0b04'],
   NEON_TURF: ['#0c3b46', '#06141a'],
-  OBSIDIAN_CROWN: ['#1d1a16', '#08080a'],
-  ROYAL_GOLD_FOIL: ['#3d2c10', '#0c0905'],
+  OBSIDIAN_CROWN: ['#211c15', '#090806'],
+  ROYAL_GOLD_FOIL: ['#3f2d0c', '#171005'],
   AURORA_STADIUM: ['#17274d', '#091f26'],
-  PRESTIGE_GOLD: ['#4d3812', '#120c04'],
+  PRESTIGE_GOLD: ['#533a0e', '#120c03'],
   SHARE_EMERALD_GLOW: ['#0f3b2c', '#061712'],
   SHARE_CARBON_NIGHT: ['#1f242c', '#090c10'],
-  SHARE_GOLD_FOIL: ['#422f10', '#0d0904'],
+  SHARE_GOLD_FOIL: ['#422f10', '#140e04'],
 };
 
 const COSMETIC_ACCENTS: Record<string, string> = {
@@ -119,16 +119,16 @@ const COSMETIC_ACCENTS: Record<string, string> = {
 
 const BADGE_LABELS: Record<string, string> = {
   ARENA_SPARK: 'Arena Spark',
-  PLAYMAKER: 'Playmaker',
+  PLAYMAKER: 'Playmaker Crest',
   CLINICAL_FINISHER: 'Clinical Finisher',
   IRON_WALL: 'Iron Wall',
-  DERBY_KING: 'Derby King',
+  DERBY_KING: 'Derby King Crest',
 };
 
 const TITLE_LABELS: Record<string, string> = {
   TITLE_TACTICIAN: 'Tactician',
-  TITLE_PLAYMAKER: 'Playmaker',
-  TITLE_DERBY_KING: 'Derby King',
+  TITLE_PLAYMAKER: 'Playmaker Title',
+  TITLE_DERBY_KING: 'Derby King Title',
   TITLE_UNBEATEN: 'Unbeaten',
 };
 
@@ -235,5 +235,33 @@ export function rarityLabel(rarity?: CosmeticRarity): string {
       return 'Rare';
     default:
       return 'Classic';
+  }
+}
+
+export function itemPlacementLabel(kind: CosmeticKind): string {
+  switch (kind) {
+    case 'BACKGROUND':
+    case 'BADGE':
+    case 'TITLE':
+      return 'Profile · Dashboard · Share';
+    case 'SHARE_THEME':
+      return 'Share Posters';
+    case 'CHAT_FLAIR':
+      return 'Talk · Match & League Chat';
+    case 'PITCH_THEME':
+      return 'Fantasy Pitch';
+  }
+}
+
+export function cosmeticRarityAccent(rarity?: CosmeticRarity): string {
+  switch (rarity) {
+    case 'LEGENDARY':
+      return '#f6ce7a';
+    case 'EPIC':
+      return '#e8b85c';
+    case 'RARE':
+      return '#93c5fd';
+    default:
+      return '#94a3b8';
   }
 }

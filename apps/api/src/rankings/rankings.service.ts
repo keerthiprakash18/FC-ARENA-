@@ -9,6 +9,11 @@ import { rankGoldenBootRace } from '../achievements/award-scoring.js';
 import { InFlightReads } from '../security/in-flight-reads.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
 import { chronologicalLeagueForm } from './league-recent-form.js';
+import {
+  compactPrestige,
+  computePlayerPrestigeBatch,
+  type CompactPrestige,
+} from '../experience/prestige-policy.js';
 
 interface PlayerRankingRow {
   userId: string;
@@ -742,7 +747,26 @@ export class RankingsService {
     });
     const previous = await this.prisma.rankingSnapshot.findFirst({where:{leagueId,scope,day:{lt:day}},orderBy:{day:'desc'}});
     const previousPositions = (previous?.positions ?? {}) as Record<string,number>;
-    const rankingsWithMovement = rankedRows.map(row => ({...row, previousPosition: previousPositions[row.userId] ?? null, rankChange: typeof previousPositions[row.userId] === 'number' ? previousPositions[row.userId] - row.position : null}));
+    const prestigeMap = new Map<string, CompactPrestige | null>();
+    if (rankedRows.length > 0) {
+      try {
+        const batch = await computePlayerPrestigeBatch(
+          this.prisma,
+          rankedRows.map((row) => row.userId),
+        );
+        for (const [id, prestige] of batch) {
+          prestigeMap.set(id, compactPrestige(prestige));
+        }
+      } catch {
+        prestigeMap.clear();
+      }
+    }
+    const rankingsWithMovement = rankedRows.map(row => ({
+      ...row,
+      previousPosition: previousPositions[row.userId] ?? null,
+      rankChange: typeof previousPositions[row.userId] === 'number' ? previousPositions[row.userId] - row.position : null,
+      prestige: prestigeMap.get(row.userId) ?? null,
+    }));
 
     const myPosition =
       rankedRows.find(

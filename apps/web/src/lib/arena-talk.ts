@@ -6,6 +6,18 @@ export interface ArenaAuthor {
   avatarUrl: string | null;
   verified: boolean;
   chatFlair?: string | null;
+  title?: string | null;
+  badge?: string | null;
+  prestige?: {
+    tier?: string | null;
+    badges?: {
+      id: string;
+      label: string;
+      shortLabel: string;
+      count: number;
+      tone: 'gold' | 'silver' | 'amber' | 'cyan';
+    }[];
+  } | null;
 }
 export interface ArenaComment {
   id: string;

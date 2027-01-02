@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { AppShell } from "@/components/app/app-shell";
 import { FcPageHeader } from "@/components/fc/fc-ui";
 import { PlayerIdentityCard } from "@/components/experience/player-identity-card";
+import {
+  FlairTag,
+  graphemeInitials,
+  PrestigeCrestRow,
+  PrestigeEmblem,
+  StoreBadgeEmblem,
+} from "@/components/experience/prestige-kit";
 import {
   authenticatedRequest,
   getCurrentUser,
@@ -15,8 +22,9 @@ import {
 } from "@/lib/auth-client";
 import {
   cosmeticAccent,
-  cosmeticGlyph,
   cosmeticPalette,
+  cosmeticRarityAccent,
+  itemPlacementLabel,
   kindLabel,
   ledgerKindLabel,
   rarityLabel,
@@ -44,64 +52,179 @@ interface CareerSnapshot {
 
 type StoreFilter = "ALL" | CosmeticKind | "FREEZE" | "PRESTIGE";
 
-const HONOUR_VAULT = [
+interface HonourVaultEntry {
+  id: string;
+  name: string;
+  kind: CosmeticKind;
+  requirement: string;
+  description: string;
+  bonus?: string;
+  earned: boolean;
+  equipped: boolean;
+  fromApi: boolean;
+  equippable: boolean;
+}
+
+const HONOUR_VAULT_FALLBACK = [
   {
-    id: "BALLON_WINNER",
-    title: "Arena Golden Ball (#1)",
-    rule: "24K Arena Gold card + gold ring + 500 coins.",
-    check: (p?: PlayerExperience["prestige"]) => (p?.ballonWins ?? 0) > 0,
+    id: "PRESTIGE_GOLD",
+    matchKeys: ["prestige_gold", "ballon_winner", "24k", "arena gold"],
+    title: "24K Arena Gold",
+    kind: "BACKGROUND" as const,
+    requirement: "Win a Ballon season (#1) or Best Player honour.",
+    description: "Unbuyable winner-only gold collector card awarded purely on merit.",
+    bonus: "+500 Arena Coins",
+    equippable: true,
+    check: (p?: PlayerExperience["prestige"]) =>
+      (p?.ballonWins ?? 0) > 0 || Boolean(p?.canEquipLegendGold),
   },
   {
-    id: "BALLON_PODIUM",
-    title: "Season Podium (Top 3)",
-    rule: "Silver aura ring + 250 / 150 coin bonus.",
-    check: (p?: PlayerExperience["prestige"]) => (p?.ballonPodiums ?? 0) > 0,
-  },
-  {
-    id: "TOURNAMENT_CHAMPION",
-    title: "Tournament Champion",
-    rule: "Champion crown emblem + 200 coins.",
+    id: "PRESTIGE_CHAMPION",
+    matchKeys: ["tournament_champion", "prestige_champion", "champion", "crown"],
+    title: "Champion's Crown",
+    kind: "BADGE" as const,
+    requirement: "Win an official FC ARENA tournament title.",
+    description: "Imperial sovereign crest unlocked strictly by lifting a trophy.",
+    bonus: "+200 Arena Coins",
+    equippable: false,
     check: (p?: PlayerExperience["prestige"]) => (p?.championships ?? 0) > 0,
   },
   {
-    id: "GOLDEN_BOOT",
-    title: "Golden Boot",
-    rule: "Striker boot emblem + 150 coins.",
+    id: "PRESTIGE_BOOT",
+    matchKeys: ["golden_boot", "prestige_boot", "boot", "striker"],
+    title: "Molten Striker Boot",
+    kind: "BADGE" as const,
+    requirement: "Finish a tournament as Golden Boot winner.",
+    description: "Forged amber-crimson finisher mark earned by top scorers.",
+    bonus: "+150 Arena Coins",
+    equippable: false,
     check: (p?: PlayerExperience["prestige"]) => (p?.goldenBoots ?? 0) > 0,
   },
   {
-    id: "GOLDEN_GLOVE",
-    title: "Golden Glove",
-    rule: "Defensive glove emblem + 150 coins.",
+    id: "PRESTIGE_GLOVE",
+    matchKeys: ["golden_glove", "prestige_glove", "glove", "wall"],
+    title: "Glacier Wall Glove",
+    kind: "BADGE" as const,
+    requirement: "Finish a tournament as Golden Glove winner.",
+    description: "Crystalline cyan goalkeeper crest reserved for elite defenses.",
+    bonus: "+150 Arena Coins",
+    equippable: false,
     check: (p?: PlayerExperience["prestige"]) => (p?.goldenGloves ?? 0) > 0,
   },
+  {
+    id: "PRESTIGE_PODIUM",
+    matchKeys: ["ballon_podium", "prestige_podium", "podium", "silver aura"],
+    title: "Podium Silver Aura",
+    kind: "BACKGROUND" as const,
+    requirement: "Finish top 3 in a locked Ballon season.",
+    description: "Brushed platinum halo celebrating verified season podium finishers.",
+    bonus: "+250 / +150 Arena Coins",
+    equippable: false,
+    check: (p?: PlayerExperience["prestige"]) => (p?.ballonPodiums ?? 0) > 0,
+  },
 ] as const;
+
+function ArenaCoinIcon({ size = 18 }: { size?: number }) {
+  const gradId = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f5e1ad" />
+          <stop offset="52%" stopColor="#d9b977" />
+          <stop offset="100%" stopColor="#9c7328" />
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="12" r="10.25" fill={`url(#${gradId})`} stroke="#7a571c" strokeWidth="1" />
+      <circle cx="12" cy="12" r="7.5" fill="none" stroke="#fff3cf" strokeOpacity="0.58" strokeWidth="0.9" />
+      <path d="M12 6.8L16.3 12L12 17.2L7.7 12L12 6.8Z" fill="#0c1722" fillOpacity="0.72" />
+      <path d="M12 9.1L14.3 12L12 14.9L9.7 12L12 9.1Z" fill="#f3dca0" />
+    </svg>
+  );
+}
+
+function StreakIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M8.6 1.6L3.4 9.1h4.1l-.5 5.3 5.6-7.6H8.4l.2-5.2Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function FreezeShieldIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2.5L4.5 5.8v5.8c0 5 3.3 9.2 7.5 10.4 4.2-1.2 7.5-5.4 7.5-10.4V5.8L12 2.5Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 7v10M7.8 9.5l8.4 5M16.2 9.5l-8.4 5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function LockIcon({ size = 11 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M5.2 7V5.1a2.8 2.8 0 015.6 0V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function perkDestination(
   kind: CosmeticKind | "FREEZE",
   fantasyEnabled = false,
 ): { label: string; short: string; href?: string; cta?: string } {
+  if (kind === "FREEZE") {
+    return {
+      label: "Daily Check-in Streak Shield",
+      short: "Check-in Streak",
+      href: "/experience#daily-check-in",
+      cta: "View Streak →",
+    };
+  }
+  const short = itemPlacementLabel(kind);
   switch (kind) {
     case "BACKGROUND":
     case "BADGE":
     case "TITLE":
       return {
         label: "Profile & Public Player Card",
-        short: "Profile Card",
+        short,
         href: "/experience",
         cta: "View on Card →",
       };
     case "SHARE_THEME":
       return {
         label: "Player & Match Share Cards",
-        short: "Share Cards",
+        short,
         href: "/experience",
         cta: "Open Share →",
       };
     case "CHAT_FLAIR":
       return {
         label: "Arena Talk Posts & Replies",
-        short: "Arena Talk",
+        short,
         href: "/arena-talk",
         cta: "See in Talk →",
       };
@@ -109,21 +232,14 @@ function perkDestination(
       return fantasyEnabled
         ? {
             label: "Fantasy Squad Pitch",
-            short: "Fantasy Pitch",
+            short,
             href: "/fantasy",
             cta: "Open Pitch →",
           }
         : {
             label: "Fantasy Squad Pitch (when available)",
-            short: "Fantasy Pitch",
+            short,
           };
-    case "FREEZE":
-      return {
-        label: "Daily Check-in Streak Shield",
-        short: "Check-in Streak",
-        href: "/experience#daily-check-in",
-        cta: "View Streak →",
-      };
   }
 }
 
@@ -134,6 +250,40 @@ function rarityClassName(rarity?: CosmeticRarity) {
   return styles.rarityCOMMON;
 }
 
+function pitchSurfacePalette(id: string): { bg: string; line: string } {
+  if (id === "PITCH_GOLD_ARENA") {
+    return {
+      bg: "linear-gradient(180deg, #32270f 0%, #191408 100%)",
+      line: "#e8ca80",
+    };
+  }
+  if (id === "PITCH_NIGHT_VELVET") {
+    return {
+      bg: "linear-gradient(180deg, #0d2b22 0%, #071712 100%)",
+      line: "#9de2c4",
+    };
+  }
+  return {
+    bg: "repeating-linear-gradient(90deg, #13462c 0 18px, #0f3a24 18px 36px)",
+    line: "#c7f2d6",
+  };
+}
+
+function formatDropEndIst(iso?: string): string {
+  if (!iso) return "Ends Sunday 11:59 PM IST";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Ends Sunday 11:59 PM IST";
+  const formatted = date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `Ends ${formatted} IST`;
+}
+
 const ItemVisualStage = memo(function ItemVisualStage({
   id,
   name,
@@ -141,6 +291,7 @@ const ItemVisualStage = memo(function ItemVisualStage({
   palette,
   accent,
   playerName,
+  size = "card",
 }: {
   id: string;
   name: string;
@@ -148,21 +299,40 @@ const ItemVisualStage = memo(function ItemVisualStage({
   palette?: readonly [string, string];
   accent?: string | null;
   playerName: string;
+  size?: "card" | "hero";
 }) {
   const [c1, c2] = palette ?? cosmeticPalette(id);
-  const edge = accent ?? cosmeticAccent(id) ?? "#e5c168";
-  const shortName = playerName.slice(0, 12);
+  const edge = accent ?? cosmeticAccent(id) ?? "#d9b977";
+  const shortName = playerName.slice(0, 14);
+  const initials = graphemeInitials(playerName, 2);
 
   if (kind === "BACKGROUND") {
     return (
       <div
         className={styles.stage}
-        style={{ background: `radial-gradient(circle at 80% 18%, ${edge}40, transparent 52%), linear-gradient(145deg, ${c1}, ${c2})` }}
+        style={{
+          background: `radial-gradient(circle at 72% 20%, ${edge}40, transparent 56%), linear-gradient(145deg, ${c1}, ${c2})`,
+        }}
         aria-hidden="true"
       >
-        <div className={styles.miniCard} style={{ borderColor: `${edge}aa`, background: `linear-gradient(155deg, ${c1}, #090e17)` }}>
-          <span className={styles.miniCardOvr} style={{ color: edge }}>99</span>
-          <span className={styles.miniCardGlyph} style={{ color: edge }}>{cosmeticGlyph(id)}</span>
+        <div
+          className={`${styles.miniCard} ${size === "hero" ? styles.heroStageTilt : ""}`}
+          style={{
+            borderColor: `${edge}bb`,
+            background: `linear-gradient(155deg, ${c1}, #091018)`,
+          }}
+        >
+          <div className={styles.miniCardTop}>
+            <span className={styles.miniCardOvr} style={{ color: edge }}>
+              99
+            </span>
+            <span className={styles.miniCardOvr} style={{ color: edge, opacity: 0.78, fontSize: 8.5 }}>
+              {initials}
+            </span>
+          </div>
+          <span className={styles.miniCardCenter}>
+            <StoreBadgeEmblem id={id} size={size === "hero" ? 34 : 28} />
+          </span>
           <span className={styles.miniCardName}>{shortName}</span>
         </div>
       </div>
@@ -173,11 +343,22 @@ const ItemVisualStage = memo(function ItemVisualStage({
     return (
       <div
         className={styles.stage}
-        style={{ background: `linear-gradient(155deg, ${c1}, ${c2})` }}
+        style={{
+          background: `radial-gradient(circle at 30% 20%, ${edge}30, transparent 55%), linear-gradient(155deg, ${c1}, ${c2})`,
+        }}
         aria-hidden="true"
       >
-        <div className={styles.miniStory} style={{ borderColor: `${edge}aa`, background: `linear-gradient(180deg, ${c1}, #070b12)` }}>
-          <span className={styles.miniStoryBrand} style={{ color: edge }}>FC ARENA</span>
+        <div
+          className={`${styles.miniStory} ${size === "hero" ? styles.heroStageTilt : ""}`}
+          style={{
+            borderColor: `${edge}bb`,
+            background: `linear-gradient(180deg, ${c1}, #080e16)`,
+          }}
+        >
+          <span className={styles.miniStoryBrand} style={{ color: edge }}>
+            FC ARENA
+          </span>
+          <StoreBadgeEmblem id={id} size={22} />
           <span className={styles.miniStoryScore}>3 — 1</span>
           <span className={styles.miniStoryBar} style={{ background: edge }} />
         </div>
@@ -186,37 +367,50 @@ const ItemVisualStage = memo(function ItemVisualStage({
   }
 
   if (kind === "CHAT_FLAIR") {
-    const flairColor =
-      id === "FLAIR_GOLD_RING" ? "#facc15" : id === "FLAIR_EMERALD_SPARK" ? "#34d399" : "#38bdf8";
     return (
       <div
         className={styles.stage}
-        style={{ background: `radial-gradient(circle at 50% 50%, ${flairColor}30, transparent 60%), linear-gradient(145deg, #0d1526, #070b12)` }}
+        style={{
+          background: `radial-gradient(circle at 50% 48%, ${edge}28, transparent 62%), linear-gradient(145deg, ${c1}, #080f18)`,
+        }}
         aria-hidden="true"
       >
-        <div className={styles.miniFlair} style={{ borderColor: flairColor, boxShadow: `0 0 18px ${flairColor}44` }}>
-          <span className={styles.miniFlairDot} style={{ background: flairColor }} />
-          <span>{shortName}</span>
-          <span className={styles.miniFlairTag} style={{ color: flairColor }}>{name.split(" ")[0]}</span>
+        <div className={`${styles.miniFlairCard} ${size === "hero" ? styles.heroStageTilt : ""}`}>
+          <div className={styles.miniFlairRow} style={{ borderColor: `${edge}88` }}>
+            <span className={styles.miniFlairInitials} style={{ borderColor: edge }}>
+              {initials}
+            </span>
+            <span className={styles.miniFlairName}>{shortName}</span>
+          </div>
+          <FlairTag chatFlair={id} compact />
         </div>
       </div>
     );
   }
 
   if (kind === "PITCH_THEME") {
-    const pitchBg =
-      id === "PITCH_GOLD_ARENA"
-        ? "linear-gradient(180deg, #3b2c0c 0%, #1c1607 100%)"
-        : id === "PITCH_NIGHT_VELVET"
-          ? "linear-gradient(180deg, #10253a 0%, #09131f 100%)"
-          : "linear-gradient(180deg, #0e4730 0%, #08291c 100%)";
-    const lineColor = id === "PITCH_GOLD_ARENA" ? "#f6ce7a" : id === "PITCH_NIGHT_VELVET" ? "#7dd3fc" : "#86efac";
+    const pitch = pitchSurfacePalette(id);
     return (
-      <div className={styles.stage} style={{ background: pitchBg }} aria-hidden="true">
-        <div className={styles.miniPitch} style={{ borderColor: `${lineColor}aa` }}>
-          <span className={styles.miniPitchMid} style={{ background: `${lineColor}99` }} />
-          <span className={styles.miniPitchCircle} style={{ borderColor: `${lineColor}aa` }} />
-          <span className={styles.miniPitchDot} style={{ background: lineColor }} />
+      <div
+        className={styles.stage}
+        style={{
+          background: `radial-gradient(circle at 50% 45%, ${pitch.line}22, transparent 62%), linear-gradient(155deg, ${c1}, ${c2})`,
+        }}
+        aria-hidden="true"
+      >
+        <div
+          className={`${styles.miniPitch} ${size === "hero" ? styles.heroStageTilt : ""}`}
+          style={{ background: pitch.bg, borderColor: `${pitch.line}bb`, color: pitch.line }}
+        >
+          <span className={styles.miniPitchMid} style={{ background: `${pitch.line}88` }} />
+          <span className={styles.miniPitchBoxLeft} />
+          <span className={styles.miniPitchBoxRight} />
+          <span className={styles.miniPitchCircle} />
+          <span className={styles.miniPitchPip} style={{ left: "24%", top: "28%", background: pitch.line }} />
+          <span className={styles.miniPitchPip} style={{ left: "24%", bottom: "28%", background: pitch.line }} />
+          <span className={styles.miniPitchPip} style={{ left: "50%", top: "50%", transform: "translate(-50%,-50%)", background: pitch.line }} />
+          <span className={styles.miniPitchPip} style={{ right: "24%", top: "30%", background: pitch.line }} />
+          <span className={styles.miniPitchPip} style={{ right: "24%", bottom: "30%", background: pitch.line }} />
         </div>
       </div>
     );
@@ -226,11 +420,16 @@ const ItemVisualStage = memo(function ItemVisualStage({
     return (
       <div
         className={styles.stage}
-        style={{ background: `radial-gradient(circle at 50% 40%, ${edge}28, transparent 60%), linear-gradient(145deg, #121a2a, #090d16)` }}
+        style={{
+          background: `radial-gradient(circle at 50% 42%, ${edge}2c, transparent 60%), linear-gradient(145deg, ${c1}, #080f18)`,
+        }}
         aria-hidden="true"
       >
-        <div className={styles.miniTitleRibbon} style={{ borderColor: `${edge}cc`, color: edge }}>
-          <span>{cosmeticGlyph(id)}</span>
+        <div
+          className={`${styles.miniTitleRibbon} ${size === "hero" ? styles.heroStageTilt : ""}`}
+          style={{ borderColor: `${edge}cc`, color: edge }}
+        >
+          <StoreBadgeEmblem id={id} size={20} />
           <strong>{name}</strong>
         </div>
       </div>
@@ -240,11 +439,16 @@ const ItemVisualStage = memo(function ItemVisualStage({
   return (
     <div
       className={styles.stage}
-      style={{ background: `radial-gradient(circle at 50% 45%, ${edge}35, transparent 62%), linear-gradient(145deg, #131c2e, #080d16)` }}
+      style={{
+        background: `radial-gradient(circle at 50% 46%, ${edge}36, transparent 60%), linear-gradient(145deg, ${c1}, #080f18)`,
+      }}
       aria-hidden="true"
     >
-      <div className={styles.miniBadgeOrb} style={{ borderColor: `${edge}cc`, color: edge }}>
-        {cosmeticGlyph(id)}
+      <div
+        className={`${styles.miniBadgePedestal} ${size === "hero" ? styles.heroStageTilt : ""}`}
+        style={{ borderColor: `${edge}cc` }}
+      >
+        <StoreBadgeEmblem id={id} size={size === "hero" ? 48 : 44} />
       </div>
     </div>
   );
@@ -272,45 +476,81 @@ export default function ArenaStorePage() {
   const [previewBackground, setPreviewBackground] = useState<string | null>(null);
   const [previewBadge, setPreviewBadge] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string | null>(null);
+  const [previewExtra, setPreviewExtra] = useState<StoreCatalogItem | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<{ text: string; href?: string; cta?: string } | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(null);
   const pendingRef = useRef(false);
+  const confirmDialogRef = useRef<HTMLDivElement | null>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!pendingPurchase) return;
+    lastFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => {
+      confirmCancelRef.current?.focus();
+    }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pendingRef.current) setPendingPurchase(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pendingPurchase]);
-
-  const loadAll = useCallback(async (signal?: AbortSignal) => {
-    setError("");
-    try {
-      const [u, c, exp, rw] = await Promise.all([
-        getCurrentUser(),
-        authenticatedRequest<ApiData<CareerSnapshot>>("/players/me/career", { signal }),
-        authenticatedRequest<ApiData<PlayerExperience>>("/experience/me", { signal }),
-        authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in", { signal }),
-      ]);
-      if (signal?.aborted) return;
-      setUser(u);
-      setCareer(c.data);
-      setExperience(exp.data);
-      setRewards(rw.data);
-    } catch (err) {
-      if (signal?.aborted) return;
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login");
+      if (event.key === "Escape" && !pendingRef.current) {
+        event.preventDefault();
+        setPendingPurchase(null);
         return;
       }
-      setError(errorMessage(err));
-    }
-  }, [router]);
+      if (event.key === "Tab" && confirmDialogRef.current) {
+        const focusables = Array.from(
+          confirmDialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      lastFocusedRef.current?.focus?.();
+    };
+  }, [pendingPurchase]);
+
+  const loadAll = useCallback(
+    async (signal?: AbortSignal) => {
+      setError("");
+      try {
+        const [u, c, exp, rw] = await Promise.all([
+          getCurrentUser(),
+          authenticatedRequest<ApiData<CareerSnapshot>>("/players/me/career", { signal }),
+          authenticatedRequest<ApiData<PlayerExperience>>("/experience/me", { signal }),
+          authenticatedRequest<ApiData<DailyRewardsData>>("/experience/me/check-in", { signal }),
+        ]);
+        if (signal?.aborted) return;
+        setUser(u);
+        setCareer(c.data);
+        setExperience(exp.data);
+        setRewards(rw.data);
+      } catch (err) {
+        if (signal?.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        setError(errorMessage(err));
+      }
+    },
+    [router],
+  );
 
   const refreshRewardsOnly = useCallback(async () => {
     try {
@@ -382,7 +622,8 @@ export default function ArenaStorePage() {
         setPreviewBackground(null);
         setPreviewBadge(null);
         setPreviewTitle(null);
-        if (targetItem && canPreview(targetItem.kind)) setPreviewOpen(true);
+        setPreviewExtra(null);
+        if (targetItem) setPreviewOpen(true);
         window.dispatchEvent(new Event("fc-arena:cosmetics-changed"));
       }
       const receipt = response.data.receipt;
@@ -450,8 +691,13 @@ export default function ArenaStorePage() {
     previewBadge ?? rewards?.cosmetics.badge ?? experience?.cosmetics?.badge ?? null;
   const activeTitle =
     previewTitle ?? rewards?.cosmetics.title ?? experience?.cosmetics?.title ?? null;
-  const isPreviewing = previewBackground !== null || previewBadge !== null || previewTitle !== null;
+  const isPreviewing =
+    previewBackground !== null ||
+    previewBadge !== null ||
+    previewTitle !== null ||
+    previewExtra !== null;
   const playerName = user?.player?.identity?.inGameName || user?.fullName || "Player";
+  const playerInitials = graphemeInitials(playerName, 2);
 
   const spotlightItem = useMemo(() => {
     if (!rewards?.catalog.length) return null;
@@ -463,6 +709,15 @@ export default function ArenaStorePage() {
   }, [rewards]);
 
   const previewLabel = useMemo(() => {
+    const prestigeBg = previewBackground
+      ? rewards?.prestigeCatalog?.find((i) => i.id === previewBackground)
+      : null;
+    const prestigeBadge = previewBadge
+      ? rewards?.prestigeCatalog?.find((i) => i.id === previewBadge)
+      : null;
+    if (previewExtra) return `${previewExtra.name} · ${rarityLabel(previewExtra.rarity)}`;
+    if (prestigeBg) return `${prestigeBg.name} · Earned Only`;
+    if (prestigeBadge) return `${prestigeBadge.name} · Earned Only`;
     if (previewBackground === "PRESTIGE_GOLD") return "24K Arena Gold · Earned Only";
     const bgItem = previewBackground ? rewards?.catalog.find((i) => i.id === previewBackground) : null;
     const badgeItem = previewBadge ? rewards?.catalog.find((i) => i.id === previewBadge) : null;
@@ -470,8 +725,8 @@ export default function ArenaStorePage() {
     if (bgItem) return `${bgItem.name} · ${rarityLabel(bgItem.rarity)}`;
     if (badgeItem) return `${badgeItem.name} · ${rarityLabel(badgeItem.rarity)}`;
     if (titleItem) return `${titleItem.name} · ${rarityLabel(titleItem.rarity)}`;
-    return "Your equipped card look";
-  }, [previewBackground, previewBadge, previewTitle, rewards]);
+    return "Your equipped collector look";
+  }, [previewBackground, previewBadge, previewTitle, previewExtra, rewards]);
 
   const filteredCatalog = useMemo(() => {
     const items = rewards?.catalog ?? [];
@@ -480,20 +735,72 @@ export default function ArenaStorePage() {
     return items.filter((item) => item.kind === filter);
   }, [filter, rewards]);
 
-  const prestigeCatalog = rewards?.prestigeCatalog ?? [];
+  const vaultItems = useMemo<HonourVaultEntry[]>(() => {
+    const apiItems = rewards?.prestigeCatalog ?? [];
+    const entries: HonourVaultEntry[] = apiItems.map((item) => ({
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+      requirement: item.requirement,
+      description: item.description,
+      earned: item.earned,
+      equipped: item.equipped,
+      fromApi: true,
+      equippable: item.id === "PRESTIGE_GOLD",
+    }));
+
+    const matchedText = apiItems
+      .map((item) => `${item.id} ${item.name}`.toLowerCase())
+      .join(" | ");
+
+    for (const fallback of HONOUR_VAULT_FALLBACK) {
+      const alreadyPresent = fallback.matchKeys.some((key) => matchedText.includes(key));
+      if (!alreadyPresent) {
+        entries.push({
+          id: fallback.id,
+          name: fallback.title,
+          kind: fallback.kind,
+          requirement: fallback.requirement,
+          description: fallback.description,
+          bonus: fallback.bonus,
+          earned: fallback.check(prestige),
+          equipped:
+            (fallback.kind === "BACKGROUND" && rewards?.cosmetics.background === fallback.id) ||
+            (fallback.kind === "BADGE" && rewards?.cosmetics.badge === fallback.id),
+          fromApi: false,
+          equippable: fallback.equippable,
+        });
+      }
+    }
+    return entries;
+  }, [prestige, rewards]);
+
   const freezes = rewards?.streakFreezes ?? 0;
   const maxFreezes = rewards?.maxStreakFreezes ?? 3;
   const freezePrice = rewards?.streakFreezePrice ?? 100;
+  const dropDiscount = rewards?.weeklyDrop?.discountPercent ?? 20;
 
-  function canPreview(kind: CosmeticKind) {
-    return kind === "BACKGROUND" || kind === "BADGE" || kind === "TITLE";
+  function previewItem(item: StoreCatalogItem) {
+    if (item.kind === "BACKGROUND") {
+      setPreviewBackground(item.id);
+      setPreviewExtra(null);
+    } else if (item.kind === "BADGE") {
+      setPreviewBadge(item.id);
+      setPreviewExtra(null);
+    } else if (item.kind === "TITLE") {
+      setPreviewTitle(item.id);
+      setPreviewExtra(null);
+    } else {
+      setPreviewExtra(item);
+    }
+    setPreviewOpen(true);
   }
 
-  function previewItem(item: Pick<StoreCatalogItem, "id" | "kind">) {
-    if (item.kind === "BACKGROUND") setPreviewBackground(item.id);
-    else if (item.kind === "BADGE") setPreviewBadge(item.id);
-    else if (item.kind === "TITLE") setPreviewTitle(item.id);
-    setPreviewOpen(true);
+  function clearPreview() {
+    setPreviewBackground(null);
+    setPreviewBadge(null);
+    setPreviewTitle(null);
+    setPreviewExtra(null);
   }
 
   const hasEquippedResets =
@@ -511,45 +818,52 @@ export default function ArenaStorePage() {
         <FcPageHeader
           title="Arena Store"
           icon="sparkle"
-          subtitle="Unlock card foils, story posters, badges, titles, chat flair, pitch themes & Streak Freeze."
+          subtitle="Collector card foils, story posters, badges, titles, chat flair, pitch themes & Streak Freeze."
           action={
             <div className={styles.headerBtns}>
               <button
                 type="button"
-                className="theme-secondary-button inline-flex min-h-11 items-center border px-3 text-sm font-semibold"
+                className={`${styles.headerBtn} ${previewOpen ? styles.headerBtnActive : ""}`}
                 onClick={() => setPreviewOpen((v) => !v)}
               >
                 {previewOpen ? "Hide Card" : "My Card"}
               </button>
-              <Link
-                href="/experience#daily-check-in"
-                className="theme-secondary-button inline-flex min-h-11 items-center border px-3 text-sm font-semibold"
-              >
+              <Link href="/experience#daily-check-in" className={styles.headerBtn}>
                 Check-in
               </Link>
             </div>
           }
         />
 
-        {/* Game-style dark obsidian Coin HUD */}
+        {/* Brushed Obsidian Collector HUD */}
         <section className={styles.hudBar} aria-label="Arena Coins wallet">
           <div className={styles.hudStats}>
             <div className={styles.hudCoinChip}>
-              <span className={styles.hudCoinGlyph} aria-hidden="true">◉</span>
-              <strong>{rewards ? rewards.balance.toLocaleString() : "—"}</strong>
-              <small>Coins</small>
+              <ArenaCoinIcon size={22} />
+              <div className={styles.hudCoinMeta}>
+                <strong>{rewards ? rewards.balance.toLocaleString() : "—"}</strong>
+                <small>Coins</small>
+              </div>
             </div>
             <div className={styles.hudPill}>
+              <span className={styles.hudPillIcon}>
+                <StreakIcon size={14} />
+              </span>
               <strong>{rewards ? `${rewards.streak}d` : "—"}</strong>
               <small>Streak</small>
             </div>
             <div className={styles.hudPill}>
-              <strong>{freezes}/{maxFreezes}</strong>
+              <span className={`${styles.hudPillIcon} ${styles.hudShieldIcon}`}>
+                <FreezeShieldIcon size={15} />
+              </span>
+              <strong>
+                {freezes}/{maxFreezes}
+              </strong>
               <small>Freeze</small>
             </div>
           </div>
           <Link href="/experience#daily-check-in" className={styles.earnBtn}>
-            {rewards?.claimedToday ? "Earn More +" : "Claim Daily +"}
+            {rewards?.claimedToday ? "Earn Coins" : "Claim Daily +"}
           </Link>
         </section>
 
@@ -559,7 +873,7 @@ export default function ArenaStorePage() {
             <button
               type="button"
               onClick={() => void loadAll()}
-              className="theme-secondary-button inline-flex min-h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-bold"
+              className={styles.miniGhostBtn}
             >
               Retry
             </button>
@@ -576,9 +890,9 @@ export default function ArenaStorePage() {
           </div>
         )}
 
-        {/* Where your claimed perks actually appear */}
+        {/* Where your equipped items appear */}
         <div className={styles.perkMap} aria-label="Where equipped Store items appear">
-          <span className={styles.perkMapLabel}>See equipped items:</span>
+          <span className={styles.perkMapLabel}>Shows on</span>
           <Link href="/experience" className={styles.perkMapLink}>
             Profile Card ↗
           </Link>
@@ -603,25 +917,20 @@ export default function ArenaStorePage() {
           </div>
         ) : !user || !career || !rewards ? null : (
           <>
-            {/* Collapsible Live Card Preview Panel (keeps Store packs above the fold on mobile!) */}
+            {/* Live Interactive Preview Studio */}
             {previewOpen && (
               <section className={styles.previewDrawer} aria-label="Live player card preview">
                 <div className={styles.previewDrawerHead}>
                   <div>
-                    <span className={styles.eyebrowGold}>Live Card Preview</span>
+                    <span className={styles.eyebrowGold}>Live Preview Studio</span>
                     <p className={styles.previewTitle}>{previewLabel}</p>
+                    <p className={styles.previewSubMeta}>
+                      Rendered live with your real career stats and earned honours.
+                    </p>
                   </div>
                   <div className={styles.previewDrawerActions}>
                     {isPreviewing && (
-                      <button
-                        type="button"
-                        className={styles.miniGhostBtn}
-                        onClick={() => {
-                          setPreviewBackground(null);
-                          setPreviewBadge(null);
-                          setPreviewTitle(null);
-                        }}
-                      >
+                      <button type="button" className={styles.miniGhostBtn} onClick={clearPreview}>
                         Reset
                       </button>
                     )}
@@ -634,34 +943,131 @@ export default function ArenaStorePage() {
                     </button>
                   </div>
                 </div>
-                <div className={styles.previewCardWrap}>
-                  <PlayerIdentityCard
-                    player={{
-                      name: playerName,
-                      code: user.player?.playerCode || null,
-                      avatar: user.player?.profileImageUrl || null,
-                      verified: user.player?.identity?.isVerified || false,
-                      matches: career.lifetimeStatistics.matches,
-                      wins: career.lifetimeStatistics.wins,
-                      goals: career.lifetimeStatistics.goalsFor,
-                      winRate: career.lifetimeStatistics.winRate,
-                    }}
-                    progress={
-                      experience
-                        ? {
-                            ...experience,
-                            cosmetics: {
-                              ...experience.cosmetics,
-                              background: activeBackground,
-                              badge: activeBadge,
-                              title: activeTitle,
-                            },
-                            prestige,
-                          }
-                        : null
-                    }
-                  />
+
+                <div
+                  className={`${styles.previewBodyGrid} ${previewExtra ? styles.previewBodyGridSplit : ""}`}
+                >
+                  <div>
+                    <div className={styles.previewCardWrap}>
+                      <PlayerIdentityCard
+                        player={{
+                          name: playerName,
+                          code: user.player?.playerCode || null,
+                          avatar: user.player?.profileImageUrl || null,
+                          verified: user.player?.identity?.isVerified || false,
+                          matches: career.lifetimeStatistics.matches,
+                          wins: career.lifetimeStatistics.wins,
+                          goals: career.lifetimeStatistics.goalsFor,
+                          winRate: career.lifetimeStatistics.winRate,
+                        }}
+                        progress={
+                          experience
+                            ? {
+                                ...experience,
+                                cosmetics: {
+                                  ...experience.cosmetics,
+                                  background: activeBackground,
+                                  badge: activeBadge,
+                                  title: activeTitle,
+                                },
+                                prestige,
+                              }
+                            : null
+                        }
+                      />
+                    </div>
+                    {prestige && prestige.badges.length > 0 && (
+                      <div className={styles.previewCrestWrap}>
+                        <span className={styles.previewCrestLabel}>Earned Honours</span>
+                        <PrestigeCrestRow
+                          prestige={prestige}
+                          max={5}
+                          compact
+                          className={styles.vaultCrestRow}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {previewExtra && (
+                    <div className={styles.previewExtraStage}>
+                      <div className={styles.previewExtraHead}>
+                        <span className={styles.previewExtraLabel}>{previewExtra.name}</span>
+                        <span className={styles.previewExtraPlacement}>
+                          Shows on: {itemPlacementLabel(previewExtra.kind)}
+                        </span>
+                      </div>
+
+                      {previewExtra.kind === "CHAT_FLAIR" && (
+                        <div className={styles.previewTalkMock}>
+                          <span className={styles.previewTalkAvatar}>{playerInitials}</span>
+                          <div className={styles.previewTalkContent}>
+                            <div className={styles.previewTalkTop}>
+                              <span className={styles.previewTalkName}>{playerName}</span>
+                              <FlairTag chatFlair={previewExtra.id} />
+                            </div>
+                            <p className={styles.previewTalkLine}>
+                              Ready for tonight&apos;s knockout fixture — let&apos;s keep the streak alive.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {previewExtra.kind === "SHARE_THEME" && (
+                        <div
+                          className={styles.previewStoryPoster}
+                          style={{
+                            borderColor: `${previewExtra.accent ?? cosmeticAccent(previewExtra.id) ?? "#d9b977"}99`,
+                            background: `linear-gradient(165deg, ${(previewExtra.palette ?? cosmeticPalette(previewExtra.id))[0]}, ${(previewExtra.palette ?? cosmeticPalette(previewExtra.id))[1]})`,
+                          }}
+                        >
+                          <div
+                            className={styles.previewStoryTop}
+                            style={{ color: previewExtra.accent ?? cosmeticAccent(previewExtra.id) ?? "#d9b977" }}
+                          >
+                            <span>FC ARENA</span>
+                            <span>Story Poster</span>
+                          </div>
+                          <p className={styles.previewStoryName}>{playerName}</p>
+                          <div className={styles.previewStoryStats}>
+                            <div>
+                              <strong>{career.lifetimeStatistics.matches}</strong>
+                              <span>Matches</span>
+                            </div>
+                            <div>
+                              <strong>{career.lifetimeStatistics.wins}</strong>
+                              <span>Wins</span>
+                            </div>
+                            <div>
+                              <strong>{career.lifetimeStatistics.goalsFor}</strong>
+                              <span>Goals</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {previewExtra.kind === "PITCH_THEME" && (() => {
+                        const pitch = pitchSurfacePalette(previewExtra.id);
+                        return (
+                          <div
+                            className={styles.previewPitchBoard}
+                            style={{ background: pitch.bg, borderColor: `${pitch.line}aa`, color: pitch.line }}
+                          >
+                            <span className={styles.previewPitchLine} style={{ background: `${pitch.line}88` }} />
+                            <span className={styles.previewPitchCircle} />
+                            <div className={styles.previewPitchCaptain}>
+                              <span className={styles.previewPitchShirt} style={{ borderColor: pitch.line }}>
+                                {playerInitials}
+                              </span>
+                              <span className={styles.previewPitchTag}>{playerName}</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </div>
+
                 {hasEquippedResets && (
                   <div className={styles.resetRow}>
                     {rewards.cosmetics.background !== "CLASSIC" && (
@@ -699,13 +1105,16 @@ export default function ArenaStorePage() {
               </section>
             )}
 
-            {/* Hero Featured Offer Banner (EA FC Mobile Store vibe) */}
+            {/* Flagship Hero Offer Vault */}
             {spotlightItem && (
               <section className={styles.heroOffer} aria-label="Featured Store Offer">
+                <span className={styles.heroSheen} aria-hidden="true" />
                 <div className={styles.heroOfferCopy}>
                   <div className={styles.heroBadges}>
                     <span className={styles.dropTag}>
-                      {rewards.weeklyDrop?.active ? "WEEKEND DROP · -20%" : "FEATURED OFFER"}
+                      {rewards.weeklyDrop?.active
+                        ? `-${dropDiscount}% DROP`
+                        : "FLAGSHIP EDITION"}
                     </span>
                     <span className={`${styles.rarityChip} ${rarityClassName(spotlightItem.rarity)}`}>
                       {rarityLabel(spotlightItem.rarity)}
@@ -713,6 +1122,9 @@ export default function ArenaStorePage() {
                   </div>
                   <h2 className={styles.heroOfferTitle}>{spotlightItem.name}</h2>
                   <p className={styles.heroOfferSub}>{spotlightItem.description}</p>
+                  <span className={styles.heroPlacementMeta}>
+                    Shows on: {itemPlacementLabel(spotlightItem.kind)}
+                  </span>
                   <div className={styles.heroOfferActions}>
                     <button
                       type="button"
@@ -720,7 +1132,8 @@ export default function ArenaStorePage() {
                       disabled={
                         busy ||
                         spotlightItem.equipped ||
-                        (!spotlightItem.owned && rewards.balance < (spotlightItem.effectivePrice ?? spotlightItem.price))
+                        (!spotlightItem.owned &&
+                          rewards.balance < (spotlightItem.effectivePrice ?? spotlightItem.price))
                       }
                       onClick={() =>
                         spotlightItem.owned
@@ -728,27 +1141,31 @@ export default function ArenaStorePage() {
                           : requestCosmeticPurchase(spotlightItem)
                       }
                     >
-                      {spotlightItem.equipped
-                        ? "Equipped ✓"
-                        : spotlightItem.owned
-                          ? "Equip Now"
-                          : `Unlock · ◉ ${spotlightItem.effectivePrice ?? spotlightItem.price}`}
+                      {spotlightItem.equipped ? (
+                        "Equipped ✓"
+                      ) : spotlightItem.owned ? (
+                        "Equip Now"
+                      ) : (
+                        <>
+                          <span>Buy ·</span>
+                          <ArenaCoinIcon size={16} />
+                          <span>{spotlightItem.effectivePrice ?? spotlightItem.price}</span>
+                        </>
+                      )}
                     </button>
-                    {canPreview(spotlightItem.kind) && (
-                      <button
-                        type="button"
-                        className={styles.ghostDarkBtn}
-                        onClick={() => previewItem(spotlightItem)}
-                      >
-                        Preview
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={styles.ghostDarkBtn}
+                      onClick={() => previewItem(spotlightItem)}
+                    >
+                      Preview
+                    </button>
                   </div>
                   {rewards.weeklyDrop?.active &&
                     spotlightItem.effectivePrice !== undefined &&
                     spotlightItem.effectivePrice < spotlightItem.price && (
                       <span className={styles.strikeMeta}>
-                        Was <s>{spotlightItem.price}</s> · Ends Sunday 11:59 PM IST
+                        Was <s>{spotlightItem.price}</s> · {formatDropEndIst(rewards.weeklyDrop.endsAt)}
                       </span>
                     )}
                 </div>
@@ -760,24 +1177,25 @@ export default function ArenaStorePage() {
                     palette={spotlightItem.palette}
                     accent={spotlightItem.accent}
                     playerName={playerName}
+                    size="hero"
                   />
                 </div>
               </section>
             )}
 
-            {/* Single-row horizontal swipeable shelf rail */}
+            {/* Single-row horizontal category filter strip */}
             <nav className={styles.shelfRail} aria-label="Store categories">
               {(
                 [
-                  ["ALL", "All Packs"],
+                  ["ALL", "All"],
                   ["BACKGROUND", "Themes"],
                   ["SHARE_THEME", "Story"],
                   ["BADGE", "Badges"],
                   ["TITLE", "Titles"],
                   ["CHAT_FLAIR", "Flair"],
                   ["PITCH_THEME", "Pitch"],
-                  ["FREEZE", "Boosts"],
-                  ["PRESTIGE", "Vault"],
+                  ["FREEZE", "Freeze"],
+                  ["PRESTIGE", "Prestige"],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -792,22 +1210,35 @@ export default function ArenaStorePage() {
               ))}
             </nav>
 
-            {/* Buyable Collectible Packs Grid */}
+            {/* Rarity-Graded Collectible Catalog Grid */}
             {(filter === "ALL" || filter === "FREEZE" || filteredCatalog.length > 0) && (
               <div className={styles.packGrid}>
                 {(filter === "ALL" || filter === "FREEZE") && (
                   <article className={`${styles.packCard} ${styles.packFrost}`}>
-                    <div className={styles.stage} style={{ background: "radial-gradient(circle at 50% 42%, rgba(56,189,248,0.34), transparent 62%), linear-gradient(155deg, #0b2545, #07131f)" }} aria-hidden="true">
-                      <div className={styles.freezeOrb}>❄</div>
+                    <div
+                      className={styles.stage}
+                      style={{
+                        background:
+                          "radial-gradient(circle at 50% 42%, rgba(203,219,232,0.22), transparent 60%), linear-gradient(155deg, #162432, #09121b)",
+                      }}
+                      aria-hidden="true"
+                    >
+                      <div className={styles.freezeShieldStage}>
+                        <FreezeShieldIcon size={36} />
+                      </div>
                     </div>
                     <div className={styles.packBody}>
                       <div className={styles.packMetaRow}>
-                        <span className={`${styles.rarityChip} ${styles.rarityRARE}`}>Boost</span>
-                        <span className={styles.kindTag}>Held {freezes}/{maxFreezes}</span>
+                        <span className={`${styles.rarityChip} ${styles.rarityRARE}`}>Utility</span>
+                        <span className={styles.kindTag}>
+                          Held {freezes}/{maxFreezes}
+                        </span>
                       </div>
                       <h3 className={styles.packTitle}>Streak Freeze</h3>
-                      <p className={styles.packDesc}>Auto-saves your daily check-in streak if you miss 1 day.</p>
-                      <span className={styles.wherePill}>Shown on: Check-in Streak</span>
+                      <p className={styles.packDesc}>
+                        Auto-saves your daily check-in streak if you miss 1 day.
+                      </p>
+                      <span className={styles.wherePill}>Shows on: Check-in Streak</span>
                       <div className={styles.packActions}>
                         <button
                           type="button"
@@ -815,11 +1246,17 @@ export default function ArenaStorePage() {
                           disabled={busy || freezes >= maxFreezes || rewards.balance < freezePrice}
                           onClick={requestFreezePurchase}
                         >
-                          {freezes >= maxFreezes
-                            ? `Max (${maxFreezes}/${maxFreezes})`
-                            : rewards.balance < freezePrice
-                              ? `Need ${freezePrice - rewards.balance}`
-                              : `◉ ${freezePrice}`}
+                          {freezes >= maxFreezes ? (
+                            `Max (${maxFreezes}/${maxFreezes})`
+                          ) : rewards.balance < freezePrice ? (
+                            `Need ${freezePrice - rewards.balance}`
+                          ) : (
+                            <>
+                              <span>Buy ·</span>
+                              <ArenaCoinIcon size={14} />
+                              <span>{freezePrice}</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>
@@ -830,16 +1267,26 @@ export default function ArenaStorePage() {
                   const price = item.effectivePrice ?? item.price;
                   const shortfall = Math.max(0, price - rewards.balance);
                   const rarity = item.rarity ?? "COMMON";
+                  const rarityAccent = cosmeticRarityAccent(rarity);
                   const isItemPreviewing =
                     (item.kind === "BACKGROUND" && previewBackground === item.id) ||
                     (item.kind === "BADGE" && previewBadge === item.id) ||
-                    (item.kind === "TITLE" && previewTitle === item.id);
+                    (item.kind === "TITLE" && previewTitle === item.id) ||
+                    previewExtra?.id === item.id;
                   return (
                     <article
                       key={item.id}
                       data-rarity={rarity}
                       className={`${styles.packCard} ${styles[`pack_${rarity}`]} ${isItemPreviewing ? styles.packActive : ""}`}
+                      style={
+                        rarity === "LEGENDARY" && !isItemPreviewing
+                          ? { boxShadow: `inset 0 1px 0 ${rarityAccent}66, 0 8px 24px ${rarityAccent}1f` }
+                          : undefined
+                      }
                     >
+                      {item.onWeeklyDrop && (
+                        <span className={styles.dropCornerBadge}>-{dropDiscount}% DROP</span>
+                      )}
                       <ItemVisualStage
                         id={item.id}
                         name={item.name}
@@ -853,24 +1300,27 @@ export default function ArenaStorePage() {
                           <span className={`${styles.rarityChip} ${rarityClassName(rarity)}`}>
                             {rarityLabel(rarity)}
                           </span>
-                          <span className={styles.kindTag}>
-                            {item.onWeeklyDrop ? "-20%" : kindLabel(item.kind)}
-                          </span>
+                          <span className={styles.kindTag}>{kindLabel(item.kind)}</span>
                         </div>
                         <h3 className={styles.packTitle}>{item.name}</h3>
                         <p className={styles.packDesc}>{item.description}</p>
-                        <span className={styles.wherePill}>Shown on: {perkDestination(item.kind, fantasyEnabled).short}</span>
+                        <span className={styles.wherePill}>
+                          Shows on: {itemPlacementLabel(item.kind)}
+                        </span>
+                        {item.onWeeklyDrop && price < item.price && (
+                          <span className={styles.dropPriceNote}>
+                            Was <s>{item.price}</s> coins
+                          </span>
+                        )}
                         <div className={styles.packActions}>
-                          {canPreview(item.kind) && (
-                            <button
-                              type="button"
-                              className={styles.packPreviewBtn}
-                              onClick={() => previewItem(item)}
-                              aria-label={`Preview ${item.name}`}
-                            >
-                              View
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className={styles.packPreviewBtn}
+                            onClick={() => previewItem(item)}
+                            aria-label={`Preview ${item.name}`}
+                          >
+                            Preview
+                          </button>
                           <button
                             type="button"
                             className={`${styles.packBuyBtn} ${item.equipped ? styles.packEquippedBtn : item.owned ? styles.packEquipBtn : ""}`}
@@ -881,13 +1331,19 @@ export default function ArenaStorePage() {
                                 : requestCosmeticPurchase(item)
                             }
                           >
-                            {item.equipped
-                              ? "Equipped ✓"
-                              : item.owned
-                                ? "Equip"
-                                : shortfall > 0
-                                  ? `Need ${shortfall}`
-                                  : `◉ ${price}`}
+                            {item.equipped ? (
+                              "Equipped ✓"
+                            ) : item.owned ? (
+                              "Equip"
+                            ) : shortfall > 0 ? (
+                              `Need ${shortfall}`
+                            ) : (
+                              <>
+                                <span>Buy ·</span>
+                                <ArenaCoinIcon size={14} />
+                                <span>{price}</span>
+                              </>
+                            )}
                           </button>
                         </div>
                       </div>
@@ -897,90 +1353,107 @@ export default function ArenaStorePage() {
               </div>
             )}
 
-            {/* Trophy Prestige Vault (Earned Only) */}
+            {/* Trophy Prestige Honour Vault (Unbuyable Merit-Only Gallery) */}
             {(filter === "ALL" || filter === "PRESTIGE") && (
               <section className={styles.vaultSection} aria-label="Trophy Prestige Vault">
                 <div className={styles.vaultHead}>
-                  <span className={styles.dropTag}>NEVER FOR SALE · WIN TO UNLOCK</span>
-                  <h2 className={styles.vaultTitle}>Trophy Prestige Vault</h2>
-                  <p className={styles.vaultSub}>
-                    Earn 24K Arena Gold &amp; season coin bonuses by winning verified leagues, cups &amp; awards.
-                  </p>
-                </div>
-                {prestigeCatalog.map((item) => (
-                  <article key={item.id} className={styles.vaultCard}>
-                    <div className={styles.vaultMiniVisual}>
-                      <ItemVisualStage
-                        id={item.id}
-                        name={item.name}
-                        kind={item.kind}
-                        palette={item.palette}
-                        accent={item.accent}
-                        playerName={playerName}
+                  <div className={styles.vaultHeadCopy}>
+                    <span className={styles.dropTag}>MERIT ONLY · NEVER FOR SALE</span>
+                    <h2 className={styles.vaultTitle}>Trophy Prestige Vault</h2>
+                    <p className={styles.vaultSub}>
+                      Unbuyable collector honours forged exclusively through verified leagues, cups &amp; season awards.
+                    </p>
+                  </div>
+                  {prestige && prestige.badges.length > 0 && (
+                    <div className={styles.vaultCrestWrap}>
+                      <PrestigeCrestRow
+                        prestige={prestige}
+                        max={5}
+                        compact
+                        className={styles.vaultCrestRow}
                       />
                     </div>
-                    <div className={styles.vaultCardBody}>
-                      <h3 className={styles.packTitle}>{item.name}</h3>
-                      <p className={styles.packDesc}>{item.requirement}</p>
-                      <div className={styles.heroOfferActions}>
-                        <button
-                          type="button"
-                          className={styles.goldCta}
-                          disabled={busy || !item.earned || item.equipped}
-                          onClick={() => void act("equip", item.id)}
+                  )}
+                </div>
+
+                <div className={styles.vaultGrid}>
+                  {vaultItems.map((honour) => (
+                    <article
+                      key={honour.id}
+                      className={`${styles.honourCard} ${honour.earned ? styles.honourCardEarned : ""}`}
+                    >
+                      <div className={styles.honourCardTop}>
+                        <div
+                          className={`${styles.honourEmblemRing} ${honour.earned ? styles.honourEmblemRingEarned : ""}`}
+                          aria-hidden="true"
                         >
-                          {item.equipped ? "Equipped ✓" : item.earned ? "Equip 24K Gold" : "Win to Unlock"}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.ghostDarkBtn}
-                          onClick={() => {
-                            setPreviewBackground(item.id);
-                            setPreviewOpen(true);
-                          }}
+                          <PrestigeEmblem id={honour.id} size={42} />
+                        </div>
+                        <span
+                          className={`${styles.honourStatusPill} ${honour.earned ? styles.honourStatusEarned : ""}`}
                         >
-                          Preview
-                        </button>
+                          {honour.earned ? (
+                            "EARNED"
+                          ) : (
+                            <>
+                              <LockIcon size={11} />
+                              <span>LOCKED</span>
+                            </>
+                          )}
+                        </span>
                       </div>
-                    </div>
-                  </article>
-                ))}
-                <div className={styles.honourGrid}>
-                  {HONOUR_VAULT.map((honour) => {
-                    const earned = honour.check(prestige);
-                    return (
-                      <div
-                        key={honour.id}
-                        className={`${styles.honourChip} ${earned ? styles.honourEarned : ""}`}
-                      >
-                        <strong>{earned ? "✓ " : "○ "}{honour.title}</strong>
-                        <span>{honour.rule}</span>
-                      </div>
-                    );
-                  })}
+                      <h3 className={styles.honourTitle}>{honour.name}</h3>
+                      <p className={styles.honourReq}>{honour.requirement}</p>
+                      {honour.bonus && <span className={styles.honourBonus}>Reward: {honour.bonus}</span>}
+                      {honour.equippable ? (
+                        <div className={styles.honourActions}>
+                          <button
+                            type="button"
+                            className={styles.goldCta}
+                            disabled={busy || !honour.earned || honour.equipped}
+                            onClick={() => void act("equip", honour.id)}
+                          >
+                            {honour.equipped
+                              ? "Equipped ✓"
+                              : honour.earned
+                                ? "Equip 24K Gold"
+                                : "Win to Unlock"}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.ghostDarkBtn}
+                            onClick={() => {
+                              setPreviewBackground(honour.id);
+                              setPreviewExtra(null);
+                              setPreviewOpen(true);
+                            }}
+                          >
+                            Preview
+                          </button>
+                        </div>
+                      ) : honour.earned ? (
+                        <span className={styles.honourBonus}>
+                          Active on Card, Talk, Chats &amp; Rankings ✓
+                        </span>
+                      ) : null}
+                    </article>
+                  ))}
                 </div>
               </section>
             )}
 
             {rewards.ledger.length > 0 && (
-              <details className={`daily-ledger overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] shadow-sm`}>
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-primary-soft)]">
+              <details className={`daily-ledger ${styles.ledgerCard}`}>
+                <summary className={styles.ledgerSummary}>
                   <span>Recent coin activity</span>
-                  <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--theme-text-secondary)]">
-                    {rewards.ledger.length} entries
-                  </span>
+                  <span className={styles.ledgerCount}>{rewards.ledger.length} entries</span>
                 </summary>
-                <ul className="divide-y divide-[var(--theme-border)] border-t border-[var(--theme-border)]">
+                <ul className={styles.ledgerList}>
                   {rewards.ledger.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-[var(--theme-text)]">
-                          {ledgerKindLabel(entry.kind)}
-                        </span>
-                        <small className="block text-xs text-[var(--theme-text-muted)]">
+                    <li key={entry.id} className={styles.ledgerRow}>
+                      <span className={styles.ledgerMeta}>
+                        <span className={styles.ledgerKind}>{ledgerKindLabel(entry.kind)}</span>
+                        <small className={styles.ledgerDate}>
                           {new Date(entry.createdAt).toLocaleDateString("en-IN", {
                             timeZone: "Asia/Kolkata",
                             day: "numeric",
@@ -989,17 +1462,15 @@ export default function ArenaStorePage() {
                         </small>
                       </span>
                       <b
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-                          entry.delta > 0
-                            ? "bg-[var(--theme-success-soft)] text-[var(--theme-success)]"
-                            : "bg-[var(--theme-danger-soft)] text-[var(--theme-danger)]"
+                        className={`${styles.ledgerDelta} ${
+                          entry.delta > 0 ? styles.ledgerDeltaPos : styles.ledgerDeltaNeg
                         }`}
                       >
                         {entry.delta > 0 ? "+" : ""}
                         {entry.delta} coins
                       </b>
-                      <span className="text-xs font-semibold tabular-nums text-[var(--theme-text-secondary)]">
-                        Balance: {entry.balanceAfter}
+                      <span className={styles.ledgerBalance}>
+                        Balance: {entry.balanceAfter.toLocaleString()}
                       </span>
                     </li>
                   ))}
@@ -1019,6 +1490,7 @@ export default function ArenaStorePage() {
           }}
         >
           <div
+            ref={confirmDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="store-confirm-title"
@@ -1032,11 +1504,13 @@ export default function ArenaStorePage() {
                   className={styles.stage}
                   style={{
                     background:
-                      "radial-gradient(circle at 50% 42%, rgba(56,189,248,0.34), transparent 62%), linear-gradient(155deg, #0b2545, #07131f)",
+                      "radial-gradient(circle at 50% 42%, rgba(203,219,232,0.22), transparent 60%), linear-gradient(155deg, #162432, #09121b)",
                   }}
                   aria-hidden="true"
                 >
-                  <div className={styles.freezeOrb}>❄</div>
+                  <div className={styles.freezeShieldStage}>
+                    <FreezeShieldIcon size={36} />
+                  </div>
                 </div>
               ) : (
                 <ItemVisualStage
@@ -1068,24 +1542,35 @@ export default function ArenaStorePage() {
               <p className={styles.confirmSub}>
                 {pendingPurchase.kind === "streak-freeze"
                   ? "Auto-protects your Daily Check-in streak if you miss 1 day."
-                  : `Shown on: ${perkDestination(pendingPurchase.item.kind, fantasyEnabled).label}`}
+                  : `Shows on: ${itemPlacementLabel(pendingPurchase.item.kind)}`}
               </p>
               <dl className={styles.confirmBreakdown}>
                 <div>
                   <dt>Current balance</dt>
-                  <dd>◉ {rewards.balance.toLocaleString()}</dd>
+                  <dd>
+                    <ArenaCoinIcon size={14} />
+                    <span>{rewards.balance.toLocaleString()}</span>
+                  </dd>
                 </div>
                 <div>
                   <dt>Cost</dt>
-                  <dd className={styles.confirmCost}>-◉ {pendingPurchase.price.toLocaleString()}</dd>
+                  <dd className={styles.confirmCost}>
+                    <span>−</span>
+                    <ArenaCoinIcon size={14} />
+                    <span>{pendingPurchase.price.toLocaleString()}</span>
+                  </dd>
                 </div>
                 <div className={styles.confirmTotalRow}>
                   <dt>After purchase</dt>
-                  <dd>◉ {Math.max(0, rewards.balance - pendingPurchase.price).toLocaleString()}</dd>
+                  <dd>
+                    <ArenaCoinIcon size={14} />
+                    <span>{Math.max(0, rewards.balance - pendingPurchase.price).toLocaleString()}</span>
+                  </dd>
                 </div>
               </dl>
               <div className={styles.confirmActions}>
                 <button
+                  ref={confirmCancelRef}
                   type="button"
                   className={styles.confirmCancelBtn}
                   disabled={busy}
@@ -1099,7 +1584,15 @@ export default function ArenaStorePage() {
                   disabled={busy}
                   onClick={confirmPendingPurchase}
                 >
-                  {busy ? "Buying..." : `Confirm · ◉ ${pendingPurchase.price}`}
+                  {busy ? (
+                    "Buying..."
+                  ) : (
+                    <>
+                      <span>Confirm ·</span>
+                      <ArenaCoinIcon size={15} />
+                      <span>{pendingPurchase.price}</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

@@ -10,6 +10,11 @@ export interface PrestigeBadgeSummary {
   tone: 'gold' | 'silver' | 'amber' | 'cyan';
 }
 
+export interface CompactPrestige {
+  tier: Exclude<PrestigeTier, 'NONE'>;
+  badges: PrestigeBadgeSummary[];
+}
+
 export interface PlayerPrestige {
   tier: PrestigeTier;
   ballonWins: number;
@@ -171,4 +176,108 @@ export async function computePlayerPrestige(
     goldenGloves: byType.get('GOLDEN_GLOVE') ?? 0,
     bestPlayers: byType.get('BEST_PLAYER') ?? 0,
   });
+}
+
+export function compactPrestige(prestige?: PlayerPrestige | null): CompactPrestige | null {
+  if (!prestige || prestige.tier === 'NONE') return null;
+  return {
+    tier: prestige.tier,
+    badges: prestige.badges.slice(0, 2),
+  };
+}
+
+/**
+ * Computes unbuyable competitive trophy prestige for many players in at most
+ * 3 batched groupBy queries (O(1) round-trips). Gracefully returns an empty
+ * map for empty inputs or minimal unit-test mocks without groupBy methods.
+ */
+export async function computePlayerPrestigeBatch(
+  db: Prisma.TransactionClient,
+  userIds: string[],
+): Promise<Map<string, PlayerPrestige>> {
+  const result = new Map<string, PlayerPrestige>();
+  const ids = [...new Set(userIds.filter((id): id is string => typeof id === 'string' && id.length > 0))];
+  if (!ids.length) return result;
+
+  const hasBallonSeason = typeof db?.ballonSeason?.groupBy === 'function';
+  const hasBallonFinalRanking = typeof db?.ballonFinalRanking?.groupBy === 'function';
+  const hasAchievement = typeof db?.achievement?.groupBy === 'function';
+  if (!hasBallonSeason && !hasBallonFinalRanking && !hasAchievement) {
+    return result;
+  }
+
+  const [winRows, podiumRows, achievementRows] = await Promise.all([
+    hasBallonSeason
+      ? db.ballonSeason.groupBy({
+          by: ['finalWinnerUserId'],
+          where: {
+            finalWinnerUserId: { in: ids },
+            status: { in: ['LOCKED', 'ARCHIVED'] },
+          },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    hasBallonFinalRanking
+      ? db.ballonFinalRanking.groupBy({
+          by: ['userId'],
+          where: {
+            userId: { in: ids },
+            rank: { in: [1, 2, 3] },
+            season: { status: { in: ['LOCKED', 'ARCHIVED'] } },
+          },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    hasAchievement
+      ? db.achievement.groupBy({
+          by: ['userId', 'type'],
+          where: {
+            userId: { in: ids },
+            type: {
+              in: ['TOURNAMENT_CHAMPION', 'GOLDEN_BOOT', 'GOLDEN_GLOVE', 'BEST_PLAYER'],
+            },
+          },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const ballonWinsByUser = new Map<string, number>();
+  for (const row of winRows) {
+    if (row.finalWinnerUserId) {
+      ballonWinsByUser.set(row.finalWinnerUserId, row._count._all);
+    }
+  }
+
+  const ballonPodiumsByUser = new Map<string, number>();
+  for (const row of podiumRows) {
+    ballonPodiumsByUser.set(row.userId, row._count._all);
+  }
+
+  const achievementsByUser = new Map<string, Map<string, number>>();
+  for (const row of achievementRows) {
+    let byType = achievementsByUser.get(row.userId);
+    if (!byType) {
+      byType = new Map<string, number>();
+      achievementsByUser.set(row.userId, byType);
+    }
+    byType.set(row.type, row._count._all);
+  }
+
+  for (const userId of ids) {
+    const byType = achievementsByUser.get(userId);
+    result.set(
+      userId,
+      summarizePlayerPrestige({
+        ballonWins: ballonWinsByUser.get(userId) ?? 0,
+        ballonPodiums: ballonPodiumsByUser.get(userId) ?? 0,
+        championships: byType?.get('TOURNAMENT_CHAMPION') ?? 0,
+        goldenBoots: byType?.get('GOLDEN_BOOT') ?? 0,
+        goldenGloves: byType?.get('GOLDEN_GLOVE') ?? 0,
+        bestPlayers: byType?.get('BEST_PLAYER') ?? 0,
+      }),
+    );
+  }
+
+  return result;
 }

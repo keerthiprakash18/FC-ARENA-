@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { authenticatedRequest } from '@/lib/auth-client';
+import {
+  FlairTag,
+  PrestigeCrestRow,
+  type CompactPrestige,
+} from '@/components/experience/prestige-kit';
 import styles from './match-room-chat.module.css';
 
 interface ChatMessage {
@@ -9,6 +14,8 @@ interface ChatMessage {
   senderUserId: string;
   senderName: string;
   senderSide: 'HOME' | 'AWAY' | 'ADMIN';
+  senderChatFlair?: string | null;
+  senderPrestige?: CompactPrestige | null;
   body: string;
   createdAt: string;
   reported: boolean;
@@ -212,8 +219,14 @@ export function MatchRoomChat({
                     key={msg.id}
                     className={`${styles.msgRow} ${mine ? styles.msgMine : styles.msgOther}`}
                   >
-                    <div className={styles.msgMeta}>
+                    <div className={`${styles.msgMeta} flex-wrap`}>
                       <span className={styles.sender}>{mine ? 'You' : msg.senderName}</span>
+                      {msg.senderPrestige?.badges?.length ? (
+                        <PrestigeCrestRow prestige={msg.senderPrestige} max={1} compact />
+                      ) : null}
+                      {msg.senderChatFlair ? (
+                        <FlairTag chatFlair={msg.senderChatFlair} compact />
+                      ) : null}
                       <span className={`${styles.sideTag} ${msg.senderSide === 'ADMIN' ? styles.sideAdmin : ''}`}>
                         {msg.senderSide}
                       </span>

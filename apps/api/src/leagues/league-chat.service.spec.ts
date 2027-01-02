@@ -74,4 +74,35 @@ describe('LeagueChatService', () => {
     const { service: limited } = makeMocks({ recentCount: 10 });
     await expect(limited.sendMessage('u1', LEAGUE_ID, { body: 'hi' })).rejects.toBeInstanceOf(HttpException);
   });
+
+  it('attaches senderChatFlair and batched senderPrestige cleanly', async () => {
+    const { service, prisma } = makeMocks();
+    Object.assign(prisma, {
+      ballonSeason: { groupBy: vi.fn().mockResolvedValue([]) },
+      ballonFinalRanking: { groupBy: vi.fn().mockResolvedValue([]) },
+      achievement: {
+        groupBy: vi.fn().mockResolvedValue([{ userId: 'u2', type: 'TOURNAMENT_CHAMPION', _count: { _all: 1 } }]),
+      },
+    });
+    prisma.leagueChatMessage.findMany.mockResolvedValueOnce([
+      {
+        id: MSG_ID,
+        senderUserId: 'u2',
+        body: 'GG everyone',
+        reportedAt: null,
+        createdAt: new Date(),
+        sender: {
+          id: 'u2',
+          fullName: 'Bob',
+          rewardWallet: { chatFlair: 'FLAIR_SKY_GLOW' },
+          player: { identity: { inGameName: 'BobFC' } },
+        },
+      },
+    ]);
+    const list = await service.listMessages('u1', LEAGUE_ID);
+    expect(list.data.messages[0]).toMatchObject({
+      senderChatFlair: 'FLAIR_SKY_GLOW',
+      senderPrestige: { tier: 'CHAMPION', badges: [expect.objectContaining({ id: 'TOURNAMENT_CHAMPION' })] },
+    });
+  });
 });

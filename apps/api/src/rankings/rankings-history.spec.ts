@@ -190,4 +190,20 @@ describe('stable league ties', () => {
     const result = await service.getLeagueRankings('one', 'league');
     expect(result.data.rankings.map(row => row.userId)).toEqual(['one', 'two']);
   });
+
+  it('attaches compact prestige onto ranked player rows using batched queries', async () => {
+    const { service, prisma } = setup(null);
+    prisma.ballonSeason = {
+      groupBy: vi.fn().mockResolvedValue([{ finalWinnerUserId: 'one', _count: { _all: 1 } }]),
+    };
+    prisma.ballonFinalRanking = { groupBy: vi.fn().mockResolvedValue([]) };
+    prisma.achievement = { groupBy: vi.fn().mockResolvedValue([]) };
+    const result = await service.getLeagueRankings('one', 'league');
+    expect(result.data.rankings[0]).toMatchObject({
+      userId: 'one',
+      prestige: { tier: 'LEGEND', badges: [expect.objectContaining({ id: 'BALLON_WINNER' })] },
+    });
+    expect(result.data.rankings[1].prestige).toBeNull();
+    expect(prisma.ballonSeason.groupBy).toHaveBeenCalledTimes(1);
+  });
 });

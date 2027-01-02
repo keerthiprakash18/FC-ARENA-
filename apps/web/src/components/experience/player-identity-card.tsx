@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authenticatedRequest } from "@/lib/auth-client";
-import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from "@/lib/daily-rewards";
+import { cosmeticBadge, cosmeticTitle } from "@/lib/daily-rewards";
+import {
+  PrestigeEmblem,
+  StoreBadgeEmblem,
+  graphemeInitials,
+} from "./prestige-kit";
+import kitStyles from "./prestige-kit.module.css";
 import type {
   ApiData,
   PlayerCardData,
@@ -17,28 +23,6 @@ type CardProgress = Pick<
   cosmetics?: PlayerExperience["cosmetics"];
   prestige?: PlayerPrestige;
 };
-
-function PrestigeIcon({ id }: { id: string }) {
-  if (id === "GOLDEN_BOOT") {
-    return (
-      <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
-        <path d="M4 13.5l2.5-8h3.5l1.2 4.2L17 12v2.5H4v-1z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (id === "GOLDEN_GLOVE") {
-    return (
-      <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
-        <path d="M6.5 16v-4.5L5 9.6a1.1 1.1 0 011.6-1.5l1 1V4.5a1 1 0 012 0V8h1V3.8a1 1 0 012 0V8h1V4.8a1 1 0 012 0v5.7c0 2.9-1.7 5.5-4.6 5.5H6.5z" fill="currentColor" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
-      <path d="M3 15l1.2-8.2L8 10l2-5 2 5 3.8-3.2L17 15H3z" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function PlayerIdentityCard({
   player,
@@ -76,6 +60,27 @@ export function PlayerIdentityCard({
         <path d="M15 175h270M85 15v55h130V15M85 335v-55h130v55" />
         <circle cx="150" cy="175" r="50" />
       </svg>
+      <svg
+        className={kitStyles.cardFiligree}
+        viewBox="0 0 300 420"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M12 38V18a6 6 0 016-6h20M262 12h20a6 6 0 016 6v20M288 382v20a6 6 0 01-6 6h-20M38 408H18a6 6 0 01-6-6v-20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M18 28l10-10M272 18l10 10M282 392l-10 10M28 402l-10-10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          strokeOpacity="0.65"
+        />
+      </svg>
       <div className="edition-portrait">
         {player.avatar && !avatarFailed ? (
           <img
@@ -84,7 +89,7 @@ export function PlayerIdentityCard({
             onError={() => setAvatarFailed(true)}
           />
         ) : (
-          <span>{player.name.slice(0, 2).toUpperCase()}</span>
+          <span>{graphemeInitials(player.name)}</span>
         )}
         <b className="edition-level">
           {progress ? progress.level : "—"}
@@ -94,16 +99,21 @@ export function PlayerIdentityCard({
       <p className="edition-title">
         {customTitleText || progress?.title || "FC ARENA Player"}
       </p>
-      {badgeText && (
-        <span className="edition-cosmetic">
-          {cosmeticGlyph(badgeId)} {badgeText}
+      {badgeText && badgeId && (
+        <span className={`edition-cosmetic ${kitStyles.badgePillInline}`}>
+          <StoreBadgeEmblem id={badgeId} size={14} />
+          <span>{badgeText}</span>
         </span>
       )}
       {prestigeBadges.length > 0 && (
         <div className="edition-prestige-row" aria-label="Earned competitive honours">
           {prestigeBadges.slice(0, 3).map((item) => (
-            <span key={item.id} className={`edition-prestige-chip tone-${item.tone}`}>
-              <PrestigeIcon id={item.id} />
+            <span
+              key={item.id}
+              title={item.label}
+              className={`edition-prestige-chip tone-${item.tone}`}
+            >
+              <PrestigeEmblem id={item.id} size={13} />
               {item.shortLabel}
             </span>
           ))}

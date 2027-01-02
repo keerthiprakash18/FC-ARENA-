@@ -3112,13 +3112,7 @@ html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-i
 html[data-native-app="android"] .theme-nav-item[data-active="true"] .theme-nav-accent,
 html[data-native-app="android"] .theme-header-icon > span.absolute,
 html[data-native-app="android"] .theme-online-indicator,
-html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon,
-html[data-native-app="android"] .ballon-stage-halo,
-html[data-native-app="android"] .ballon-gold-step[data-rank="1"]::after,
-html[data-native-app="android"] .ballon-crown-badge,
-html[data-native-app="android"] .ballon-orbit-ring,
-html[data-native-app="android"] .ballon-spark,
-html[data-native-app="android"] .ballon-live-dot {
+html[data-native-app="android"] .theme-bottom-item[data-active="true"] .theme-bottom-icon {
   animation: none !important;
 }
 
@@ -6116,3 +6110,11 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   }
 }
 /* ---- END BALLON D'OR CHAMPIONSHIP GOLD CEREMONY ---- */
+html[data-native-app="android"] .ballon-stage-halo,
+html[data-native-app="android"] .ballon-gold-step[data-rank="1"]::after,
+html[data-native-app="android"] .ballon-crown-badge,
+html[data-native-app="android"] .ballon-orbit-ring,
+html[data-native-app="android"] .ballon-spark,
+html[data-native-app="android"] .ballon-live-dot {
+  animation: none !important;
+}

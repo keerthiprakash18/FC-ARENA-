@@ -534,7 +534,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.id) return;
     let lastRefreshAt = Date.now();
-    const minimumGapMs = 4_000;
+    const minimumGapMs = 15_000;
     const refresh = () => {
       if (navigator.onLine === false || document.visibilityState === 'hidden') return;
       const current = Date.now();

@@ -64,4 +64,32 @@ describe('League fixture feed', () => {
     const f = fixture(); await expect(f.service.getFeed('member', 'league', 'bad-version')).rejects.toMatchObject({ status: 400 });
     expect(f.prisma.leagueMember.findUnique).not.toHaveBeenCalled();
   });
+
+  it('attaches live duo progress and pending verification without exposing raw duoGameProgress', async () => {
+    const f = fixture(2);
+    const groupBy = vi.fn().mockResolvedValue([{ matchId: 'match-0', _count: 1 }]);
+    Object.assign(f.prisma, { resultSubmission: { groupBy } });
+    f.prisma.tournament.findMany.mockResolvedValue([
+      { id: 'cup-0', name: 'cup-0', status: 'IN_PROGRESS', competitionFormat: 'UCL_CUP', legType: 'SINGLE_LEG', mode: 'DUO', duoAggregateEnabled: true, duoGamesPerFixture: 4, teamSize: 2 },
+      { id: 'cup-1', name: 'cup-1', status: 'COMPLETED', competitionFormat: 'UCL_CUP', legType: 'SINGLE_LEG', mode: 'DUO', duoAggregateEnabled: true, duoGamesPerFixture: 4, teamSize: 2 },
+    ]);
+    Object.assign(f.rows[0].match, { status: 'LIVE', duoGameProgress: { games: [{ userId: 'secret' }, { userId: 'secret2' }] } });
+    Object.assign(f.rows[1].match, { status: 'COMPLETED', duoGameProgress: { games: [{}, {}, {}, {}] } });
+
+    const response = await f.service.getFeed('member', 'league');
+    if (response.data.unchanged) throw new Error('Expected full snapshot.');
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    expect(response.data.fixtures[0].match).toMatchObject({
+      completedGames: 2,
+      expectedGames: 4,
+      pendingVerification: true,
+    });
+    expect(response.data.fixtures[1].match).toMatchObject({
+      completedGames: null,
+      expectedGames: null,
+      pendingVerification: false,
+    });
+    expect(JSON.stringify(response)).not.toContain('duoGameProgress');
+    expect(JSON.stringify(response)).not.toContain('secret');
+  });
 });

@@ -10,6 +10,10 @@ export interface FeedFixture {
   matchday: number | null; phase: string; status: string; scheduledAt: string | null; venue: string | null;
   groupId: string | null; homeRegistrationId: string | null; awayRegistrationId: string | null;
   match: { id: string; matchCode: string | null; status: string;
+    completedGames?: number | null;
+    expectedGames?: number | null;
+    pendingVerification?: boolean;
+    officialScore?: { homeScore: number; awayScore: number } | null;
     confirmedResult: { homeScore: number; awayScore: number; status: string } | null } | null;
 }
 export interface FixtureFeedSnapshot {

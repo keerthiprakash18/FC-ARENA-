@@ -187,6 +187,9 @@ interface Fixture {
   match: {
     id: string;
     status: string;
+    completedGames?: number | null;
+    expectedGames?: number | null;
+    pendingVerification?: boolean;
   } | null;
 }
 
@@ -342,6 +345,28 @@ function fixtureKind(fixture: DashboardFixture, nowMs: number): NextFixtureKind 
   if ((fixtureTime(fixture) ?? nowMs) < nowMs && !isToday(fixture.scheduledAt, nowMs)) return "PENDING";
 
   return isToday(fixture.scheduledAt, nowMs) ? "TODAY" : "UPCOMING";
+}
+
+function liveProgressLabel(
+  match: DashboardFixture["match"],
+): string {
+  if (match?.pendingVerification) {
+    return "Pending verify";
+  }
+
+  const completed = match?.completedGames;
+  const expected = match?.expectedGames;
+  if (
+    typeof completed === "number" &&
+    typeof expected === "number" &&
+    expected > 0
+  ) {
+    return completed >= expected
+      ? `${completed}/${expected} · Submit`
+      : `${completed}/${expected} played`;
+  }
+
+  return "Live now";
 }
 
 function formatFixtureDateOnly(value: string | null) {
@@ -683,14 +708,12 @@ export default function DashboardPage() {
     return [...personalRelevantFixtures].sort((first, second) =>
       priority(first) - priority(second) || sortByFixtureTime(first, second) || first.id.localeCompare(second.id));
   }, [personalRelevantFixtures, nowMs]);
-  const hasLiveFixture = browsableFixtures.some(isLiveFixture);
   const pinnedFixture = selectedFixture
     ? browsableFixtures.find(fixture => fixture.id === selectedFixture.id) ?? null
     : null;
   const selectedFixtureIndex =
     pinnedFixture &&
-    (pinnedFixture.leagueId === selectedMembership?.league.id || isLiveFixture(pinnedFixture)) &&
-    (!hasLiveFixture || isLiveFixture(pinnedFixture))
+    (pinnedFixture.leagueId === selectedMembership?.league.id || isLiveFixture(pinnedFixture))
       ? browsableFixtures.indexOf(pinnedFixture) : -1;
   const fixtureIndex = Math.max(0, selectedFixtureIndex);
   const nextFixture = browsableFixtures[fixtureIndex] ?? null;
@@ -1134,7 +1157,7 @@ export default function DashboardPage() {
                     <span className={v4Styles.countdownPill}>
                       <span className={v4Styles.liveDot} aria-hidden="true" />
                       {nextFixtureKind === "LIVE"
-                        ? "Live now"
+                        ? liveProgressLabel(nextFixture.match)
                         : nextFixtureKind === "UPCOMING" || nextFixtureKind === "TODAY"
                           ? formatFixtureDayLabel(nextFixture.scheduledAt, nowMs)
                           : nextFixtureKind === "POSTPONED"
@@ -1184,7 +1207,10 @@ export default function DashboardPage() {
                         type="button"
                         aria-label="Previous match"
                         disabled={fixtureIndex === 0}
-                        onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex - 1].id })}
+                        onClick={() => {
+                          const target = browsableFixtures[fixtureIndex - 1];
+                          if (target) setSelectedFixture({ leagueId: target.leagueId, id: target.id });
+                        }}
                         className={v4Styles.heroNavBtn}
                       >
                         ← Prev
@@ -1212,7 +1238,10 @@ export default function DashboardPage() {
                         type="button"
                         aria-label="Next match"
                         disabled={fixtureIndex === browsableFixtures.length - 1}
-                        onClick={() => setSelectedFixture({ leagueId: nextFixture.leagueId, id: browsableFixtures[fixtureIndex + 1].id })}
+                        onClick={() => {
+                          const target = browsableFixtures[fixtureIndex + 1];
+                          if (target) setSelectedFixture({ leagueId: target.leagueId, id: target.id });
+                        }}
                         className={v4Styles.heroNavBtn}
                       >
                         Next →
@@ -1380,7 +1409,10 @@ export default function DashboardPage() {
                 id="dashboard-league-context"
                 aria-label="Dashboard league context"
                 value={selectedMembership.league.id}
-                onChange={(event) => setSelectedLeagueId(event.target.value)}
+                onChange={(event) => {
+                  setSelectedLeagueId(event.target.value);
+                  setSelectedFixture(null);
+                }}
                 className="theme-input min-h-11 w-full rounded-lg border px-3 text-sm font-semibold sm:w-auto sm:min-w-[240px]"
               >
                 {memberships.map((membership) => (

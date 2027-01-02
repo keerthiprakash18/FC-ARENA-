@@ -4,6 +4,51 @@ import { PrismaService } from '../database/prisma.service.js';
 import { LeaguesService } from '../leagues/leagues.service.js';
 import { PlayerCareerService } from './player-career.service.js';
 import { RedisCacheService } from '../security/redis-cache.service.js';
+import { aggregateGameCount } from '../results/duo-aggregate.js';
+
+function safeDuoProgressStats(
+  duoGameProgress: unknown,
+  tournament?: {
+    mode?: string | null;
+    duoAggregateEnabled?: boolean | null;
+    duoGamesPerFixture?: number | null;
+    teamSize?: number | null;
+  } | null,
+): { completedGames: number | null; expectedGames: number | null } {
+  const mode = tournament?.mode;
+  const duoAggregateEnabled = Boolean(tournament?.duoAggregateEnabled);
+  let expectedGames: number | null = null;
+  if (duoAggregateEnabled && (mode === 'DUO' || mode === 'TEAM')) {
+    expectedGames = aggregateGameCount({
+      mode,
+      duoAggregateEnabled,
+      duoGamesPerFixture: tournament?.duoGamesPerFixture ?? undefined,
+      teamSize: tournament?.teamSize ?? undefined,
+    });
+  } else if (mode === 'SOLO') {
+    expectedGames = 1;
+  }
+  if (duoGameProgress === null || duoGameProgress === undefined) {
+    return {
+      completedGames: duoAggregateEnabled && (mode === 'DUO' || mode === 'TEAM') ? 0 : null,
+      expectedGames,
+    };
+  }
+  if (typeof duoGameProgress !== 'object' || Array.isArray(duoGameProgress)) {
+    return { completedGames: null, expectedGames };
+  }
+  const progress = duoGameProgress as { games?: unknown; expectedGames?: unknown };
+  const completedGames = Array.isArray(progress.games) ? progress.games.length : null;
+  if (
+    expectedGames === null &&
+    typeof progress.expectedGames === 'number' &&
+    Number.isInteger(progress.expectedGames) &&
+    progress.expectedGames > 0
+  ) {
+    expectedGames = progress.expectedGames;
+  }
+  return { completedGames, expectedGames };
+}
 
 @Injectable()
 export class PlayerDashboardService {
@@ -57,9 +102,18 @@ export class PlayerDashboardService {
       scheduledAt: true,
       homeRegistration: { select: entrySelect },
       awayRegistration: { select: entrySelect },
-      match: { select: { id: true, status: true } },
+      match: { select: { id: true, status: true, duoGameProgress: true } },
       tournament: {
-        select: { id: true, name: true, leagueId: true, league: { select: { name: true } } },
+        select: {
+          id: true,
+          name: true,
+          leagueId: true,
+          mode: true,
+          duoAggregateEnabled: true,
+          duoGamesPerFixture: true,
+          teamSize: true,
+          league: { select: { name: true } },
+        },
       },
     } as const;
     // Scope by current membership AND account identity; never download other players' schedules.
@@ -136,13 +190,23 @@ export class PlayerDashboardService {
         orderBy: [{ scheduledAt: 'asc' }, { sequence: 'asc' }, { id: 'asc' }],
       }),
     ]);
+    const allFixtures = [...new Map([...live, ...future, ...unscheduled, ...overdue].map(fixture => [fixture.id, fixture])).values()];
+    const matchIds = allFixtures.flatMap(fixture => fixture.match?.id ? [fixture.match.id] : []);
     // One bounded aggregation for the displayed tournaments, including applications
     // awaiting approval. Home and Cup must describe the same registrations.
-    const totals = tournaments.length ? await this.prisma.tournamentRegistration.groupBy({
-      by: ['tournamentId', 'status'],
-      where: { tournamentId: { in: tournaments.map(tournament => tournament.id) }, status: { in: ['PENDING', 'APPROVED'] } },
-      _count: true,
-    }) : [];
+    const [totals, pendingRows] = await Promise.all([
+      tournaments.length ? this.prisma.tournamentRegistration.groupBy({
+        by: ['tournamentId', 'status'],
+        where: { tournamentId: { in: tournaments.map(tournament => tournament.id) }, status: { in: ['PENDING', 'APPROVED'] } },
+        _count: true,
+      }) : Promise.resolve([]),
+      matchIds.length && this.prisma.resultSubmission?.groupBy ? this.prisma.resultSubmission.groupBy({
+        by: ['matchId'],
+        where: { matchId: { in: matchIds }, status: 'PENDING_VERIFICATION' },
+        _count: true,
+      }) : Promise.resolve([]),
+    ]);
+    const pendingMatchIds = new Set(pendingRows.map(row => row.matchId));
     const counts = new Map<string, { approvedEntries: number; pendingEntries: number; registeredEntries: number }>();
     for (const total of totals) {
       const row = counts.get(total.tournamentId) ?? { approvedEntries: 0, pendingEntries: 0, registeredEntries: 0 };
@@ -184,9 +248,15 @@ export class PlayerDashboardService {
           leagueName: league.name,
           ...(counts.get(tournament.id) ?? { approvedEntries: 0, pendingEntries: 0, registeredEntries: 0 }),
         })),
-        fixtures: [...new Map([...live, ...future, ...unscheduled, ...overdue].map(fixture => [fixture.id, fixture])).values()].map(
-          ({ homeRegistration, awayRegistration, tournament, ...fixture }) => ({
+        fixtures: allFixtures.map(
+          ({ homeRegistration, awayRegistration, tournament, match, ...fixture }) => ({
             ...fixture,
+            match: match ? {
+              id: match.id,
+              status: match.status,
+              ...safeDuoProgressStats(match.duoGameProgress, tournament),
+              pendingVerification: pendingMatchIds.has(match.id),
+            } : null,
             home: mapEntry(homeRegistration),
             away: mapEntry(awayRegistration),
             tournamentId: tournament.id,

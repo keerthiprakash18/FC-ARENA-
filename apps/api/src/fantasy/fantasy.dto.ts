@@ -12,6 +12,7 @@ export class CreateFantasyContestDto {
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
   @IsOptional() @IsIn(['MANUAL', 'PER_MATCHDAY', 'CONTINUOUS_WEEKLY']) autoCreateRounds?: 'MANUAL' | 'PER_MATCHDAY' | 'CONTINUOUS_WEEKLY';
+  @IsOptional() @IsIn(['ROLLING', 'FIXED_24H']) weeklyWindowMode?: 'ROLLING' | 'FIXED_24H';
   @IsOptional() @IsIn(['PLAYERS', 'REGISTRATIONS']) selectionMode?: 'PLAYERS' | 'REGISTRATIONS';
   @IsOptional() @IsBoolean() enforcePositions?: boolean;
   @IsOptional() @IsInt() @Min(0) @Max(10) maxPlayersPerClub?: number;
@@ -33,6 +34,7 @@ export class UpdateFantasyLiveRulesDto {
   @IsOptional() @IsBoolean() allowLateJoin?: boolean;
   @IsOptional() @IsBoolean() allowPreFixtureRounds?: boolean;
   @IsOptional() @IsIn(['MANUAL', 'PER_MATCHDAY', 'CONTINUOUS_WEEKLY']) autoCreateRounds?: 'MANUAL' | 'PER_MATCHDAY' | 'CONTINUOUS_WEEKLY';
+  @IsOptional() @IsIn(['ROLLING', 'FIXED_24H']) weeklyWindowMode?: 'ROLLING' | 'FIXED_24H';
   @IsOptional() @IsBoolean() enforcePositions?: boolean;
   @IsOptional() @IsInt() @Min(0) @Max(10) maxPlayersPerClub?: number;
 }

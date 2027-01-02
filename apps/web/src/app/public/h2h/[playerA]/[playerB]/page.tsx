@@ -3,10 +3,15 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { H2hAvatar, H2hOpponentPicker } from '@/components/share/h2h-opponent-picker';
-import { ShareCardModal } from '@/components/share/share-card-modal';
 import { ApiError, apiRequest } from '@/lib/api';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
+
+const ShareCardModal = dynamic(
+  () => import('@/components/share/share-card-modal').then((mod) => mod.ShareCardModal),
+  { ssr: false },
+);
 
 interface H2hMeeting {
   matchId: string;

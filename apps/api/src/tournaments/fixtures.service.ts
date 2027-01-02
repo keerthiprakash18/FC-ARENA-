@@ -39,6 +39,7 @@ import {
 } from '../results/standing-adjustments.js';
 import { generateEliteCupSchedule } from './elite-cup-engine.js';
 import { generateUclLeaguePhase } from './ucl-engine.js';
+import { isPublicGlobalOrEventCupTournament } from './public-tournament-access.js';
 
 @Injectable()
 export class FixturesService {
@@ -406,6 +407,7 @@ export class FixturesService {
           format: true,
           competitionFormat: true,
           legType: true,
+          league: { select: { name: true } },
         },
       });
 
@@ -413,14 +415,21 @@ export class FixturesService {
       throw this.tournamentNotFound();
     }
 
-    if (!(await this.authorization.canManageTournament(userId, tournamentId))) {
-      await this.assertLeagueMember(userId, tournament.leagueId);
+    const canManage = await this.authorization.canManageTournament(userId, tournamentId);
+    let canReadPublic = false;
+    if (!canManage) {
+      canReadPublic = await isPublicGlobalOrEventCupTournament(this.prisma, tournament);
+      if (!canReadPublic) {
+        await this.assertLeagueMember(userId, tournament.leagueId);
+      }
     }
     await this.authorization.assertCanAccessTournamentVisibility(userId, tournament);
 
-    await this.ensureMatchesExist(
-      tournamentId,
-    );
+    if (canManage || !canReadPublic) {
+      await this.ensureMatchesExist(
+        tournamentId,
+      );
+    }
 
     const fixtures =
       await this.prisma.fixture.findMany({
@@ -1856,20 +1865,54 @@ export class FixturesService {
         where: {
           tournamentId,
         },
-        include: {
-          match: true,
+        select: {
+          id: true,
+          match: { select: { id: true, matchCode: true } },
         },
       });
 
-    for (
-      const fixture of fixtures
-    ) {
-      if (!fixture.match) {
-        await this.ensureMatchExists(
+    const missingIds = fixtures
+      .filter((fixture) => !fixture.match)
+      .map((fixture) => fixture.id);
+
+    if (missingIds.length > 0 && typeof this.prisma.match.createMany === 'function') {
+      await this.prisma.match.createMany({
+        data: missingIds.map((fixtureId) => ({
           tournamentId,
-          fixture.id,
-        );
+          fixtureId,
+        })),
+        skipDuplicates: true,
+      });
+    } else if (missingIds.length > 0) {
+      for (const fixtureId of missingIds) {
+        await this.ensureMatchExists(tournamentId, fixtureId);
       }
+      return;
+    }
+
+    const uncodedIds = new Set(
+      fixtures
+        .filter((fixture) => fixture.match && !fixture.match.matchCode)
+        .map((fixture) => fixture.id),
+    );
+    if (missingIds.length === 0 && uncodedIds.size === 0) return;
+
+    const needsCode = await this.prisma.match.findMany({
+      where: {
+        tournamentId,
+        matchCode: null,
+      },
+      select: { id: true, serialNumber: true },
+    });
+    if (needsCode.length > 0) {
+      await Promise.all(
+        needsCode.map((match) =>
+          this.prisma.match.update({
+            where: { id: match.id },
+            data: { matchCode: `FCA-M-${String(match.serialNumber).padStart(6, '0')}` },
+          }),
+        ),
+      );
     }
   }
 

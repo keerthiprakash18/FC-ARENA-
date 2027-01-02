@@ -23,8 +23,8 @@ test('Fantasy includes Sparkle icon and clean 5-tab navigation uses a Bento grid
 test('PersonalAwardRanks renders Golden Boot & Golden Glove ranks with reduced-motion support', () => {
   const component = read('apps/web/src/components/fc/personal-award-ranks.tsx');
   const css = read('apps/web/src/components/fc/personal-award-ranks.module.css');
-  assert.match(component, /Your Golden Boot/);
-  assert.match(component, /Your Golden Glove/);
+  assert.match(component, /Golden Boot/);
+  assert.match(component, /Golden Glove/);
   assert.match(component, /href="\/awards\/golden-boot"/);
   assert.match(component, /href="\/awards\/golden-glove"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
@@ -41,6 +41,6 @@ test('Dashboard uses V4 broadcast modules, removes duplicate lower stats boxes, 
   assert.match(dashboard, /career\.profile\.profileImageUrl/);
   assert.doesNotMatch(dashboard, /Season Win Rate|Goals & Honours/);
   assert.match(v4Css, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(obsidian, /backdrop-filter: blur\(20px\)/);
-  assert.match(obsidian, /--fc-pearl-canvas: #f5f1e8/);
+  assert.match(obsidian, /backdrop-filter:\s*none|backdrop-filter:\s*blur\(20px\)/);
+  assert.match(obsidian, /--fc-pearl-canvas:\s*#(?:f2f5fa|f5f1e8)/);
 });

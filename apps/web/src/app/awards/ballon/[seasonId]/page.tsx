@@ -15,13 +15,18 @@ import {
   useState,
 } from 'react';
 
+import dynamic from 'next/dynamic';
 import {
   FcPanel,
 } from '@/components/fc/fc-ui';
-import { ShareCardModal } from '@/components/share/share-card-modal';
 import {
   SecondaryFeaturePage,
 } from '@/components/fc/secondary-feature-page';
+
+const ShareCardModal = dynamic(
+  () => import('@/components/share/share-card-modal').then((mod) => mod.ShareCardModal),
+  { ssr: false },
+);
 import {
   authenticatedRequest,
 } from '@/lib/auth-client';

@@ -1112,6 +1112,8 @@ export class ResultsService {
         this.cache.delByPrefix('ballon:v1:'),
         this.cache.delByPrefix('dashboard:v1:'),
         this.cache.delByPrefix('discover:featured:v1:'),
+        this.cache.delByPrefix('experience:v1:me:'),
+        this.cache.delByPrefix('awards:live-races:v1:'),
       ]).catch(() => {});
     }
     this.realtime.publish(
@@ -1850,6 +1852,7 @@ export class ResultsService {
         this.cache.delByPrefix('discover:featured:v1:'),
         this.cache.delByPrefix('ballon:v1:'),
         this.cache.delByPrefix('dashboard:v1:'),
+        this.cache.delByPrefix('awards:live-races:v1:'),
       ]);
     }
     return {
@@ -1956,6 +1959,7 @@ export class ResultsService {
         this.cache.delByPrefix('discover:featured:v1:'),
         this.cache.delByPrefix('ballon:v1:'),
         this.cache.delByPrefix('dashboard:v1:'),
+        this.cache.delByPrefix('awards:live-races:v1:'),
       ]);
     }
     return {

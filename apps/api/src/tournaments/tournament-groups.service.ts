@@ -15,6 +15,7 @@ import {
 } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
 import { SafeGroupEditorService } from './safe-group-editor.service.js';
+import { isPublicGlobalOrEventCupTournament } from './public-tournament-access.js';
 
 import type {
   AssignTournamentGroupDto,
@@ -651,6 +652,7 @@ export class TournamentGroupsService {
           createdByUserId: true,
           name: true,
           groupMode: true,
+          league: { select: { name: true } },
         },
       });
 
@@ -658,10 +660,13 @@ export class TournamentGroupsService {
       throw this.tournamentNotFound();
     }
 
-    await this.assertLeagueMember(
-      userId,
-      tournament.leagueId,
-    );
+    const canReadPublic = await isPublicGlobalOrEventCupTournament(this.prisma, tournament);
+    if (!canReadPublic) {
+      await this.assertLeagueMember(
+        userId,
+        tournament.leagueId,
+      );
+    }
     await this.authorization.assertCanAccessTournamentVisibility(
       userId,
       tournament,

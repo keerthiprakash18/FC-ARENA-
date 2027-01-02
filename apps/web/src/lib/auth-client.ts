@@ -66,7 +66,6 @@ function clearNotificationCache() { pendingReads.clear(); myLeaguesCache = null;
 
 function swrTtlForPath(path: string): number {
   if (path === '/leagues/my' || path === '/awards/overview') return 15_000;
-  if (path.startsWith('/awards/live-races')) return 15_000;
   if (path.startsWith('/event-cup/active/me')) return 30_000;
   if (path.startsWith('/experience/me') || path === '/clubs' || path === '/auth/preferences/dashboard') return 15_000;
   if (path.startsWith('/fc-mobile/players')) return 5 * 60_000;

@@ -83,16 +83,16 @@ export default function MatchesPage() {
   const [loading, setLoading] =
     useState(true);
 
-  const statusBucket = (status?: string | null) => {
-    if (status === 'LIVE') return 'LIVE';
-    if (status === 'COMPLETED' || status === 'VERIFIED' || status === 'FORFEIT') return 'COMPLETED';
+  const statusBucket = (fixtureStatus?: string | null, matchStatus?: string | null) => {
+    if (matchStatus === 'COMPLETED' || fixtureStatus === 'COMPLETED' || matchStatus === 'VERIFIED' || matchStatus === 'FORFEIT') return 'COMPLETED';
+    if (matchStatus === 'LIVE' || fixtureStatus === 'LIVE' || matchStatus === 'IN_PROGRESS' || fixtureStatus === 'IN_PROGRESS') return 'LIVE';
     return 'OPEN';
   };
 
   const visibleMatches = useMemo(() => {
     const q = search.trim().toLowerCase();
     return matches.filter(fixture => {
-      const bucket = statusBucket(fixture.match?.status);
+      const bucket = statusBucket(fixture.status, fixture.match?.status);
       if (statusFilter !== 'ALL' && bucket !== statusFilter) return false;
       if (!q) return true;
       return [
@@ -209,7 +209,12 @@ export default function MatchesPage() {
                     <p className="theme-text text-sm font-semibold">{fixture.tournamentName}</p>
                     <p className="theme-secondary-text mt-0.5 text-xs">{fixture.leagueName} · {fixture.roundName}</p>
                   </div>
-                  {fixture.match?.status && <FcStatusBadge label={competitionLabel(fixture.match.status)} tone={fixture.match.status === 'LIVE' ? 'emerald' : 'slate'} />}
+                  {(() => {
+                    const effectiveStatus = fixture.match?.status === 'LIVE' || fixture.status === 'LIVE'
+                      ? 'LIVE'
+                      : fixture.match?.status ?? fixture.status;
+                    return effectiveStatus ? <FcStatusBadge label={competitionLabel(effectiveStatus)} tone={effectiveStatus === 'LIVE' ? 'red' : effectiveStatus === 'COMPLETED' ? 'emerald' : 'slate'} /> : null;
+                  })()}
                 </div>
                 <div className="fc-match-list-score my-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center">
                   <div className="grid min-w-0 justify-items-center gap-1.5 text-sm font-semibold">

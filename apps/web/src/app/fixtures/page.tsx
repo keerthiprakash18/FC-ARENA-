@@ -120,7 +120,7 @@ function entryName(entry: Entry | null) {
 function fixtureFilter(fixture: FixtureItem): Exclude<Filter, "ALL"> {
   const status = fixture.match?.status || fixture.status;
 
-  if (fixture.match?.status === "COMPLETED" && fixture.status === "COMPLETED") {
+  if (fixture.match?.status === "COMPLETED" || fixture.status === "COMPLETED") {
     return "COMPLETED";
   }
 

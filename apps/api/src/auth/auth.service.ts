@@ -1768,10 +1768,26 @@ export class AuthService {
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: {
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phoneNumber: true,
+        dateOfBirth: true,
+        role: true,
+        status: true,
+        themePreference: true,
         player: {
-          include: {
-            identity: true,
+          select: {
+            playerCode: true,
+            profileImageUrl: true,
+            identity: {
+              select: {
+                inGameName: true,
+                gameUid: true,
+                isVerified: true,
+              },
+            },
           },
         },
       },
@@ -1788,17 +1804,12 @@ export class AuthService {
       });
     }
 
-    const themePreference =
-      await this.getThemePreference(
-        user.id,
-      );
-
     return {
       success: true,
       data: {
         user: this.publicUser({
           ...user,
-          themePreference,
+          themePreference: (user.themePreference ?? 'CLASSIC_BLUE') as ThemePreferenceValue,
         }),
       },
       error: null,

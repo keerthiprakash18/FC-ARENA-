@@ -229,13 +229,17 @@ export default function TournamentFixturesPage() {
     let cancelled =
       false;
 
+    let syncing = false;
     async function syncOpponentFixtureUpdates() {
       if (
+        syncing ||
         document.visibilityState ===
-        'hidden'
+          'hidden' ||
+        navigator.onLine === false
       ) {
         return;
       }
+      syncing = true;
 
       try {
         const response =
@@ -265,6 +269,8 @@ export default function TournamentFixturesPage() {
       } catch {
         // Keep the current fixture list.
         // The next focus/poll can retry.
+      } finally {
+        syncing = false;
       }
     }
 

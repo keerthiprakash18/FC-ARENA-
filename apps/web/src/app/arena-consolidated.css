@@ -6110,3 +6110,11 @@ html[data-native-app="android"] .fc-premium .fc-main .fc-signature-score {
   }
 }
 /* ---- END BALLON D'OR CHAMPIONSHIP GOLD CEREMONY ---- */
+html[data-native-app="android"] .ballon-stage-halo,
+html[data-native-app="android"] .ballon-gold-step[data-rank="1"]::after,
+html[data-native-app="android"] .ballon-crown-badge,
+html[data-native-app="android"] .ballon-orbit-ring,
+html[data-native-app="android"] .ballon-spark,
+html[data-native-app="android"] .ballon-live-dot {
+  animation: none !important;
+}

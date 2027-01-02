@@ -380,7 +380,7 @@ export default function NotificationsPage() {
     user?.player?.identity?.inGameName || user?.fullName || "Player";
 
   return (
-    <AppShell playerName={playerName}>
+    <AppShell currentUser={user ?? undefined} playerName={playerName}>
       <div className="fc-notification-page space-y-4">
         <FcPageHeader
           icon="bell"

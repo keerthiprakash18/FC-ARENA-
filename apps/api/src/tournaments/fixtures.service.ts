@@ -992,7 +992,11 @@ export class FixturesService {
       fixture.status ===
         'COMPLETED' ||
       fixture.status ===
-        'CANCELLED'
+        'CANCELLED' ||
+      fixture.status ===
+        'LIVE' ||
+      fixture.match?.status ===
+        'LIVE'
     ) {
       throw new ConflictException({
         success: false,
@@ -1000,7 +1004,9 @@ export class FixturesService {
         error: {
           code: 'FIXTURE_LOCKED',
           message:
-            'Completed or cancelled fixtures cannot be scheduled.',
+            fixture.status === 'LIVE' || fixture.match?.status === 'LIVE'
+              ? 'Live matches cannot be rescheduled while in progress.'
+              : 'Completed or cancelled fixtures cannot be scheduled.',
         },
       });
     }

@@ -257,6 +257,7 @@ export function InlineResultPanel({
     const refresh =
       window.setInterval(
         () => {
+          if (document.visibilityState === 'hidden' || navigator.onLine === false) return;
           void loadResults(
             true,
           );
@@ -266,6 +267,7 @@ export function InlineResultPanel({
 
     const onFocus =
       () => {
+        if (document.visibilityState === 'hidden' || navigator.onLine === false) return;
         void loadResults(
           true,
         );

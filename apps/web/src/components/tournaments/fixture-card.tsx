@@ -318,7 +318,14 @@ export function FixtureCard({
             </span>
           ) : null}
 
-          <FcStatusBadge label={fixture.status} tone={fixture.status === 'COMPLETED' ? 'emerald' : fixture.status === 'CANCELLED' ? 'red' : 'cyan'} />
+          {(() => {
+            const effectiveStatus = fixture.match?.status === 'LIVE' || fixture.status === 'LIVE'
+              ? 'LIVE'
+              : fixture.match?.status === 'COMPLETED' || fixture.status === 'COMPLETED'
+                ? 'COMPLETED'
+                : fixture.status;
+            return <FcStatusBadge label={effectiveStatus} tone={effectiveStatus === 'LIVE' ? 'red' : effectiveStatus === 'COMPLETED' ? 'emerald' : effectiveStatus === 'CANCELLED' ? 'red' : 'cyan'} />;
+          })()}
         </div>
       </div>
 

@@ -73,12 +73,20 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const loadUnreadMessages = useCallback(async () => {
+  const messagesRequestVersion = useRef(0);
+  const lastMessagesCheckedAt = useRef(0);
+  const loadUnreadMessages = useCallback(async (force = false) => {
     if (typeof document === 'undefined' || document.visibilityState === 'hidden' || navigator.onLine === false) return;
     if (activeBellCount.current === 0 && !peekCurrentUser()) return;
+    const now = Date.now();
+    if (!force && now - lastMessagesCheckedAt.current < 15_000) return;
+    lastMessagesCheckedAt.current = now;
+    const version = ++messagesRequestVersion.current;
     try {
       const res = await authenticatedRequest<NotificationSummaryResponse>('/messages/unread-count');
-      if (active.current) setUnreadMessages(res.data.unreadCount);
+      if (active.current && version === messagesRequestVersion.current) {
+        setUnreadMessages(res.data.unreadCount);
+      }
     } catch {
       // Unread DM badges must never block the app shell.
     }
@@ -90,22 +98,26 @@ export function SessionShellProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => {
       if (activeBellCount.current > 0 || peekCurrentUser()) {
         void loadUnreadCount(true);
-        void loadUnreadMessages();
+        void loadUnreadMessages(true);
       }
     }, 60_000);
     const onResume = () => {
       if (activeBellCount.current > 0 || peekCurrentUser()) {
         void loadUnreadCount(false);
-        void loadUnreadMessages();
+        void loadUnreadMessages(false);
       }
     };
     const onChanged = () => {
       void loadUnreadCount(true);
     };
     const onMessagesChanged = () => {
-      void loadUnreadMessages();
+      void loadUnreadMessages(true);
     };
     const onSignedOut = () => {
+      requestVersion.current++;
+      messagesRequestVersion.current++;
+      lastCheckedAt.current = 0;
+      lastMessagesCheckedAt.current = 0;
       previousCount.current = null;
       seen.current.clear();
       setUnreadCount(0);

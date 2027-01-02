@@ -364,7 +364,7 @@ export class FantasyService {
   async detail(userId: string, id: string) {
     const access = await this.access(userId, id);
     const canManage = await this.authorization.hasTournamentPermission(userId, access.tournamentId, 'MANAGE_SETTINGS');
-    await this.reconcile(id);
+    await this.reconcileForRead(id);
     let contest = await this.load(this.prisma, id);
     if (!['COMPLETED', 'CANCELLED'].includes(contest.status)) {
       const approvedCount = await this.prisma.tournamentRegistration.count({ where: { tournamentId: contest.tournamentId, status: 'APPROVED', members: { some: {} } } });
@@ -520,7 +520,7 @@ export class FantasyService {
   }
 
   async leaderboard(userId: string, id: string, roundId?: string) {
-    await this.access(userId, id); await this.reconcile(id);
+    await this.access(userId, id); await this.reconcileForRead(id);
     const contest = await this.load(this.prisma, id);
     if (contest.status === 'DRAFT') throw new NotFoundException('Fantasy contest is not open yet.');
     const round = roundId ? contest.rounds.find(item => item.id === roundId && item.status !== 'DRAFT') : undefined;
@@ -545,7 +545,7 @@ export class FantasyService {
   }
 
   async entrySquad(userId: string, id: string, entryId: string, roundId?: string) {
-    await this.access(userId, id); await this.reconcile(id);
+    await this.access(userId, id); await this.reconcileForRead(id);
     const contest = await this.load(this.prisma, id);
     if (contest.status === 'DRAFT') throw new NotFoundException('Fantasy contest is not open yet.');
     const entry = contest.entries.find(item => item.id === entryId);
@@ -1365,6 +1365,19 @@ export class FantasyService {
       deadlineAt: nextDeadline.toISOString(),
     });
   }
+  private readonly lastReconcileAt = new Map<string, number>();
+  private readonly pendingReconcile = new Map<string, Promise<void>>();
+  private async reconcileForRead(id: string) {
+    const existing = this.pendingReconcile.get(id);
+    if (existing) return existing;
+    const now = Date.now();
+    if (now - (this.lastReconcileAt.get(id) ?? 0) < 15_000) return;
+    const work = this.reconcile(id).finally(() => {
+      if (this.pendingReconcile.get(id) === work) this.pendingReconcile.delete(id);
+    });
+    this.pendingReconcile.set(id, work);
+    return work;
+  }
   private async reconcile(id: string) {
     await this.locked(id, async (tx, contest, now) => {
       if (contest.status === 'DRAFT' || contest.status === 'CANCELLED') return;
@@ -1382,6 +1395,8 @@ export class FantasyService {
       await this.autoAdvancePreFixtureRounds(tx, contest, now);
       if (continuousWeekly) await this.autoProgressContinuousWeekly(tx, contest, now);
     });
+    if (this.lastReconcileAt.size > 500) this.lastReconcileAt.clear();
+    this.lastReconcileAt.set(id, Date.now());
   }
   private async recalculate(tx: Prisma.TransactionClient, contest: Contest, round: Round, now: Date, actor: string | null = null) {
     const scoring = this.scoringData(contest, round);

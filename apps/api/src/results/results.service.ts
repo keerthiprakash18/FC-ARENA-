@@ -435,8 +435,13 @@ export class ResultsService {
       const updated = saveDuoGameProgress(match.tournament, home, away, saved, dto, aliases);
       await tx.match.update({ where: { id: matchId }, data: { duoGameProgress: { ...(updated.homePlayerIds ? { homePlayerIds: updated.homePlayerIds } : {}), ...(updated.awayPlayerIds ? { awayPlayerIds: updated.awayPlayerIds } : {}), revision: updated.revision, games: updated.games.map(game => ({ ...game })) }, status: 'LIVE' } });
       await tx.fixture.update({ where: { id: match.fixtureId }, data: { status: 'LIVE' } });
-      return { tournamentId: match.tournamentId, summary: duoProgressSummary(updated, aggregateGameCount(match.tournament, home.length)) };
+      const participantIds = [...new Set([...home, ...away].map(member => member.userId))];
+      return { tournamentId: match.tournamentId, participantIds, summary: duoProgressSummary(updated, aggregateGameCount(match.tournament, home.length)) };
     }, { isolationLevel: 'Serializable' });
+    // Immediately invalidate affected players' Home dashboard cache so the LIVE match shows up without waiting 15s.
+    if (this.cache && progress.participantIds.length) {
+      await Promise.allSettled([this.cache.del(...progress.participantIds.map(id => `dashboard:v1:${id}`))]);
+    }
     refreshFantasyAfterResult(this.fantasy, progress.tournamentId);
     this.realtime.publish(matchId, 'duo_game_saved', { completedGames: progress.summary.completedGames });
     return { success: true, data: { message: 'Game saved. Fixture standings update after the complete result is verified.', progress: progress.summary }, error: null };

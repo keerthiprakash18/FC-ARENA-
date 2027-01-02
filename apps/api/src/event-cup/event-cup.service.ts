@@ -296,6 +296,12 @@ export class EventCupService {
           type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
         },
       });
+      if (typeof (tx as Prisma.TransactionClient).leagueApplication?.updateMany === 'function') {
+        await (tx as Prisma.TransactionClient).leagueApplication.updateMany({
+          where: { leagueId, userId, status: 'PENDING' },
+          data: { status: 'APPROVED', reviewedAt: new Date() },
+        });
+      }
     }
   }
 
@@ -446,11 +452,25 @@ export class EventCupService {
         },
       },
     });
-    const campaigns = await Promise.all(
-      rows.map(async (row) => {
-        const counts = await this.entryCounts(row.id);
-        return this.serializeCampaignSummary(row, counts);
-      }),
+    const grouped = rows.length
+      ? await this.prisma.eventCampaignEntry.groupBy({
+          by: ['campaignId', 'status'],
+          where: { campaignId: { in: rows.map((r) => r.id) } },
+          _count: { _all: true },
+        })
+      : [];
+    const countsByCampaign = new Map<string, { confirmed: number; waitlisted: number }>();
+    for (const item of grouped) {
+      const bucket = countsByCampaign.get(item.campaignId) ?? { confirmed: 0, waitlisted: 0 };
+      if (item.status === 'CONFIRMED') bucket.confirmed += item._count._all;
+      else if (item.status === 'WAITLISTED') bucket.waitlisted += item._count._all;
+      countsByCampaign.set(item.campaignId, bucket);
+    }
+    const campaigns = rows.map((row) =>
+      this.serializeCampaignSummary(
+        row,
+        countsByCampaign.get(row.id) ?? { confirmed: 0, waitlisted: 0 },
+      ),
     );
     return { success: true, data: { campaigns }, error: null };
   }
@@ -952,8 +972,9 @@ export class EventCupService {
             });
 
         // Auto-enroll player into the Event Cup host league (e.g. FC ARENA GLOBAL, cap 1000)
-        // when they have a free league slot (< 4). Never block Event Cup registration if already in 4 leagues.
-        if (assignedStatus === 'CONFIRMED') {
+        // immediately on registration (both CONFIRMED and WAITLISTED) when they have a free
+        // league slot (< 4). Never block Event Cup registration if already in 4 leagues.
+        if (assignedStatus === 'CONFIRMED' || assignedStatus === 'WAITLISTED') {
           await this.ensureHostLeagueMembership(tx, linkedTournament.leagueId, userId);
         }
 

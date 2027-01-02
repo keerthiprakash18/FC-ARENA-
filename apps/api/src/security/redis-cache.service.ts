@@ -31,6 +31,7 @@ export class RedisCacheService implements OnModuleDestroy {
       });
     }
     if (Date.now() < this.retryAt) return null;
+    if (this.redis.status && this.redis.status !== 'ready') return null;
     return this.redis;
   }
 
@@ -59,9 +60,10 @@ export class RedisCacheService implements OnModuleDestroy {
 
       const fresh = await loader();
 
-      if (redis && ttlSeconds > 0 && fresh !== undefined) {
+      const writeClient = this.client();
+      if (writeClient && ttlSeconds > 0 && fresh !== undefined) {
         try {
-          await redis.set(key, JSON.stringify(fresh), 'EX', Math.max(1, Math.floor(ttlSeconds)));
+          await writeClient.set(key, JSON.stringify(fresh), 'EX', Math.max(1, Math.floor(ttlSeconds)));
         } catch {
           this.retryAt = Date.now() + 10_000;
         }

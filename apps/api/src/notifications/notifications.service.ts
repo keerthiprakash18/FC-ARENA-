@@ -59,6 +59,7 @@ const ACTION_TYPES: NotificationType[] = ['MATCH_REMINDER', 'MATCH_READY', 'RESU
 @Injectable()
 export class NotificationsService {
   private readonly pendingSyncs = new Map<string, Promise<void>>();
+  private readonly lastSummarySyncAt = new Map<string, number>();
   private readonly logger = new Logger(NotificationsService.name);
   constructor(
     private readonly prisma: PrismaService,
@@ -72,17 +73,25 @@ export class NotificationsService {
     if (!['all', 'inbox', 'results', 'pending-results', 'confirmed-results', 'actions', 'history'].includes(view)) {
       throw new BadRequestException('Unknown notification view.');
     }
-    await this.syncForUser(
-      userId,
-    );
-
-    // The shell badge needs only a count; do not load 100 full inbox rows.
     if (summaryOnly) {
+      // Avoid running ~18 heavy sync queries on every shell badge poll.
+      const now = Date.now();
+      const last = this.lastSummarySyncAt.get(userId) ?? 0;
+      if (now - last >= 20_000) {
+        await this.syncForUser(userId);
+        if (this.lastSummarySyncAt.size > 5000) this.lastSummarySyncAt.clear();
+        this.lastSummarySyncAt.set(userId, now);
+      }
       const unreadCount = await this.prisma.notification.count({
         where: { userId, readAt: null },
       });
       return { success: true, data: { unreadCount }, error: null };
     }
+    await this.syncForUser(
+      userId,
+    );
+    if (this.lastSummarySyncAt.size > 5000) this.lastSummarySyncAt.clear();
+    this.lastSummarySyncAt.set(userId, Date.now());
 
     const resultStatusView = view === 'pending-results' || view === 'confirmed-results';
     const resultNotificationIds = resultStatusView

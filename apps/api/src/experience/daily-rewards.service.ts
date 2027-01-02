@@ -17,7 +17,7 @@ import {
   rewardWindow,
 } from './daily-reward-policy.js';
 import { COIN_ECONOMY, effectiveCosmeticPrice, getWeeklyLimitedDrop } from './coin-economy.js';
-import { computePlayerPrestige } from './prestige-policy.js';
+import { computePlayerPrestige, type PlayerPrestige } from './prestige-policy.js';
 
 @Injectable()
 export class DailyRewardsService {
@@ -54,6 +54,23 @@ export class DailyRewardsService {
       selection.chatFlair === itemId ||
       selection.pitchTheme === itemId
     );
+  }
+
+  private isPrestigeEarned(itemId: string, prestige: PlayerPrestige) {
+    switch (itemId) {
+      case 'PRESTIGE_GOLD':
+        return prestige.canEquipLegendGold;
+      case 'PRESTIGE_CHAMPION':
+        return prestige.championships > 0;
+      case 'PRESTIGE_BOOT':
+        return prestige.goldenBoots > 0;
+      case 'PRESTIGE_GLOVE':
+        return prestige.goldenGloves > 0;
+      case 'PRESTIGE_PODIUM':
+        return prestige.ballonPodiums > 0;
+      default:
+        return false;
+    }
   }
 
   private async snapshot(db: Prisma.TransactionClient, userId: string, now: Date, month?: string) {
@@ -121,11 +138,14 @@ export class DailyRewardsService {
       cosmetics: selection,
       prestige,
       weeklyDrop,
-      prestigeCatalog: PRESTIGE_COSMETICS.map((item) => ({
-        ...item,
-        earned: prestige.canEquipLegendGold,
-        equipped: selection.background === item.id,
-      })),
+      prestigeCatalog: PRESTIGE_COSMETICS.map((item) => {
+        const earned = this.isPrestigeEarned(item.id, prestige);
+        return {
+          ...item,
+          earned,
+          equipped: item.id === 'PRESTIGE_GOLD' ? selection.background === item.id : earned,
+        };
+      }),
       catalog: REWARD_COSMETICS.map((item) => {
         const discountedPrice = effectiveCosmeticPrice(item.id, item.price, now);
         return {
@@ -328,6 +348,9 @@ export class DailyRewardsService {
     const prestigeItem = PRESTIGE_COSMETICS.find((entry) => entry.id === itemId);
     const isReset = (RESET_ITEM_IDS as readonly string[]).includes(itemId);
     if (!item && !prestigeItem && !isReset) throw new BadRequestException('Choose an available cosmetic.');
+    if (prestigeItem && prestigeItem.id !== 'PRESTIGE_GOLD') {
+      throw new BadRequestException(`${prestigeItem.name} displays automatically once earned.`);
+    }
     await this.limits.consume('COIN_COSMETIC_EQUIP', userId, 30, 60_000);
     const result = await this.prisma.$transactionWithRetry(
       async (db) => {

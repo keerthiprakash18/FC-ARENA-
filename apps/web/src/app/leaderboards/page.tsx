@@ -13,6 +13,10 @@ import {
 import styles from "./leaderboards.module.css";
 
 import { SecondaryFeaturePage } from "@/components/fc/secondary-feature-page";
+import {
+  PrestigeCrestRow,
+  type CompactPrestige,
+} from "@/components/experience/prestige-kit";
 
 import { authenticatedRequest, getCurrentUser } from "@/lib/auth-client";
 
@@ -44,6 +48,7 @@ interface RankingRow {
   winRate: number;
   performancePoints: number;
   form: string;
+  prestige?: CompactPrestige | null;
   entries?: Array<{ registrationId: string; tournamentId: string; tournamentName: string; entryName: string }>;
 }
 
@@ -488,7 +493,12 @@ export default function LeaderboardsPage() {
                                         ? "Runner-up"
                                         : "3rd place"}
                                   </p>
-                                  <p className={styles.podiumName}>{playerName(row)}</p>
+                                  <div className={`${styles.podiumName} inline-flex max-w-full flex-wrap items-center gap-1`}>
+                                    <span>{playerName(row)}</span>
+                                    {row.prestige?.badges?.length ? (
+                                      <PrestigeCrestRow prestige={row.prestige} max={1} compact />
+                                    ) : null}
+                                  </div>
                                   <p className={styles.podiumSub}>
                                     {row.entries?.[0]?.entryName || `${row.matches} matches`} · {row.winRate}% win
                                   </p>
@@ -550,9 +560,12 @@ export default function LeaderboardsPage() {
                           />
 
                           <div className="fc-directory-identity">
-                            <p className="theme-text font-semibold leading-tight">
-                              {playerName(row)}
-                            </p>
+                            <div className="theme-text inline-flex max-w-full flex-wrap items-center gap-1 font-semibold leading-tight">
+                              <span className="min-w-0 break-words">{playerName(row)}</span>
+                              {row.prestige?.badges?.length ? (
+                                <PrestigeCrestRow prestige={row.prestige} max={1} compact />
+                              ) : null}
+                            </div>
                             <EntryNames row={row} />
 
                             <p className="theme-muted mt-0.5 text-[11px] tabular-nums">
@@ -693,9 +706,12 @@ export default function LeaderboardsPage() {
                                   />
 
                                   <div className="min-w-0">
-                                    <p className="theme-text truncate font-semibold">
-                                      {playerName(row)}
-                                    </p>
+                                    <div className="theme-text flex min-w-0 items-center gap-1.5 font-semibold">
+                                      <span className="truncate">{playerName(row)}</span>
+                                      {row.prestige?.badges?.length ? (
+                                        <PrestigeCrestRow prestige={row.prestige} max={1} compact />
+                                      ) : null}
+                                    </div>
 
                                     <p className="theme-muted mt-0.5 text-xs">
                                       {row.playerCode || row.fullName}

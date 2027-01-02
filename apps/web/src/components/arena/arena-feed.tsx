@@ -10,8 +10,19 @@ import {
   type ArenaComment,
   type ArenaPost,
 } from "@/lib/arena-talk";
+import {
+  FlairTag,
+  PrestigeCrestRow,
+  graphemeInitials,
+  prestigeTierRingClass,
+  type CompactPrestige,
+} from "@/components/experience/prestige-kit";
 import { confirmAction } from "@/components/fc/confirmation-provider";
 import styles from "./arena-feed.module.css";
+
+type ArenaAuthorWithPrestige = ArenaAuthor & {
+  prestige?: CompactPrestige | null;
+};
 
 function stamp(value: string) {
   return new Date(value).toLocaleString("en-IN", {
@@ -19,7 +30,7 @@ function stamp(value: string) {
     timeStyle: "short",
   });
 }
-function Author({ author }: { author: ArenaAuthor | null }) {
+function Author({ author }: { author: ArenaAuthorWithPrestige | null }) {
   const flairClass =
     author?.chatFlair === "FLAIR_GOLD_RING"
       ? styles.flairGold
@@ -28,17 +39,12 @@ function Author({ author }: { author: ArenaAuthor | null }) {
         : author?.chatFlair === "FLAIR_SKY_GLOW"
           ? styles.flairSky
           : "";
-  const flairLabel =
-    author?.chatFlair === "FLAIR_GOLD_RING"
-      ? "Champagne"
-      : author?.chatFlair === "FLAIR_EMERALD_SPARK"
-        ? "Emerald"
-        : author?.chatFlair === "FLAIR_SKY_GLOW"
-          ? "Skyline"
-          : null;
+  const ringClass = author?.prestige?.tier
+    ? prestigeTierRingClass(author.prestige.tier)
+    : "";
   return (
     <div className={`arena-author ${flairClass}`}>
-      <span className={`arena-avatar ${flairClass ? styles.flairAvatar : ""}`}>
+      <span className={`arena-avatar ${ringClass} ${flairClass ? styles.flairAvatar : ""}`}>
         {author?.avatarUrl ? (
           <img
             src={author.avatarUrl}
@@ -48,19 +54,26 @@ function Author({ author }: { author: ArenaAuthor | null }) {
             }}
           />
         ) : (
-          (author?.name || "FC").slice(0, 2).toUpperCase()
+          graphemeInitials(author?.name || "FC")
         )}
       </span>
       <div>
-        <strong>
-          {author ? (
-            <Link href={`/discover/players/${author.id}`}>{author.name}</Link>
-          ) : (
-            "FC ARENA · Official result"
-          )}
-          {author?.verified && <span aria-label="Verified identity"> ✓</span>}
-          {flairLabel && <span className={styles.flairPill}>{flairLabel}</span>}
-        </strong>
+        <div className={styles.authorNameRow}>
+          <strong>
+            {author ? (
+              <Link href={`/discover/players/${author.id}`}>{author.name}</Link>
+            ) : (
+              "FC ARENA · Official result"
+            )}
+            {author?.verified && <span aria-label="Verified identity"> ✓</span>}
+          </strong>
+          {author?.prestige?.badges?.length ? (
+            <PrestigeCrestRow prestige={author.prestige} max={2} compact />
+          ) : null}
+          {author?.chatFlair ? (
+            <FlairTag chatFlair={author.chatFlair} compact />
+          ) : null}
+        </div>
         <small>{author?.playerCode || "Verified match activity"}</small>
       </div>
     </div>

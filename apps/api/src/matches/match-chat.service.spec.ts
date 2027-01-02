@@ -113,4 +113,36 @@ describe('MatchChatService', () => {
     await service.sendMessage('home-1', 'm1', { body: 'Ping' });
     expect(notifications.createForUser).not.toHaveBeenCalled();
   });
+
+  it('attaches senderChatFlair and batched senderPrestige cleanly', async () => {
+    const { service, prisma } = createMocks();
+    Object.assign(prisma, {
+      ballonSeason: {
+        groupBy: vi.fn().mockResolvedValue([{ finalWinnerUserId: 'away-1', _count: { _all: 1 } }]),
+      },
+      ballonFinalRanking: { groupBy: vi.fn().mockResolvedValue([]) },
+      achievement: { groupBy: vi.fn().mockResolvedValue([]) },
+    });
+    prisma.matchChatMessage.findMany.mockResolvedValueOnce([
+      {
+        id: 'msg-1',
+        senderUserId: 'away-1',
+        senderSide: 'AWAY',
+        body: 'Ready now?',
+        reportedAt: null,
+        createdAt: new Date('2026-12-30T00:00:00Z'),
+        sender: {
+          id: 'away-1',
+          fullName: 'Abuu',
+          rewardWallet: { chatFlair: 'FLAIR_GOLD_RING' },
+          player: { identity: { inGameName: 'Abuu07' } },
+        },
+      },
+    ]);
+    const list = await service.listMessages('home-1', 'm1');
+    expect(list.data.messages[0]).toMatchObject({
+      senderChatFlair: 'FLAIR_GOLD_RING',
+      senderPrestige: { tier: 'LEGEND', badges: [expect.objectContaining({ id: 'BALLON_WINNER' })] },
+    });
+  });
 });

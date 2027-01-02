@@ -2,7 +2,12 @@
 import { TournamentRegistrationSummary } from '@/components/tournaments/registration-summary';
 import { ArenaHubCards, ArenaHubTicker } from '@/components/fc/arena-hub-strip';
 import { EventCupPopup } from '@/components/event-cup/event-cup-popup';
-import { cosmeticBadge, cosmeticGlyph, cosmeticTitle } from '@/lib/daily-rewards';
+import { cosmeticBadge, cosmeticTitle } from '@/lib/daily-rewards';
+import {
+  PrestigeCrestRow,
+  StoreBadgeEmblem,
+  type CompactPrestige,
+} from '@/components/experience/prestige-kit';
 
 import { PlayerOnboarding } from "@/components/fc/player-onboarding";
 import { PersonalAwardRanks, type PersonalAwardRankMetric } from "@/components/fc/personal-award-ranks";
@@ -471,6 +476,7 @@ export default function DashboardPage() {
   } | null>(null);
   const [awardsLoading, setAwardsLoading] = useState(false);
   const [equippedCosmetics, setEquippedCosmetics] = useState<{ badge: string | null; title: string | null } | null>(null);
+  const [equippedPrestige, setEquippedPrestige] = useState<CompactPrestige | null>(null);
   const [fantasySummary, setFantasySummary] = useState<{
     pts: number;
     contestName: string;
@@ -489,11 +495,17 @@ export default function DashboardPage() {
     let active = true;
     const controller = new AbortController();
     const loadCosmetics = () => {
-      authenticatedRequest<{ data?: { cosmetics?: { badge?: string | null; title?: string | null } } }>('/experience/me', { signal: controller.signal })
+      authenticatedRequest<{
+        data?: {
+          cosmetics?: { badge?: string | null; title?: string | null };
+          prestige?: CompactPrestige | null;
+        };
+      }>('/experience/me', { signal: controller.signal })
         .then((res) => {
           if (!active) return;
           const c = res.data?.cosmetics;
           if (c) setEquippedCosmetics({ badge: c.badge ?? null, title: c.title ?? null });
+          setEquippedPrestige(res.data?.prestige ?? null);
         })
         .catch(() => {});
     };
@@ -992,20 +1004,73 @@ export default function DashboardPage() {
                     <p className="theme-secondary-text mt-0.5 truncate text-xs font-medium">
                       {selectedMembership?.league.name ? `${selectedMembership.league.name} · ${playerCode}` : `Player ID · ${playerCode}`}
                     </p>
-                    {equippedCosmetics && (cosmeticTitle(equippedCosmetics.title) || cosmeticBadge(equippedCosmetics.badge)) ? (
-                      <Link
-                        href="/experience"
-                        style={{ color: "#e0f2fe", backgroundColor: "rgba(15, 35, 66, 0.92)", borderColor: "rgba(96, 165, 250, 0.58)" }}
-                        className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold no-underline shadow-sm"
-                      >
-                        {cosmeticBadge(equippedCosmetics.badge) ? (
-                          <span>{cosmeticGlyph(equippedCosmetics.badge)} {cosmeticBadge(equippedCosmetics.badge)}</span>
-                        ) : null}
-                        {cosmeticTitle(equippedCosmetics.title) ? (
-                          <span>{cosmeticTitle(equippedCosmetics.title)}</span>
-                        ) : null}
-                      </Link>
+                    {equippedPrestige?.badges?.length ? (
+                      <div className="mt-1.5 flex max-w-full flex-wrap items-center gap-1.5">
+                        <PrestigeCrestRow prestige={equippedPrestige} max={3} compact />
+                      </div>
                     ) : null}
+                    {equippedCosmetics && (cosmeticTitle(equippedCosmetics.title) || cosmeticBadge(equippedCosmetics.badge)) ? (() => {
+                      const rarityRank: Record<string, number> = { COMMON: 1, RARE: 2, EPIC: 3, LEGENDARY: 4 };
+                      const itemRarity: Record<string, 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY'> = {
+                        ARENA_SPARK: 'COMMON',
+                        PLAYMAKER: 'COMMON',
+                        TITLE_TACTICIAN: 'COMMON',
+                        CLINICAL_FINISHER: 'RARE',
+                        IRON_WALL: 'RARE',
+                        TITLE_PLAYMAKER: 'RARE',
+                        DERBY_KING: 'EPIC',
+                        TITLE_DERBY_KING: 'EPIC',
+                        TITLE_UNBEATEN: 'LEGENDARY',
+                      };
+                      const bRarity = equippedCosmetics.badge ? itemRarity[equippedCosmetics.badge] ?? 'COMMON' : 'COMMON';
+                      const tRarity = equippedCosmetics.title ? itemRarity[equippedCosmetics.title] ?? 'COMMON' : 'COMMON';
+                      const topRarity = rarityRank[tRarity] > rarityRank[bRarity] ? tRarity : bRarity;
+                      const pillStyle =
+                        topRarity === 'LEGENDARY'
+                          ? {
+                              color: '#fde68a',
+                              background: 'linear-gradient(135deg, #2b1e08 0%, #0e0a04 100%)',
+                              borderColor: 'rgba(246, 210, 114, 0.78)',
+                              boxShadow: '0 0 12px rgba(246, 210, 114, 0.22)',
+                            }
+                          : topRarity === 'EPIC'
+                            ? {
+                                color: '#f6ce7a',
+                                background: 'linear-gradient(135deg, #1f1708 0%, #0b0905 100%)',
+                                borderColor: 'rgba(246, 206, 122, 0.62)',
+                              }
+                            : topRarity === 'RARE'
+                              ? {
+                                  color: '#e9d5a1',
+                                  background: 'linear-gradient(135deg, #17140d 0%, #0b0a08 100%)',
+                                  borderColor: 'rgba(217, 185, 119, 0.48)',
+                                }
+                              : {
+                                  color: '#e5d8b8',
+                                  background: 'rgba(17, 16, 12, 0.92)',
+                                  borderColor: 'rgba(217, 185, 119, 0.34)',
+                                };
+                      const badgeLabel = cosmeticBadge(equippedCosmetics.badge);
+                      const titleLabel = cosmeticTitle(equippedCosmetics.title);
+                      return (
+                        <Link
+                          href="/experience"
+                          style={pillStyle}
+                          className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold no-underline shadow-sm"
+                        >
+                          {badgeLabel && equippedCosmetics.badge ? (
+                            <span className="inline-flex items-center gap-1">
+                              <StoreBadgeEmblem id={equippedCosmetics.badge} size={13} />
+                              <span>{badgeLabel}</span>
+                            </span>
+                          ) : null}
+                          {badgeLabel && titleLabel ? (
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                          ) : null}
+                          {titleLabel ? <span>{titleLabel}</span> : null}
+                        </Link>
+                      );
+                    })() : null}
                   </div>
                 </div>
                 {isVisible("stats") ? (

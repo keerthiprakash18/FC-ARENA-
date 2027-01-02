@@ -21,6 +21,11 @@ import {
   type ReportChatMessageDto,
   type SendChatMessageDto,
 } from '../messages/chat-utils.js';
+import {
+  compactPrestige,
+  computePlayerPrestigeBatch,
+  type CompactPrestige,
+} from '../experience/prestige-policy.js';
 
 @Injectable()
 export class LeagueChatService {
@@ -30,6 +35,20 @@ export class LeagueChatService {
     private readonly notifications: NotificationsService,
     @Optional() private readonly realtime?: ChatRealtimeService,
   ) {}
+
+  private async loadPrestigeMap(userIds: string[]): Promise<Map<string, CompactPrestige | null>> {
+    const result = new Map<string, CompactPrestige | null>();
+    if (!userIds.length) return result;
+    try {
+      const batch = await computePlayerPrestigeBatch(this.prisma, userIds);
+      for (const [id, prestige] of batch) {
+        result.set(id, compactPrestige(prestige));
+      }
+    } catch {
+      return new Map<string, CompactPrestige | null>();
+    }
+    return result;
+  }
 
   async assertAccess(userId: string, leagueId: string) {
     return this.resolveAccess(userId, leagueId);
@@ -84,6 +103,7 @@ export class LeagueChatService {
             select: {
               id: true,
               fullName: true,
+              rewardWallet: { select: { chatFlair: true } },
               player: { select: { identity: { select: { inGameName: true } } } },
             },
           },
@@ -91,19 +111,22 @@ export class LeagueChatService {
       }),
     ]);
     const mutedIds = new Set(mutes.map((m) => m.mutedUserId));
-    const messages = rows
+    const visibleRows = rows
       .filter((row) => !mutedIds.has(row.senderUserId))
-      .reverse()
-      .map((row) => ({
-        id: row.id,
-        senderUserId: row.senderUserId,
-        senderName: chatDisplayNameOf(row.sender),
-        body: row.body,
-        createdAt: row.createdAt,
-        reported: Boolean(row.reportedAt),
-        canDelete: row.senderUserId === userId || access.isAdmin,
-        canReport: row.senderUserId !== userId,
-      }));
+      .reverse();
+    const prestigeMap = await this.loadPrestigeMap(visibleRows.map((row) => row.senderUserId));
+    const messages = visibleRows.map((row) => ({
+      id: row.id,
+      senderUserId: row.senderUserId,
+      senderName: chatDisplayNameOf(row.sender),
+      senderChatFlair: row.sender.rewardWallet?.chatFlair ?? null,
+      senderPrestige: prestigeMap.get(row.senderUserId) ?? null,
+      body: row.body,
+      createdAt: row.createdAt,
+      reported: Boolean(row.reportedAt),
+      canDelete: row.senderUserId === userId || access.isAdmin,
+      canReport: row.senderUserId !== userId,
+    }));
 
     return {
       success: true,
@@ -147,6 +170,7 @@ export class LeagueChatService {
           select: {
             id: true,
             fullName: true,
+            rewardWallet: { select: { chatFlair: true } },
             player: { select: { identity: { select: { inGameName: true } } } },
           },
         },
@@ -154,6 +178,7 @@ export class LeagueChatService {
     });
 
     const senderName = chatDisplayNameOf(created.sender);
+    const prestigeMap = await this.loadPrestigeMap([created.senderUserId]);
     this.realtime?.publish(`league:${leagueId}`, 'league_chat_message', {
       messageId: created.id,
       senderUserId: created.senderUserId,
@@ -214,6 +239,8 @@ export class LeagueChatService {
           id: created.id,
           senderUserId: created.senderUserId,
           senderName,
+          senderChatFlair: created.sender.rewardWallet?.chatFlair ?? null,
+          senderPrestige: prestigeMap.get(created.senderUserId) ?? null,
           body: created.body,
           createdAt: created.createdAt,
           reported: false,

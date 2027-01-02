@@ -14,6 +14,7 @@ import {
 
 import { ConfirmationProvider } from '@/components/fc/confirmation-provider';
 import { AndroidUpdateNotice } from '@/components/app/android-update-notice';
+import { AndroidAppGate } from '@/components/public/android-app-gate';
 import { WebReleaseNotice } from '@/components/app/web-release-notice';
 import { AppRefreshProvider } from '@/components/app/app-refresh';
 import { SessionShellProvider } from '@/components/app/session-shell-provider';
@@ -207,6 +208,7 @@ export default async function RootLayout({
           <ServiceWorkerRegister />
           <WebVitalsReporter />
           <AndroidUpdateNotice />
+          <AndroidAppGate />
           <WebReleaseNotice />
           <AppRefreshProvider>
             <SessionShellProvider>{children}</SessionShellProvider>

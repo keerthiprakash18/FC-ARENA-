@@ -177,10 +177,10 @@ export class TournamentReportService {
           }
         } else {
           for (const playerId of resultPlayerIds(result, 'home', (homeEntry?.members ?? []).map(m => ({ userId: m.id })))) {
-            addPersonalStats(playerTotals, playerId, official.homeScore, official.awayScore);
+            addPersonalStats(playerTotals, playerId, result.homeScore, result.awayScore);
           }
           for (const playerId of resultPlayerIds(result, 'away', (awayEntry?.members ?? []).map(m => ({ userId: m.id })))) {
-            addPersonalStats(playerTotals, playerId, official.awayScore, official.homeScore);
+            addPersonalStats(playerTotals, playerId, result.awayScore, result.homeScore);
           }
         }
       }

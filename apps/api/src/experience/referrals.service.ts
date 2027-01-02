@@ -39,7 +39,7 @@ export class ReferralsService {
       };
     }
 
-    const [logs, totalReferred, coinEntries] = await Promise.all([
+    const [logs, totalReferred, rewardTotals] = await Promise.all([
       this.prisma.auditLog.findMany({
         where: {
           action: 'GROWTH_REFERRAL_LINKED',
@@ -71,31 +71,91 @@ export class ReferralsService {
           targetId: userId,
         },
       }),
-      this.prisma.arenaCoinEntry.findMany({
-        where: {
-          userId,
-          reference: { startsWith: 'referral:' },
-        },
-        select: {
-          reference: true,
-          delta: true,
-        },
-      }),
+      typeof this.prisma.arenaCoinEntry.aggregate === 'function'
+        ? this.prisma.arenaCoinEntry.aggregate({
+            where: {
+              userId,
+              reference: { startsWith: 'referral:' },
+              NOT: { reference: { startsWith: 'referral-welcome:' } },
+            },
+            _count: { _all: true },
+            _sum: { delta: true },
+          })
+        : Promise.resolve(null),
     ]);
 
-    const rewardEntries = coinEntries.filter(
-      (entry) =>
-        entry.reference.startsWith('referral:') &&
-        !entry.reference.startsWith('referral-welcome:'),
-    );
+    const activeReferredIds = [
+      ...new Set(logs.map((log) => log.actorUserId).filter((id): id is string => Boolean(id))),
+    ];
+    const activeRefs = activeReferredIds.map((id) => `referral:${id}`);
+    const hasDeletedInPage = logs.some((log) => !log.actorUserId);
+
+    const [activeRewardEntries, allRewardEntriesFallback] = await Promise.all([
+      activeRefs.length > 0 && rewardTotals
+        ? this.prisma.arenaCoinEntry.findMany({
+            where: {
+              userId,
+              reference: { in: activeRefs },
+            },
+            select: { reference: true, delta: true },
+          })
+        : Promise.resolve([]),
+      !rewardTotals
+        ? this.prisma.arenaCoinEntry.findMany({
+            where: {
+              userId,
+              reference: { startsWith: 'referral:' },
+            },
+            select: { reference: true, delta: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const rewardEntries = rewardTotals
+      ? activeRewardEntries
+      : allRewardEntriesFallback.filter(
+          (entry) =>
+            entry.reference.startsWith('referral:') &&
+            !entry.reference.startsWith('referral-welcome:'),
+        );
     const rewardedRefs = new Set(rewardEntries.map((entry) => entry.reference));
-    const coinsEarned = rewardEntries.reduce((sum, entry) => sum + entry.delta, 0);
-    const activeReferredIds = new Set(
-      logs.map((log) => log.actorUserId).filter((id): id is string => Boolean(id)),
-    );
-    let unmatchedDeletedRewards = rewardEntries.filter(
-      (entry) => !activeReferredIds.has(entry.reference.slice('referral:'.length)),
-    ).length;
+    const totalRewardedCount = rewardTotals
+      ? rewardTotals._count._all
+      : rewardEntries.length;
+    const coinsEarned = rewardTotals
+      ? (rewardTotals._sum.delta ?? 0)
+      : rewardEntries.reduce((sum, entry) => sum + entry.delta, 0);
+
+    let unmatchedDeletedRewards = 0;
+    if (hasDeletedInPage) {
+      if (rewardTotals && typeof this.prisma.auditLog.findMany === 'function') {
+        const allLinkedActive = await this.prisma.auditLog.findMany({
+          where: {
+            action: 'GROWTH_REFERRAL_LINKED',
+            targetType: 'PLAYER_REFERRAL',
+            targetId: userId,
+            actorUserId: { not: null },
+          },
+          select: { actorUserId: true },
+        });
+        const allActiveRefs = allLinkedActive
+          .map((row) => row.actorUserId)
+          .filter((id): id is string => Boolean(id))
+          .map((id) => `referral:${id}`);
+        const activeRewardedCount =
+          allActiveRefs.length > 0
+            ? await this.prisma.arenaCoinEntry.count({
+                where: { userId, reference: { in: allActiveRefs } },
+              })
+            : 0;
+        unmatchedDeletedRewards = Math.max(0, totalRewardedCount - activeRewardedCount);
+      } else {
+        const activeSet = new Set(activeReferredIds);
+        unmatchedDeletedRewards = rewardEntries.filter(
+          (entry) => !activeSet.has(entry.reference.slice('referral:'.length)),
+        ).length;
+      }
+    }
 
     return {
       success: true,
@@ -104,7 +164,7 @@ export class ReferralsService {
         shareUrl: `https://fcarena.in/register?ref=${encodeURIComponent(player.playerCode)}`,
         publicProfileUrl: `https://fcarena.in/public/players/${encodeURIComponent(player.playerCode)}`,
         totalReferred,
-        rewardedCount: rewardEntries.length,
+        rewardedCount: totalRewardedCount,
         coinsEarned,
         bonusPerReferral: REFERRER_BONUS_COINS,
         welcomeBonus: REFERRED_WELCOME_COINS,

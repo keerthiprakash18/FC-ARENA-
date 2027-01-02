@@ -175,7 +175,8 @@ export class AdminManagementService {
 
   async addAdmin(actorUserId: string, scopeType: ScopeType, scopeId: string, dto: AssignResourceAdminDto) {
     await this.assertCanManageAdmins(actorUserId, scopeType, scopeId);
-    await this.assertAssignableUser(actorUserId, dto.userId);
+    const actorIsSuperAdmin = await this.authorization.isSuperAdmin(actorUserId);
+    await this.assertAssignableUser(actorUserId, dto.userId, actorIsSuperAdmin);
 
     try {
       const admin = await this.prisma.$transactionWithRetry(async (tx) => {
@@ -185,6 +186,7 @@ export class AdminManagementService {
         if (scopeType === 'LEAGUE') {
           const league = await tx.league.findUnique({ where: { id: scopeId }, select: { id: true, maxAdmins: true } });
           if (!league) throw this.notFound('LEAGUE_NOT_FOUND', 'League could not be found.');
+          if (!actorIsSuperAdmin) await this.assertLeagueMember(tx, scopeId, dto.userId);
           const existing = await tx.leagueAdmin.findUnique({ where: { leagueId_userId: { leagueId: scopeId, userId: dto.userId } } });
           if (existing) throw this.conflict('ADMIN_ALREADY_ASSIGNED', 'This user is already a League admin.');
           await this.assertAdminCapacity(tx, 'LEAGUE', scopeId, league.maxAdmins);
@@ -202,8 +204,9 @@ export class AdminManagementService {
           return created;
         }
 
-        const tournament = await tx.tournament.findUnique({ where: { id: scopeId }, select: { id: true, maxAdmins: true } });
+        const tournament = await tx.tournament.findUnique({ where: { id: scopeId }, select: { id: true, leagueId: true, maxAdmins: true } });
         if (!tournament) throw this.notFound('TOURNAMENT_NOT_FOUND', 'Tournament could not be found.');
+        if (!actorIsSuperAdmin) await this.assertLeagueMember(tx, tournament.leagueId, dto.userId);
         const existing = await tx.tournamentAdmin.findUnique({ where: { tournamentId_userId: { tournamentId: scopeId, userId: dto.userId } } });
         if (existing) throw this.conflict('ADMIN_ALREADY_ASSIGNED', 'This user is already a Tournament admin.');
         await this.assertAdminCapacity(tx, 'TOURNAMENT', scopeId, tournament.maxAdmins);
@@ -279,7 +282,8 @@ export class AdminManagementService {
   async replaceAdmin(actorUserId: string, scopeType: ScopeType, scopeId: string, adminId: string, dto: ReplaceResourceAdminDto) {
     await this.assertCanManageAdmins(actorUserId, scopeType, scopeId);
     if (dto.transferOwnership) throw new BadRequestException({ success: false, data: null, error: { code: 'OWNERSHIP_TRANSFER_REQUIRED', message: 'Ownership transfer is a separate protected action and is not performed by replacement.' } });
-    await this.assertAssignableUser(actorUserId, dto.replacementUserId);
+    const actorIsSuperAdmin = await this.authorization.isSuperAdmin(actorUserId);
+    await this.assertAssignableUser(actorUserId, dto.replacementUserId, actorIsSuperAdmin);
 
     try {
       const result = await this.prisma.$transactionWithRetry(async (tx) => {
@@ -290,6 +294,7 @@ export class AdminManagementService {
           const current = await tx.leagueAdmin.findUnique({ where: { id: adminId, leagueId: scopeId } });
           if (!current) throw this.notFound('ADMIN_NOT_FOUND', 'League admin could not be found.');
           if (current.role === 'OWNER') throw this.protectedOwner();
+          if (!actorIsSuperAdmin) await this.assertLeagueMember(tx, scopeId, dto.replacementUserId);
           const alreadyAssigned = await tx.leagueAdmin.findUnique({ where: { leagueId_userId: { leagueId: scopeId, userId: dto.replacementUserId } } });
           if (alreadyAssigned) throw this.conflict('ADMIN_ALREADY_ASSIGNED', 'The replacement user is already a League admin.');
           const updated = await tx.leagueAdmin.update({ where: { id: adminId }, data: { userId: dto.replacementUserId }, include: { user: { select: { id: true, fullName: true, status: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } } } });
@@ -300,6 +305,11 @@ export class AdminManagementService {
         const current = await tx.tournamentAdmin.findUnique({ where: { id: adminId, tournamentId: scopeId } });
         if (!current) throw this.notFound('ADMIN_NOT_FOUND', 'Tournament admin could not be found.');
         if (current.role === 'OWNER') throw this.protectedOwner();
+        if (!actorIsSuperAdmin) {
+          const tournament = await tx.tournament.findUnique({ where: { id: scopeId }, select: { leagueId: true } });
+          if (!tournament) throw this.notFound('TOURNAMENT_NOT_FOUND', 'Tournament could not be found.');
+          await this.assertLeagueMember(tx, tournament.leagueId, dto.replacementUserId);
+        }
         const alreadyAssigned = await tx.tournamentAdmin.findUnique({ where: { tournamentId_userId: { tournamentId: scopeId, userId: dto.replacementUserId } } });
         if (alreadyAssigned) throw this.conflict('ADMIN_ALREADY_ASSIGNED', 'The replacement user is already a Tournament admin.');
         const updated = await tx.tournamentAdmin.update({ where: { id: adminId }, data: { userId: dto.replacementUserId }, include: { user: { select: { id: true, fullName: true, status: true, player: { select: { profileImageUrl: true, identity: { select: { inGameName: true } } } } } } } });
@@ -345,10 +355,28 @@ export class AdminManagementService {
     if (!allowed) throw new ForbiddenException({ success: false, data: null, error: { code: 'ADMIN_MANAGEMENT_FORBIDDEN', message: 'Only the owner or a platform Super Admin can manage administrators.' } });
   }
 
-  private async assertAssignableUser(actorUserId: string, userId: string) {
+  private async assertAssignableUser(actorUserId: string, userId: string, actorIsSuperAdmin?: boolean) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { status: true, role: true } });
     if (!user || user.status !== 'ACTIVE') throw this.notFound('USER_NOT_FOUND', 'User could not be found.');
-    if (user.role === 'SUPER_ADMIN' && !(await this.authorization.isSuperAdmin(actorUserId))) throw this.protectedPlatformAdmin();
+    const isSuper = actorIsSuperAdmin ?? (await this.authorization.isSuperAdmin(actorUserId));
+    if (user.role === 'SUPER_ADMIN' && !isSuper) throw this.protectedPlatformAdmin();
+  }
+
+  private async assertLeagueMember(tx: any, leagueId: string, userId: string) {
+    const member = await tx.leagueMember.findUnique({
+      where: { leagueId_userId: { leagueId, userId } },
+      select: { id: true },
+    });
+    if (!member) {
+      throw new ForbiddenException({
+        success: false,
+        data: null,
+        error: {
+          code: 'TARGET_NOT_LEAGUE_MEMBER',
+          message: 'Only active members of this League can be assigned as administrators.',
+        },
+      });
+    }
   }
 
   private async assertAdminCapacity(tx: any, scopeType: ScopeType, scopeId: string, maxAdmins: number | null) {

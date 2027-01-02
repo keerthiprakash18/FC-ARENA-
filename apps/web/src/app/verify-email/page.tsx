@@ -15,21 +15,23 @@ export default function VerifyEmailPage() {
 
   useEffect(
     () => {
-      sessionStorage.removeItem(
-        'fc_auth_email',
-      );
+      try {
+        sessionStorage.removeItem(
+          'fc_auth_email',
+        );
 
-      sessionStorage.removeItem(
-        'fc_auth_dev_otp',
-      );
+        sessionStorage.removeItem(
+          'fc_auth_dev_otp',
+        );
 
-      sessionStorage.removeItem(
-        'fc_auth_otp_sent_at',
-      );
+        sessionStorage.removeItem(
+          'fc_auth_otp_sent_at',
+        );
 
-      sessionStorage.removeItem(
-        'fc_auth_verification_notice',
-      );
+        sessionStorage.removeItem(
+          'fc_auth_verification_notice',
+        );
+      } catch { /* Storage may be unavailable in restricted contexts. */ }
 
       router.replace(
         '/login',

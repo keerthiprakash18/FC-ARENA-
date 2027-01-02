@@ -16,6 +16,7 @@ import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcEmptyState, FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 import { copyToClipboard } from '@/lib/clipboard';
+import { safeHttpUrl } from '@/lib/safe-url';
 import { validateWhatsappGroupUrlInput } from '@/lib/whatsapp-group-url';
 
 interface WalkoverClaimRow {
@@ -421,13 +422,15 @@ export default function AdminEventCupPage() {
 
   async function removeRosterEntry(entry: EventRosterRow, status: 'WITHDRAWN' | 'DISQUALIFIED') {
     if (!selected) return;
-    const confirmed = window.confirm(
-      `${status === 'DISQUALIFIED' ? 'Disqualify' : 'Remove'} ${entry.displayName}?${
+    const confirmed = await confirmAction({
+      title: `${status === 'DISQUALIFIED' ? 'Disqualify' : 'Remove'} ${entry.displayName}?`,
+      description:
         entry.status === 'CONFIRMED' && selected.status === 'OPEN'
-          ? ' Waitlist #1 will auto-promote FIFO.'
-          : ''
-      }`,
-    );
+          ? 'Waitlist #1 will auto-promote FIFO.'
+          : `This will mark ${entry.displayName} as ${status}.`,
+      confirmLabel: status === 'DISQUALIFIED' ? 'Disqualify' : 'Remove player',
+      destructive: status === 'DISQUALIFIED',
+    });
     if (!confirmed) return;
     setBusy(true);
     setError('');
@@ -1414,11 +1417,14 @@ export default function AdminEventCupPage() {
                       {c.claimantName} ({c.claimantChats} chats · Ready {c.claimantReadyAt ? '✓' : '—'}) vs {c.opponentName} ({c.opponentChats} chats · Ready {c.opponentReadyAt ? '✓' : '—'})
                     </p>
                     <p className="mt-1 text-xs text-[var(--theme-text-secondary)]">{c.reason}</p>
-                    {c.screenshotUrl ? (
-                      <a href={c.screenshotUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-bold text-[var(--theme-primary)] underline">
-                        View screenshot proof ↗
-                      </a>
-                    ) : null}
+                    {(() => {
+                      const safeScreenshotUrl = safeHttpUrl(c.screenshotUrl);
+                      return safeScreenshotUrl ? (
+                        <a href={safeScreenshotUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-bold text-[var(--theme-primary)] underline">
+                          View screenshot proof ↗
+                        </a>
+                      ) : null;
+                    })()}
                     {c.status === 'PENDING' ? (
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" disabled={busy} onClick={() => void decideClaim(c.id, 'AWARD_WALKOVER')} className="min-h-10 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white">

@@ -451,12 +451,20 @@ export class SafetyService {
           createdAt: true,
         },
 
-        orderBy: {
-          createdAt:
-            'desc',
-        },
+        distinct: [
+          'targetId',
+        ],
 
-        take: 1000,
+        orderBy: [
+          {
+            targetId:
+              'asc',
+          },
+          {
+            createdAt:
+              'desc',
+          },
+        ],
       });
 
     const latestByTarget =

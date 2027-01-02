@@ -350,7 +350,7 @@ export default function AdminSafetyReportsPage() {
                     ) : null}
 
                     {report.resolution ? (
-                      <p className="mt-3 text-sm text-emerald-700">
+                      <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">
                         {report.resolution.decision ===
                         'DISMISSED'
                           ? 'Dismissed'

@@ -16,6 +16,7 @@ describe('AdminManagementService', () => {
     const tx = {
       user: { findUnique: vi.fn().mockResolvedValue(adminUser()) },
       league: { findUnique: vi.fn().mockResolvedValue({ id: 'league-1', maxAdmins: 2 }) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'member-1' }) },
       leagueAdmin: {
         findUnique: vi.fn().mockResolvedValue(null),
         count: vi.fn().mockResolvedValue(0),
@@ -43,6 +44,7 @@ describe('AdminManagementService', () => {
     const tx = {
       user: { findUnique: vi.fn().mockResolvedValue(adminUser()) },
       league: { findUnique: vi.fn().mockResolvedValue({ id: 'league-1', maxAdmins: null }) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'member-1' }) },
       leagueAdmin: { findUnique: vi.fn().mockResolvedValue({ id: 'existing' }), count: vi.fn(), create: vi.fn() },
     };
     const prisma = { user: { findUnique: vi.fn().mockResolvedValue({ status: 'ACTIVE', role: 'USER' }) }, $transactionWithRetry: vi.fn(async (work: any) => work(tx)) };
@@ -76,6 +78,7 @@ describe('AdminManagementService', () => {
     const current = { id: 'admin-1', role: 'ADMIN', userId: 'outgoing', permissions: ['MANAGE_MEMBERS'] };
     const tx = {
       user: { findUnique: vi.fn().mockResolvedValue({ id: 'incoming', status: 'ACTIVE', role: 'USER' }) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'member-in' }) },
       leagueAdmin: {
         findUnique: vi.fn()
           .mockResolvedValueOnce(current)
@@ -127,5 +130,28 @@ describe('AdminManagementService', () => {
     authorization.isSuperAdmin.mockResolvedValueOnce(true);
     await service.listCandidates('super-1', 'LEAGUE', 'league-1', 'ali');
     expect(prisma.user.findMany.mock.calls.at(-1)[0].where.leagueMemberships).toBeUndefined();
+  });
+
+  it('rejects assigning a non-member as admin for non-SUPER_ADMIN actors', async () => {
+    const tx = {
+      user: { findUnique: vi.fn().mockResolvedValue(adminUser('outsider')) },
+      league: { findUnique: vi.fn().mockResolvedValue({ id: 'league-1', maxAdmins: 5 }) },
+      leagueMember: { findUnique: vi.fn().mockResolvedValue(null) },
+      leagueAdmin: { create: vi.fn() },
+    };
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ status: 'ACTIVE', role: 'USER' }) },
+      $transactionWithRetry: vi.fn(async (work: any) => work(tx)),
+    };
+    const authorization = {
+      canManageLeagueAdmins: vi.fn().mockResolvedValue(true),
+      isSuperAdmin: vi.fn().mockResolvedValue(false),
+    };
+    const service = new AdminManagementService(prisma as never, authorization as never);
+    await expect(service.addAdmin('owner-1', 'LEAGUE', 'league-1', { userId: 'outsider' })).rejects.toMatchObject({
+      status: 403,
+      response: { error: { code: 'TARGET_NOT_LEAGUE_MEMBER' } },
+    });
+    expect(tx.leagueAdmin.create).not.toHaveBeenCalled();
   });
 });

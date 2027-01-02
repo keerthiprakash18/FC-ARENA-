@@ -92,20 +92,27 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function splitGraphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+  }
+  return Array.from(text);
+}
+
 function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
-  let clipped = text;
-  while (clipped.length > 2 && ctx.measureText(`${clipped}…`).width > maxWidth) {
-    clipped = clipped.slice(0, -1);
+  const graphemes = splitGraphemes(text);
+  while (graphemes.length > 2 && ctx.measureText(`${graphemes.join('')}…`).width > maxWidth) {
+    graphemes.pop();
   }
-  return `${clipped}…`;
+  return `${graphemes.join('')}…`;
 }
 
 function initialsForCanvas(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'FC';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase();
+  if (words.length === 1) return splitGraphemes(words[0]).slice(0, 2).join('').toUpperCase();
+  return `${splitGraphemes(words[0])[0] ?? ''}${splitGraphemes(words[1])[0] ?? ''}`.toUpperCase();
 }
 
 async function loadAvatarImage(url: string | null | undefined): Promise<HTMLImageElement | null> {

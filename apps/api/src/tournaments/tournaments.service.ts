@@ -5,10 +5,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthorizationService } from '../security/authorization.service.js';
+import { SafetyService } from '../security/safety.service.js';
 import { removeTournamentFantasyDependencies } from '../fantasy/fantasy-dependencies.js';
 import type { CreateTournamentDto } from './dto/create-tournament.dto.js';
 import type { DeleteTournamentDto } from './dto/delete-tournament.dto.js';
@@ -53,6 +55,7 @@ export class TournamentsService {
     private readonly authorizationService:
       AuthorizationService,
     private readonly registrationNotifications?: RegistrationNotificationsService,
+    @Optional() private readonly safetyService?: SafetyService,
   ) {}
 
   async createTournament(
@@ -841,6 +844,23 @@ export class TournamentsService {
       });
     }
 
+    if (this.safetyService && userIds.length > 1) {
+      for (let i = 0; i < userIds.length; i += 1) {
+        for (let j = i + 1; j < userIds.length; j += 1) {
+          if (await this.safetyService.isInteractionBlocked(userIds[i], userIds[j])) {
+            throw new ForbiddenException({
+              success: false,
+              data: null,
+              error: {
+                code: 'USER_INTERACTION_BLOCKED',
+                message: 'One or more players in this entry have blocked each other.',
+              },
+            });
+          }
+        }
+      }
+    }
+
     const leagueMemberships =
       await this.prisma.leagueMember.count({
         where: {
@@ -972,22 +992,42 @@ export class TournamentsService {
               },
             });
 
-          await tx.tournamentRegistrationMember.createMany({
-            data:
-              userIds.map(
-                (
-                  memberUserId,
-                  index,
-                ) => ({
-                  tournamentId,
-                  registrationId:
-                    created.id,
-                  userId:
+          try {
+            await tx.tournamentRegistrationMember.createMany({
+              data:
+                userIds.map(
+                  (
                     memberUserId,
-                  createdAt: memberSlotTimestamp(created.createdAt ?? new Date(), index),
-                }),
-              ),
-          });
+                    index,
+                  ) => ({
+                    tournamentId,
+                    registrationId:
+                      created.id,
+                    userId:
+                      memberUserId,
+                    createdAt: memberSlotTimestamp(created.createdAt ?? new Date(), index),
+                  }),
+                ),
+            });
+          } catch (error) {
+            if (
+              typeof error === 'object' &&
+              error !== null &&
+              'code' in error &&
+              error.code === 'P2002'
+            ) {
+              throw new ConflictException({
+                success: false,
+                data: null,
+                error: {
+                  code: 'PLAYER_ALREADY_REGISTERED',
+                  message:
+                    'One or more players already have an active registration in this Tournament.',
+                },
+              });
+            }
+            throw error;
+          }
 
           if (allowHostLeagueAutoJoin && typeof tx.leagueMember?.findUnique === 'function') {
             for (const memberUserId of userIds) {
@@ -1003,24 +1043,38 @@ export class TournamentsService {
                   select: { maxMembers: true, _count: { select: { members: true } } },
                 }),
               ]);
-              if (
-                hostLeague &&
-                userLeagueCount < 4 &&
-                hostLeague._count.members < hostLeague.maxMembers
-              ) {
-                await tx.leagueMember.create({
-                  data: {
-                    leagueId: tournament.leagueId,
-                    userId: memberUserId,
-                    type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
+              if (!hostLeague || hostLeague._count.members >= hostLeague.maxMembers) {
+                throw new ConflictException({
+                  success: false,
+                  data: null,
+                  error: {
+                    code: 'LEAGUE_FULL',
+                    message: 'The host league for this tournament is full. You cannot be registered without host league membership.',
                   },
                 });
-                if (typeof tx.leagueApplication?.updateMany === 'function') {
-                  await tx.leagueApplication.updateMany({
-                    where: { leagueId: tournament.leagueId, userId: memberUserId, status: 'PENDING' },
-                    data: { status: 'APPROVED', reviewedAt: new Date() },
-                  });
-                }
+              }
+              if (userLeagueCount >= 4) {
+                throw new ConflictException({
+                  success: false,
+                  data: null,
+                  error: {
+                    code: 'LEAGUE_LIMIT_REACHED',
+                    message: 'You are already in the maximum of 4 leagues. Leave a league before joining this tournament.',
+                  },
+                });
+              }
+              await tx.leagueMember.create({
+                data: {
+                  leagueId: tournament.leagueId,
+                  userId: memberUserId,
+                  type: userLeagueCount === 0 ? 'PRIMARY' : 'SECONDARY',
+                },
+              });
+              if (typeof tx.leagueApplication?.updateMany === 'function') {
+                await tx.leagueApplication.updateMany({
+                  where: { leagueId: tournament.leagueId, userId: memberUserId, status: 'PENDING' },
+                  data: { status: 'APPROVED', reviewedAt: new Date() },
+                });
               }
             }
           }
@@ -1229,6 +1283,16 @@ export class TournamentsService {
       }
 
       if (target) {
+        if (!dto.registrationId && target.status !== 'PENDING') {
+          throw new ConflictException({
+            success: false,
+            data: null,
+            error: {
+              code: 'SQUAD_NOT_OPEN_FOR_SELF_JOIN',
+              message: `“${target.entryName || trimmedName}” is already approved or reserved by an admin. Choose another team name or ask an organizer to add you.`,
+            },
+          });
+        }
         if (trimmedName && target.entryName && normalizeEntryName(target.entryName) !== normalizeEntryName(trimmedName)) {
           throw new BadRequestException({
             success: false,
@@ -1305,13 +1369,20 @@ export class TournamentsService {
           },
         });
 
-        const captainMissing = target.members.length === 0 && !target.members.some((member) => member.userId === target.registeredByUserId);
-        const claimedCaptainSlot = chosenSlot === 0;
-        const updated = (captainMissing || claimedCaptainSlot || shouldAutoApprove)
+        const captainPresent = target.members.some((member) => member.userId === target.registeredByUserId);
+        const canClaimCaptaincy =
+          target.status === 'PENDING' &&
+          target.members.length === 0 &&
+          !captainPresent;
+        const canClaimCaptainSlot =
+          target.status === 'PENDING' &&
+          !captainPresent &&
+          chosenSlot === 0;
+        const updated = (canClaimCaptaincy || canClaimCaptainSlot || shouldAutoApprove)
           ? await tx.tournamentRegistration.update({
               where: { id: target.id },
               data: {
-                ...(captainMissing || claimedCaptainSlot ? { registeredByUserId: userId } : {}),
+                ...(canClaimCaptaincy || canClaimCaptainSlot ? { registeredByUserId: userId } : {}),
                 ...(shouldAutoApprove ? { status: 'APPROVED', reviewedAt: new Date() } : {}),
               },
             })
@@ -2227,8 +2298,9 @@ export class TournamentsService {
       tournament.competitionFormat;
 
     const groupMode =
-      dto.groupMode ??
-      tournament.groupMode;
+      ['ELITE_CUP', 'UCL_CUP'].includes(competitionFormat)
+        ? 'SINGLE_GROUP'
+        : (dto.groupMode ?? tournament.groupMode);
 
     const startAt =
       dto.startAt
@@ -2316,6 +2388,24 @@ export class TournamentsService {
         if (dto.maxEntries !== undefined) {
           const approvedEntries = await tx.tournamentRegistration.count({ where: { tournamentId, status: 'APPROVED' } });
           assertEntryLimitFits(dto.maxEntries, approvedEntries);
+        }
+        const modeOrSizeChanged =
+          (dto.mode !== undefined && dto.mode !== current.mode) ||
+          (dto.teamSize !== undefined && teamSize !== current.teamSize);
+        if (modeOrSizeChanged) {
+          const activeRegistrations = await tx.tournamentRegistration.count({
+            where: { tournamentId, status: { in: ['PENDING', 'APPROVED'] } },
+          });
+          if (activeRegistrations > 0) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'TOURNAMENT_MODE_LOCKED_WITH_ENTRIES',
+                message: 'Remove active registrations before changing tournament mode or team size.',
+              },
+            });
+          }
         }
         // Existing DRAFT Duo/Team setups may adopt aggregate scoring only when there
         // is no result history to reinterpret. Active/historical cups are untouched.

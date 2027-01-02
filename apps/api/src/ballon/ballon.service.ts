@@ -1047,6 +1047,17 @@ export class BallonService {
       };
     }
 
+    const canManageLeague = (
+      leagueId: string,
+      admin: { role?: string | null; permissions?: unknown } | undefined,
+      creatorId: string | undefined,
+    ) => {
+      if (creatorId && creatorId === userId) return true;
+      if (admin?.role === 'OWNER') return true;
+      const perms = Array.isArray(admin?.permissions) ? admin.permissions : [];
+      return perms.includes('MANAGE_SETTINGS') || perms.includes('MANAGE_TOURNAMENTS');
+    };
+
     const adminRoles =
       await this.prisma.leagueAdmin.findMany({
         where: {
@@ -1055,16 +1066,14 @@ export class BallonService {
 
         select: {
           leagueId: true,
+          role: true,
+          permissions: true,
         },
       });
 
-    const administered =
-      new Set(
-        adminRoles.map(
-          (role) =>
-            role.leagueId,
-        ),
-      );
+    const adminByLeague = new Map(
+      adminRoles.map((role) => [role.leagueId, role]),
+    );
 
     const tournamentIds =
       [
@@ -1105,16 +1114,31 @@ export class BallonService {
         ),
       );
 
+    const allRequiredLeagueIds = [
+      ...new Set(
+        seasons.flatMap((season) => [
+          ...this.jsonStringArray(season.eligibleLeagueIds),
+          ...this.jsonStringArray(season.eligibleTournamentIds)
+            .map((tid) => tournamentLeague.get(tid))
+            .filter((lid): lid is string => Boolean(lid)),
+        ]),
+      ),
+    ];
+
+    const leaguesForCreatorCheck =
+      allRequiredLeagueIds.length > 0 && typeof this.prisma.league?.findMany === 'function'
+        ? await this.prisma.league.findMany({
+            where: { id: { in: allRequiredLeagueIds } },
+            select: { id: true, creatorUserId: true },
+          })
+        : [];
+    const creatorByLeague = new Map(
+      leaguesForCreatorCheck.map((league) => [league.id, league.creatorUserId]),
+    );
+
     const manageable =
       seasons.filter(
         (season) => {
-          if (
-            season.createdByUserId ===
-            userId
-          ) {
-            return true;
-          }
-
           const required =
             new Set([
               ...this.jsonStringArray(
@@ -1146,8 +1170,10 @@ export class BallonService {
               ...required,
             ].every(
               (leagueId) =>
-                administered.has(
+                canManageLeague(
                   leagueId,
+                  adminByLeague.get(leagueId),
+                  creatorByLeague.get(leagueId),
                 ),
             )
           );
@@ -1452,19 +1478,53 @@ export class BallonService {
         }),
 
         this.prisma.seasonalAward.findMany({
+          include: {
+            season: {
+              select: {
+                id: true,
+                status: true,
+                eligibleLeagueIds: true,
+                eligibleTournamentIds: true,
+              },
+            },
+          },
           orderBy: {
             awardedAt:
               'desc',
           },
 
-          take: 12,
+          take: 40,
         }),
       ]);
+
+    const seasonVisibilityCache = new Map<string, boolean>();
+    const visibleRecentSeasonalAwards = [];
+    for (const award of recentSeasonalAwards) {
+      if (visibleRecentSeasonalAwards.length >= 12) break;
+      const awardSeason = (award as { season?: any }).season;
+      if (!awardSeason) {
+        visibleRecentSeasonalAwards.push(award);
+        continue;
+      }
+      if (!seasonVisibilityCache.has(awardSeason.id)) {
+        const visible = await this.assertSeasonVisible(userId, awardSeason)
+          .then(() => true)
+          .catch((error) => {
+            if (error instanceof ForbiddenException) return false;
+            throw error;
+          });
+        seasonVisibilityCache.set(awardSeason.id, visible);
+      }
+      if (seasonVisibilityCache.get(awardSeason.id)) {
+        const { season: _omitSeason, ...rest } = award as typeof award & { season?: unknown };
+        visibleRecentSeasonalAwards.push(rest);
+      }
+    }
 
     const recentUserIds =
       [
         ...new Set(
-          recentSeasonalAwards.map(
+          visibleRecentSeasonalAwards.map(
             (award) =>
               award.userId,
           ),
@@ -1672,7 +1732,7 @@ export class BallonService {
         activeAwardTournaments,
 
         recentSeasonalWinners:
-          recentSeasonalAwards.map(
+          visibleRecentSeasonalAwards.map(
             (award) => {
               const user =
                 recentUserMap.get(
@@ -1772,17 +1832,17 @@ export class BallonService {
         await auth.assertCanAccessTournamentVisibility(viewerUserId, target);
       }
     }
+    const scoped = await this.ballonTournaments(season);
+    const hasPrivate = scoped.some((row) => row.visibility === 'PRIVATE');
     if (this.cache) {
-      const scoped = await this.ballonTournaments(season);
-      const hasPrivate = scoped.some((row) => row.visibility === 'PRIVATE');
       const cacheKey = hasPrivate && viewerUserId
         ? `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}:u:${viewerUserId}`
         : `ballon:v1:${season.id}:${limit ?? 'all'}:${tournamentId ?? 'all'}`;
       return this.cache.getOrSetJson(cacheKey, 45, () =>
-        this.computeRankingsData(season, limit, tournamentId, viewerUserId),
+        this.computeRankingsData(season, limit, tournamentId, viewerUserId, !hasPrivate),
       );
     }
-    return this.computeRankingsData(season, limit, tournamentId, viewerUserId);
+    return this.computeRankingsData(season, limit, tournamentId, viewerUserId, !hasPrivate);
   }
 
   private async computeRankingsData(
@@ -1790,6 +1850,7 @@ export class BallonService {
     limit?: number,
     tournamentId?: string,
     viewerUserId?: string,
+    allowSnapshotWrite = true,
   ) {
     if (
       !tournamentId &&
@@ -1865,7 +1926,8 @@ export class BallonService {
 
     // Tournament drill-down is informational; it must never alter the
     // season's official snapshots, positions or locked winner.
-    if (!tournamentId) {
+    // Never write global snapshots from a viewer-filtered calculation involving PRIVATE tournaments.
+    if (!tournamentId && allowSnapshotWrite) {
       await this.captureDailySnapshot(season, computed.rows);
     }
 
@@ -2428,6 +2490,9 @@ export class BallonService {
         } else if (
           normalizedRound.includes(
             'final',
+          ) &&
+          !/(3rd|third|bronze|placement|group|consolation|5th|7th|9th)/.test(
+            normalizedRound,
           )
         ) {
           aggregate.bigMatchPoints +=
@@ -3609,6 +3674,36 @@ export class BallonService {
           }
         }
       }
+      const eligibleLeagueIds = this.jsonStringArray(season.eligibleLeagueIds);
+      if (
+        eligibleTournamentIds.length === 0 &&
+        eligibleLeagueIds.length > 0 &&
+        typeof this.prisma.tournament?.findMany === 'function'
+      ) {
+        const leagueTournaments = await this.prisma.tournament.findMany({
+          where: { leagueId: { in: eligibleLeagueIds } },
+          select: { id: true, leagueId: true, visibility: true, createdByUserId: true },
+        });
+        if (
+          leagueTournaments.length > 0 &&
+          leagueTournaments.every((t) => t.visibility === 'PRIVATE')
+        ) {
+          const auth = this.authorization ?? new AuthorizationService(this.prisma);
+          const checks = await Promise.all(
+            leagueTournaments.map((t) => auth.canAccessTournamentVisibility(userId, t)),
+          );
+          if (!checks.some(Boolean)) {
+            throw new ForbiddenException({
+              success: false,
+              data: null,
+              error: {
+                code: 'PRIVATE_BALLON_SEASON',
+                message: 'This Ballon season is restricted to private tournament participants and organizers.',
+              },
+            });
+          }
+        }
+      }
       return;
     }
 
@@ -3715,8 +3810,8 @@ export class BallonService {
       });
     }
 
-    const adminRoles =
-      await this.prisma.leagueAdmin.findMany({
+    const [adminRoles, leagues] = await Promise.all([
+      this.prisma.leagueAdmin.findMany({
         where: {
           userId,
 
@@ -3728,16 +3823,34 @@ export class BallonService {
 
         select: {
           leagueId: true,
+          role: true,
+          permissions: true,
         },
-      });
+      }),
+      typeof this.prisma.league?.findMany === 'function'
+        ? this.prisma.league.findMany({
+            where: { id: { in: requiredLeagueIds } },
+            select: { id: true, creatorUserId: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
-    const administered =
-      new Set(
-        adminRoles.map(
-          (role) =>
-            role.leagueId,
-        ),
-      );
+    const administered = new Set<string>();
+    for (const league of leagues) {
+      if (league.creatorUserId === userId) {
+        administered.add(league.id);
+      }
+    }
+    for (const role of adminRoles) {
+      const perms = Array.isArray(role.permissions) ? role.permissions : [];
+      if (
+        role.role === 'OWNER' ||
+        perms.includes('MANAGE_SETTINGS') ||
+        perms.includes('MANAGE_TOURNAMENTS')
+      ) {
+        administered.add(role.leagueId);
+      }
+    }
 
     const missing =
       requiredLeagueIds.filter(

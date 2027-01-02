@@ -310,7 +310,7 @@ export default function LeaderboardsPage() {
         ) : null
       }
     >
-      {error ? <FcErrorState message={error} /> : null}
+      {error ? <FcErrorState message={error} onRetry={() => setRefresh((value) => value + 1)} busy={loading} /> : null}
 
       {memberships.length === 0 && !loading ? (
         <FcEmptyState
@@ -786,7 +786,7 @@ export default function LeaderboardsPage() {
                 <summary className="min-h-11 cursor-pointer py-3"><h2 id="my-ranking-history-title" className={`theme-text ${styles.rankHistoryTitle}`}>My rank history</h2></summary>
                 <div className="pb-4">
                 <p className="theme-secondary-text mt-1 text-xs leading-5">
-                  Last 90 days of actual saved daily league snapshots in this competition mode.
+                  Most recent 14 saved daily snapshots (from up to 90 days of history) in this competition mode.
                   Missing dates and unranked days are never estimated.
                 </p>
                 {historyError ? (

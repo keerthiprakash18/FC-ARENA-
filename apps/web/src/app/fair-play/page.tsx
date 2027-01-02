@@ -3,6 +3,7 @@
 import {
   FormEvent,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -18,6 +19,7 @@ import {
 import {
   authenticatedRequest,
 } from '@/lib/auth-client';
+import { safeHttpUrl } from '@/lib/safe-url';
 
 interface FairPlayPolicy {
   kind: string;
@@ -148,6 +150,14 @@ export default function FairPlayPage() {
   ] =
     useState(false);
 
+  const appealInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!appealEventId) return;
+    appealInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    appealInputRef.current?.focus();
+  }, [appealEventId]);
+
   async function load() {
     try {
       const response =
@@ -265,6 +275,10 @@ export default function FairPlayPage() {
             label={
               data.summary
                 .status
+                .replaceAll(
+                  '_',
+                  ' ',
+                )
             }
             tone={
               statusTone(
@@ -537,18 +551,19 @@ export default function FairPlayPage() {
                           </span>
                         ) : null}
 
-                        {item.evidenceUrl ? (
-                          <a
-                            href={
-                              item.evidenceUrl
-                            }
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-black text-[var(--theme-primary)]"
-                          >
-                            Evidence ↗
-                          </a>
-                        ) : null}
+                        {(() => {
+                          const safeEvidenceUrl = safeHttpUrl(item.evidenceUrl);
+                          return safeEvidenceUrl ? (
+                            <a
+                              href={safeEvidenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-black text-[var(--theme-primary)]"
+                            >
+                              Evidence ↗
+                            </a>
+                          ) : null;
+                        })()}
                       </div>
 
                       {item.appeal ? (
@@ -743,6 +758,7 @@ export default function FairPlayPage() {
                 </div>
 
                 <textarea
+                  ref={appealInputRef}
                   required
                   minLength={10}
                   maxLength={1000}

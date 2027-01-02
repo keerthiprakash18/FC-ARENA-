@@ -72,6 +72,12 @@ export class EventCupController {
     return this.eventCup.getReferralLeaderboard(slug, req.user?.sub);
   }
 
+  @Get('campaigns/:slug/leaderboard/me')
+  @UseGuards(JwtAuthGuard)
+  getLeaderboardAuthenticated(@Param('slug') slug: string, @Req() req: AuthRequest) {
+    return this.eventCup.getReferralLeaderboard(slug, req.user.sub);
+  }
+
   @Get('campaigns/:slug/share-card')
   @UseGuards(JwtAuthGuard)
   getShareCard(

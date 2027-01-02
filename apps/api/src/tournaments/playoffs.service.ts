@@ -41,7 +41,7 @@ import {
 import { resolveEliteCupPlayoffQualifierCount } from './elite-cup-engine.js';
 import { buildUclPlayoffPlan, uclQualification } from './ucl-engine.js';
 import { rankUclEntries } from './ucl-ranking.js';
-import { isCanonicalCompletedFixture } from './fixture-deduplication.js';
+import { deduplicateFixtureRecords, isCanonicalCompletedFixture } from './fixture-deduplication.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
   bestThirdPlayoffSettings,
@@ -80,6 +80,8 @@ interface ReseedFixtureRecord {
   sequence: number;
   status: string;
   scheduledAt: Date | null;
+  resultDeadlineAt?: Date | null;
+  matchday?: number | null;
   homeRegistrationId: string | null;
   awayRegistrationId: string | null;
   roundNumber: number;
@@ -1263,6 +1265,9 @@ export class PlayoffsService {
           Boolean(
             fixture.scheduledAt,
           ) ||
+          Boolean(
+            fixture.resultDeadlineAt,
+          ) ||
           fixture.match!
             .status !==
             'UNSCHEDULED' ||
@@ -1293,10 +1298,14 @@ export class PlayoffsService {
             desired.get(
               current.id,
             )!;
+          const desiredMatchday =
+            'matchday' in blueprint ? (blueprint.matchday as number | null) : null;
 
           return (
             current.phase ===
               'PLAYOFF' &&
+            (current.matchday ?? null) ===
+              desiredMatchday &&
             current.homeRegistrationId ===
               blueprint.homeRegistrationId &&
             current.awayRegistrationId ===
@@ -1377,6 +1386,8 @@ export class PlayoffsService {
           bracketPosition:
             blueprint.bracketPosition,
           scheduledAt:
+            null,
+          resultDeadlineAt:
             null,
           status:
             'UNSCHEDULED',
@@ -2368,8 +2379,9 @@ export class PlayoffsService {
         : [];
       const adjustmentsByMatch = groupAdjustmentsByMatch(adjustmentRows);
       const appliedMatchIds = new Set<string>();
+      const canonicalFixtures = deduplicateFixtureRecords(fixtures, competitionFormat);
       const ranked = rankUclEntries(entries.map(entry => ({ id: entry.id, seed: entry.sortOrder })),
-        fixtures.filter(isCanonicalCompletedFixture).filter((fixture: any) => fixture.homeRegistrationId && fixture.awayRegistrationId)
+        canonicalFixtures.filter(isCanonicalCompletedFixture).filter((fixture: any) => fixture.homeRegistrationId && fixture.awayRegistrationId)
           .map((fixture: any) => {
             const matchId = fixture.match?.id;
             if (matchId) appliedMatchIds.add(matchId);

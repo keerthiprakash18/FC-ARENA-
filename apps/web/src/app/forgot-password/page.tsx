@@ -30,16 +30,18 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
 
-      sessionStorage.setItem('fc_reset_email', email);
-      sessionStorage.setItem('fc_reset_last_request', JSON.stringify({ email: email.trim().toLowerCase(), sentAt: Date.now() }));
-      sessionStorage.removeItem('fc_reset_dev_otp');
+      try {
+        sessionStorage.setItem('fc_reset_email', email);
+        sessionStorage.setItem('fc_reset_last_request', JSON.stringify({ email: email.trim().toLowerCase(), sentAt: Date.now() }));
+        sessionStorage.removeItem('fc_reset_dev_otp');
 
-      if (result.data.developmentOtp) {
-        sessionStorage.setItem(
-          'fc_reset_dev_otp',
-          result.data.developmentOtp,
-        );
-      }
+        if (result.data.developmentOtp) {
+          sessionStorage.setItem(
+            'fc_reset_dev_otp',
+            result.data.developmentOtp,
+          );
+        }
+      } catch { /* Storage may be unavailable in restricted contexts. */ }
 
       router.push('/reset-password');
     } catch (err) {

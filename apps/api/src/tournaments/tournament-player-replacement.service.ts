@@ -225,9 +225,25 @@ export class TournamentPlayerReplacementService {
           fixture: { OR: [{ homeRegistrationId: registrationId }, { awayRegistrationId: registrationId }] },
         },
       },
-      select: { id: true, matchId: true, duoGames: true },
+      select: {
+        id: true,
+        matchId: true,
+        duoGames: true,
+        match: {
+          select: {
+            tournament: {
+              select: { duoAggregateEnabled: true },
+            },
+          },
+        },
+      },
     });
-    return pending.filter((sub) => submissionContainsUser(sub.duoGames, userId));
+    return pending.filter(
+      (sub) =>
+        sub.match?.tournament?.duoAggregateEnabled === false ||
+        !Array.isArray(sub.duoGames) ||
+        submissionContainsUser(sub.duoGames, userId),
+    );
   }
 
   async preview(userId: string, tournamentId: string, registrationId: string, dto: ReplaceTournamentPlayerDto) {

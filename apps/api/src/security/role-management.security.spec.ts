@@ -34,4 +34,12 @@ describe('Role management mutation authorization', () => {
     expect(f.prisma.roleAssignment.delete).not.toHaveBeenCalled();
     expect(f.record).not.toHaveBeenCalled();
   });
+  it('maps P2002 race on assignRole to 409 ConflictException', async () => {
+    const f = fixture(true);
+    f.prisma.roleAssignment.findUnique.mockResolvedValueOnce(null);
+    f.prisma.roleAssignment.create.mockRejectedValueOnce({ code: 'P2002' });
+    await expect(
+      f.service.assignRole('super', { userId: 'target', role: 'TOURNAMENT_ADMIN', scopeType: 'GLOBAL', scopeId: 'global' }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
 });

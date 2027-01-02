@@ -155,15 +155,18 @@ export default function BallonPlayerPage() {
     useState<Date | null>(
       null,
     );
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active =
       true;
 
     let inFlight = false;
+    let isTerminal = false;
+    let interval = 0;
 
     async function loadPlayer() {
-      if (!active || inFlight) return;
+      if (!active || inFlight || isTerminal) return;
       inFlight = true;
       try {
         const response =
@@ -175,11 +178,12 @@ export default function BallonPlayerPage() {
           return;
         }
 
-        setSeason(
-          response
-            .data
-            .season,
-        );
+        const loadedSeason = response.data.season;
+        setSeason(loadedSeason);
+        if (loadedSeason?.status === 'LOCKED' || loadedSeason?.status === 'ARCHIVED') {
+          isTerminal = true;
+          if (interval) window.clearInterval(interval);
+        }
 
         setRanking(
           response
@@ -210,12 +214,14 @@ export default function BallonPlayerPage() {
 
     void loadPlayer();
 
-    const interval =
+    interval =
       window.setInterval(
         () => {
           if (
+            !isTerminal &&
             document.visibilityState ===
-            'visible'
+            'visible' &&
+            navigator.onLine !== false
           ) {
             void loadPlayer();
           }
@@ -224,7 +230,7 @@ export default function BallonPlayerPage() {
       );
 
     const refreshOnFocus = () => {
-      if (document.visibilityState === 'visible') void loadPlayer();
+      if (!isTerminal && document.visibilityState === 'visible' && navigator.onLine !== false) void loadPlayer();
     };
     window.addEventListener('focus', refreshOnFocus);
     document.addEventListener('visibilitychange', refreshOnFocus);
@@ -241,6 +247,7 @@ export default function BallonPlayerPage() {
   }, [
     seasonId,
     userId,
+    attempt,
   ]);
 
   if (
@@ -255,14 +262,28 @@ export default function BallonPlayerPage() {
           'Loading player performance...'
         }
       >
-        <Link
-          href={
-            `/awards/ballon/${seasonId}`
-          }
-          className="text-sm font-black text-[var(--theme-text-secondary)]"
-        >
-          ← Rankings
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {error ? (
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setAttempt((value) => value + 1);
+              }}
+              className="theme-primary-button min-h-10 rounded-xl px-4 text-xs font-bold"
+            >
+              Retry
+            </button>
+          ) : null}
+          <Link
+            href={
+              `/awards/ballon/${seasonId}`
+            }
+            className="text-sm font-black text-[var(--theme-text-secondary)]"
+          >
+            ← Rankings
+          </Link>
+        </div>
       </SecondaryFeaturePage>
     );
   }

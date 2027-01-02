@@ -510,13 +510,13 @@ export class AuthService {
       });
     }
 
-    const email = dto.email.trim().toLowerCase();
+    const email = normalizeLoginIdentifier(dto.email).toLowerCase();
 
     const user = await this.prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user) {
+    if (!user || user.status !== 'ACTIVE') {
       throw this.invalidPasswordReset();
     }
 
@@ -904,6 +904,12 @@ export class AuthService {
         });
 
         await tx.leagueAdmin.deleteMany({
+          where: {
+            userId,
+          },
+        });
+
+        await tx.tournamentAdmin.deleteMany({
           where: {
             userId,
           },

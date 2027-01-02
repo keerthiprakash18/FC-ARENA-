@@ -1104,7 +1104,7 @@ export class NotificationsService {
                   `match-reminder-2h:${fixture.match.id}:${fixture.scheduledAt.toISOString()}`,
 
                 eventAt:
-                  now,
+                  new Date(fixture.scheduledAt.getTime() - 2 * 60 * 60_000),
               },
             );
           }
@@ -1139,7 +1139,7 @@ export class NotificationsService {
                   `match-reminder-30m:${fixture.match.id}:${fixture.scheduledAt.toISOString()}`,
 
                 eventAt:
-                  now,
+                  new Date(fixture.scheduledAt.getTime() - 30 * 60_000),
               },
             );
           }
@@ -1172,7 +1172,7 @@ export class NotificationsService {
                   `match-reminder-now:${fixture.match.id}:${fixture.scheduledAt.toISOString()}`,
 
                 eventAt:
-                  now,
+                  fixture.scheduledAt,
               },
             );
           }

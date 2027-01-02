@@ -29,7 +29,7 @@ function serviceFor(fixtures: ReturnType<typeof fixture>[]) {
     fixture: { findMany: vi.fn().mockResolvedValue(fixtures) },
     user: { findMany: vi.fn().mockResolvedValue(['player', 'teammate', 'replacement'].map(id => ({ id, fullName: id, player: null }))) },
   };
-  const authz = { assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
+  const authz = { isSuperAdmin: vi.fn().mockResolvedValue(false), assertCanAccessTournamentVisibility: vi.fn().mockResolvedValue(undefined) };
   return { service: new AchievementsService(prisma as never, authz as never), prisma };
 }
 

@@ -367,9 +367,11 @@ export default function AwardsPage() {
     let active =
       true;
     let inFlight = false;
+    let stopPolling = false;
+    let interval = 0;
 
     async function loadOverview() {
-      if (inFlight) return;
+      if (inFlight || stopPolling) return;
       inFlight = true;
       try {
         const response =
@@ -399,6 +401,8 @@ export default function AwardsPage() {
         }
 
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          stopPolling = true;
+          if (interval) window.clearInterval(interval);
           setUnauthorized(err.status);
           setData(null);
         }
@@ -420,10 +424,11 @@ export default function AwardsPage() {
 
     void loadOverview();
 
-    const interval =
+    interval =
       window.setInterval(
         () => {
           if (
+            !stopPolling &&
             document.visibilityState ===
             'visible'
           ) {
@@ -436,6 +441,7 @@ export default function AwardsPage() {
     const refreshOnFocus =
       () => {
         if (
+          !stopPolling &&
           document.visibilityState ===
           'visible'
         ) {
@@ -796,8 +802,8 @@ export default function AwardsPage() {
       backHref="/dashboard"
       backLabel="Home"
       action={
-        <span className="theme-tone-success rounded-full border px-3 py-1.5 text-xs font-semibold">
-          {error ? 'Refresh failed' : loading ? 'Loading honours…' : 'Updated'}
+        <span className={`${error || unauthorized ? 'border-[var(--theme-danger)]/35 bg-[var(--theme-danger-soft)] text-[var(--theme-danger)]' : 'theme-tone-success'} rounded-full border px-3 py-1.5 text-xs font-semibold`}>
+          {error || unauthorized ? 'Refresh failed' : loading ? 'Loading honours…' : 'Updated'}
           {lastUpdated
             ? ` · ${lastUpdated.toLocaleTimeString([], {
                 hour: '2-digit',
@@ -902,6 +908,7 @@ export default function AwardsPage() {
                         }
                         alt=""
                         fill
+                        unoptimized
                         className="object-cover"
                         sizes="56px"
                       />

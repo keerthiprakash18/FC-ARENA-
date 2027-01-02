@@ -291,10 +291,12 @@ describe('EventCupService invariants', () => {
         findMany: vi
           .fn()
           .mockResolvedValueOnce([
-            { actorUserId: 'ref-valid', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001' }, createdAt: new Date() },
-            { actorUserId: 'ref-pending', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001' }, createdAt: new Date() },
-            { actorUserId: 'owner-1', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001' }, createdAt: new Date() },
-            { actorUserId: 'ref-dup', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001' }, createdAt: new Date() },
+            { actorUserId: 'ref-valid', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001', campaign: 's1' }, createdAt: new Date() },
+            { actorUserId: 'ref-pending', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001', campaign: 's1' }, createdAt: new Date() },
+            { actorUserId: 'owner-1', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001', campaign: 's1' }, createdAt: new Date() },
+            { actorUserId: 'ref-dup', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001', campaign: 's1' }, createdAt: new Date() },
+            { actorUserId: 'ref-null-campaign', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001' }, createdAt: new Date() },
+            { actorUserId: 'ref-other-campaign', targetId: 'owner-1', metadata: { referralCode: 'FCA-P-000001', campaign: 'other-cup' }, createdAt: new Date() },
           ])
           .mockResolvedValueOnce([]),
       },
@@ -1061,5 +1063,181 @@ describe('EventCupService invariants', () => {
     const adminHub = await new EventCupService(makeHubPrisma(null, 'SUPER_ADMIN') as never).getCampaignHub('s1', 'u-admin');
     expect(adminHub.data.whatsappGroupUrl).toBe(waUrl);
     expect(adminHub.data.whatsappGroupAdminPreview).toBe(true);
+  });
+
+  it('rejects cross-account idempotencyKey reuse without leaking another entry or whatsappGroupUrl', async () => {
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'attacker',
+          fullName: 'Attacker',
+          status: 'ACTIVE',
+          player: { id: 'p-att', playerCode: 'FCA-P-ATT', identity: { inGameName: 'Attacker', gameUid: '99991111' } },
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([
+            { id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 32, registrationDeadlineAt: null, whatsappGroupUrl: 'https://chat.whatsapp.com/SecretInvite12345' },
+          ]),
+          tournament: { findUnique: vi.fn().mockResolvedValue({ status: 'REGISTRATION_OPEN', leagueId: 'l1' }) },
+          eventCampaignEntry: {
+            findUnique: vi.fn().mockResolvedValue({
+              id: 'e-victim',
+              userId: 'victim',
+              status: 'CONFIRMED',
+              slotNumber: 1,
+              maskedGameUid: '••••8888',
+            }),
+          },
+        }),
+      ),
+    };
+    await expect(
+      new EventCupService(prisma as never).register('s1', 'attacker', { gameUid: '99991111', idempotencyKey: 'shared-key' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { error: { code: 'IDEMPOTENCY_KEY_CONFLICT' } },
+    });
+  });
+
+  it('enforces claim.kind compatibility, atomic extension cap, double-forfeit no-shows, and never resets completed matches to PENDING', async () => {
+    const baseClaim = {
+      id: 'claim-1',
+      campaignId: 'c1',
+      matchId: 'm1',
+      claimantUserId: 'u-home',
+      opponentUserId: 'u-away',
+      kind: 'EXTENSION',
+      status: 'PENDING',
+      match: {
+        id: 'm1',
+        status: 'SCHEDULED',
+        fixtureId: 'f1',
+        fixture: {
+          scheduledAt: null,
+          homeRegistrationId: 'reg-home',
+          awayRegistrationId: 'reg-away',
+          homeRegistration: { members: [{ userId: 'u-home' }] },
+          awayRegistration: { members: [{ userId: 'u-away' }] },
+        },
+      },
+    };
+    const makePrisma = (claimOverrides: any = {}, bumpedCount = 1) => ({
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      eventCampaign: { findUnique: vi.fn().mockResolvedValue({ id: 'c1', tournamentId: 't1', walkoverScore: 3, maxExtensionsPerPlayer: 1 }) },
+      eventCampaignWalkoverClaim: {
+        findFirst: vi.fn().mockResolvedValue({ ...baseClaim, ...claimOverrides }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn().mockImplementation(async ({ data }: any) => ({ id: 'claim-1', ...data })),
+      },
+      eventCampaignEntry: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'e-1', registrationId: 'reg-1', noShowCount: 0 }),
+        update: vi.fn().mockResolvedValue({}),
+        updateMany: vi.fn().mockResolvedValue({ count: bumpedCount }),
+      },
+      fixture: { update: vi.fn().mockResolvedValue({}) },
+      tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+      tournamentStandingAdjustment: { createMany: vi.fn().mockResolvedValue({ count: 2 }) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+      $transaction: vi.fn().mockImplementation(async (fn: any) => fn({
+        eventCampaignEntry: { updateMany: vi.fn().mockResolvedValue({ count: bumpedCount }) },
+        fixture: { update: vi.fn().mockResolvedValue({}) },
+      })),
+    });
+
+    // EXTENSION claim cannot award walkover.
+    await expect(
+      new EventCupService(makePrisma({ kind: 'EXTENSION' }) as never, {} as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', { decision: 'AWARD_WALKOVER' }),
+    ).rejects.toMatchObject({ status: 400, response: { error: { code: 'INVALID_CLAIM_DECISION' } } });
+
+    // WALKOVER claim cannot extend.
+    await expect(
+      new EventCupService(makePrisma({ kind: 'WALKOVER' }) as never, {} as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', { decision: 'EXTEND' }),
+    ).rejects.toMatchObject({ status: 400, response: { error: { code: 'INVALID_CLAIM_DECISION' } } });
+
+    // Atomic extension cap blocks when count === 0.
+    await expect(
+      new EventCupService(makePrisma({ kind: 'EXTENSION' }, 0) as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', { decision: 'EXTEND' }),
+    ).rejects.toMatchObject({ status: 409, response: { error: { code: 'EXTENSION_LIMIT_REACHED' } } });
+
+    // DOUBLE_FORFEIT increments noShowCount for BOTH sides and never resets claim to PENDING if post-confirm auditLog fails.
+    const partialPrisma = makePrisma({ kind: 'WALKOVER' });
+    partialPrisma.auditLog.create = vi.fn().mockRejectedValue(new Error('audit write down'));
+    const mockResults = {
+      submitResult: vi.fn().mockResolvedValue({ data: { submission: { id: 'sub-1' } } }),
+      confirmResult: vi.fn().mockResolvedValue({}),
+    };
+    await expect(
+      new EventCupService(partialPrisma as never, mockResults as never).adminDecideWalkoverClaim('owner', 'c1', 'claim-1', { decision: 'DOUBLE_FORFEIT' }),
+    ).rejects.toThrow('audit write down');
+    expect(partialPrisma.eventCampaignEntry.update).toHaveBeenCalledTimes(2);
+    expect(partialPrisma.eventCampaignWalkoverClaim.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'PENDING', decidedByUserId: null } }),
+    );
+    expect(partialPrisma.eventCampaignWalkoverClaim.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'DOUBLE_FORFEIT' }) }),
+    );
+  });
+
+  it('auto-promotes FIFO waitlisted entries on slotCap increase and blocks OPEN -> DRAFT with registrations', async () => {
+    const promotedEntries: any[] = [];
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'owner', role: 'SUPER_ADMIN', status: 'ACTIVE' }) },
+      eventCampaign: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'c1',
+          status: 'OPEN',
+          slotCap: 16,
+          tournamentId: 't1',
+          registrationDeadlineAt: null,
+          tournament: { id: 't1', competitionFormat: 'GROUP_STAGE_KNOCKOUT', legType: 'SINGLE_LEG', qualifiersPerGroup: 2, startAt: null, endAt: null },
+        }),
+      },
+      eventCampaignEntry: {
+        groupBy: vi.fn().mockResolvedValue([{ status: 'CONFIRMED', _count: { _all: 17 } }]),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: any) =>
+        fn({
+          $queryRaw: vi.fn().mockResolvedValue([{ id: 'c1', tournamentId: 't1', slug: 's1', status: 'OPEN', slotCap: 16, registrationDeadlineAt: null }]),
+          eventCampaignEntry: {
+            count: vi.fn().mockResolvedValue(16),
+            findMany: vi.fn()
+              .mockResolvedValueOnce([{ id: 'w1', userId: 'u-w1', registrationId: 'r-w1' }])
+              .mockResolvedValueOnce(Array.from({ length: 16 }, (_, i) => ({ slotNumber: i + 1 })))
+              .mockResolvedValueOnce([]),
+            update: vi.fn().mockImplementation(async ({ where, data }: any) => { promotedEntries.push({ where, data }); return data; }),
+          },
+          tournament: { update: vi.fn().mockResolvedValue({}) },
+          tournamentRegistration: { update: vi.fn().mockResolvedValue({}) },
+          leagueMember: { findUnique: vi.fn().mockResolvedValue({ id: 'lm-1' }) },
+          notification: { upsert: vi.fn().mockResolvedValue({}) },
+          eventCampaign: {
+            update: vi.fn().mockResolvedValue({
+              id: 'c1', slug: 's1', status: 'OPEN', slotCap: 18, editionLabel: 'S1', theme: 'TOTS',
+              registrationDeadlineAt: null, windowStartHourIst: 7, matchWindowHours: 24, graceMinutes: 15,
+              walkoverScore: 3, maxExtensionsPerPlayer: 1, firstPrize: 'P1', secondPrize: 'P2', topReferrerPrize: 'P3',
+              semiFinalistPerk: null, safetyNotice: '', disclaimerText: '', sponsorEnabled: false, sponsorName: null,
+              sponsorUrl: null, timelineJson: [], popupEnabled: false, popupVersion: 1, bannerImageUrl: null,
+              whatsappGroupUrl: null, proofVerifiedAt: null,
+              tournament: { id: 't1', name: 'Cup', code: 'C1', status: 'REGISTRATION_OPEN', mode: 'SOLO', competitionFormat: 'GROUP_STAGE_KNOCKOUT', leagueId: 'l1', league: { name: 'Global' }, startAt: null, endAt: null },
+            }),
+          },
+        }),
+      ),
+    };
+    const svc = new EventCupService(prisma as never);
+    await expect(svc.adminUpdate('owner', 'c1', { status: 'DRAFT' })).rejects.toMatchObject({
+      status: 409,
+      response: { error: { code: 'EVENT_HAS_REGISTRATIONS' } },
+    });
+    await expect(svc.adminUpdate('owner', 'c1', { sponsorUrl: 'http://insecure.example' })).rejects.toMatchObject({
+      status: 400,
+    });
+    await svc.adminUpdate('owner', 'c1', { slotCap: 18 });
+    expect(promotedEntries[0]).toMatchObject({
+      where: { id: 'w1' },
+      data: expect.objectContaining({ status: 'CONFIRMED', slotNumber: 17, waitlistOrder: null }),
+    });
   });
 });

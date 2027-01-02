@@ -92,6 +92,40 @@ export function isAndroidBrowserVisitor(
   return /Android/i.test(userAgent);
 }
 
+const MAX_REFERRER_LENGTH = 512;
+
+function trimRawToFit(referrer: URLSearchParams, key: string, rawValue: string, maxRawChars: number): boolean {
+  const chars = Array.from(rawValue).slice(0, maxRawChars);
+  if (chars.length === 0) return false;
+  referrer.set(key, chars.join(''));
+  if (referrer.toString().length <= MAX_REFERRER_LENGTH) return true;
+  // Binary-search the longest raw prefix whose URL-encoded form fits within MAX_REFERRER_LENGTH
+  // so percent-encoded sequences like %2F are never sliced mid-sequence.
+  let lo = 0;
+  let hi = chars.length;
+  let best = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (mid === 0) {
+      referrer.delete(key);
+    } else {
+      referrer.set(key, chars.slice(0, mid).join(''));
+    }
+    if (referrer.toString().length <= MAX_REFERRER_LENGTH) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (best === 0) {
+    referrer.delete(key);
+    return false;
+  }
+  referrer.set(key, chars.slice(0, best).join(''));
+  return true;
+}
+
 export function buildPlayStoreInstallUrl(pathname: string, search = ''): string {
   const safePath = sanitizeRelativePath(pathname, search);
   const pathOnly = safePath.split('?')[0] || '/dashboard';
@@ -99,12 +133,13 @@ export function buildPlayStoreInstallUrl(pathname: string, search = ''): string 
     safePath.includes('?') ? safePath.slice(safePath.indexOf('?') + 1) : '',
   );
   const referrer = new URLSearchParams();
-  referrer.set('fc_path', pathOnly);
+  trimRawToFit(referrer, 'fc_path', pathOnly, 240);
   for (const key of ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
     const val = incoming.get(key);
-    if (val) referrer.set(key, val.slice(0, 120));
+    if (!val) continue;
+    if (!trimRawToFit(referrer, key, val, 120)) break;
   }
-  const encodedReferrer = encodeURIComponent(referrer.toString().slice(0, 512));
+  const encodedReferrer = encodeURIComponent(referrer.toString());
   return `${PLAY_STORE_BASE_URL}&referrer=${encodedReferrer}`;
 }
 

@@ -5,9 +5,11 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { AuthorizationService } from '../security/authorization.service.js';
 import { MatchRealtimeService } from './match-realtime.service.js';
 import type { ReportMatchChatDto, SendMatchChatDto } from './dto/match-chat.dto.js';
 
@@ -44,6 +46,7 @@ export class MatchChatService {
     private readonly prisma: PrismaService,
     private readonly realtime: MatchRealtimeService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly authorization?: AuthorizationService,
   ) {}
 
   private async resolveChatAccess(userId: string, matchId: string) {
@@ -78,23 +81,54 @@ export class MatchChatService {
     const isHome = homeIds.includes(userId);
     const isAway = awayIds.includes(userId);
 
-    const [user, leagueAdmin, tournamentAdmin] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
-      this.prisma.leagueAdmin.findUnique({
-        where: { leagueId_userId: { leagueId: match.tournament.leagueId, userId } },
-        select: { id: true },
-      }),
-      this.prisma.tournamentAdmin.findUnique({
-        where: { tournamentId_userId: { tournamentId: match.tournamentId, userId } },
-        select: { id: true },
-      }),
-    ]);
+    let isAdmin = false;
+    if (this.authorization) {
+      if (await this.authorization.isSuperAdmin(userId)) {
+        isAdmin = true;
+      } else {
+        const [canManage, canVerify] = await Promise.all([
+          this.authorization.canManageTournament(userId, match.tournamentId),
+          this.authorization.canVerifyResult(userId, matchId),
+        ]);
+        isAdmin = canManage || canVerify;
+      }
+    } else {
+      const [user, leagueAdmin, tournamentAdmin] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+        this.prisma.leagueAdmin.findUnique({
+          where: { leagueId_userId: { leagueId: match.tournament.leagueId, userId } },
+          select: { id: true },
+        }),
+        this.prisma.tournamentAdmin.findUnique({
+          where: { tournamentId_userId: { tournamentId: match.tournamentId, userId } },
+          select: { id: true },
+        }),
+      ]);
 
-    const isAdmin =
-      user?.role === 'SUPER_ADMIN' ||
-      match.tournament.league.creatorUserId === userId ||
-      Boolean(leagueAdmin) ||
-      Boolean(tournamentAdmin);
+      if (user?.role === 'SUPER_ADMIN') {
+        isAdmin = true;
+      } else {
+        let isEventCup = false;
+        if (typeof this.prisma.eventCampaign?.findUnique === 'function') {
+          try {
+            isEventCup = Boolean(
+              await this.prisma.eventCampaign.findUnique({
+                where: { tournamentId: match.tournamentId },
+                select: { id: true },
+              }),
+            );
+          } catch (error) {
+            const record = error as { code?: unknown; meta?: { code?: unknown } } | null;
+            if (record?.code !== 'P2021' && record?.meta?.code !== '42P01') throw error;
+          }
+        }
+        isAdmin =
+          !isEventCup &&
+          (match.tournament.league.creatorUserId === userId ||
+            Boolean(leagueAdmin) ||
+            Boolean(tournamentAdmin));
+      }
+    }
 
     if (!isHome && !isAway && !isAdmin) {
       throw new ForbiddenException('Match chat is private to the playing sides and match admins.');

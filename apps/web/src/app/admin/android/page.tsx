@@ -23,6 +23,7 @@ import {
 import {
   authenticatedRequest,
 } from '@/lib/auth-client';
+import { safePlayStoreUrl } from '@/lib/safe-url';
 
 interface AndroidRelease {
   id: string;
@@ -240,6 +241,17 @@ export default function AdminAndroidReleasesPage() {
       return;
     }
 
+    const trimmedPlayStoreUrl = playStoreUrl.trim();
+    const validatedPlayStoreUrl = trimmedPlayStoreUrl
+      ? safePlayStoreUrl(trimmedPlayStoreUrl, '')
+      : '';
+    if (trimmedPlayStoreUrl && !validatedPlayStoreUrl) {
+      setError(
+        'Play Store URL must use the official FC ARENA listing: https://play.google.com/store/apps/details?id=in.fcarena.app',
+      );
+      return;
+    }
+
     setBusy(
       true,
     );
@@ -302,12 +314,10 @@ export default function AdminAndroidReleasesPage() {
               ),
 
               ...(
-                playStoreUrl
-                  .trim()
+                validatedPlayStoreUrl
                   ? {
                       playStoreUrl:
-                        playStoreUrl
-                          .trim(),
+                        validatedPlayStoreUrl,
                     }
                   : {}
               ),

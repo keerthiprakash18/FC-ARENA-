@@ -109,7 +109,7 @@ export default function MatchesPage() {
   const filterCounts = useMemo(() => {
     let live = 0, open = 0, completed = 0;
     for (const fixture of matches) {
-      const bucket = statusBucket(fixture.match?.status);
+      const bucket = statusBucket(fixture.status, fixture.match?.status);
       if (bucket === 'LIVE') live += 1;
       else if (bucket === 'COMPLETED') completed += 1;
       else open += 1;

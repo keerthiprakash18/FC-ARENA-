@@ -10,6 +10,7 @@ import {
   type CurrentUser,
 } from "@/lib/auth-client";
 import { errorMessage, type ApiData } from "@/lib/player-experience";
+import { safeHttpUrl } from "@/lib/safe-url";
 interface Report {
   id: string;
   reason: string;
@@ -116,13 +117,18 @@ function Review({ report, refresh }: { report: Report; refresh: () => void }) {
         {report.comment?.author.name || report.post.author?.name || "FC ARENA"}
       </p>
       <blockquote>{report.comment?.body || report.post.body}</blockquote>
-      {report.post.imageUrl && !report.comment && (
-        <img
-          className="arena-post-image"
-          src={`${API_URL}${report.post.imageUrl}`}
-          alt="Reported post attachment"
-        />
-      )}
+      {report.post.imageUrl && !report.comment && (() => {
+        const src = report.post.imageUrl.startsWith("/")
+          ? `${API_URL}${report.post.imageUrl}`
+          : safeHttpUrl(report.post.imageUrl);
+        return src ? (
+          <img
+            className="arena-post-image"
+            src={src}
+            alt="Reported post attachment"
+          />
+        ) : null;
+      })()}
       {report.details && (
         <p className="arena-body">Report details: {report.details}</p>
       )}

@@ -70,16 +70,19 @@ export class AdminOpsService {
       this.prisma.auditLog.findMany({
         where: { action: 'GROWTH_EVENT', createdAt: { gte: since } },
         select: { targetId: true, metadata: true },
+        orderBy: { createdAt: 'desc' },
         take: 2000,
       }),
       this.prisma.auditLog.findMany({
         where: { action: 'GROWTH_REFERRAL_LINKED', createdAt: { gte: since } },
         select: { targetId: true, metadata: true },
+        orderBy: { createdAt: 'desc' },
         take: 500,
       }),
       this.prisma.auditLog.findMany({
         where: { action: 'GROWTH_SIGNUP_ATTRIBUTION', createdAt: { gte: since } },
         select: { metadata: true },
+        orderBy: { createdAt: 'desc' },
         take: 500,
       }),
     ]);
@@ -489,7 +492,7 @@ export class AdminOpsService {
             1000,
       );
 
-    fourteenDaysAgo.setHours(
+    fourteenDaysAgo.setUTCHours(
       0,
       0,
       0,
@@ -1591,71 +1594,63 @@ export class AdminOpsService {
       });
     }
 
-    const latest =
-      await this.prisma.androidRelease.findFirst({
-        where: {
-          channel:
-            release.channel,
-          status:
-            'PUBLISHED',
-        },
-
-        orderBy: {
-          versionCode:
-            'desc',
-        },
-      });
-
-    if (
-      latest &&
-      latest.versionCode >=
-        release.versionCode
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'ANDROID_VERSION_NOT_MONOTONIC',
-
-          message:
-            'A published release in this channel already has an equal or higher versionCode.',
-        },
-      });
-    }
-
     const published =
       await this.prisma.$transaction(
         async (
           tx,
         ) => {
+          const current =
+            await tx.androidRelease.findUnique({
+              where: { id: release.id },
+            });
+          if (!current) {
+            throw new NotFoundException('Android release could not be found.');
+          }
+          if (current.status === 'PUBLISHED') {
+            return current;
+          }
+          if (current.status !== 'READY') {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'ANDROID_RELEASE_NOT_READY',
+                message: 'Mark the Android release READY before publishing it.',
+              },
+            });
+          }
+
+          const latest =
+            await tx.androidRelease.findFirst({
+              where: {
+                channel: current.channel,
+                status: 'PUBLISHED',
+              },
+              orderBy: { versionCode: 'desc' },
+            });
+
+          if (latest && latest.versionCode >= current.versionCode) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'ANDROID_VERSION_NOT_MONOTONIC',
+                message: 'A published release in this channel already has an equal or higher versionCode.',
+              },
+            });
+          }
+
           await tx.androidRelease.updateMany({
             where: {
-              channel:
-                release.channel,
-              status:
-                'PUBLISHED',
+              channel: current.channel,
+              status: 'PUBLISHED',
             },
-
-            data: {
-              status:
-                'SUPERSEDED',
-            },
+            data: { status: 'SUPERSEDED' },
           });
 
           return tx.androidRelease.update({
-            where: {
-              id:
-                release.id,
-            },
-
-            data: {
-              status:
-                'PUBLISHED',
-              publishedAt:
-                new Date(),
-            },
+            where: { id: current.id },
+            data: { status: 'PUBLISHED', publishedAt: new Date() },
           });
         },
         {

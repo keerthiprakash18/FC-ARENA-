@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -232,8 +234,12 @@ export default function AdminSystemPage() {
   ] =
     useState('');
   const [telemetry, setTelemetry] = useState<DurableTelemetryView | null>(null);
+  const activeRef = useRef(true);
+  const inFlightRef = useRef(false);
 
-  async function load() {
+  const load = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const response =
         await authenticatedRequest<{
@@ -242,17 +248,24 @@ export default function AdminSystemPage() {
           error: null;
         }>('/admin/ops/system');
 
+      if (!activeRef.current) return;
       setData(
         response.data,
       );
       // Optional aggregate metrics must not prevent normal system/backup status.
       void authenticatedRequest<{ data: DurableTelemetryView }>('/admin/ops/telemetry')
-        .then(result => setTelemetry(result.data))
-        .catch(() => setTelemetry({
-          enabled: false,
-          source: 'temporarily_unavailable',
-          days: [],
-        }));
+        .then(result => {
+          if (activeRef.current) setTelemetry(result.data);
+        })
+        .catch(() => {
+          if (activeRef.current) {
+            setTelemetry({
+              enabled: false,
+              source: 'temporarily_unavailable',
+              days: [],
+            });
+          }
+        });
 
       setError(
         '',
@@ -260,31 +273,38 @@ export default function AdminSystemPage() {
     } catch (
       err
     ) {
+      if (!activeRef.current) return;
       setError(
         err instanceof Error
           ? err.message
           : 'Unable to load system status.',
       );
+    } finally {
+      inFlightRef.current = false;
     }
-  }
+  }, []);
 
   useEffect(() => {
+    activeRef.current = true;
     void load();
 
     const timer =
       window.setInterval(
         () => {
-          void load();
+          if (document.visibilityState !== 'hidden' && navigator.onLine !== false) {
+            void load();
+          }
         },
         30_000,
       );
 
     return () => {
+      activeRef.current = false;
       window.clearInterval(
         timer,
       );
     };
-  }, []);
+  }, [load]);
 
   return (
     <SecondaryFeaturePage

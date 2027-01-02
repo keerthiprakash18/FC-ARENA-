@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { FC_ARENA_LOGO_DATA_URI } from '@/lib/brand-assets';
 import { trackGrowthEvent } from '@/lib/growth-attribution';
 import {
@@ -23,14 +24,17 @@ interface GateState {
   pathname: string;
 }
 
-export function AndroidAppGate() {
+function AndroidAppGateInner() {
   const pathname = usePathname() || '/';
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? '';
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [gate, setGate] = useState<GateState | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const win = window as NativeWindow;
-    const search = window.location.search || '';
+    const search = searchKey ? `?${searchKey}` : (window.location.search || '');
     const shouldGate =
       isProductionGateHost(window.location.hostname || '') &&
       isGatedAppPath(pathname, search) &&
@@ -70,6 +74,13 @@ export function AndroidAppGate() {
     const handleVisibility = () => {
       if (document.hidden) clearFallback();
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dialogRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
 
     if (!alreadyAttempted) {
       document.addEventListener('visibilitychange', handleVisibility);
@@ -86,21 +97,41 @@ export function AndroidAppGate() {
         if (!document.hidden) {
           window.location.href = playStoreUrl;
         }
-      }, 1400);
+      }, 2200);
     }
 
     return () => {
       clearFallback();
+      window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', clearFallback);
       document.body.style.overflow = prevOverflow;
     };
-  }, [pathname]);
+  }, [pathname, searchKey]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!gate || !dialog || !dialog.parentElement) return;
+    const modified: Array<{ el: HTMLElement; prev: boolean }> = [];
+    for (const child of Array.from(dialog.parentElement.children)) {
+      if (child === dialog || !(child instanceof HTMLElement)) continue;
+      modified.push({ el: child, prev: child.inert });
+      child.inert = true;
+    }
+    dialog.focus();
+    return () => {
+      for (const entry of modified) {
+        entry.el.inert = entry.prev;
+      }
+    };
+  }, [gate]);
 
   if (!gate) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="fc-android-gate-title"
@@ -117,6 +148,7 @@ export function AndroidAppGate() {
           'radial-gradient(circle at 50% 0%, rgba(217,185,119,0.16), transparent 52%), #0C1722',
         color: '#F5F6F4',
         textAlign: 'center',
+        outline: 'none',
       }}
     >
       <div
@@ -216,11 +248,37 @@ export function AndroidAppGate() {
             fontSize: '0.88rem',
             fontWeight: 700,
             textDecoration: 'none',
+            marginBottom: 12,
           }}
         >
           Already installed? Open in App
         </a>
+
+        <Link
+          href="/"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 36,
+            padding: '4px 10px',
+            color: '#94A3B8',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            textDecoration: 'underline',
+          }}
+        >
+          Back to Home
+        </Link>
       </div>
     </div>
+  );
+}
+
+export function AndroidAppGate() {
+  return (
+    <Suspense fallback={null}>
+      <AndroidAppGateInner />
+    </Suspense>
   );
 }

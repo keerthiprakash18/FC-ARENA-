@@ -644,7 +644,7 @@ function PublicTournamentView() {
             <button
               type="button"
               onClick={() => {
-                trackGrowthEvent('PUBLIC_TOURNAMENT_VIEW', `/public/tournaments/${tournament.code}`);
+                trackGrowthEvent('SHARE_CARD_SHARE', `/public/tournaments/${tournament.code}`);
                 setShareCard({
                   filename: `fc-arena-standings-${tournament.code.toLowerCase()}`,
                   spec: {

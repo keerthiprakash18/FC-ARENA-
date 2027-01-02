@@ -20,7 +20,11 @@ import { duoGamesJson, validateDuoAggregate } from './duo-aggregate.js';
 import { duoReplacementAliases, validateDuoFixtureResult } from './duo-progress.js';
 import { resultPlayerIds } from './result-roster.js';
 import { isUclLeg, uclWinner, mirrorUclReturnLeg, assertUclFirstLegMutable } from './ucl-ties.js';
-import { COIN_ECONOMY, creditArenaCoinsIdempotent } from '../experience/coin-economy.js';
+import { COIN_ECONOMY } from '../experience/coin-economy.js';
+import {
+  creditPredictionWinForSettlement,
+  reversePredictionWinForSettlement,
+} from './prediction-coin-settlement.js';
 
 type Outcome = 'W' | 'D' | 'L';
 
@@ -671,6 +675,32 @@ export class ResultCorrectionService {
         const oldResult =
           match.confirmedResult;
 
+        if (tx.tournamentStandingAdjustment?.findMany) {
+          const activeGoalAdjustments = await tx.tournamentStandingAdjustment.findMany({
+            where: {
+              tournamentId: match.tournamentId,
+              matchId: match.id,
+              revokedAt: null,
+              OR: [
+                { goalsForDelta: { not: 0 } },
+                { goalsAgainstDelta: { not: 0 } },
+              ],
+            },
+            select: { id: true },
+          });
+          if (activeGoalAdjustments.length > 0) {
+            throw new ConflictException({
+              success: false,
+              data: null,
+              error: {
+                code: 'MATCH_HAS_ACTIVE_STANDING_ADJUSTMENTS',
+                message:
+                  'Revoke active match-linked goal adjustments before reversing this result.',
+              },
+            });
+          }
+        }
+
         const isUclKnockout = match.tournament.competitionFormat === 'UCL_CUP' && match.fixture.phase === 'PLAYOFF';
         if (isUclKnockout) await assertUclFirstLegMutable(tx, match.fixture);
         const oldWinner =
@@ -844,8 +874,8 @@ export class ResultCorrectionService {
 
         if (
           activeResultCount === 0 &&
-          match.tournament.status ===
-            'ACTIVE'
+          (match.tournament.status === 'ACTIVE' ||
+            match.tournament.status === 'COMPLETED')
         ) {
           await tx.tournament.update({
             where: {
@@ -1146,50 +1176,7 @@ export class ResultCorrectionService {
     matchId: string,
     fallbackAmount: number,
   ): Promise<void> {
-    if (
-      !userId ||
-      !tx.arenaCoinEntry?.findUnique ||
-      !tx.arenaCoinEntry?.create ||
-      !tx.playerRewardWallet?.findUnique ||
-      !tx.playerRewardWallet?.update
-    ) {
-      return;
-    }
-    const creditRef = `prediction:${matchId}`;
-    const reversalRef = `prediction-reversal:${matchId}`;
-    const [paidEntry, existingReversal, wallet] = await Promise.all([
-      tx.arenaCoinEntry.findUnique({
-        where: { userId_reference: { userId, reference: creditRef } },
-        select: { id: true, delta: true },
-      }),
-      tx.arenaCoinEntry.findUnique({
-        where: { userId_reference: { userId, reference: reversalRef } },
-        select: { id: true },
-      }),
-      tx.playerRewardWallet.findUnique({
-        where: { userId },
-        select: { balance: true },
-      }),
-    ]);
-    if (!paidEntry || existingReversal || !wallet) return;
-    const paidAmount = paidEntry.delta > 0 ? paidEntry.delta : fallbackAmount;
-    if (paidAmount <= 0) return;
-    const nextBalance = Math.max(0, wallet.balance - paidAmount);
-    const actualDelta = nextBalance - wallet.balance;
-    await tx.playerRewardWallet.update({
-      where: { userId },
-      data: { balance: nextBalance },
-      select: { balance: true },
-    });
-    await tx.arenaCoinEntry.create({
-      data: {
-        userId,
-        kind: 'PREDICTION_REVERSAL',
-        reference: reversalRef,
-        delta: actualDelta,
-        balanceAfter: nextBalance,
-      },
-    });
+    await reversePredictionWinForSettlement(tx, userId, matchId, fallbackAmount);
   }
 
   private async resettlePredictions(
@@ -1221,11 +1208,10 @@ export class ResultCorrectionService {
         },
       });
       if (won && pred.status !== 'WON') {
-        await creditArenaCoinsIdempotent(
+        await creditPredictionWinForSettlement(
           tx,
           pred.userId,
-          'PREDICTION_WIN',
-          `prediction:${matchId}`,
+          matchId,
           COIN_ECONOMY.predictionWin,
         );
       } else if (!won && pred.status === 'WON') {

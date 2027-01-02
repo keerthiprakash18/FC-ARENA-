@@ -485,7 +485,7 @@ export default function StandingsPage() {
         ) : null}
         {groups.length > 0 ? (
           <div className="space-y-6">
-            {groups
+            {[...groups]
               .sort(
                 (
                   a,

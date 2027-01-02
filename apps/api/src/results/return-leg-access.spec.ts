@@ -38,7 +38,7 @@ describe('Return-leg result access', () => {
     const db = { fixture: { findFirst: vi.fn().mockResolvedValue(null) }, ocrExtraction: { create: vi.fn() } };
     const queue = { add: vi.fn() };
     const service = new OcrService(db as never, {} as never, queue as never, {} as never, {} as never);
-    vi.spyOn(service as unknown as { getAuthorizedMatch(): Promise<object> }, 'getAuthorizedMatch').mockResolvedValue({ tournament: { competitionFormat: 'UCL_CUP' }, fixture });
+    vi.spyOn(service as unknown as { getAuthorizedMatch(): Promise<object> }, 'getAuthorizedMatch').mockResolvedValue({ status: 'SCHEDULED', tournament: { competitionFormat: 'UCL_CUP' }, fixture });
     await expect(service.uploadScreenshot('user', 'second-match', {} as never)).rejects.toMatchObject({ response: { error: { code: 'FIRST_LEG_NOT_CONFIRMED' } } });
     expect(db.ocrExtraction.create).not.toHaveBeenCalled(); expect(queue.add).not.toHaveBeenCalled();
     db.fixture.findFirst.mockResolvedValue(verified as never);
@@ -55,7 +55,7 @@ describe('Return-leg result access', () => {
     expect(db.$transactionWithRetry).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
   });
   it.each([false, true])('rechecks screenshot eligibility atomically after the image is saved: first leg still verified = %s', async stillVerified => {
-    const current = { id: 'second-match', fixture };
+    const current = { id: 'second-match', status: 'SCHEDULED', fixture };
     const create = vi.fn().mockResolvedValue({ id: 'ocr', status: 'QUEUED' });
     const tx = { match: { findUnique: vi.fn().mockResolvedValue(current) }, fixture: { findFirst: vi.fn().mockResolvedValue(stillVerified ? verified : null) }, ocrExtraction: { create } };
     const db = { fixture: { findFirst: vi.fn().mockResolvedValue(verified) }, $transactionWithRetry: vi.fn(async work => work(tx)) };

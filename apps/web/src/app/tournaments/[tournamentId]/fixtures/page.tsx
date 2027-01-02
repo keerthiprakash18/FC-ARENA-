@@ -33,7 +33,8 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
-import { FcLoadingScreen, FcNotice } from '@/components/fc/fc-ui';
+import { ApiError } from '@/lib/api';
+import { FcErrorState, FcLoadingScreen, FcNotice } from '@/components/fc/fc-ui';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { MatchdayDatesPanel } from '@/components/tournaments/matchday-dates-panel';
 import { formatMatchdayDateRange } from '@/lib/matchday-dates';
@@ -150,6 +151,9 @@ export default function TournamentFixturesPage() {
   ] =
     useState('');
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
 
   const loadFixtures = useCallback(async () => {
     const response =
@@ -176,6 +180,8 @@ export default function TournamentFixturesPage() {
 
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError('');
     async function load() {
       try {
         const current =
@@ -206,9 +212,15 @@ export default function TournamentFixturesPage() {
         );
 
         await loadFixtures();
-      } catch {
-        router.replace(
-          '/tournaments',
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load tournament fixtures.',
         );
       } finally {
         setLoading(
@@ -222,6 +234,7 @@ export default function TournamentFixturesPage() {
     loadFixtures,
     router,
     tournamentId,
+    retryKey,
   ]);
 
 
@@ -797,6 +810,17 @@ export default function TournamentFixturesPage() {
     }
   }
 
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
+  }
 
   if (
     loading ||

@@ -23,9 +23,17 @@ const STATUS_FILTERS = ['ALL', 'ACTIVE', 'REGISTRATION_OPEN', 'COMPLETED'] as co
 export default function PublicTournamentsDirectoryPage() {
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>('ALL');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [items, setItems] = useState<PublicTournamentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,7 +41,7 @@ export default function PublicTournamentsDirectoryPage() {
     setError('');
     const params = new URLSearchParams({ limit: '36' });
     if (status !== 'ALL') params.set('status', status);
-    if (query.trim()) params.set('q', query.trim());
+    if (debouncedQuery) params.set('q', debouncedQuery);
 
     void apiRequest<{ data?: { tournaments?: PublicTournamentItem[] } }>(
       `/public/tournaments?${params.toString()}`,
@@ -44,8 +52,8 @@ export default function PublicTournamentsDirectoryPage() {
           setItems(res.data?.tournaments ?? []);
         }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) {
+      .catch((err) => {
+        if (!controller.signal.aborted && !(err instanceof Error && err.name === 'AbortError')) {
           setError('Could not load public tournaments right now.');
         }
       })
@@ -54,7 +62,7 @@ export default function PublicTournamentsDirectoryPage() {
       });
 
     return () => controller.abort();
-  }, [status, query]);
+  }, [status, debouncedQuery]);
 
   return (
     <main className="fc-public-home min-h-screen px-5 py-8 text-white sm:px-8 lg:px-10">

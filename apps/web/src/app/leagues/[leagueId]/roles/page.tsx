@@ -39,6 +39,7 @@ import {
   type CurrentUser,
   getCurrentUser,
 } from '@/lib/auth-client';
+import { ApiError } from '@/lib/api';
 
 type ScopedRole =
   | 'TOURNAMENT_ADMIN'
@@ -318,6 +319,9 @@ export default function LeagueRolesPage() {
   ] =
     useState(true);
 
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+
   const [
     busy,
     setBusy,
@@ -378,6 +382,8 @@ export default function LeagueRolesPage() {
   }
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError('');
     void (async () => {
       try {
         const [
@@ -452,10 +458,15 @@ export default function LeagueRolesPage() {
         );
 
         await loadSecurityData();
-      } catch {
-        router.replace(
-          '/leagues/' +
-            leagueId,
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load roles and audit log.',
         );
       } finally {
         setLoading(
@@ -466,6 +477,7 @@ export default function LeagueRolesPage() {
   }, [
     leagueId,
     router,
+    retryKey,
   ]);
 
   async function assignRole() {
@@ -584,6 +596,17 @@ export default function LeagueRolesPage() {
         false,
       );
     }
+  }
+
+  if (loadError) {
+    return (
+      <AppShell currentUser={user ?? undefined}>
+        <FcErrorState
+          message={loadError}
+          onRetry={() => setRetryKey((k) => k + 1)}
+        />
+      </AppShell>
+    );
   }
 
   if (

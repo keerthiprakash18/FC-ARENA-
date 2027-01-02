@@ -46,6 +46,10 @@ final class PushSupport {
         if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REQUEST); return;
         }
+        if (Build.VERSION.SDK_INT >= 24 && !activity.getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            emit(view, false, "", "Notifications are turned off for FC ARENA in Android Settings. Enable them to receive alerts.");
+            return;
+        }
         activity.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean("enabled",true).apply();
         publish(activity,view);
     }
@@ -55,9 +59,23 @@ final class PushSupport {
         emit(view,false,"","");
     }
     static void publish(Context context, WebView view) {
+        boolean optedIn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false);
+        boolean permissionGranted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        boolean osEnabled = Build.VERSION.SDK_INT < 24 || context.getSystemService(NotificationManager.class).areNotificationsEnabled();
+        if (optedIn && permissionGranted && !osEnabled) {
+            emit(view, false, "", "Notifications are turned off for FC ARENA in Android Settings. Enable them to receive alerts.");
+            return;
+        }
         if (!enabled(context) || !initialize(context)) { emit(view,false,"",""); return; }
         FirebaseMessaging.getInstance().setAutoInitEnabled(true);
-        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> emit(view,true,token,""))
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove("pending_token")
+                    .remove("token_refresh_pending")
+                    .apply();
+            emit(view,true,token,"");
+        })
             .addOnFailureListener(error -> emit(view,false,"","Unable to register notifications. Please retry."));
     }
     static void emit(WebView view, boolean enabled, String token, String error) {

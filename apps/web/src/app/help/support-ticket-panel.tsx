@@ -5,8 +5,8 @@ import { authenticatedRequest, getCurrentUser } from '@/lib/auth-client';
 import { ApiError } from '@/lib/api';
 import { FcNotice } from '@/components/fc/fc-ui';
 
-type TicketMessage = { id: string; body: string; createdAt: string; author: { fullName: string } };
-type Ticket = { id: string; subject: string; status: string; createdAt: string; updatedAt: string; createdBy: { fullName: string }; messages: TicketMessage[] };
+type TicketMessage = { id: string; body: string; createdAt: string; author: { id?: string; fullName: string } };
+type Ticket = { id: string; subject: string; status: string; createdAt: string; updatedAt: string; createdBy: { id?: string; fullName: string }; messages: TicketMessage[] };
 
 export function SupportTicketPanel() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -114,7 +114,10 @@ export function SupportTicketPanel() {
             </div>
             <div className="mt-4 space-y-2.5">
               {ticket.messages.map((item, idx) => {
-                const isOpener = item.author.fullName === ticket.createdBy.fullName;
+                const isOpener =
+                  item.author.id && ticket.createdBy.id
+                    ? item.author.id === ticket.createdBy.id
+                    : item.author.fullName === ticket.createdBy.fullName;
                 return (
                   <div
                     key={item.id}

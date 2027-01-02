@@ -3,7 +3,7 @@
 import { TournamentFormatGuide } from '@/components/tournaments/tournament-format-guide';
 import type { TournamentFormatDescription } from '@/lib/tournament-format-guide';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { AppShell } from '@/components/app/app-shell';
@@ -58,7 +58,6 @@ const tournamentDestinations = [
 
 export default function EliteCupTournamentPage() {
   const { tournamentId } = useParams<{ tournamentId: string }>();
-  const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [tournament, setTournament] = useState<EliteCupTournament | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,24 +75,27 @@ export default function EliteCupTournamentPage() {
 
         setUser(currentUser);
         setTournament(response.data.tournament);
-      } catch {
-        setError('Unable to load this Elite Cup tournament. Please retry.');
-        router.replace('/elite-cup');
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load this Elite Cup tournament. Please retry.',
+        );
       } finally {
         setLoading(false);
       }
     }
 
     void load();
-  }, [router, tournamentId]);
+  }, [tournamentId]);
 
-  if (loading || !user) {
+  if (loading) {
     return <FcLoadingScreen label="Loading Elite Cup tournament..." />;
   }
 
-  if (!tournament) {
+  if (!user || !tournament) {
     return (
-      <AppShell playerName={user.player?.identity?.inGameName}>
+      <AppShell currentUser={user ?? undefined} playerName={user?.player?.identity?.inGameName}>
         <FcEmptyState
           title="Elite Cup tournament unavailable"
           description={error || 'This tournament could not be loaded.'}

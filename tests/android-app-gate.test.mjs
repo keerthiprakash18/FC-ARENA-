@@ -108,3 +108,20 @@ test('builds safe Play Store referrer and Android intent URLs', () => {
   assert.ok(intentUrl.startsWith('intent://fcarena.in/event-cup?ref=FCA-P-1#Intent;scheme=https;package=in.fcarena.app;S.browser_fallback_url='));
   assert.ok(intentUrl.endsWith(';end'));
 });
+
+test('truncates long referrer parameters before encoding so percent escapes are never split', () => {
+  const longPath = '/tournaments/' + 'a/b/c/d/'.repeat(30);
+  const query =
+    `?ref=${'FCA/'.repeat(30)}` +
+    `&utm_source=${'wa/'.repeat(40)}` +
+    `&utm_medium=${'social/'.repeat(20)}` +
+    `&utm_campaign=${'கூட்டம்/'.repeat(20)}` +
+    `&utm_content=${'card/'.repeat(25)}`;
+  const storeUrl = buildPlayStoreInstallUrl(longPath, query);
+  const rawEncoded = storeUrl.split('&referrer=')[1];
+  const decodedReferrer = decodeURIComponent(rawEncoded);
+  assert.ok(decodedReferrer.length <= 512, `Expected referrer <= 512 chars, got ${decodedReferrer.length}`);
+  assert.equal(/%(?![0-9A-Fa-f]{2})/.test(decodedReferrer), false, `Broken percent escape in: ${decodedReferrer}`);
+  const parsed = new URLSearchParams(decodedReferrer);
+  assert.ok(parsed.get('fc_path')?.startsWith('/tournaments/'));
+});

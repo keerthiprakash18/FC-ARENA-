@@ -1392,7 +1392,7 @@ function MatchRoom() {
             </div>
             <div className="flex flex-wrap gap-2">
               {!confirmed && (awaitingReview || canSubmit) ? <a className="theme-primary-button rounded-xl px-4 py-3 text-sm" href={awaitingReview ? "#result-verification" : "#result-entry"}>{awaitingReview ? "Review submissions" : "Enter score"}</a> : null}
-              {confirmed?.homePenaltyScore != null && confirmed.awayPenaltyScore != null ? <p className="mt-3 text-sm font-bold text-sky-300">Penalties {confirmed.homePenaltyScore}–{confirmed.awayPenaltyScore} · {confirmed.homePenaltyScore > confirmed.awayPenaltyScore ? home : away} win</p> : null}
+              {confirmed?.homePenaltyScore != null && confirmed.awayPenaltyScore != null ? <p className="mt-3 text-sm font-bold text-sky-700 dark:text-sky-300">Penalties {confirmed.homePenaltyScore}–{confirmed.awayPenaltyScore} · {confirmed.homePenaltyScore > confirmed.awayPenaltyScore ? home : away} win</p> : null}
               {confirmed ? <ShareCard label="Share result card" filename="fc-arena-result" eyebrow="MATCH RESULT" aspect="square" accent="cyan" shareUrl={`https://fcarena.in/matches/${params.matchId}`} title={`${home} ${displayHomeScore} – ${displayAwayScore} ${away}`} lines={[match.tournament.name, officialScore?.hasGoalAdjustment ? `Official (on-pitch ${officialScore.rawHomeScore}–${officialScore.rawAwayScore})` : confirmed.homePenaltyScore != null ? `Penalties ${confirmed.homePenaltyScore}–${confirmed.awayPenaltyScore}` : "Verified result", match.matchCode || "FC ARENA Match"]} /> : null}
               <MatchReminder title={`${home} vs ${away}`} scheduledAt={match.fixture.scheduledAt} matchId={String(params.matchId)} />
             </div>
@@ -1517,8 +1517,8 @@ function MatchRoom() {
             </div>
 
             {ocrProcessing ? (
-              <div className="mt-6 rounded-2xl border border-sky-400/20 bg-sky-400/5 p-6 text-center">
-                <p className="font-black text-sky-300">
+              <div className="mt-6 rounded-2xl border border-sky-500/30 bg-sky-400/5 p-6 text-center dark:border-sky-400/20">
+                <p className="font-black text-sky-700 dark:text-sky-300">
                   Processing Match Result...
                 </p>
 
@@ -1529,7 +1529,7 @@ function MatchRoom() {
             ) : null}
 
             {latestOcr.status === "FAILED" ? (
-              <div className="mt-6 rounded-2xl border border-red-400/20 bg-red-400/5 p-5 text-red-300">
+              <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-400/5 p-5 text-red-700 dark:border-red-400/20 dark:text-red-300">
                 <p className="font-black">OCR processing failed</p>
 
                 <p className="mt-2 text-sm">
@@ -1622,7 +1622,7 @@ function MatchRoom() {
                     before submitting.
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm text-emerald-300">
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-400/5 p-4 text-sm text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-300">
                     OCR confidence is high. Human confirmation is still
                     required.
                   </div>
@@ -1648,7 +1648,7 @@ function MatchRoom() {
                           return (
                             <button key={String(swapped)} type="button" disabled={busy}
                               onClick={() => { draft.setOcr(latestOcr.id, { ...ocrValues, homeScore: String(homeScore), awayScore: String(awayScore) }); }}
-                              className="min-h-11 break-words rounded-xl border border-sky-400/20 px-3 py-3 text-sm font-bold text-sky-300 disabled:opacity-50">
+                              className="min-h-11 break-words rounded-xl border border-sky-500/30 px-3 py-3 text-sm font-bold text-sky-700 disabled:opacity-50 dark:border-sky-400/20 dark:text-sky-300">
                               Use {home} {homeScore} – {awayScore} {away}
                             </button>
                           );
@@ -1709,7 +1709,7 @@ function MatchRoom() {
                 ) : null}
 
                 {latestOcr.resultSubmission ? (
-                  <div className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-sm text-sky-300">
+                  <div className="rounded-2xl border border-sky-500/30 bg-sky-400/5 p-4 text-sm text-sky-700 dark:border-sky-400/20 dark:text-sky-300">
                     OCR result has been submitted. Status:{" "}
                     <strong>
                       {latestOcr.resultSubmission.status.replaceAll("_", " ")}
@@ -1866,7 +1866,7 @@ function MatchRoom() {
                   type="button"
                   disabled={busy}
                   onClick={() => void reverseConfirmedResult()}
-                  className="rounded-xl border border-red-400/30 px-5 py-3 font-black text-red-300"
+                  className="rounded-xl border border-red-500/35 px-5 py-3 font-black text-red-700 dark:border-red-400/30 dark:text-red-300"
                 >
                   Reverse Result Completely
                 </button>
@@ -1928,7 +1928,7 @@ function MatchRoom() {
                         </span>
 
                         {submission.source ? (
-                          <span className="rounded-full border border-sky-400/20 px-3 py-1 text-[10px] font-black text-sky-300">
+                          <span className="rounded-full border border-sky-500/30 px-3 py-1 text-[10px] font-black text-sky-700 dark:border-sky-400/20 dark:text-sky-300">
                             {submission.source}
                           </span>
                         ) : null}
@@ -1978,7 +1978,7 @@ function MatchRoom() {
                       )}
 
                       {submission.rejectionReason ? (
-                        <p className="mt-2 text-sm text-red-300">
+                        <p className="mt-2 text-sm text-red-700 dark:text-red-300">
                           {submission.rejectionReason}
                         </p>
                       ) : null}

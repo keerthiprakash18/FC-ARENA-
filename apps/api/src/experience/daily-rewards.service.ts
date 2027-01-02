@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma, PlayerRewardWallet } from '../generated/prisma/client.js';
 import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
+import { RedisCacheService } from '../security/redis-cache.service.js';
 import {
   claimStreak,
   claimStreakWithFreeze,
@@ -20,7 +21,16 @@ import { computePlayerPrestige } from './prestige-policy.js';
 
 @Injectable()
 export class DailyRewardsService {
-  constructor(private readonly prisma: PrismaService, private readonly limits: AuthRateLimitService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limits: AuthRateLimitService,
+    @Optional() private readonly cache?: RedisCacheService,
+  ) {}
+
+  private invalidateExperienceCache(userId: string) {
+    if (!this.cache) return;
+    void this.cache.del(`experience:v1:me:${userId}`).catch(() => {});
+  }
 
   private async clock(db: Prisma.TransactionClient) {
     const [row] = await db.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
@@ -267,7 +277,7 @@ export class DailyRewardsService {
     const item = REWARD_COSMETICS.find((entry) => entry.id === itemId);
     if (!item) throw new BadRequestException('Choose an available cosmetic.');
     await this.limits.consume('COIN_COSMETIC_PURCHASE', userId, 20, 60_000);
-    return this.prisma.$transactionWithRetry(
+    const result = await this.prisma.$transactionWithRetry(
       async (db) => {
         const wallet = await this.lock(db, userId),
           now = await this.clock(db);
@@ -309,6 +319,8 @@ export class DailyRewardsService {
       },
       { isolationLevel: 'ReadCommitted', maxWait: 10_000, timeout: 15_000 },
     );
+    this.invalidateExperienceCache(userId);
+    return result;
   }
 
   async equip(userId: string, itemId: string, month?: string) {
@@ -317,7 +329,7 @@ export class DailyRewardsService {
     const isReset = (RESET_ITEM_IDS as readonly string[]).includes(itemId);
     if (!item && !prestigeItem && !isReset) throw new BadRequestException('Choose an available cosmetic.');
     await this.limits.consume('COIN_COSMETIC_EQUIP', userId, 30, 60_000);
-    return this.prisma.$transactionWithRetry(
+    const result = await this.prisma.$transactionWithRetry(
       async (db) => {
         await this.lock(db, userId);
         const now = await this.clock(db);
@@ -364,5 +376,7 @@ export class DailyRewardsService {
       },
       { isolationLevel: 'ReadCommitted', maxWait: 10_000, timeout: 15_000 },
     );
+    this.invalidateExperienceCache(userId);
+    return result;
   }
 }

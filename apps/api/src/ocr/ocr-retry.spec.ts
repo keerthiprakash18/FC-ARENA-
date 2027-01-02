@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ describe('OCR queue lifecycle', () => {
     const prisma = { ocrExtraction: { create: vi.fn() } };
     const queue = { add: vi.fn() };
     const service = new OcrService(prisma as never, {} as never, queue as never, {} as never, {} as never);
-    vi.spyOn(service as unknown as { getAuthorizedMatch(): Promise<object> }, 'getAuthorizedMatch').mockResolvedValue({});
+    vi.spyOn(service as unknown as { getAuthorizedMatch(): Promise<object> }, 'getAuthorizedMatch').mockResolvedValue({ status: 'SCHEDULED' });
     try {
       await service.uploadScreenshot('alice', 'match', { buffer: image, size: image.length, mimetype: 'image/png' } as never);
       expect.fail('unwritable storage must fail');
@@ -132,7 +132,7 @@ describe('OCR queue lifecycle', () => {
     vi.spyOn(
       service as unknown as { getAuthorizedMatch(): Promise<object> },
       'getAuthorizedMatch',
-    ).mockResolvedValue({});
+    ).mockResolvedValue({ status: 'SCHEDULED' });
     try {
       await expect(
         service.uploadScreenshot('alice', 'match', {
@@ -149,10 +149,10 @@ describe('OCR queue lifecycle', () => {
           processedAt: expect.any(Date),
         },
       });
-      expect(await readFile(storedPath)).toEqual(image);
+      await expect(unlink(storedPath)).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
-      if (storedPath) await unlink(storedPath);
-      await rmdir(join(directory, 'match'));
+      if (storedPath) await unlink(storedPath).catch(() => undefined);
+      await rmdir(join(directory, 'match')).catch(() => undefined);
     }
   });
 });

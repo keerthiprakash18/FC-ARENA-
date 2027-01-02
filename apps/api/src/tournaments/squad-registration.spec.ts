@@ -226,7 +226,7 @@ describe('TEAM individual squad registration', () => {
     expect(registrations).toHaveLength(2);
   });
 
-  it('assigns captaincy to the first player joining an admin-created empty slot', async () => {
+  it('blocks self-service joining of an admin-created empty APPROVED slot by entryName', async () => {
     const { service, registrations } = createHarness({ registrationMode: 'APPROVAL', teamSize: 4 });
     registrations.push({
       id: 'admin-slot',
@@ -239,9 +239,10 @@ describe('TEAM individual squad registration', () => {
       createdAt: new Date(500),
     });
 
-    const joined = await service.joinSquad('u1', 'cup-1', { entryName: 'Bayern Munich' });
-    expect(joined.data.memberCount).toBe(1);
-    expect(registrations[0].registeredByUserId).toBe('u1');
+    await expect(service.joinSquad('u1', 'cup-1', { entryName: 'Bayern Munich' })).rejects.toMatchObject({
+      response: { error: { code: 'SQUAD_NOT_OPEN_FOR_SELF_JOIN' } },
+    });
+    expect(registrations[0].registeredByUserId).toBe('admin-1');
     expect(registrations[0].status).toBe('APPROVED');
   });
 

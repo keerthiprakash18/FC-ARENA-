@@ -65,7 +65,7 @@ export default function ExperiencePage() {
           </div>
         ) : user && career ? (
           <>
-            <nav className="sticky top-16 z-10 flex gap-2 overflow-x-auto rounded-full border border-[var(--theme-border)] bg-[var(--theme-surface)] p-1.5 shadow-sm [scrollbar-width:none]" aria-label="Player journey sections">
+            <nav className="sticky top-[68px] z-10 flex gap-2 overflow-x-auto rounded-full border border-[var(--theme-border)] bg-[var(--theme-surface)] p-1.5 shadow-sm [scrollbar-width:none]" aria-label="Player journey sections">
               <a href="#daily-check-in" className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-primary-soft)] hover:text-[var(--theme-primary)]">Daily check-in</a>
               <a href="#bounties" className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-primary-soft)] hover:text-[var(--theme-primary)]">Bounties</a>
               <a href="#predictions" className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold text-[var(--theme-text-secondary)] transition hover:bg-[var(--theme-primary-soft)] hover:text-[var(--theme-primary)]">Pick&apos;em</a>

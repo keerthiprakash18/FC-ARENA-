@@ -24,13 +24,20 @@ function roundRect(
   ctx.closePath();
 }
 
+function splitGraphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+  }
+  return Array.from(text);
+}
+
 function clipText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
   if (ctx.measureText(text).width <= maxW) return text;
-  let value = text;
-  while (value.length > 2 && ctx.measureText(`${value}…`).width > maxW) {
-    value = value.slice(0, -1);
+  const graphemes = splitGraphemes(text);
+  while (graphemes.length > 2 && ctx.measureText(`${graphemes.join('')}…`).width > maxW) {
+    graphemes.pop();
   }
-  return `${value}…`;
+  return `${graphemes.join('')}…`;
 }
 
 export async function exportPlayoffBracketPng({

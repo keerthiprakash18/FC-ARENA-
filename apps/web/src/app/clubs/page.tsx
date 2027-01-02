@@ -7,6 +7,7 @@ import { FcFilterBar, FcShowMoreBar } from '@/components/fc/fc-filter-bar';
 import { FcCrest, FcEmptyState, FcNotice, FcPanel } from '@/components/fc/fc-ui';
 import { FcReveal } from '@/components/fc/fc-motion';
 import { authenticatedRequest } from '@/lib/auth-client';
+import { copyToClipboard } from '@/lib/clipboard';
 
 interface Club {
   id: string;
@@ -101,7 +102,7 @@ export default function ClubsPage() {
       <h2 className="text-base font-bold">{"This invitation code is shown only once."}</h2>
       <p className="mt-1 text-sm">{"Copy it now or regenerate a new one from the club profile."}</p>
       <code className="mt-3 block select-all break-all rounded-lg border border-[var(--theme-border)] bg-[var(--theme-surface)] p-3 font-mono text-base">{invite}</code>
-      <button type="button" className="theme-secondary-button mt-3 min-h-11 rounded-xl px-4" onClick={() => void navigator.clipboard?.writeText(invite)}>{"Copy invitation code"}</button>
+      <button type="button" className="theme-secondary-button mt-3 min-h-11 rounded-xl px-4" onClick={() => { void copyToClipboard(invite).then(ok => { if (ok) { setError(''); setNotice('Invitation code copied.'); } else { setError('Unable to copy automatically. Please copy the code manually.'); } }); }}>{"Copy invitation code"}</button>
     </section> : null}
     <div className="grid gap-4 xl:grid-cols-2">
       <FcPanel className="p-5">

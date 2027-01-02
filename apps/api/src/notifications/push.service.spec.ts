@@ -475,7 +475,7 @@ describe(
       expect(payload.android.notification.imageUrl).toBeUndefined();
       expect(payload.android.notification.tag).toBe('Match:match-1');
       expect(payload.android.notification.color).toBe('#D9B977');
-      expect(payload.android.notification.visibility).toBe('public');
+      expect(payload.android.notification.visibility).toBe('private');
     });
 
     it('marks DM and Match Chat alerts private, respects quiet hours, and advances lastSyncedAt after sync', async () => {
@@ -549,6 +549,24 @@ describe(
       ]);
       await service.tick();
       expect(send).not.toHaveBeenCalled();
+    });
+
+    it('advances lastSyncedAt even when syncForUser throws so failing devices cannot starve delivery', async () => {
+      const prisma: any = {
+        pushDevice: {
+          findMany: vi.fn().mockResolvedValue([{ id: 'dev-fail', userId: 'u-fail', sessionId: 's-1', token: 'tok', enabledAt: new Date(0) }]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        user: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      const service = new PushService(prisma, { syncForUser: vi.fn().mockRejectedValue(new Error('transient')) } as any);
+      (service as any).app = {};
+      await service.tick();
+      expect(prisma.pushDevice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dev-fail' },
+        data: { lastSyncedAt: expect.any(Date) },
+      });
     });
   },
 );

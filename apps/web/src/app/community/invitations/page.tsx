@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   FcEmptyState,
+  FcErrorState,
   FcPanel,
   FcStatusBadge,
 } from '@/components/fc/fc-ui';
@@ -38,6 +39,8 @@ export default function InvitationsPage() {
   const [copyStatus, setCopyStatus] = useState('');
 
   const [copying, setCopying] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   async function copyInvite(leagueId: string, leagueName: string) {
     if (copying) return;
@@ -57,27 +60,26 @@ export default function InvitationsPage() {
     }
   }
 
-  useEffect(() => {
-    void authenticatedRequest<any>(
-      '/leagues/my',
-    )
-      .then(
-        (
-          response,
-        ) =>
-          setMemberships(
-            response
-              .data
-              .leagues,
-          ),
-      )
-      .catch(
-        () =>
-          setMemberships(
-            [],
-          ),
+  const loadInvitations = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await authenticatedRequest<any>('/leagues/my');
+      setMemberships(response.data.leagues);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load invitations.',
       );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadInvitations();
+  }, [loadInvitations]);
 
   const adminLeagues =
     memberships.filter(
@@ -96,7 +98,13 @@ export default function InvitationsPage() {
       subtitle="Review pending membership requests and welcome players to your leagues."
     >
       {copyStatus ? <p role="status" className="theme-secondary-text mb-3 text-sm">{copyStatus}</p> : null}
-      {adminLeagues.length === 0 ? (
+      {error ? (
+        <FcErrorState message={error} onRetry={() => void loadInvitations()} busy={loading} />
+      ) : loading ? (
+        <FcPanel className="p-8 text-center text-sm text-[var(--theme-text-secondary)]">
+          Loading invitations...
+        </FcPanel>
+      ) : adminLeagues.length === 0 ? (
         <FcEmptyState
           title="No admin League requests"
           description="Player League joining still happens through a unique League code from the main League screen."

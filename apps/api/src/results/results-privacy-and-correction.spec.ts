@@ -301,4 +301,141 @@ describe('ResultCorrectionService prediction coin reversals', () => {
       data: { status: 'PENDING', rewardCoins: 0, settledAt: null },
     });
   });
+
+  it('re-credits prediction reward on A -> B -> A score swings without duplicating payouts', async () => {
+    const ledger: Array<{ id: string; userId: string; reference: string; delta: number }> = [];
+    let balance = 0;
+    const tx: any = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      matchPrediction: {
+        findMany: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      arenaCoinEntry: {
+        findMany: vi.fn(async ({ where }: any) =>
+          ledger.filter((row) => row.userId === where.userId && where.OR.some((clause: any) =>
+            typeof clause.reference === 'string'
+              ? row.reference === clause.reference
+              : row.reference.startsWith(clause.reference.startsWith),
+          )),
+        ),
+        findUnique: vi.fn(async ({ where }: any) =>
+          ledger.find((row) => row.userId === where.userId_reference.userId && row.reference === where.userId_reference.reference) ?? null,
+        ),
+        create: vi.fn(async ({ data }: any) => {
+          ledger.push({ id: `e-${ledger.length + 1}`, userId: data.userId, reference: data.reference, delta: data.delta });
+          return data;
+        }),
+      },
+      playerRewardWallet: {
+        findUnique: vi.fn(async () => ({ balance })),
+        update: vi.fn(async ({ data }: any) => {
+          balance = typeof data.balance === 'number' ? data.balance : balance + data.balance.increment;
+          return { balance };
+        }),
+      },
+    };
+    const service = new ResultCorrectionService({} as any, {} as any, { publish: vi.fn() } as any);
+
+    // 1. Initial outcome A (HOME wins)
+    tx.matchPrediction.findMany.mockResolvedValueOnce([{ id: 'p-1', userId: 'u-1', pick: 'HOME', status: 'PENDING', rewardCoins: 0 }]);
+    await (service as any).resettlePredictions(tx, 'm-aba', 2, 0);
+    expect(balance).toBe(25);
+
+    // 2. Corrected to B (AWAY wins) -> reverses initial credit
+    tx.matchPrediction.findMany.mockResolvedValueOnce([{ id: 'p-1', userId: 'u-1', pick: 'HOME', status: 'WON', rewardCoins: 25 }]);
+    await (service as any).resettlePredictions(tx, 'm-aba', 0, 2);
+    expect(balance).toBe(0);
+
+    // 3. Corrected back to A (HOME wins) -> re-credits under :r1 reference
+    tx.matchPrediction.findMany.mockResolvedValueOnce([{ id: 'p-1', userId: 'u-1', pick: 'HOME', status: 'LOST', rewardCoins: 0 }]);
+    await (service as any).resettlePredictions(tx, 'm-aba', 2, 1);
+    expect(balance).toBe(25);
+    expect(ledger.map((row) => [row.reference, row.delta])).toEqual([
+      ['prediction:m-aba', 25],
+      ['prediction-reversal:m-aba', -25],
+      ['prediction:m-aba:r1', 25],
+    ]);
+  });
+
+  it('rejects confirmResult on CANCELLED match, blocks reverseResult with active goal adjustments, and allows DOUBLE_CHANCE playoff rematches', async () => {
+    // confirmResult on CANCELLED match
+    const cancelledSubmission = {
+      id: 'sub-c',
+      matchId: 'm-c',
+      status: 'PENDING_VERIFICATION',
+      homeScore: 1,
+      awayScore: 0,
+      match: {
+        id: 'm-c',
+        tournamentId: 't-1',
+        status: 'CANCELLED',
+        confirmedResultSubmissionId: null,
+        tournament: { competitionFormat: 'CUSTOM_MANUAL', duoAggregateEnabled: false, _count: { groups: 0 } },
+        fixture: { status: 'CANCELLED', homeRegistration: { id: 'h', members: [] }, awayRegistration: { id: 'a', members: [] } },
+      },
+    };
+    const resultsPrisma: any = {
+      resultSubmission: { findUnique: vi.fn().mockResolvedValue(cancelledSubmission) },
+      $transactionWithRetry: vi.fn(async (fn: any) => fn({ resultSubmission: { findUnique: vi.fn().mockResolvedValue(cancelledSubmission) } })),
+      fixture: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
+    const resultsSvc = new ResultsService(
+      resultsPrisma,
+      { assertCanVerifyResult: vi.fn().mockResolvedValue(undefined) } as any,
+      { publish: vi.fn() } as any,
+    );
+    await expect(resultsSvc.confirmResult('admin-1', 'sub-c')).rejects.toMatchObject({
+      response: { error: { code: 'MATCH_CANCELLED' } },
+    });
+
+    // assertPairNotAlreadyCompleted scopes PLAYOFF rematches by roundNumber & matchday across all formats
+    await (resultsSvc as any).assertPairNotAlreadyCompleted(resultsPrisma, {
+      tournamentId: 't-dc',
+      tournament: { competitionFormat: 'ROUND_ROBIN', legType: 'HOME_AWAY' },
+      fixture: { id: 'fx-gf', groupId: null, phase: 'PLAYOFF', roundNumber: 4, matchday: 4, homeRegistrationId: 'r1', awayRegistrationId: 'r2' },
+    });
+    expect(resultsPrisma.fixture.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        phase: 'PLAYOFF',
+        roundNumber: 4,
+        matchday: 4,
+      }),
+    }));
+
+    // reverseResult blocks when active match-linked goal adjustment exists
+    const adjMatch = {
+      id: 'm-adj',
+      tournamentId: 't-1',
+      tournament: { format: 'LEAGUE', competitionFormat: 'CUSTOM_MANUAL', status: 'ACTIVE', _count: { groups: 0 } },
+      confirmedResult: { id: 'sub-1', homeScore: 2, awayScore: 0 },
+      fixture: { id: 'fx-1', groupId: null, phase: 'STAGE', scheduledAt: null, homeRegistration: { id: 'h' }, awayRegistration: { id: 'a' } },
+    };
+    const adjPrisma: any = {
+      match: { findUnique: vi.fn().mockResolvedValue(adjMatch) },
+      tournamentStandingAdjustment: { findMany: vi.fn().mockResolvedValue([{ id: 'adj-1' }]) },
+      $transactionWithRetry: vi.fn(async (fn: any) => fn(adjPrisma)),
+    };
+    const corrSvc = new ResultCorrectionService(
+      adjPrisma,
+      { assertCanVerifyResult: vi.fn().mockResolvedValue(undefined) } as any,
+      { publish: vi.fn() } as any,
+    );
+    await expect(corrSvc.reverseResult('admin-1', 'm-adj', { reason: 'fix' })).rejects.toMatchObject({
+      response: { error: { code: 'MATCH_HAS_ACTIVE_STANDING_ADJUSTMENTS' } },
+    });
+  });
+
+  it('enforces PRIVATE tournament visibility on getStandingAdjustments', async () => {
+    const prisma: any = {
+      tournament: { findUnique: vi.fn().mockResolvedValue({ id: 't-priv', leagueId: 'l-1', visibility: 'PRIVATE', createdByUserId: 'owner' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ role: 'PLAYER' }) },
+      league: { findUnique: vi.fn().mockResolvedValue({ creatorUserId: 'owner' }) },
+      leagueAdmin: { findUnique: vi.fn().mockResolvedValue(null) },
+      tournamentAdmin: { findUnique: vi.fn().mockResolvedValue(null) },
+      tournamentRegistrationMember: { findUnique: vi.fn().mockResolvedValue(null) },
+    };
+    const service = new ResultsService(prisma, {} as any, { publish: vi.fn() } as any);
+    await expect(service.getStandingAdjustments('stranger', 't-priv')).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });

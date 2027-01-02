@@ -105,10 +105,18 @@ export class TournamentGroupsService {
       groupNames,
     );
 
-    await this.prisma.$transaction(
+    await this.prisma.$transactionWithRetry(
       async (
         tx,
       ) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        }
+        await this.assertGroupsUnlocked(
+          tournamentId,
+          tx,
+        );
+
         await tx.tournamentRegistration.updateMany({
           where: {
             tournamentId,
@@ -148,6 +156,7 @@ export class TournamentGroupsService {
           });
         }
       },
+      { isolationLevel: 'Serializable' },
     );
 
     const result =
@@ -211,64 +220,78 @@ export class TournamentGroupsService {
     const name =
       dto.name.trim();
 
-    await this.assertUniqueGroupName(
-      tournamentId,
-      name,
-    );
-
-    const existingCount =
-      await this.prisma.tournamentGroup.count({
-        where: {
+    const group = await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        }
+        await this.assertGroupsUnlocked(
           tournamentId,
-        },
-      });
+          tx,
+        );
 
-    if (
-      existingCount >=
-      16
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'GROUP_LIMIT_REACHED',
-
-          message:
-            'A Tournament can contain a maximum of 16 groups.',
-        },
-      });
-    }
-
-    const latest =
-      await this.prisma.tournamentGroup.findFirst({
-        where: {
+        await this.assertUniqueGroupName(
           tournamentId,
-        },
-
-        orderBy: {
-          position:
-            'desc',
-        },
-
-        select: {
-          position: true,
-        },
-      });
-
-    const group =
-      await this.prisma.tournamentGroup.create({
-        data: {
-          tournamentId,
-
           name,
+          undefined,
+          tx,
+        );
 
-          position:
-            (latest?.position ??
-              0) + 1,
-        },
-      });
+        const existingCount =
+          await tx.tournamentGroup.count({
+            where: {
+              tournamentId,
+            },
+          });
+
+        if (
+          existingCount >=
+          16
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+
+            error: {
+              code:
+                'GROUP_LIMIT_REACHED',
+
+              message:
+                'A Tournament can contain a maximum of 16 groups.',
+            },
+          });
+        }
+
+        const latest =
+          await tx.tournamentGroup.findFirst({
+            where: {
+              tournamentId,
+            },
+
+            orderBy: {
+              position:
+                'desc',
+            },
+
+            select: {
+              position: true,
+            },
+          });
+
+        return tx.tournamentGroup.create({
+          data: {
+            tournamentId,
+
+            name,
+
+            position:
+              (latest?.position ??
+                0) + 1,
+          },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
 
     return {
       success: true,
@@ -362,51 +385,60 @@ export class TournamentGroupsService {
       tournamentId,
     );
 
-    const group =
-      await this.getGroup(
-        tournamentId,
-        groupId,
-      );
-
-    const groupCount =
-      await this.prisma.tournamentGroup.count({
-        where: {
-          tournamentId,
-        },
-      });
-
-    if (
-      groupCount <=
-      2
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
-
-        error: {
-          code:
-            'MINIMUM_GROUPS_REQUIRED',
-
-          message:
-            'Multiple Group tournaments must keep at least two groups.',
-        },
-      });
-    }
-
-    const entryCount =
-      await this.prisma.tournamentRegistration.count({
-        where: {
-          tournamentId,
-
-          groupId:
-            group.id,
-        },
-      });
-
-    await this.prisma.$transaction(
+    const { group, entryCount } = await this.prisma.$transactionWithRetry(
       async (
         tx,
       ) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        }
+        await this.assertGroupsUnlocked(
+          tournamentId,
+          tx,
+        );
+
+        const group =
+          await this.getGroup(
+            tournamentId,
+            groupId,
+            tx,
+          );
+
+        const groupCount =
+          await tx.tournamentGroup.count({
+            where: {
+              tournamentId,
+            },
+          });
+
+        if (
+          groupCount <=
+          2
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
+
+            error: {
+              code:
+                'MINIMUM_GROUPS_REQUIRED',
+
+              message:
+                'Multiple Group tournaments must keep at least two groups.',
+            },
+          });
+        }
+
+        const entryCount =
+          await tx.tournamentRegistration.count({
+            where: {
+              tournamentId,
+
+              groupId:
+                group.id,
+            },
+          });
+
         await tx.tournamentRegistration.updateMany({
           where: {
             tournamentId,
@@ -465,7 +497,10 @@ export class TournamentGroupsService {
             },
           });
         }
+
+        return { group, entryCount };
       },
+      { isolationLevel: 'Serializable' },
     );
 
     return {
@@ -495,104 +530,109 @@ export class TournamentGroupsService {
       tournamentId,
     );
 
-    const groups =
-      await this.prisma.tournamentGroup.findMany({
-        where: {
+    await this.prisma.$transactionWithRetry(
+      async (tx) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM tournaments WHERE id = ${tournamentId}::uuid FOR UPDATE`;
+        }
+        await this.assertGroupsUnlocked(
           tournamentId,
-        },
+          tx,
+        );
 
-        orderBy: {
-          position:
-            'asc',
-        },
-      });
+        const groups =
+          await tx.tournamentGroup.findMany({
+            where: {
+              tournamentId,
+            },
 
-    if (
-      groups.length <
-      2
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
+            orderBy: {
+              position:
+                'asc',
+            },
+          });
 
-        error: {
-          code:
-            'GROUPS_NOT_READY',
+        if (
+          groups.length <
+          2
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
 
-          message:
-            'Create at least two groups before distributing teams.',
-        },
-      });
-    }
+            error: {
+              code:
+                'GROUPS_NOT_READY',
 
-    const entries =
-      await this.prisma.tournamentRegistration.findMany({
-        where: {
-          tournamentId,
+              message:
+                'Create at least two groups before distributing teams.',
+            },
+          });
+        }
 
-          status:
-            'APPROVED',
-        },
+        const entries =
+          await tx.tournamentRegistration.findMany({
+            where: {
+              tournamentId,
 
-        orderBy: [
-          {
-            sortOrder:
-              'asc',
-          },
-          {
-            createdAt:
-              'asc',
-          },
-        ],
+              status:
+                'APPROVED',
+            },
 
-        select: {
-          id: true,
-        },
-      });
+            orderBy: [
+              {
+                sortOrder:
+                  'asc',
+              },
+              {
+                createdAt:
+                  'asc',
+              },
+            ],
 
-    if (
-      entries.length ===
-      0
-    ) {
-      throw new ConflictException({
-        success: false,
-        data: null,
+            select: {
+              id: true,
+            },
+          });
 
-        error: {
-          code:
-            'NO_APPROVED_ENTRIES',
+        if (
+          entries.length ===
+          0
+        ) {
+          throw new ConflictException({
+            success: false,
+            data: null,
 
-          message:
-            'Add Tournament teams before distributing groups.',
-        },
-      });
-    }
+            error: {
+              code:
+                'NO_APPROVED_ENTRIES',
 
-    const registrationIds =
-      entries.map(
-        (entry) =>
-          entry.id,
-      );
+              message:
+                'Add Tournament teams before distributing groups.',
+            },
+          });
+        }
 
-    if (
-      dto.mode ===
-      'RANDOM_DRAW'
-    ) {
-      this.shuffle(
-        registrationIds,
-      );
-    }
+        const registrationIds =
+          entries.map(
+            (entry) =>
+              entry.id,
+          );
 
-    await this.prisma.$transaction(
-      registrationIds.map(
-        (
-          registrationId,
-          index,
-        ) =>
-          this.prisma.tournamentRegistration.update({
+        if (
+          dto.mode ===
+          'RANDOM_DRAW'
+        ) {
+          this.shuffle(
+            registrationIds,
+          );
+        }
+
+        for (let index = 0; index < registrationIds.length; index++) {
+          await tx.tournamentRegistration.update({
             where: {
               id:
-                registrationId,
+                registrationIds[index],
             },
 
             data: {
@@ -602,8 +642,10 @@ export class TournamentGroupsService {
                   groups.length
                 ].id,
             },
-          }),
-      ),
+          });
+        }
+      },
+      { isolationLevel: 'Serializable' },
     );
 
     const result =
@@ -905,9 +947,10 @@ export class TournamentGroupsService {
   private async getGroup(
     tournamentId: string,
     groupId: string,
+    db: Pick<PrismaService, 'tournamentGroup'> = this.prisma,
   ) {
     const group =
-      await this.prisma.tournamentGroup.findUnique({
+      await db.tournamentGroup.findUnique({
         where: {
           id:
             groupId,
@@ -941,9 +984,10 @@ export class TournamentGroupsService {
     tournamentId: string,
     name: string,
     ignoreGroupId?: string,
+    db: Pick<PrismaService, 'tournamentGroup'> = this.prisma,
   ) {
     const groups =
-      await this.prisma.tournamentGroup.findMany({
+      await db.tournamentGroup.findMany({
         where: {
           tournamentId,
 
@@ -1031,9 +1075,10 @@ export class TournamentGroupsService {
 
   private async assertGroupsUnlocked(
     tournamentId: string,
+    db: Pick<PrismaService, 'fixture'> = this.prisma,
   ) {
     const fixtureCount =
-      await this.prisma.fixture.count({
+      await db.fixture.count({
         where: {
           tournamentId,
         },

@@ -92,7 +92,7 @@ function Detail({
   value: string | null | undefined;
 }) {
   return (
-    <div className="border-b border-black/5 py-3 last:border-0">
+    <div className="border-b border-[var(--theme-border)] py-3 last:border-0">
       <p className="theme-muted text-[10px] font-semibold uppercase tracking-[0.15em]">
         {label}
       </p>
@@ -413,7 +413,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <AppShell playerName={playerName}>
+    <AppShell currentUser={user} playerName={playerName}>
       <div className="fc-profile-page space-y-6">
         <FcPageHeader
           icon="profile"
@@ -663,7 +663,7 @@ export default function ProfilePage() {
                   disabled={profileBusy}
                   className="theme-input mt-2 w-full rounded-xl border px-3 py-3 text-sm font-normal" />
               </label>
-              <label className="theme-text mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 p-3 text-sm">
+              <label className="theme-text mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--theme-border)] p-3 text-sm">
                 <input type="checkbox" checked={profileForm.whatsappShareEnabled}
                   onChange={event => setProfileForm(current => ({ ...current, whatsappShareEnabled: event.target.checked }))}
                   disabled={profileBusy}
@@ -678,7 +678,7 @@ export default function ProfilePage() {
               </label>
             </section>
 
-            <div className="mt-5 border-t border-black/5 pt-5">
+            <div className="mt-5 border-t border-[var(--theme-border)] pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="theme-text text-sm font-semibold">Player identity</p>

@@ -49,13 +49,16 @@ export function MatchTimeCoordination({
     }
   }, [matchId]);
 
+  const isOpen = ['UNSCHEDULED', 'SCHEDULED', 'POSTPONED'].includes(status);
+
   useEffect(() => {
+    if (!isOpen) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, isOpen]);
 
-  if (!['UNSCHEDULED', 'SCHEDULED', 'POSTPONED'].includes(status)) return null;
+  if (!isOpen) return null;
   if (!data?.enabled) {
     return error ? (
       <section aria-label="Match time coordination" className="theme-panel mt-5 rounded-2xl border border-[var(--theme-border)] p-4 sm:p-5">

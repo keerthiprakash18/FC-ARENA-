@@ -339,12 +339,12 @@ export default function AdminResultsPage() {
         </div>
         </details>
         {notice ? (
-          <p role="status" className="theme-muted text-sm">
+          <p role="status" className="theme-tone-success rounded-xl border px-4 py-3 text-sm font-medium">
             {notice}
           </p>
         ) : null}
         {actionError ? (
-          <p role="alert" className="theme-muted text-sm">
+          <p role="alert" className="theme-tone-danger rounded-xl border px-4 py-3 text-sm font-medium">
             {actionError}
           </p>
         ) : null}

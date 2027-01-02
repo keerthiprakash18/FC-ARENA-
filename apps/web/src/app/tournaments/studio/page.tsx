@@ -6,7 +6,6 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/app/app-shell';
 import { FcIcon } from '@/components/fc/fc-icons';
 import { FcErrorState, FcLoadingScreen } from '@/components/fc/fc-ui';
-import { ApiError } from '@/lib/api';
 import { authenticatedRequest, getCurrentUser, type CurrentUser } from '@/lib/auth-client';
 import { useRecoverableLoad } from '@/lib/use-recoverable-load';
 import { DrawStudio } from './draw-studio';
@@ -275,7 +274,14 @@ function StudioSession({ leagueId, draftId, userId, initialMode, initialFormat }
       }
       move(1);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 400 && !id) setSaved(current => current && ({ ...current, create: undefined }));
+      if (!id) {
+        setSaved(current => {
+          if (!current) return current;
+          const unlocked = { ...current, create: undefined };
+          storeLocally(key, unlocked);
+          return unlocked;
+        });
+      }
       setError(cause instanceof Error ? cause.message : 'Unable to save the draft. Try again.');
     } finally { lock.current = false; setBusy(false); }
   }

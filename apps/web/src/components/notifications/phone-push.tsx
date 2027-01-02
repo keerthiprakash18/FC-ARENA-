@@ -133,20 +133,26 @@ export function PhonePushSettings() {
   }, [native]);
   async function disable() {
     setBusy(true);
+    let serverSynced = false;
     try {
       // Remove every backend token associated with this authenticated refresh
       // session even if Android cannot currently return its FCM token.
       await authenticatedRequest("/notifications/push/disable-session", {
         method: "POST",
       });
+      serverSynced = true;
+    } catch {
+      serverSynced = false;
+    } finally {
       boundToken = "";
       setBackendBound(false);
-      window.location.href = "/native/push-disable";
-      setMessage("Phone notifications disabled.");
-    } catch {
-      setMessage("Unable to disable. Please retry.");
-    } finally {
+      setMessage(
+        serverSynced
+          ? "Phone notifications disabled."
+          : "Phone notifications disabled on this device. Server sync will retry when back online.",
+      );
       setBusy(false);
+      window.location.href = "/native/push-disable";
     }
   }
   const active = Boolean(native?.enabled || backendBound);

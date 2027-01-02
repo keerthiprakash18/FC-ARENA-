@@ -7,6 +7,7 @@ import { SecondaryFeaturePage } from '@/components/fc/secondary-feature-page';
 import { confirmAction } from '@/components/fc/confirmation-provider';
 import { FcCrest, FcNotice, FcPanel } from '@/components/fc/fc-ui';
 import { authenticatedRequest, authenticatedUpload } from '@/lib/auth-client';
+import { copyToClipboard } from '@/lib/clipboard';
 import { prepareLogoUpload } from '@/lib/logo-upload';
 
 interface ClubDetails {
@@ -191,7 +192,7 @@ export default function ClubProfilePage() {
         {invite ? <div className="rounded-xl border border-[var(--theme-border)] p-3">
           <p className="text-xs">{"This invitation code is shown only once."}</p>
           <code className="mt-2 block select-all break-all text-lg">{invite}</code>
-          <button type="button" className="theme-secondary-button mt-2 min-h-11 rounded-xl px-4" onClick={() => void navigator.clipboard?.writeText(invite)}>{"Copy invitation code"}</button>
+          <button type="button" className="theme-secondary-button mt-2 min-h-11 rounded-xl px-4" onClick={() => { void copyToClipboard(invite).then(ok => { if (ok) { setError(''); setNotice('Invitation code copied.'); } else { setError('Unable to copy automatically. Please copy the code manually.'); } }); }}>{"Copy invitation code"}</button>
         </div> : null}
         <h3 className="border-t border-[var(--theme-border)] pt-3 font-semibold">{"Link an approved DUO / TEAM tournament entry"}</h3>
         <p className="theme-secondary-text text-sm">{"All registered teammates must already belong to this club. Completed or verified entries cannot be claimed retroactively."}</p>
@@ -228,6 +229,6 @@ export default function ClubProfilePage() {
           </Link>)}
         </div> : <p className="theme-secondary-text text-sm">{"No linked tournament registrations yet."}</p>}
       </section>
-    </div> : <p role="status" className="theme-secondary-text">Loading verified club identity…</p>}
+    </div> : !error ? <p role="status" className="theme-secondary-text">Loading verified club identity…</p> : null}
   </SecondaryFeaturePage>;
 }

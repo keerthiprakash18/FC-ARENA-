@@ -2,27 +2,30 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
 import { FcNotice } from '@/components/fc/fc-ui';
 import { apiRequest } from '@/lib/api';
 
+const noopSubscribe = () => () => {};
+function readSessionValue(key: string): string {
+  try {
+    return window.sessionStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
-  const [devOtp, setDevOtp] = useState('');
-  useEffect(() => {
-    try {
-      const savedEmail = sessionStorage.getItem('fc_reset_email') ?? '';
-      const savedDevOtp = sessionStorage.getItem('fc_reset_dev_otp') ?? '';
-      if (savedEmail) setEmail(savedEmail);
-      if (savedDevOtp) {
-        setOtp(savedDevOtp);
-        setDevOtp(savedDevOtp);
-      }
-    } catch { /* Storage may be unavailable in restricted contexts. */ }
-  }, []);
+  const storedEmail = useSyncExternalStore(noopSubscribe, () => readSessionValue('fc_reset_email'), () => '');
+  const storedDevOtp = useSyncExternalStore(noopSubscribe, () => readSessionValue('fc_reset_dev_otp'), () => '');
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [otpDraft, setOtpDraft] = useState<string | null>(null);
+  const [devOtpDraft, setDevOtpDraft] = useState<string | null>(null);
+  const email = emailDraft ?? storedEmail;
+  const otp = otpDraft ?? storedDevOtp;
+  const devOtp = devOtpDraft ?? storedDevOtp;
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -55,8 +58,8 @@ export default function ResetPasswordPage() {
         method: 'POST', body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
       const sentAt = Date.now();
-      setNow(sentAt); setResendAt(sentAt + 60_000); setOtp('');
-      setDevOtp(response.data.developmentOtp ?? '');
+      setNow(sentAt); setResendAt(sentAt + 60_000); setOtpDraft('');
+      setDevOtpDraft(response.data.developmentOtp ?? '');
       try {
         sessionStorage.setItem('fc_reset_email', email);
         sessionStorage.setItem('fc_reset_last_request', JSON.stringify({ email: email.trim().toLowerCase(), sentAt }));
@@ -119,7 +122,7 @@ export default function ResetPasswordPage() {
           <input
             id="auth-email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => setEmailDraft(event.target.value)}
             type="email"
             required
           />
@@ -132,7 +135,7 @@ export default function ResetPasswordPage() {
             inputMode="numeric"
             autoComplete="one-time-code"
             value={otp}
-            onChange={(event) => setOtp(event.target.value)}
+            onChange={(event) => setOtpDraft(event.target.value)}
             maxLength={6}
             required
           />

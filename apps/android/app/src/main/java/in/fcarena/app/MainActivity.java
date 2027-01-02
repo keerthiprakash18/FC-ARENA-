@@ -169,6 +169,13 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // One inset owner on every supported modern Android version.
             getWindow().setDecorFitsSystemWindows(false);
+        }
+
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.fc_navy));
+        setContentView(root);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && getWindow().peekDecorView() != null) {
             android.view.WindowInsetsController insetsController = getWindow().getInsetsController();
             if (insetsController != null) {
                 insetsController.setSystemBarsAppearance(
@@ -178,10 +185,6 @@ public final class MainActivity extends Activity {
                 );
             }
         }
-
-        root = new FrameLayout(this);
-        root.setBackgroundColor(getColor(R.color.fc_navy));
-        setContentView(root);
 
         // Keep WebView content outside system bars and the keyboard on SDK 35+.
         // The CSS safe-area remains zero because native insets are consumed here.
